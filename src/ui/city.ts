@@ -434,22 +434,16 @@ export function updateCity(dt) {
   if (UI.dialogOpen()) { car.v *= 0.9; return; }
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
-  // Arcade steering: the keys point where you want to go on screen, and the car turns to get there.
-  const sx = (rt ? 1 : 0) - (lf ? 1 : 0), sy = (dn ? 1 : 0) - (up ? 1 : 0);
-  const fwd = Math.cos(car.a), fwdy = Math.sin(car.a);
-  if (sx || sy) {
-    const wx = (sx / KX + sy / KY) / 2, wy = (sx / KX - sy / KY) / 2, wl = Math.hypot(wx, wy), tx = wx / wl, ty = wy / wl;
-    const dot = tx * fwd + ty * fwdy, cross = fwd * ty - fwdy * tx;
-    if (dot < -0.6 && car.v > 3) car.v -= 26 * dt;                     // pointing backwards at speed: brake first
-    else {
-      const want = Math.atan2(ty, tx); let d = want - car.a; d = Math.atan2(Math.sin(d), Math.cos(d));
-      const rate = (2.2 + 1.6 * Math.min(1, Math.abs(car.v) / 10)) * dt;   // quick at low speed, steady at speed
-      car.a += Math.max(-rate, Math.min(rate, d)) * Math.min(1, 0.35 + Math.abs(car.v) / 6);
-      const aligned = Math.max(0, Math.cos(d));
-      car.v += m.accel * (0.35 + 0.65 * aligned) * dt;
-    }
-    void cross;
-  } else car.v *= Math.pow(0.45, dt);
+  // Car controls: W gas, S brake then reverse, A/D steer (left and right as the driver sees it).
+  // Steering needs speed, eases off at top speed, and flips in reverse like a real car.
+  const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
+  if (up) car.v += (car.v < 0 ? 22 : m.accel) * dt;
+  else if (dn) car.v -= (car.v > 0.5 ? 22 : m.accel * 0.6) * dt;
+  else car.v *= Math.pow(0.5, dt);
+  if (steer) {
+    const sp = Math.abs(car.v), grip = Math.min(1, sp / 4) * (1 - 0.45 * Math.min(1, sp / m.top));
+    car.a += steer * 2.4 * grip * Math.sign(car.v || 1) * dt;
+  }
   if (k[' '] || k.Shift) car.v *= Math.pow(0.05, dt);                    // handbrake
   car.v = Math.max(-7, Math.min(m.top, car.v));
   const nx = car.x + Math.cos(car.a) * car.v * dt, ny = car.y + Math.sin(car.a) * car.v * dt;
