@@ -10,10 +10,10 @@ import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
 import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, fnCredit, creditLimit, burn } from './derived';
 import { post } from '../core/ledger';
-import { agency } from './opps';
+import { agency, addRel } from './opps';
 import { counterIssue, openIssues, resolveIssue } from './politics';
 import { openDecisions, decide } from './partners';
-import { RIVALS } from '../config/content';
+import { RIVALS, BUYERS } from '../config/content';
 import { tally } from './backoffice';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
@@ -35,9 +35,9 @@ export function genCandidate(): Person {
   const L = LEVELS[lvIdx];
   const clear = rng.chance(0.25 + rq * 0.05) ? (rng.chance(0.35) ? 'TS/SCI' : 'Secret') : 'None';
   const tl = titlesFor(fn, L.id);
-  return { id: rng.id(), name: randomName(), fn, level: L.id, title: tl.length ? rng.pick(tl) : undefined, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
+  return withContacts({ id: rng.id(), name: randomName(), fn, level: L.id, title: tl.length ? rng.pick(tl) : undefined, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
     salary: salaryFor(fn, L.id, clear), clearance: clear, look: randomLook(), morale: 70, mode: 'remote', assign: FUNCTIONS[fn].ws,
-    wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']) };
+    wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']) });
 }
 export function refreshCandidates() {
   const P = B.people, n = Math.min(P.candidatesMax, P.candidatesBase + Math.floor(wsCount('recruit') * P.candidatesPerRecruiter));
@@ -57,7 +57,7 @@ export function hire(cid: string, mode: Person['mode']) {
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Placement fee: ' + c.name });
   c.mode = mode; c.hiredDay = S.day; c.morale = c.wantsMode === mode || c.wantsMode === 'any' ? 78 : 62;
   S.candidates = S.candidates.filter(x => x.id !== cid);
-  S.employees.push(c); S.stats.hires++;
+  S.employees.push(c); S.stats.hires++; bringContacts(c);
   log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ''}.`, 'good');
 }
 export function fire(eid: string) {
@@ -138,12 +138,31 @@ export function openReq(spec: { fn: Person['fn']; level: string; clearance: stri
   return r;
 }
 export function closeReq(rid: string) { G.S.reqs = G.S.reqs.filter(r => r.id !== rid); }
+// Senior hires come with a rolodex: customer relationships they bring with them. BD people bring more.
+const LV_CONTACTS: Record<string, [number, number]> = { senior: [0.5, 8], manager: [1, 10], director: [1.5, 13], vp: [2, 15], svp: [2.5, 17], c: [3, 20] };
+export function withContacts(p: Person): Person {
+  const L = LV_CONTACTS[p.level]; if (!L) return p;
+  const rng = G.rng, bd = p.fn === 'bd' || p.fn === 'mkt', n = Math.floor(L[0] + (bd ? 1 : 0) + rng.next());
+  const pool = BUYERS.filter(b => b.agency !== 'sled'), out: { office: string; str: number }[] = [];
+  for (let i = 0; i < n; i++) { const b = rng.pick(pool); if (!out.some(x => x.office === b.id)) out.push({ office: b.id, str: Math.round(L[1] * (bd ? 1.5 : 1) * rng.range(0.7, 1.2)) }); }
+  if (out.length) (p as any).contacts = out;
+  return p;
+}
+export function contactsText(p: Person) { const c = (p as any).contacts as { office: string }[] | undefined; return c && c.length ? c.map(x => buyerShort(x.office)).join(', ') : ''; }
+function buyerShort(id: string) { const b = BUYERS.find(x => x.id === id); return b ? b.short : id; }
+function bringContacts(p: Person) {
+  const c = (p as any).contacts as { office: string; str: number }[] | undefined; if (!c || !c.length) return;
+  for (const x of c) addRel(x.office, x.str);
+  log(`${p.name} brought relationships with ${c.map(x => buyerShort(x.office)).join(', ')}.`, 'good');
+}
+/** A BD person who knows the office: capture there goes faster and win chance is a little higher. */
+export function bdInsider(office: string) { return G.S.employees.find(e => (e.fn === 'bd' || e.fn === 'mkt') && ((e as any).contacts || []).some((x: any) => x.office === office)) || null; }
 function genApplicant(r: Req): Person {
   const S = G.S, rng = G.rng, L = levelOf(r.level), mid = marketPay(r.fn, r.level, r.clearance);
   const skill = clamp(rng.int(L.skill[0] - 1, L.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0), 1, 10);
-  return { id: rng.id(), name: randomName(), fn: r.fn, level: r.level, title: r.title, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
+  return withContacts({ id: rng.id(), name: randomName(), fn: r.fn, level: r.level, title: r.title, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
     assign: FUNCTIONS[r.fn].ws, wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']), hub: rng.chance(B.people.hubShare), known: false,
-    ask: Math.round(mid * rng.range(0.9, 1.15) / 1000) * 1000, applied: S.day };
+    ask: Math.round(mid * rng.range(0.9, 1.15) / 1000) * 1000, applied: S.day });
 }
 /** What you can tell from a resume: a skill range until someone interviews them. */
 export function skillGuess(p: Person) { return p.known ? String(p.skill) : `${Math.max(1, p.skill - 2)}–${Math.min(10, p.skill + 2)}`; }
@@ -167,7 +186,7 @@ export function offer(rid: string, aid: string) {
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name });
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); }
-  S.employees.push(a); S.stats.hires++;
+  S.employees.push(a); S.stats.hires++; bringContacts(a);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
   r.seats--; if (r.seats <= 0) closeReq(r.id);

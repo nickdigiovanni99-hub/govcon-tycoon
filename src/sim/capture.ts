@@ -5,6 +5,7 @@ import { BALANCE as B } from '../config/balance';
 import { BUYERS, VEHICLES } from '../config/content';
 import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle, canBid, winChance } from './opps';
 import { tally } from './backoffice';
+import { bdInsider } from './people';
 import { wsCount, pastPerfCount } from './derived';
 
 export function scheduleOnramps() {
@@ -49,7 +50,7 @@ export function dailyCapture() {
       if (pick && winChance(pick.o, null) >= 15) { pick.o.tracked = true; tally('bd', 'tracked', 1); log(`Your capture team qualified ${pick.o.title} (${winChance(pick.o, null)}% win chance today) and started tracking it.`, 'good'); }
     }
     const tracked = S.opps.filter(o => o.tracked && o.stage !== 'rfp' && o.tier !== 'vehicle');
-    for (const o of tracked) { const g = Math.min(100, o.capture + C.bdDailyCapture * bd / tracked.length * (1 - o.capture / 110)) - o.capture; o.capture += g; tally('bd', 'cap', g); }
+    for (const o of tracked) { const g = Math.min(100, o.capture + C.bdDailyCapture * bd / tracked.length * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g); }
     if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * bd); else addRel(rng.pick(BUYERS).id, 0.6 * bd);
     tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * bd);
   }
