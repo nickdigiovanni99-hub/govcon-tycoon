@@ -1,3 +1,4 @@
+import { hasPerk } from './perks';
 import { G } from './ctx';
 import { mastery, buffActive } from './minigames';
 import { BALANCE as B } from '../config/balance';
@@ -134,13 +135,13 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.tier !== 'vehicle' && !opp.sole) {
     const f = field(opp);
     if (f.n > W.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W.fieldMax, (f.n - W.fieldPivot) * W.fieldEach));
-    if (f.rival) { const rv = rivalByName(f.rival), m = rv ? 0.6 + rv.str / 100 : 1; b.add(opp.compKnown ? `${f.rival} is the incumbent${rv ? ` (strength ${Math.round(rv.str)})` : ''}` : 'An incumbent is defending this work', W.rivalIncumbent * m); }
+    if (f.rival) { const rv = rivalByName(f.rival), m = (rv ? 0.6 + rv.str / 100 : 1) * (hasPerk('ghostwriter') ? 0.67 : 1); b.add(opp.compKnown ? `${f.rival} is the incumbent${rv ? ` (strength ${Math.round(rv.str)})` : ''}` : 'An incumbent is defending this work', W.rivalIncumbent * m); }
     if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W.ghost);
     if ((opp.meets || 0) >= 2) b.add('You know the customer\'s pain points', W.painPoints);
     if (opp.team) b.add(`Teamed with ${opp.team}`, W.teamed + (pp < opp.reqPP ? W.ppEach : 0));
     const kp = opp.kp && S.employees.find(e => e.id === opp.kp);
     if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})`, kp.skill >= 6 ? W.keyPersonnel : W.keyPersonnel / 2);
-    else if (opp.value >= W.kpMinValue && opp.tier !== 'micro' && opp.tier !== 'sub') b.add('No key personnel named', W.noKeyPersonnel);
+    else if (opp.value >= W.kpMinValue && opp.tier !== 'micro' && opp.tier !== 'sub' && !hasPerk('founderKP')) b.add('No key personnel named', W.noKeyPersonnel);
   }
   const st = opp.agency === 'sled' ? stateOf(opp.office) : undefined;
   if (st && stateCert(st)) b.add(STATES[st].cert!.name, W.stateCert);
@@ -155,6 +156,8 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   else if (ev === 'tech') { if (price !== 'balanced') b.add(price === 'aggressive' ? 'Low price on a technical buy reads as risky' : 'Premium price buys a stronger team on a technical buy', price === 'aggressive' ? -2 : 3); }
   else if (price !== 'balanced') b.add('Price strategy', price === 'aggressive' ? W.priceAggressive : W.pricePremium);
   if (opp.evKnown && opp.lastSolution && opp.tier !== 'vehicle') b.add('Solution written to the evaluation criteria before the RFP', 3);
+  if (ev === 'tech' && hasPerk('winThemes')) b.add('Win themes (founder perk)', 4);
+  if (hasPerk('rainmaker') && rel(opp.office) >= 50 && opp.tier !== 'vehicle') b.add('Rainmaker (founder perk)', 3);
   if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);
   if (opp.setAside === 'SB') b.add('Small business set-aside', W.setAside);
   if (opp.setAside === 'F&O' && hasCert('HUBZone')) b.add('HUBZone price evaluation preference', W.hubzonePref);

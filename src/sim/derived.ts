@@ -1,3 +1,4 @@
+import { hasPerk } from './perks';
 import { G } from './ctx';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
 import { FUNCTIONS, type WsId } from '../config/content';
@@ -40,7 +41,7 @@ export function nextEnergyTier(f: number) { const c = B.energy.curve; const n = 
 export function personOutput(e: Person) { return levelOf(e.level).out * (0.6 + e.skill * 0.08); }
 export function wsCount(ws: WsId) { return G.S.employees.filter(e => e.assign === ws).reduce((a, e) => a + personOutput(e), 0); }
 export function seatsUsed() { return G.S.employees.filter(e => e.mode !== 'remote').length; }
-export function creditLimit() { return B.finance.creditBase + G.S.ar * B.finance.creditAr + ttm() * B.finance.creditTtm; }
+export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.finance.creditAr + ttm() * B.finance.creditTtm) * (hasPerk('banker') ? 1.25 : 1); }
 export function capacity() { return B.win.capacityBase + ttm() * B.win.capacityTtm + G.S.employees.length * B.win.capacityPerHead; }
 export function overheadSavings() {
   const f = B.finance;
@@ -83,6 +84,7 @@ export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.a
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const S = G.S, P = B.people, hr = ctx ? ctx.hr : wsCount('hr'), ops = ctx ? ctx.ops : wsCount('ops');
   const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hr * P.moraleHr);
+  if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
   if (S.employees.length > 25 && ops < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);

@@ -1,3 +1,4 @@
+import { hasPerk } from './perks';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
 import { FIRST, LAST, FUNCTIONS, FN_IDS } from '../config/content';
@@ -81,7 +82,7 @@ export function marketPay(fn: Person['fn'], level: string, clearance: string) {
 export function reqRate(r: Req) {
   const P = B.people, S = G.S;
   return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
-    * (1 + wsCount('recruit') * P.reqRecruiter) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
+    * (1 + wsCount('recruit') * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
     * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
 }
 export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting'] }) {

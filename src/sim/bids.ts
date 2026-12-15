@@ -1,3 +1,4 @@
+import { hasPerk } from './perks';
 import { recordLoss, recordWin, rivalByName } from './rivals';
 import { marketPay } from './people';
 import { addPrel } from './partners';
@@ -18,6 +19,7 @@ export function proposalSessionPreview(p: Proposal) {
   if (S.player.bg === 'capture') progress.mul('Capture background', P.capturePerk);
   if (mastery('sprint')) progress.mul(`Proposal sprint mastery ${mastery('sprint')}`, 1 + 0.02 * mastery('sprint'));
   if (buffActive('zone')) progress.mul('In the zone', 1.15);
+  if (hasPerk('colorTeams')) progress.mul('Color team reviews perk', 1.15);
   progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
   return { progress };
 }
@@ -39,7 +41,7 @@ export function pursue(oid: string) {
   const why = canBid(o); if (why) { toast(why, 'bad'); return; }
   S.opps = S.opps.filter(x => x.id !== oid);
   const awardDay = o.tier === 'vehicle' ? o.due + vehicle(o.vehicle!).reviewDays : o.due + G.rng.int(3, 8);
-  const q = Math.round(B.proposal.startQuality + o.capture * B.capture.startQualityPerCapture + (o.qualityBoost || 0));
+  const q = Math.round(B.proposal.startQuality + o.capture * B.capture.startQualityPerCapture + (o.qualityBoost || 0) + (hasPerk('boilerplate') ? 3 : 0));
   S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: 'balanced', submitted: false, awardDay, spent: 0 });
   log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
 }
@@ -75,7 +77,7 @@ function award(p: Proposal) {
     return;
   }
   S.stats.wins++; recordWin(o);
-  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * B.pricing[p.price]), months: o.months, monthsDone: 0,
+  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * (p.price === 'aggressive' && hasPerk('rates') ? 0.985 : B.pricing[p.price])), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
   S.contracts.push(c);
   S.rep = clamp(S.rep + (o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8), 0, 100);

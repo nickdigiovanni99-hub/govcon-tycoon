@@ -1,3 +1,4 @@
+import { hasPerk, PERKS } from './perks';
 import { G, log, toast, changed, clockLabel, dateLabel, money } from './ctx';
 import { mastery, buffActive, MINIGAMES } from './minigames';
 import { BALANCE as B } from '../config/balance';
@@ -29,7 +30,8 @@ export function gainXP(skill: SkillId, amt: number) {
   const p = G.S.player; amt *= p.bg === 'grad' ? B.xp.gradMult : 1;
   p.xp[skill] += amt;
   const need = p.skills[skill] * B.xp.perLevel;
-  if (p.xp[skill] >= need && p.skills[skill] < 10) { p.xp[skill] -= need; p.skills[skill]++; log(`Your ${SKILL_NAMES[skill]} skill rose to ${p.skills[skill]}.`, 'good'); toast(`${SKILL_NAMES[skill]} up to ${p.skills[skill]}`); }
+  if (p.xp[skill] >= need && p.skills[skill] < 10) { p.xp[skill] -= need; p.skills[skill]++; log(`Your ${SKILL_NAMES[skill]} skill rose to ${p.skills[skill]}.`, 'good'); toast(`${SKILL_NAMES[skill]} up to ${p.skills[skill]}`);
+    const pk = PERKS.find(x => x.skill === skill && x.at === p.skills[skill]); if (pk) { log(`New perk unlocked: ${pk.name}. ${pk.text}`, 'big'); toast(`Perk unlocked: ${pk.name}`); } }
 }
 export function updateMaxEnergy() {
   const S = G.S, before = S.maxEnergy;
@@ -214,7 +216,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (rel(o.office) < C.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet (relationship ${Math.round(rel(o.office))} of ${C.meetMinRel} needed). Research them or go to an industry day first.`;
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C.meetCooldown, { month: 'short', day: 'numeric' })}.`;
     const e = spend(A.meet.e, A.meet.h); if (e) return e;
-    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120);
+    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1);
     o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 1; addRel(o.office, C.meetRel);
     let learned = '';
     if (!o.evKnown && o.stage !== 'rfp') { o.evKnown = true; const ev = evalOf(o); learned = ev === 'lpta' ? ' They plan to buy on lowest price technically acceptable, so sharpen your rates.' : ev === 'tech' ? ' They care most about the technical approach and the team, more than price.' : ' They will trade off price against technical quality.'; }
@@ -262,7 +264,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     o.rfiDone = true; o.tracked = true; o.capture = Math.min(100, o.capture + C.rfiBase + S.player.skills.prop);
     let shaped = '';
     const mine = S.player.certs.filter(c => c !== 'SB' && hasCert(c));
-    if ((o.setAside === 'F&O' || o.setAside === 'SB') && o.tier !== 'micro' && o.tier !== 'sub' && mine.length && rel(o.office) >= C.rfiShapeMinRel && G.rng.chance(rel(o.office) / 100)) {
+    if ((o.setAside === 'F&O' || o.setAside === 'SB') && o.tier !== 'micro' && o.tier !== 'sub' && mine.length && rel(o.office) >= C.rfiShapeMinRel && (hasPerk('shaper') || G.rng.chance(rel(o.office) / 100))) {
       o.setAside = G.rng.pick(mine); if (o.tier === 'fo' || o.tier === 'sb') o.tier = 'socio';
       shaped = ` Your capability statement convinced the CO to set it aside for ${o.setAside} firms.`;
     }
@@ -272,7 +274,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S, C = B.capture, o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
     if (o.lastSolution && S.day - o.lastSolution < C.solutionCooldown) return 'You workshopped this solution recently. Let it breathe.';
     const e = spend(A.solution.e, A.solution.h); if (e) return e;
-    const gain = (C.solutionBase + S.player.skills.prop * C.solutionPerProp) * (1 - o.capture / 120);
+    const gain = (C.solutionBase + S.player.skills.prop * C.solutionPerProp) * (1 - o.capture / 120) * (hasPerk('architect') ? 1.25 : 1);
     o.capture = Math.min(100, o.capture + gain); o.lastSolution = S.day; o.tracked = true; o.qualityBoost = (o.qualityBoost || 0) + C.solutionQuality;
     gainXP('prop', 5); log(`You built win themes and a price-to-win for ${o.title}. Capture +${Math.round(gain)}, proposal head start.`); return '';
   },

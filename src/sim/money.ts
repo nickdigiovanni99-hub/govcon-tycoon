@@ -1,3 +1,4 @@
+import { hasPerk } from './perks';
 // The founder's own money: a personal account separate from the company, owner draws and bonuses.
 import { G, log, toast, changed, money } from './ctx';
 import { post } from '../core/ledger';
@@ -43,7 +44,7 @@ export function bonusEveryone(amt: number) {
 export function factorQuote() {
   const S = S_(), open = (S.arq || []).filter((x: any) => x.due > S.day);
   let face = 0, fee = 0;
-  for (const x of open) { face += x.amt; fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10); }
+  for (const x of open) { face += x.amt; fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10) * (hasPerk('cleanBooks') ? 0.5 : 1); }
   return { face: Math.round(face * 100) / 100, fee: Math.round(fee * 100) / 100, n: open.length };
 }
 export function factorInvoices() {

@@ -54,6 +54,7 @@
     OUTFITS: () => OUTFITS,
     PALETTE: () => PALETTE,
     PARTNER_OUTINGS: () => PARTNER_OUTINGS,
+    PERKS: () => PERKS,
     PLACES: () => PLACES,
     PRIMES: () => PRIMES,
     PRIME_PROFILES: () => PRIME_PROFILES,
@@ -159,6 +160,7 @@
     hasBranch: () => hasBranch,
     hasCert: () => hasCert,
     hasInvite: () => hasInvite,
+    hasPerk: () => hasPerk,
     hasSave: () => hasSave,
     hash01: () => hash01,
     hire: () => hire,
@@ -207,6 +209,7 @@
     payPersonal: () => payPersonal,
     payTaxi: () => payTaxi,
     payment: () => payment,
+    perksFor: () => perksFor,
     personOutput: () => personOutput,
     personal: () => personal,
     pickRival: () => pickRival,
@@ -728,6 +731,30 @@
     return d === 0 || d === 6;
   }
 
+  // src/sim/perks.ts
+  var PERKS = [
+    { id: "warmIntro", skill: "bd", at: 3, name: "Warm intro", text: "Customer meetings build 25% more capture." },
+    { id: "rainmaker", skill: "bd", at: 6, name: "Rainmaker", text: "+3 win chance at buying offices where your relationship is 50 or more." },
+    { id: "shaper", skill: "bd", at: 9, name: "Requirement shaper", text: "With a good relationship, your sources-sought answers always convince the CO to set work aside for you." },
+    { id: "boilerplate", skill: "prop", at: 3, name: "Boilerplate library", text: "Every proposal starts 3 points of quality higher." },
+    { id: "colorTeams", skill: "prop", at: 6, name: "Color team reviews", text: "Writing sessions make 15% more progress." },
+    { id: "winThemes", skill: "prop", at: 9, name: "Win themes", text: "+4 win chance on bids judged on technical merit." },
+    { id: "architect", skill: "tech", at: 3, name: "Solution architect", text: "Solution workshops build 25% more capture." },
+    { id: "founderKP", skill: "tech", at: 6, name: "Founder as key personnel", text: "You stand in as key personnel, so bids never lose points for naming nobody." },
+    { id: "ghostwriter", skill: "tech", at: 9, name: "Incumbent ghostwriter", text: "Incumbents defend their work a third less effectively against you." },
+    { id: "cleanBooks", skill: "fin", at: 3, name: "Clean books", text: "Factoring companies charge you half their usual fee." },
+    { id: "banker", skill: "fin", at: 6, name: "A banker who knows you", text: "Your line of credit is 25% larger." },
+    { id: "rates", skill: "fin", at: 9, name: "Rate negotiator", text: "An aggressive price only gives up 1.5% of revenue instead of 3%." },
+    { id: "mentor", skill: "lead", at: 3, name: "Mentor", text: "Everyone's morale target is 4 points higher." },
+    { id: "magnet", skill: "lead", at: 6, name: "Talent magnet", text: "Job postings attract applicants 20% faster." },
+    { id: "delegator", skill: "lead", at: 9, name: "Delegator", text: "People you send to customer meetings are as effective as you are." }
+  ];
+  var hasPerk = (id) => {
+    const p = PERKS.find((x) => x.id === id);
+    return !!p && !!G.S && (G.S.player.skills[p.skill] || 0) >= p.at;
+  };
+  var perksFor = (k) => PERKS.filter((p) => p.skill === k);
+
   // src/config/balance.ts
   var BALANCE = {
     time: { dayStart: 7, dayEnd: 26, lateHour: 23, latePenalty: 15, passOutPenalty: 35, monthDays: 30, speeds: [0, 1, 5, 20], busyRate: 90 },
@@ -1049,7 +1076,7 @@
     return G.S.employees.filter((e) => e.mode !== "remote").length;
   }
   function creditLimit() {
-    return BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm;
+    return (BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm) * (hasPerk("banker") ? 1.25 : 1);
   }
   function capacity() {
     return BALANCE.win.capacityBase + ttm() * BALANCE.win.capacityTtm + G.S.employees.length * BALANCE.win.capacityPerHead;
@@ -1130,6 +1157,7 @@
   function moraleTarget(e, ctx) {
     const S = G.S, P4 = BALANCE.people, hr = ctx ? ctx.hr : wsCount("hr"), ops = ctx ? ctx.ops : wsCount("ops");
     const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", hr * P4.moraleHr);
+    if (hasPerk("mentor")) b.add("Your leadership (Mentor perk)", 4);
     if (S.office === "floor" || S.office === "hq") b.add("Nice office", P4.moraleBigOffice);
     if (S.employees.length > 25 && ops < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
     if (e.assign === "bench") b.add("Sitting on the bench", P4.moraleBench);
@@ -1441,7 +1469,7 @@
     let face = 0, fee = 0;
     for (const x of open) {
       face += x.amt;
-      fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10);
+      fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10) * (hasPerk("cleanBooks") ? 0.5 : 1);
     }
     return { face: Math.round(face * 100) / 100, fee: Math.round(fee * 100) / 100, n: open.length };
   }
@@ -1998,7 +2026,7 @@
   }
   function reqRate(r) {
     const P4 = BALANCE.people, S = G.S;
-    return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
+    return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (hasPerk("magnet") ? 1.2 : 1) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
   }
   function openReq(spec) {
     const S = G.S, L2 = levelOf(spec.level);
@@ -2446,6 +2474,7 @@
     if (S.player.bg === "capture") progress.mul("Capture background", P4.capturePerk);
     if (mastery("sprint")) progress.mul(`Proposal sprint mastery ${mastery("sprint")}`, 1 + 0.02 * mastery("sprint"));
     if (buffActive("zone")) progress.mul("In the zone", 1.15);
+    if (hasPerk("colorTeams")) progress.mul("Color team reviews perk", 1.15);
     progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
     return { progress };
   }
@@ -2473,7 +2502,7 @@
     }
     S.opps = S.opps.filter((x) => x.id !== oid);
     const awardDay = o.tier === "vehicle" ? o.due + vehicle(o.vehicle).reviewDays : o.due + G.rng.int(3, 8);
-    const q = Math.round(BALANCE.proposal.startQuality + o.capture * BALANCE.capture.startQualityPerCapture + (o.qualityBoost || 0));
+    const q = Math.round(BALANCE.proposal.startQuality + o.capture * BALANCE.capture.startQualityPerCapture + (o.qualityBoost || 0) + (hasPerk("boilerplate") ? 3 : 0));
     S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: "balanced", submitted: false, awardDay, spent: 0 });
     log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
   }
@@ -2539,7 +2568,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       title: o.title,
       agency: o.agency,
       tier: o.tier,
-      annual: Math.round(o.value * BALANCE.pricing[p.price]),
+      annual: Math.round(o.value * (p.price === "aggressive" && hasPerk("rates") ? 0.985 : BALANCE.pricing[p.price])),
       months: o.months,
       monthsDone: 0,
       lcats: o.lcats,
@@ -3679,6 +3708,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       p.skills[skill]++;
       log(`Your ${SKILL_NAMES[skill]} skill rose to ${p.skills[skill]}.`, "good");
       toast(`${SKILL_NAMES[skill]} up to ${p.skills[skill]}`);
+      const pk = PERKS.find((x) => x.skill === skill && x.at === p.skills[skill]);
+      if (pk) {
+        log(`New perk unlocked: ${pk.name}. ${pk.text}`, "big");
+        toast(`Perk unlocked: ${pk.name}`);
+      }
     }
   }
   function updateMaxEnergy() {
@@ -4003,7 +4037,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
       const e = spend(A.meet.e, A.meet.h);
       if (e) return e;
-      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120);
+      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1);
       o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
@@ -4090,7 +4124,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       o.capture = Math.min(100, o.capture + C2.rfiBase + S.player.skills.prop);
       let shaped = "";
       const mine = S.player.certs.filter((c) => c !== "SB" && hasCert(c));
-      if ((o.setAside === "F&O" || o.setAside === "SB") && o.tier !== "micro" && o.tier !== "sub" && mine.length && rel(o.office) >= C2.rfiShapeMinRel && G.rng.chance(rel(o.office) / 100)) {
+      if ((o.setAside === "F&O" || o.setAside === "SB") && o.tier !== "micro" && o.tier !== "sub" && mine.length && rel(o.office) >= C2.rfiShapeMinRel && (hasPerk("shaper") || G.rng.chance(rel(o.office) / 100))) {
         o.setAside = G.rng.pick(mine);
         if (o.tier === "fo" || o.tier === "sb") o.tier = "socio";
         shaped = ` Your capability statement convinced the CO to set it aside for ${o.setAside} firms.`;
@@ -4105,7 +4139,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastSolution && S.day - o.lastSolution < C2.solutionCooldown) return "You workshopped this solution recently. Let it breathe.";
       const e = spend(A.solution.e, A.solution.h);
       if (e) return e;
-      const gain2 = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120);
+      const gain2 = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120) * (hasPerk("architect") ? 1.25 : 1);
       o.capture = Math.min(100, o.capture + gain2);
       o.lastSolution = S.day;
       o.tracked = true;
@@ -4462,7 +4496,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const f = field(opp);
       if (f.n > W3.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W3.fieldMax, (f.n - W3.fieldPivot) * W3.fieldEach));
       if (f.rival) {
-        const rv = rivalByName(f.rival), m = rv ? 0.6 + rv.str / 100 : 1;
+        const rv = rivalByName(f.rival), m = (rv ? 0.6 + rv.str / 100 : 1) * (hasPerk("ghostwriter") ? 0.67 : 1);
         b.add(opp.compKnown ? `${f.rival} is the incumbent${rv ? ` (strength ${Math.round(rv.str)})` : ""}` : "An incumbent is defending this work", W3.rivalIncumbent * m);
       }
       if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W3.ghost);
@@ -4470,7 +4504,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (opp.team) b.add(`Teamed with ${opp.team}`, W3.teamed + (pp < opp.reqPP ? W3.ppEach : 0));
       const kp = opp.kp && S.employees.find((e) => e.id === opp.kp);
       if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})`, kp.skill >= 6 ? W3.keyPersonnel : W3.keyPersonnel / 2);
-      else if (opp.value >= W3.kpMinValue && opp.tier !== "micro" && opp.tier !== "sub") b.add("No key personnel named", W3.noKeyPersonnel);
+      else if (opp.value >= W3.kpMinValue && opp.tier !== "micro" && opp.tier !== "sub" && !hasPerk("founderKP")) b.add("No key personnel named", W3.noKeyPersonnel);
     }
     const st2 = opp.agency === "sled" ? stateOf(opp.office) : void 0;
     if (st2 && stateCert(st2)) b.add(STATES[st2].cert.name, W3.stateCert);
@@ -4486,6 +4520,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (price !== "balanced") b.add(price === "aggressive" ? "Low price on a technical buy reads as risky" : "Premium price buys a stronger team on a technical buy", price === "aggressive" ? -2 : 3);
     } else if (price !== "balanced") b.add("Price strategy", price === "aggressive" ? W3.priceAggressive : W3.pricePremium);
     if (opp.evKnown && opp.lastSolution && opp.tier !== "vehicle") b.add("Solution written to the evaluation criteria before the RFP", 3);
+    if (ev === "tech" && hasPerk("winThemes")) b.add("Win themes (founder perk)", 4);
+    if (hasPerk("rainmaker") && rel(opp.office) >= 50 && opp.tier !== "vehicle") b.add("Rainmaker (founder perk)", 3);
     if (!["F&O", "Micro", "Sub", "SB", "Open"].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + " set-aside you qualify for", W3.setAside);
     if (opp.setAside === "SB") b.add("Small business set-aside", W3.setAside);
     if (opp.setAside === "F&O" && hasCert("HUBZone")) b.add("HUBZone price evaluation preference", W3.hubzonePref);
@@ -4598,7 +4634,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!o) return "That pursuit is gone.";
       if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet.`;
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return "Someone met them recently. Give it a few days.";
-      const gain2 = (C2.meetBase + sk * C2.meetPerBd) * (1 - o.capture / 120) * 0.9;
+      const gain2 = (C2.meetBase + sk * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("delegator") ? 1 : 0.9);
       o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
@@ -9049,7 +9085,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         <div class="row">${[1e3, 5e3, 25e3, 1e5].map((v) => btn("Pay yourself " + moneyShort2(v), "payme", v, "", S.cash < v)).join(" ")}</div>
         ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map((t) => `<tr><td>${day(t.d)}</td><td>${esc2(t.m)}</td><td class="num ${t.amt < 0 ? "" : "good"}">${usd(t.amt)}</td></tr>`).join("")}</tbody></table>` : ""}</section>
       <div class="cols"><section class="card me"><canvas width="340" height="440" data-look="me" class="portrait"></canvas>
-        <div><h2>Skills</h2>${Object.keys(SKILL_NAMES2).map((k) => `<div class="skill"><span>${SKILL_NAMES2[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? "on" : ""}"></i>`).join("")}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div>`).join("")}
+        <div><h2>Skills</h2>${Object.keys(SKILL_NAMES2).map((k) => `<div class="skill"><span>${SKILL_NAMES2[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? "on" : ""}"></i>`).join("")}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div><div class="perks">${perksFor(k).map((pk) => `<span class="perk ${p.skills[k] >= pk.at ? "on" : ""}" title="${esc2(pk.text)}"><b>${pk.at}</b>${esc2(pk.name)}</span>`).join("")}</div>`).join("")}
+        <p class="sub">Skills grow with practice and courses. Each one unlocks a perk at levels 3, 6 and 9: hover a perk to see what it does.</p>
         <p class="sub">Perk: ${bg.perk}.</p>
         <h2 class="mt">Fitness</h2><p class="sub">Max energy ${S.maxEnergy}. Fitness ${S.fitness.toFixed(1)}, workout streak ${S.streak || 0} day${S.streak === 1 ? "" : "s"}. ${nx ? `Reach fitness ${nx.at} for ${nx.energy} max energy.` : "Peak conditioning."} Streaks of 3 and 14 days count extra; two days off and fitness starts to slip.</p>
         <div class="fitline" aria-hidden="true">${curve.slice(1).map(([f, e]) => `<i class="${S.fitness >= f ? "on" : ""}" style="height:${20 + e / 6}%" title="Fitness ${f}: ${baseEnergy2() + e} energy"></i>`).join("")}</div></div></section>
