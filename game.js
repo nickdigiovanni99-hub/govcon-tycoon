@@ -8583,14 +8583,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const fig = (l, v, n, cls) => `<div class="fig ${cls || ""}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
       const held = Object.entries(S.vehicles).filter(([, v]) => v.status === "held").map(([k]) => vehicle2(k).name);
       return `
-      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${S.player.certs.filter((c) => hasCert2(c)).join(", ")}${held.length ? " \xB7 holds " + held.join(", ") : " \xB7 open market only"}</p></div>
+      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held.length ? " \xB7 holds " + held.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
       ${pipelineBand()}
       <section class="figs">
         ${fig("Cash", moneyShort2(S.cash), S.cash < 0 ? `Credit line ${moneyShort2(-S.cash)} of ${moneyShort2(creditLimit2())}` : runway === null ? "Cash positive" : `${runway.toFixed(1)} months runway`, S.cash < 0 ? "neg" : "")}
         ${fig("Backlog", moneyShort2(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? "" : "s"}`)}
-        ${fig("Revenue, 12 months", moneyShort2(ttm2()), `${moneyShort2(monthlyRev())} this month`)}
+        ${fig("Revenue, 12 months", moneyShort2(ttm2()), isSmall() ? `${moneyShort2(monthlyRev())} now, ${Math.round(sizeReceipts() / BALANCE.size.standard * 100)}% of SB cap` : `${moneyShort2(monthlyRev())} now, other than small`)}
         ${fig("Win rate", wr === null ? "\u2013" : wr + "%", `${S.stats.wins} won, ${S.stats.losses} lost`)}
         ${fig("Reputation", Math.round(S.rep), `${pastPerfCount2()} past performance`)}
         ${fig("People", S.employees.length + 1, `${moneyShort2(burn2())} monthly burn`)}

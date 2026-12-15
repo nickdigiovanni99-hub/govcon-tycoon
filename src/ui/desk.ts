@@ -219,14 +219,14 @@ const VIEWS = {
     const fig = (l, v, n, cls) => `<div class="fig ${cls || ''}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
     const held = Object.entries(S.vehicles).filter(([, v]) => v.status === 'held').map(([k]) => vehicle(k).name);
     return `
-      <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${S.player.certs.filter(c => hasCert(c)).join(', ')}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
+      <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${A.isSmall() ? S.player.certs.filter(c => hasCert(c)).join(', ') : 'Other than small business'}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
         <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
       ${todayStrip()}
       ${pipelineBand()}
       <section class="figs">
         ${fig('Cash', moneyShort(S.cash), S.cash < 0 ? `Credit line ${moneyShort(-S.cash)} of ${moneyShort(creditLimit())}` : runway === null ? 'Cash positive' : `${runway.toFixed(1)} months runway`, S.cash < 0 ? 'neg' : '')}
         ${fig('Backlog', moneyShort(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? '' : 's'}`)}
-        ${fig('Revenue, 12 months', moneyShort(ttm()), `${moneyShort(monthlyRev())} this month`)}
+        ${fig('Revenue, 12 months', moneyShort(ttm()), A.isSmall() ? `${moneyShort(monthlyRev())} now, ${Math.round(A.sizeReceipts() / A.BALANCE.size.standard * 100)}% of SB cap` : `${moneyShort(monthlyRev())} now, other than small`)}
         ${fig('Win rate', wr === null ? '–' : wr + '%', `${S.stats.wins} won, ${S.stats.losses} lost`)}
         ${fig('Reputation', Math.round(S.rep), `${pastPerfCount()} past performance`)}
         ${fig('People', S.employees.length + 1, `${moneyShort(burn())} monthly burn`)}
