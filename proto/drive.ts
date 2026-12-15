@@ -13,7 +13,7 @@ function placeXY(p: any): [number, number] {
   const meta = await (await fetch('city.json')).json();
   const map: CityMap = { grid: GRID, river: RIVER, blocks: BLOCKS as any, megas: MEGAS as any, dims: meta.buildings, places: PLACES.map(p => { const [x, y] = placeXY(p); return { id: p.id, name: p.name, x, y }; }) };
   const cv = document.getElementById('c') as HTMLCanvasElement;
-  const city = new City3D(cv, map, { base: '' });
+  const city = new City3D(cv, map, { base: 'car3d/', car: 'coupe', color: '#2f5d50' });
   (window as any).CITY = city; city.st.x = 99 + 2.6; city.st.z = 380; city.st.h = Math.PI / 2;
   const keys = { up: false, down: false, left: false, right: false, brake: false };
   const K: Record<string, keyof typeof keys> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'brake' };

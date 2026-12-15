@@ -72,6 +72,30 @@ function facade(L: Look, seed = 0) {
 }
 function shade(hex: string, k: number) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
 
+// ---------- car models (Kenney Car Kit, CC0) ----------
+const CARS: Record<string, { file: string; len: number; paint: number | 'white' | null }> = {
+  sedan: { file: 'sedan', len: 4.7, paint: 0.04 }, suv: { file: 'suv', len: 4.9, paint: 0.41 }, lux: { file: 'suv-luxury', len: 5.1, paint: 0.12 },
+  hatch: { file: 'hatchback-sports', len: 4.2, paint: 0.40 }, coupe: { file: 'sedan-sports', len: 4.6, paint: 0.04 }, pickup: { file: 'truck', len: 5.6, paint: 0.42 },
+  van: { file: 'van', len: 5.2, paint: 0.60 }, taxi: { file: 'taxi', len: 4.8, paint: null }, police: { file: 'police', len: 4.9, paint: null },
+  delivery: { file: 'delivery', len: 6.2, paint: null }, ambulance: { file: 'ambulance', len: 6.0, paint: null },
+};
+const paintCache = new Map<string, THREE.Material>();
+function paintMat(base: THREE.Material, hue: number | 'white', color: string) {
+  const key = (base as any).uuid + hue + color; let m = paintCache.get(key); if (m) return m;
+  const mm = (base as THREE.MeshStandardMaterial).clone(); const tint = new THREE.Color(color);
+  mm.onBeforeCompile = (sh) => {
+    sh.uniforms.uTint = { value: tint }; sh.uniforms.uHue = { value: hue === 'white' ? -1 : hue };
+    sh.fragmentShader = 'uniform vec3 uTint; uniform float uHue;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
+        float sat = mx > 0.0 ? d / mx : 0.0, h = 0.0;
+        if (d > 0.0) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
+        float hd = abs(h - uHue); hd = min(hd, 1.0 - hd);
+        bool paint = uHue < 0.0 ? (sat < 0.12 && mx > 0.7) : (sat > 0.35 && hd < 0.05);
+        if (paint) diffuseColor.rgb = uTint * (uHue < 0.0 ? mx : clamp(mx * 1.15, 0.0, 1.2)); }`);
+  };
+  mm.customProgramCacheKey = () => 'paint' + hue; paintCache.set(key, mm); return mm;
+}
+
 // ---------- the module ----------
 export class City3D {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera;
@@ -85,7 +109,8 @@ export class City3D {
   camDist = 12; camPos = new THREE.Vector3(); ready = false;
   places: { id: string; name: string; x: number; z: number; ring: THREE.Mesh }[] = [];
   map: CityMap; water: { x0: number; x1: number; bridges: number[] } | null;
-  constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string } = {}) {
+  base = '';
+  constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number } = {}) {
     this.map = map; this.water = map.river || null;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -97,7 +122,7 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
-    this.loadCar((opts.base || '') + 'sedan.glb');
+    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46);
   }
   // ---------- static city ----------
   build() {
@@ -235,19 +260,37 @@ export class City3D {
     this.colliders.push({ x0: cx - 56, z0: cz - 20, x1: cx + 56, z1: cz + 20 });
   }
   // ---------- cars ----------
-  async loadCar(url: string) {
-    const g = await new GLTFLoader().loadAsync(url);
-    const proto = g.scene; const box = new THREE.Box3().setFromObject(proto), size = box.getSize(new THREE.Vector3());
-    const k = 4.6 / Math.max(size.x, size.z); proto.scale.setScalar(k);
-    // Kenney cars face +z; our heading 0 is +x
-    const wrap = (o: THREE.Object3D) => { const w = new THREE.Group(); o.rotation.y = Math.PI / 2; w.add(o); o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return w; };
-    this.car = wrap(proto); this.scene.add(this.car);
+  // Kenney Car Kit models share one palette texture; paint is the texels of one hue (or white),
+  // recolored in the shader so every car can wear any colour.
+  protos = new Map<string, THREE.Object3D>();
+  async proto(model: string) {
+    const def = CARS[model] || CARS.sedan; let p = this.protos.get(def.file);
+    if (!p) {
+      const g = await new GLTFLoader().loadAsync(this.base + def.file + '.glb'); p = g.scene;
+      const size = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3()); p.scale.setScalar(def.len / Math.max(size.x, size.z));
+      this.protos.set(def.file, p);
+    }
+    return p;
+  }
+  makeCar(model: string, color: string | null) {
+    const def = CARS[model] || CARS.sedan, src = this.protos.get(def.file)!, c = src.clone(true);
+    c.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (color && def.paint != null) m.material = paintMat(m.material, def.paint, color); } });
+    const w = new THREE.Group(); c.rotation.y = Math.PI / 2; w.add(c); return w;   // Kenney cars face +z; heading 0 is +x
+  }
+  async setPlayerCar(model: string, color: string | null) {
+    await this.proto(model);
+    if (this.car) this.scene.remove(this.car);
+    this.car = this.makeCar(model, color); this.scene.add(this.car);
     this.head = new THREE.SpotLight('#fff2d6', 0, 60, 0.5, 0.5, 1.2); this.head.position.set(1.8, 0.9, 0); this.head.target.position.set(20, -2, 0); this.car.add(this.head, this.head.target);
-    // AI traffic
-    const tint = ['#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#3d5677', '#c46a3c', '#e9e6df'];
-    for (let k = 0; k < 46; k++) {
-      const c = proto.clone(true); c.traverse((m: any) => { if (m.isMesh && m.material && /body|paint|car/i.test(m.material.name || '') ) { m.material = m.material.clone(); m.material.color.set(tint[k % tint.length]); } });
-      const o = wrap(c); this.scene.add(o);
+    this.car.position.set(this.st.x, 0.02, this.st.z); this.car.rotation.y = -this.st.h;
+  }
+  async loadCars(model: string, color: string | null, n = 46) {
+    const mix = ['sedan', 'sedan', 'suv', 'hatch', 'taxi', 'van', 'pickup', 'sedan', 'suv', 'lux', 'delivery', 'police', 'coupe'];
+    await Promise.all([model, ...new Set(mix)].map(m => this.proto(m)));
+    await this.setPlayerCar(model, color);
+    const tint = ['#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#3d5677', '#c46a3c', '#e9e6df', '#2f4a6b', '#7a2230'];
+    for (let k = 0; k < n; k++) {
+      const m = mix[k % mix.length], o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
       const a = { o, x: 0, z: 0, dx: 1, dz: 0, v: 8 + (k % 5) * 1.5, seg: 0 }; this.spawnAI(a, k); this.ai.push(a);
     }
     this.ready = true;
@@ -324,11 +367,33 @@ export class City3D {
     this.lampMat.emissiveIntensity = night * 3; this.poolMat.opacity = night * 0.75; if (this.head) this.head.intensity = night * 60;
     (this as any).sunAz = (t - 0.5) * 2.2;
   }
-  frame(dt: number, keys: any, hour: number) {
+  frame(dt: number, keys: any, hour: number) { this.update(dt, keys); this.render(dt, hour); }
+  update(dt: number, keys: any) { if (this.ready) { this.drive(dt, keys); this.stepAI(dt); } }
+  target: THREE.Mesh | null = null; lastHour = -9;
+  setTarget(x: number | null, z = 0) {
+    if (x == null) { if (this.target) this.target.visible = false; return; }
+    if (!this.target) { this.target = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#f0c85a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); this.scene.add(this.target); }
+    this.target.visible = true; this.target.position.set(x, 60, z);
+  }
+  // adaptive quality: weak GPUs step down resolution, then shadows, to stay smooth
+  q = { n: 0, sum: 0, level: 0, last: 0 };
+  adapt() {
+    const now = performance.now(), q = this.q; if (q.last) { q.sum += Math.min(0.25, (now - q.last) / 1000); q.n++; } q.last = now;
+    if (q.n < 30) return; const avg = q.sum / q.n; q.n = 0; q.sum = 0;
+    if (avg > 1 / 32 && q.level < 3) {
+      q.level++;
+      if (q.level === 1) this.renderer.setPixelRatio(1);
+      if (q.level === 2) { this.renderer.shadowMap.enabled = false; this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); }); }
+      if (q.level === 3) this.renderer.setPixelRatio(0.75);
+      this.renderer.domElement.width = 0; // force a resize on the next frame
+    }
+  }
+  render(dt: number, hour: number) {
     const cv = this.renderer.domElement, w = cv.clientWidth, hh = cv.clientHeight;
+    if (!w || !hh) return;
+    this.adapt();
     if (cv.width !== Math.floor(w * this.renderer.getPixelRatio()) || cv.height !== Math.floor(hh * this.renderer.getPixelRatio())) { this.renderer.setSize(w, hh, false); this.cam.aspect = w / hh; this.cam.updateProjectionMatrix(); }
-    this.setHour(hour);
-    if (this.ready) { this.drive(dt, keys); this.stepAI(dt); }
+    if (Math.abs(hour - this.lastHour) > 0.02) { this.setHour(hour); this.lastHour = hour; }
     const s = this.st, back = this.camDist, up = this.camDist * 0.55 + 2;
     const want = new THREE.Vector3(s.x - Math.cos(s.h) * back, up, s.z - Math.sin(s.h) * back);
     if (this.camPos.lengthSq() === 0) this.camPos.copy(want); else this.camPos.lerp(want, 1 - Math.exp(-dt * 3.5));
@@ -337,5 +402,6 @@ export class City3D {
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     this.renderer.render(this.scene, this.cam);
   }
+  dispose() { this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
   nearPlace(r = 9) { let best = null, bd = r; for (const p of this.places) { const d = Math.hypot(p.x - this.st.x, p.z - this.st.z); if (d < bd) { bd = d; best = p; } } return best; }
 }

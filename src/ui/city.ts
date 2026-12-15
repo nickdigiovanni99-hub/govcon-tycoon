@@ -6,6 +6,7 @@ import { sfx, audioTick } from './audio';
 import { currentWeather } from './weather';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
+import { City3D } from './city3d';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
 let BLOCKS, MEGAS, PLACES, GRID, MAP, RIVER, CUR = null;
 /** Switch the map to a city. Rebuilds roads, sprites and places, and drops cached ground tiles. */
@@ -370,6 +371,69 @@ function updatePeds(dt) {
 }
 const pedDir = p => Math.abs(p.vx) >= Math.abs(p.vy) ? (p.vx > 0 ? 'se' : 'nw') : (p.vy > 0 ? 'ne' : 'sw');
 
+// ---------- real-time 3D (Three.js) ----------
+// The 3D view owns the car physics and traffic; the 2D canvas above it stays transparent and draws
+// labels, the GPS banner, minimap and speedometer. Falls back to the sprite city without WebGL.
+let C3 = null, C3city = null;
+export function use3d() { if (C.no3d) return false; try { return localStorage.getItem('govcon-3d') !== '0'; } catch { return true; } }
+export function set3d(on) { try { localStorage.setItem('govcon-3d', on ? '1' : '0'); } catch {} C.no3d = false; if (!on) hide3d(); }
+export function hide3d() { const cv = document.getElementById('world3d'); if (cv) cv.style.display = 'none'; }
+function get3d() {
+  const id = G.S.city || 'dc';
+  if (C3 && C3city === id) return C3;
+  let cv = document.getElementById('world3d');
+  if (!cv) { cv = document.createElement('canvas'); cv.id = 'world3d'; const w = document.getElementById('world'); w.parentNode.insertBefore(cv, w); }
+  cv.style.display = 'block';
+  try {
+    if (C3) C3.dispose();
+    C3 = new City3D(cv, { grid: GRID, river: RIVER, blocks: BLOCKS, megas: MEGAS, dims: C.meta.buildings, places: C.places.map(p => ({ id: p.id, name: p.name, x: p.ex, y: p.ey })) },
+      { base: 'assets/car3d/', car: C.car.model, color: C.car.color, traffic: 46 });
+    C3city = id; C3.carKey = C.car.model + C.car.color;
+  } catch (e) { console.error('3D city unavailable', e); C.no3d = true; C3 = null; cv.style.display = 'none'; }
+  return C3;
+}
+function sync3dIn() {
+  const c3 = get3d(); if (!c3) return;
+  c3.st.x = C.car.x; c3.st.z = C.car.y; c3.st.h = C.car.a; c3.st.vx = c3.st.vz = 0; c3.camPos.set(0, 0, 0);
+  const key = C.car.model + C.car.color; if (c3.ready && c3.carKey !== key) { c3.carKey = key; c3.setPlayerCar(C.car.model, C.car.color); }
+}
+function update3d(dt, keys) {
+  const c3 = get3d(); if (!c3) return false;
+  const m = CAR_MODELS[C.car.model] || CAR_MODELS.sedan, s = c3.st, x0 = s.x, z0 = s.z;
+  if (c3.ready) { c3.drive(dt, keys, m.top, m.accel); c3.stepAI(dt); }
+  const car = C.car; car.x = s.x; car.y = s.z; car.a = s.h; car.v = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h);
+  C.meter = (C.meter || 0) + Math.hypot(s.x - x0, s.z - z0);
+  return true;
+}
+function draw3d(ctx, cw, ch, dpr) {
+  const c3 = get3d(); if (!c3) return false;
+  document.getElementById('world3d').style.display = 'block';
+  c3.camDist = 7 + (1.1 - C.zoom) * 9;
+  c3.setTarget(C.target ? C.target.ex : null, C.target ? C.target.ey : 0);
+  c3.render(C.dt || 0.016, G.S.hour);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+  const car = C.car, v = new c3.cam.position.constructor();
+  const toS = (x, y, h) => { v.set(x, h, y).project(c3.cam); return v.z < 1 ? [(v.x + 1) / 2 * cw, (1 - v.y) / 2 * ch] : null; };
+  ctx.font = '600 12px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+  for (const p of C.places) {
+    const d = Math.hypot(p.ex - car.x, p.ey - car.y); if (d > 120 && C.target !== p) continue;
+    const s = toS(p.ex, p.ey, 4.5); if (!s || s[0] < -80 || s[1] < -80 || s[0] > cw + 80 || s[1] > ch + 80) continue;
+    const on = C.near === p, t = p.name, tw = ctx.measureText(t).width + 14;
+    ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.4 - d / 120));
+    ctx.fillStyle = on || C.target === p ? '#c9a23a' : 'rgba(19,40,74,0.88)'; ctx.beginPath(); ctx.roundRect(s[0] - tw / 2, s[1] - 22, tw, 20, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(t, s[0], s[1] - 8); ctx.globalAlpha = 1;
+  }
+  if (C.target) {
+    const dist = Math.hypot(C.target.ex - car.x, C.target.ey - car.y);
+    if (dist < 12) C.target = null;
+    else { ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 30); }
+  }
+  drawMinimap(ctx, cw, ch);
+  ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
+  ctx.beginPath(); ctx.roundRect(16, ch - 58, 112, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(Math.abs(car.v) * 2.237)}`, 28, ch - 29); ctx.font = '600 12px "Public Sans", sans-serif'; ctx.fillText('mph', 72, ch - 29);
+  return true;
+}
+
 // ---------- entering and leaving ----------
 export function enterCity(spot) {
   const S = G.S;
@@ -384,8 +448,8 @@ export function enterCity(spot) {
   C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away ? 'taxi' : S.car.model, color: away ? '#e0b62e' : S.car.color };
   C.meter = 0;
   S.scene = 'city';
-  spawnTraffic(70); spawnPeds(80);
-  startLoading(city.label);
+  if (use3d() && C.meta) { C.loading = null; sync3dIn(); if (C3) { C.ai = []; C.peds = []; } }
+  if (!C3 || C.no3d || !use3d()) { hide3d(); spawnTraffic(70); spawnPeds(80); startLoading(city.label); }
   const pn = document.getElementById('placeName'); if (pn) { pn.textContent = city.label + (away ? ', by taxi' : ''); pn.dataset.base = pn.textContent; }
 }
 export function placeNear() { return C.near; }
@@ -507,9 +571,10 @@ function openPlace(p) {
 export function updateCity(dt) {
   const S = G.S, car = C.car, k = UI.keys || {};
   if (C.loading) { car.v = 0; return; }
-  if (UI.dialogOpen()) { car.v *= 0.9; return; }
+  if (UI.dialogOpen()) { car.v *= 0.9; if (C3) { C3.st.vx *= 0.8; C3.st.vz *= 0.8; } return; }
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
+  if (C3 && use3d() && !C.no3d) return after(dt, k, m, up, update3d(dt, { up: !!up, down: !!dn, left: !!lf, right: !!rt, brake: !!(k[' '] || k.Shift) }));
   // Car controls: W gas, S brake then reverse, A/D steer (left and right as the driver sees it).
   // Steering needs speed, eases off at top speed, and flips in reverse like a real car.
   const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
@@ -529,10 +594,14 @@ export function updateCity(dt) {
   else if (!hit(car.x, ny)) { car.y = ny; car.v *= Math.pow(0.4, dt * 4); }
   else { if (Math.abs(car.v) > 12) bump(); car.v *= -0.15; }
   for (const c of C.ai) { const p = c.p; if (!p || c.ghost > 0) continue; const d = Math.hypot(p.x - car.x, p.y - car.y); if (d < 3.6) { const ux = (car.x - p.x) / (d || 1), uy = (car.y - p.y) / (d || 1); car.x += ux * (3.6 - d); car.y += uy * (3.6 - d); if (Math.abs(car.v) > 7) bump(); car.v *= 0.4; } }
+  after(dt, k, m, up, false);
+}
+function after(dt, k, m, up, is3d) {
+  const S = G.S, car = C.car;
   S.cx = car.x; S.cy = car.y; S.ca = car.a;
   const wx = currentWeather();
   audioTick('city', { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[' '] || k.Shift), rain: wx.kind === 'rain' || wx.kind === 'storm' ? wx.amt : 0 });
-  updateAI(dt); updatePeds(dt);
+  if (!is3d) { updateAI(dt); updatePeds(dt); }
   // nearby place
   let best = null;
   for (const p of C.places) { const d = Math.hypot(p.ex - car.x, p.ey - car.y); if (d < 11 && (!best || d < best.d)) best = { p, d }; }
@@ -555,7 +624,8 @@ function investDialog(p, id) {
   for (const h of mine) ch.push({ label: `Sell your ${h.name.split(',')[0].toLowerCase()} (worth ${A.money(h.value)}, owe ${A.money(h.loan)})`, fn: run(() => A.sellProperty(h.id)) });
   UI.showDialog({ name: `${c.name} listings`, role: 'Commercial and residential real estate', text: `Mortgages are 25% down at ${(A.RATE * 100).toFixed(2)}% for 30 years, paid from your personal account. Rent comes in monthly; tenants come and go.\n\n${lines}`, choices: ch });
 }
-export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; openPlace(C.near); } }
+export const city3dOn = () => !!(C3 && use3d() && !C.no3d);
+export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; if (C3) { C3.st.vx = C3.st.vz = 0; } openPlace(C.near); } }
 export function cityTarget(id) { C.target = id ? C.places.find(p => p.id === id) : null; }
 export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
 
@@ -566,6 +636,7 @@ function inFront(c, f) {
   return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
 }
 export function drawCity(ctx, cw, ch, dpr) {
+  if (C3 && use3d() && !C.no3d && !C.loading && draw3d(ctx, cw, ch, dpr)) return;
   if (C.loading) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawLoading(ctx, cw, ch); return; }
   const z = C.zoom, car = C.car;
   const [px, py] = P(car.x, car.y);

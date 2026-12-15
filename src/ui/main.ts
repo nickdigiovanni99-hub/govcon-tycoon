@@ -9,7 +9,7 @@ import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadW
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
-import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading } from './city';
+import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d } from './city';
 import { initHudTips } from './hudtips';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
@@ -286,6 +286,8 @@ $('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
 const soundLabel = () => { $('#mSound').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
 soundLabel();
 $('#mSound').onclick = () => { setSound(!soundOn()); soundLabel(); };
+const c3Label = () => { $('#m3d').textContent = use3d() ? 'City: 3D' : 'City: classic 2D'; };
+$('#m3d').onclick = () => { set3d(!use3d()); c3Label(); if (G.S?.scene === 'city') enterScene('city'); }; c3Label();
 addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
 addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, true);
 $('#mSave').onclick = () => { { const ok = A.save(); toast(ok ? 'Game saved in this browser' : 'Could not save in this browser', ok ? '' : 'bad'); } $('#menu').hidden = true; };
