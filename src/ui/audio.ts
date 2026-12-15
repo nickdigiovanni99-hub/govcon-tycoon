@@ -1,0 +1,113 @@
+// @ts-nocheck
+// GovCon Tycoon: sound. Everything is synthesized with Web Audio, so there are no audio files to load:
+// a car engine that follows your speed, tyre squeal on the handbrake, city and office ambience,
+// soft UI clicks, and chimes for good and bad news.
+
+const KEY = 'govcon-sound';
+const A = { ctx: null, master: null, on: localStorage.getItem(KEY) !== 'off', vol: 0.55, scene: '', layers: {}, noise: null };
+
+function ensure() {
+  if (A.ctx || !A.on) return A.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  A.ctx = new AC();
+  A.master = A.ctx.createGain(); A.master.gain.value = A.vol;
+  const comp = A.ctx.createDynamicsCompressor(); A.master.connect(comp); comp.connect(A.ctx.destination);
+  // a shared buffer of brown-ish noise for ambience
+  const len = A.ctx.sampleRate * 3, buf = A.ctx.createBuffer(1, len, A.ctx.sampleRate), d = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+  A.noise = buf;
+  return A.ctx;
+}
+export function soundOn() { return A.on; }
+export function setSound(on) {
+  A.on = on; localStorage.setItem(KEY, on ? 'on' : 'off');
+  if (!on && A.ctx) { A.master.gain.setTargetAtTime(0, A.ctx.currentTime, 0.05); }
+  if (on) { ensure(); if (A.ctx) { A.ctx.resume(); A.master.gain.setTargetAtTime(A.vol, A.ctx.currentTime, 0.05); } }
+}
+// browsers only allow audio after a gesture
+export function unlockAudio() { if (!A.on) return; ensure(); if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume(); }
+
+function noiseSrc() { const s = A.ctx.createBufferSource(); s.buffer = A.noise; s.loop = true; s.loopStart = Math.random(); s.start(0, Math.random() * 2); return s; }
+function gain(v, to) { const g = A.ctx.createGain(); g.gain.value = v; g.connect(to || A.master); return g; }
+function filt(type, f, q = 0.7) { const b = A.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+
+// ---------- one-shots ----------
+function tone(freq, t0, dur, type = 'sine', vol = 0.15, to) {
+  const o = A.ctx.createOscillator(), g = gain(0, to); o.type = type; o.frequency.value = freq; o.connect(g);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+export function sfx(name) {
+  if (!A.on || !ensure() || A.ctx.state !== 'running') return;
+  const t = A.ctx.currentTime;
+  if (name === 'click') { tone(1800, t, 0.035, 'triangle', 0.035); }
+  else if (name === 'good') { tone(784, t, 0.35, 'sine', 0.09); tone(1175, t + 0.09, 0.45, 'sine', 0.08); }
+  else if (name === 'win') { [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.6, 'triangle', 0.08)); }
+  else if (name === 'bad') { tone(330, t, 0.25, 'sine', 0.09); tone(262, t + 0.12, 0.35, 'sine', 0.08); }
+  else if (name === 'door') { const s = noiseSrc(), f = filt('lowpass', 500), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); s.stop(t + 0.5); tone(140, t + 0.02, 0.18, 'sine', 0.12); }
+  else if (name === 'bump') { tone(70, t, 0.3, 'sine', 0.3); const s = noiseSrc(), f = filt('lowpass', 900), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); s.stop(t + 0.3); }
+  else if (name === 'cash') { tone(2093, t, 0.12, 'square', 0.025); tone(2637, t + 0.06, 0.25, 'square', 0.022); }
+  else if (name === 'horn') { const o1 = A.ctx.createOscillator(), o2 = A.ctx.createOscillator(), f = filt('lowpass', 1400), g = gain(0); o1.type = o2.type = 'sawtooth'; o1.frequency.value = 392; o2.frequency.value = 494; o1.connect(f); o2.connect(f); f.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02); g.gain.setValueAtTime(0.05, t + 0.32); g.gain.linearRampToValueAtTime(0, t + 0.38); o1.start(t); o2.start(t); o1.stop(t + 0.4); o2.stop(t + 0.4); }
+}
+
+// ---------- ambience beds ----------
+function bed(name, build) {
+  if (A.layers[name]) return A.layers[name];
+  const out = gain(0); const L = { out, ...build(out) }; A.layers[name] = L; return L;
+}
+function cityBed() {
+  return bed('city', (out) => {
+    const s = noiseSrc(), lp = filt('lowpass', 420); s.connect(lp); lp.connect(out);
+    const s2 = noiseSrc(), bp = filt('bandpass', 1400, 0.4), g2 = gain(0.12, out); s2.connect(bp); bp.connect(g2);
+    return { next: 0 };
+  });
+}
+function officeBed() {
+  return bed('office', (out) => {
+    // HVAC hum plus a murmur of voices (band-passed noise with a slow wobble)
+    const s = noiseSrc(), lp = filt('lowpass', 220); s.connect(lp); lp.connect(gain(0.5, out));
+    const v = noiseSrc(), bp = filt('bandpass', 520, 1.8), vg = gain(0.0, out); v.connect(bp); bp.connect(vg);
+    const lfo = A.ctx.createOscillator(), lg = A.ctx.createGain(); lfo.frequency.value = 0.37; lg.gain.value = 0.16; lfo.connect(lg); lg.connect(vg.gain); lfo.start();
+    vg.gain.value = 0.22;
+    return { next: 0 };
+  });
+}
+function engine() {
+  return bed('engine', (out) => {
+    const o = A.ctx.createOscillator(), o2 = A.ctx.createOscillator(); o.type = 'sawtooth'; o2.type = 'square';
+    const lp = filt('lowpass', 380, 1.2), g = gain(0.5, out), g2 = gain(0.18, out);
+    o.connect(lp); lp.connect(g); o2.connect(g2); o.start(); o2.start();
+    const sq = noiseSrc(), sbp = filt('bandpass', 2600, 6), sg = gain(0, A.master); sq.connect(sbp); sbp.connect(sg);
+    return { o, o2, lp, sg };
+  });
+}
+function setLevel(L, v, tc = 0.4) { if (L) L.out.gain.setTargetAtTime(v, A.ctx.currentTime, tc); }
+
+// Called every frame with where you are and, in the city, your car.
+export function audioTick(where, info) {
+  if (!A.on || !A.ctx || A.ctx.state !== 'running') return;
+  const t = A.ctx.currentTime, hour = info.hour ?? 12;
+  const inCity = where === 'city', inOffice = where === 'office' || where === 'agency' || where === 'coffee';
+  // city: louder in the day, a quiet hush at night
+  const cityVol = inCity ? (hour >= 7 && hour < 20 ? 0.22 : 0.1) : (where === 'street' ? 0.16 : 0);
+  if (cityVol || A.layers.city) setLevel(cityBed(), cityVol);
+  if (inOffice || A.layers.office) setLevel(officeBed(), inOffice ? (info.people ? Math.min(0.34, 0.08 + info.people * 0.02) : 0.06) : 0);
+  if (inCity && A.layers.city) {
+    const L = A.layers.city;
+    if (t > L.next) { L.next = t + 6 + Math.random() * 14; if (hour >= 7 && hour < 22 && Math.random() < 0.45) setTimeout(() => sfx('horn'), Math.random() * 400); }
+  }
+  if (inOffice && A.layers.office && info.people) {
+    const L = A.layers.office;
+    if (t > L.next) { L.next = t + 0.08 + Math.random() * 0.25; const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(2400 + Math.random() * 1200, t + i * 0.07, 0.025, 'square', 0.006 + Math.random() * 0.006); }
+  }
+  // the engine follows the car's speed; the handbrake squeals
+  if (inCity && info.car) {
+    const E = engine(), sp = Math.abs(info.car.v), top = info.top || 30;
+    const r = sp / top, gear = Math.min(4, Math.floor(r * 4.2)), inGear = r * 4.2 - gear;
+    const f = 38 + 30 * gear * 0.35 + inGear * 55 + (info.gas ? 12 : 0);
+    E.o.frequency.setTargetAtTime(f, t, 0.08); E.o2.frequency.setTargetAtTime(f / 2, t, 0.08);
+    E.lp.frequency.setTargetAtTime(260 + r * 900 + (info.gas ? 300 : 0), t, 0.1);
+    setLevel(E, 0.07 + r * 0.09 + (info.gas ? 0.04 : 0), 0.15);
+    E.sg.gain.setTargetAtTime(info.skid && sp > 5 ? 0.05 : 0, t, 0.05);
+  } else if (A.layers.engine) { setLevel(A.layers.engine, 0, 0.2); A.layers.engine.sg.gain.setTargetAtTime(0, t, 0.05); }
+}

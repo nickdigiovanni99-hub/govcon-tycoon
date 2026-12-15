@@ -4,6 +4,7 @@
 import * as A from '../api';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
+import { sfx, audioTick } from './audio';
 import { initOfficeLife, tickOfficeLife, drawActivity } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights } from './city';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
@@ -122,6 +123,7 @@ function buildScene(id) {
   return sc;
 }
 export function enterScene(id, sx, sy) {
+  sfx('door');
   if (id === 'street' || id === 'city') { if (!C.meta) { if (!W.cityLoading) { W.cityLoading = true; loadCity().then(() => { W.cityLoading = false; enterScene(id, sx, sy); }); } return; } W.scene = null; enterCity(typeof sx === 'string' ? sx : null); W.fade = 1; return; }
   if (!W.data) { loadWorldData().then(() => enterScene(id, sx, sy)); return; }
   if (id === 'office' && (G.S.office === 'home' || !W.data['office_' + G.S.office])) {
@@ -194,6 +196,7 @@ function updateWorld(dt) {
     }
   }
   tickOfficeLife(W.scene, dt, G.S.hour);
+  audioTick(W.scene.id, { hour: G.S.hour, people: W.scene.npcs.filter(n => n.office).length });
   for (const n of W.scene.npcs) {
     if (!n.wander) continue;
     const nx = n.x + n.vx * dt;

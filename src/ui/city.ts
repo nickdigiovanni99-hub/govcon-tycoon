@@ -2,6 +2,7 @@
 // GovCon Tycoon: the drivable D.C. map. The ground (roads, water, parks) is painted on the canvas
 // in cached chunks; buildings, landmarks, trees and cars are Blender sprites from assets/city.
 import * as A from '../api';
+import { sfx, audioTick } from './audio';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
@@ -487,6 +488,7 @@ export function updateCity(dt) {
   else { if (Math.abs(car.v) > 12) bump(); car.v *= -0.15; }
   for (const c of C.ai) { const p = c.p; if (!p) continue; const d = Math.hypot(p.x - car.x, p.y - car.y); if (d < 3.6) { const ux = (car.x - p.x) / (d || 1), uy = (car.y - p.y) / (d || 1); car.x += ux * (3.6 - d); car.y += uy * (3.6 - d); if (Math.abs(car.v) > 7) bump(); car.v *= 0.4; } }
   S.cx = car.x; S.cy = car.y; S.ca = car.a;
+  audioTick('city', { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[' '] || k.Shift) });
   updateAI(dt); updatePeds(dt);
   // nearby place
   let best = null;
@@ -496,7 +498,7 @@ export function updateCity(dt) {
   if (pr) { if (C.near) { pr.hidden = false; pr.querySelector('span').textContent = Math.abs(car.v) > 4 ? `Slow down to stop at ${C.near.name}` : `Go to ${C.near.name}`; } else pr.hidden = true; }
 }
 let lastBump = 0;
-function bump() { const t = performance.now(); if (t - lastBump < 1500) return; lastBump = t; UI.toast && UI.toast('Bump. Careful out there.', 'bad'); }
+function bump() { const t = performance.now(); if (t - lastBump < 1500) return; lastBump = t; sfx('bump'); UI.toast && UI.toast('Bump. Careful out there.', 'bad'); }
 export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; openPlace(C.near); } }
 export function cityTarget(id) { C.target = id ? C.places.find(p => p.id === id) : null; }
 export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }

@@ -1,6 +1,7 @@
 // @ts-nocheck
 // GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
 import * as A from '../api';
+import { sfx, setSound, soundOn, unlockAudio, audioTick } from './audio';
 import { UI } from './hooks';
 import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
@@ -156,7 +157,7 @@ function setMode (m) {
   MODE = m; $('#s-game').dataset.mode = m;
   $('#tabDesk').classList.toggle('on', m === 'desk'); $('#tabWorld').classList.toggle('on', m === 'world');
   if (m === 'world') { if (!W.running) { W.running = true; W.last = 0; requestAnimationFrame(worldLoop); } $('#world').focus(); }
-  else { W.running = false; renderDesk(); }
+  else { W.running = false; audioTick('desk', {}); renderDesk(); }
 };
 function afterAction () {
   if (!G.S) return;
@@ -181,11 +182,13 @@ function toast (text, kind) {
   const box = $('#toasts'), last = box.lastElementChild;
   if (last && last.dataset.text === text && !last.classList.contains('out')) { last.dataset.n = String(+(last.dataset.n || 1) + 1); last.textContent = `${text} (×${last.dataset.n})`; return; }
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text; t.dataset.text = text;
+  if (kind === 'good') sfx('good'); else if (kind === 'bad') sfx('bad');
   box.appendChild(t); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3100);
   if (G.S) renderHUD();
 };
 function showEvent (title, text, celebrate) {
   $('#evTitle').textContent = title; $('#evText').textContent = text;
+  if (celebrate) sfx('win');
   $('#event').classList.toggle('win', !!celebrate); $('#event').hidden = false; $('#evOk').focus();
 };
 $('#evOk').onclick = () => { $('#event').hidden = true; };
@@ -212,6 +215,11 @@ $('#btnSleep').onclick = () => { if (G.S.hour >= 24) { doSleep(); return; } setM
 $('#tabDesk').onclick = () => setMode('desk');
 $('#tabWorld').onclick = () => setMode('world');
 $('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
+const soundLabel = () => { $('#mSound').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
+soundLabel();
+$('#mSound').onclick = () => { setSound(!soundOn()); soundLabel(); };
+addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
+addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, true);
 $('#mSave').onclick = () => { { const ok = A.save(); toast(ok ? 'Game saved in this browser' : 'Could not save in this browser', ok ? '' : 'bad'); } $('#menu').hidden = true; };
 $('#mHelp').onclick = () => { $('#menu').hidden = true; showEvent('How to play', 'Every day you get energy and hours until midnight. Spend them at your desk (find bids, write proposals, deliver work) or out in the world (gym, coffee shop networking, industry days at the Federal Center).\n\nWin small work first to build past performance and reputation. Then hire people, assign them to contracts and workstreams, lease an office, and grow.\n\nKeys: Tab switches desk and world. WASD or arrows to walk, E or Space to interact. Sleep in your bed or with the moon button.'); };
 $('#mQuit').onclick = () => { A.save(); location.reload(); };
