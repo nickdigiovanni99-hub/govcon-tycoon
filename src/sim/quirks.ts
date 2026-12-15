@@ -9,11 +9,13 @@ import { addRel } from './opps';
 import { addPrel, profileOf } from './partners';
 import { BUYERS, PRIMES } from '../config/content';
 import { rivals } from './rivals';
+import { markFun } from './achievements';
+import { away } from './travel';
 import type { Person } from '../core/state';
 
 interface Ctx { e?: Person; e2?: Person; office?: string; co?: string; c?: any; p?: any; rival?: string }
 interface Choice { label: string; note: string; go: (c: Ctx) => string }
-interface QuirkDef { id: string; need?: 'emp' | 'two' | 'office' | 'partner' | 'staff' | 'contract' | 'win' | 'big' | 'prop' | 'rival'; title: (c: Ctx) => string; text: (c: Ctx) => string; choices: Choice[] }
+interface QuirkDef { id: string; need?: 'emp' | 'two' | 'office' | 'partner' | 'staff' | 'contract' | 'win' | 'big' | 'prop' | 'rival' | 'away' | 'home'; title: (c: Ctx) => string; text: (c: Ctx) => string; choices: Choice[] }
 
 const S_ = () => G.S as any;
 const first = (p?: Person) => (p?.name || '').split(' ')[0];
@@ -167,7 +169,36 @@ const MORE: QuirkDef[] = [
       { label: 'Send an email with lots of exclamation points', note: 'Free!!!', go: () => { moraleAll(1); return 'Twelve people replied all with "Congrats!!!" Morale +1.'; } },
     ] },
 ];
-QUIRKS.push(...MORE);
+const ROAD: QuirkDef[] = [
+  { id: 'parking', need: 'home', title: () => 'A ticket at the Pentagon',
+    text: () => 'You parked in a spot marked "Reserved: Deputy Assistant Secretary (Acting)". There is now a ticket on your windshield and a handwritten note that just says "Really?"',
+    choices: [
+      { label: 'Pay it', note: '$85. Lesson learned.', go: () => { spend(85, 'Parking ticket, Pentagon'); return 'Paid. You now park in the far lot like everyone else.'; } },
+      { label: 'Write a polite apology note', note: 'Leave it on their windshield tomorrow.', go: () => { spend(85, 'Parking ticket, Pentagon'); if (coin(0.4)) { rep(1); return 'The Deputy Assistant Secretary (Acting) wrote back. You now have a contact in the E-Ring. Reputation +1.'; } return 'No reply. The ticket still had to be paid.'; } },
+      { label: 'Contest it', note: 'Forms in triplicate.', go: () => coin(0.3) ? 'Somehow, it worked. The form was 14 pages but you won.' : (spend(125, 'Parking ticket with late fee'), S_().energy = Math.max(0, S_().energy - 6), 'You lost, and now there is a late fee. $125.') },
+    ] },
+  { id: 'beltway', need: 'home', title: () => 'The Beltway has stopped moving',
+    text: () => 'There is a jackknifed truck on the inner loop, a funnel cloud over Tysons and a motorcade on the GW Parkway. Your 9 AM is in 40 minutes and 26 miles away.',
+    choices: [
+      { label: 'Switch to a video call', note: 'Your camera angle will be bad.', go: () => 'You joined from the car, angled at your chin. Nobody minded. It is the Beltway.' },
+      { label: 'Take the Metro', note: 'Two transfers and a mystery delay.', go: () => { S_().energy = Math.max(0, S_().energy - 8); return 'You made it with four minutes to spare, smelling faintly of the Silver Line.'; } },
+      { label: 'Push through', note: 'Faith in traffic. Bold.', go: () => coin(0.35) ? 'The road cleared like the Red Sea. You were early.' : (rep(-1), 'You were 30 minutes late. Everyone understood, but still. Reputation -1.') },
+    ] },
+  { id: 'flight', need: 'away', title: () => 'Your flight home is delayed',
+    text: () => 'Your flight is delayed four hours "due to the late arrival of the aircraft," which is currently in a different time zone. The gate agent has stopped making eye contact.',
+    choices: [
+      { label: 'Work from the airport lounge', note: '$60 day pass and real coffee.', go: () => { spend(60, 'Airport lounge pass'); S_().energy = Math.min(S_().maxEnergy, S_().energy + 10); return 'You cleared your inbox and ate four free cookies. Energy +10.'; } },
+      { label: 'Network at the gate', note: 'Half the plane works in contracting.', go: () => { S_().contacts = (S_().contacts || 0) + 2; return 'Two of the people at the gate were BD managers from primes. Contacts +2.'; } },
+      { label: 'Sleep on the floor', note: 'Free. Your back will remember.', go: () => { S_().energy = Math.max(0, S_().energy - 10); return 'You slept, technically. Energy -10.'; } },
+    ] },
+  { id: 'hotel', need: 'away', title: () => 'The hotel lost your reservation',
+    text: () => 'The hotel has no record of you. They do, however, have the "Presidential Suite," which they will offer at the government per diem rate if you agree not to look too closely at it.',
+    choices: [
+      { label: 'Take the suite', note: 'Per diem, baby.', go: () => { S_().energy = Math.min(S_().maxEnergy, S_().energy + 15); return 'The suite had a hot tub and a slightly concerning smell. You slept great. Energy +15.'; } },
+      { label: 'Find another hotel', note: 'Twenty minutes in a taxi.', go: () => { spend(45, 'Taxi between hotels'); return 'The other hotel was fine. You will be writing a review.'; } },
+    ] },
+];
+QUIRKS.push(...MORE, ...ROAD);
 function misspell(name: string) { const w = name.split(''); const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2))); [w[i], w[i + 1]] = [w[i + 1], w[i]]; return w.join(''); }
 
 export interface Quirk { id: string; day: number; ctx: { e?: string; e2?: string; office?: string; co?: string } }
@@ -181,7 +212,8 @@ export function quirkView() {
 const valid = (d: QuirkDef, c: Ctx) => !((d.need === 'emp' && !c.e) || (d.need === 'two' && (!c.e || !c.e2)) || ((d.need === 'contract' || d.need === 'win') && !c.c) || (d.need === 'prop' && (!c.p || c.p.done || c.p.submitted === false)));
 export function answerQuirk(i: number) {
   const q = pendingQuirk(); if (!q) return ''; const d = QUIRKS.find(x => x.id === q.id); S_().quirk = null; if (!d || !valid(d, ctxOf(q))) return '';
-  const ch = d.choices[Math.max(0, Math.min(d.choices.length - 1, i))], r = ch.go(ctxOf(q));
+  const ci = Math.max(0, Math.min(d.choices.length - 1, i)), ch = d.choices[ci], r = ch.go(ctxOf(q));
+  if (i !== 99) { markFun('q:' + d.id); markFun(`c:${d.id}:${ci}`); }
   log(`${d.title(ctxOf(q))}: ${r}`); if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`); bus.emit({ type: 'changed' }); return r;
 }
 /** Daily: maybe start a new moment; let an unanswered one play out with its last option. */
@@ -192,7 +224,7 @@ export function dailyQuirks() {
   const E = G.S.employees, warm = BUYERS.filter(b => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter(p => (S.partners?.[p]?.rel || 0) >= 5);
   const recent: string[] = S.quirkSeen || [];
   const live = G.S.contracts.filter(c => !c.terminated), wins = live.filter(c => S.day - c.startDay <= 45 && c.tier !== 'micro'), subs = G.S.props.filter((p: any) => p.submitted && !p.done && S.day < p.awardDay), rv = rivals().filter(r => r.str > 30);
-  const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length) || (d.need === 'contract' && live.length) || (d.need === 'win' && wins.length) || (d.need === 'big' && E.length >= 40) || (d.need === 'prop' && subs.length) || (d.need === 'rival' && E.length >= 6 && rv.length)));
+  const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length) || (d.need === 'contract' && live.length) || (d.need === 'win' && wins.length) || (d.need === 'big' && E.length >= 40) || (d.need === 'prop' && subs.length) || (d.need === 'rival' && E.length >= 6 && rv.length) || (d.need === 'away' && away()) || (d.need === 'home' && !away() && S.day > 20)));
   if (!ok.length) return;
   const d = rng.pick(ok), ctx: Quirk['ctx'] = {};
   if (d.need === 'emp' || d.need === 'two') { const a = rng.pick(E); ctx.e = a.id; if (d.need === 'two') ctx.e2 = rng.pick(E.filter(x => x !== a)).id; }

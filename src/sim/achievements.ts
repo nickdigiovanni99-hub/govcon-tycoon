@@ -16,7 +16,21 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'seven',    name: 'Seven figures',     how: 'Reach $1M trailing revenue', test: () => ttm() >= 1000000 },
   { id: 'deal',     name: 'Deal maker',        how: 'Acquire a company', test: s => s.stats.acquisitions >= 1 },
   { id: 'hundred',  name: 'Hundred club',      how: 'Reach 100 employees', test: s => s.employees.length >= 100 },
+  // the silly ones
+  { id: 'dull',     name: 'Never a dull day',  how: 'Handle 10 office moments', test: s => Object.keys(fun(s)).filter(k => k.startsWith('q:')).reduce((a, k) => a + fun(s)[k], 0) >= 10 },
+  { id: 'hook',     name: 'The Golden Hook',   how: 'Hand out the phishing trophy', test: s => !!fun(s)['c:phish:1'] },
+  { id: 'fridge',   name: 'Registered vendor', how: 'Give the fridge creature a CAGE code', test: s => !!fun(s)['c:fridge:1'] },
+  { id: 'biscuit',  name: 'Good boy, General', how: 'Welcome a dog to the office', test: s => !!fun(s)['c:dog:0'] },
+  { id: 'closet',   name: 'Strategic retreat', how: 'Hide from a contracting officer', test: s => !!fun(s)['c:covisit:2'] },
+  { id: 'perdiem',  name: 'Per diem royalty',  how: 'Take the suite', test: s => !!fun(s)['c:hotel:0'] },
+  { id: 'gong',     name: 'Bang the gong',     how: 'Celebrate a win with a gong', test: s => !!fun(s)['c:winparty:1'] },
+  { id: 'dad',      name: 'Leadership by pun', how: 'Land 10 dad jokes', test: s => (fun(s).dadHits || 0) >= 10 },
+  { id: 'pr',       name: 'New PR',            how: 'Hit the bonus rep in the power lift', test: s => !!fun(s).pr },
+  { id: 'ace',      name: 'Ace',               how: 'Make a hole in one', test: s => !!fun(s).ace },
+  { id: 'ovation',  name: 'Standing ovation',  how: 'Reach a ×4 multiplier in an orals pitch', test: s => !!fun(s).x4 },
 ];
+export const fun = (s: any): Record<string, number> => (s.fun ||= {});
+export function markFun(k: string, n = 1) { const f = fun(G.S); f[k] = (f[k] || 0) + n; checkAchievements(); }
 export function checkAchievements() {
   checkGoals();
   const S = G.S;

@@ -308,6 +308,7 @@ function golf(body, done) {
     total += strokes; perHole.push(strokes); sunk = performance.now();
     const d = strokes - h.par; msg(strokes === 1 ? 'Hole in one!' : d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par. Solid.' : d === 1 ? 'Bogey.' : `${d} over on that one.`);
     mgNote(2, true, 0); setTimeout(() => mgNote(4, true, 0), 120);
+    if (strokes === 1) A.markFun('ace');
     if (d <= -1) { sfx('win'); fxg.burst(h.cup[0], h.cup[1] - 20, '#c9a23a', strokes === 1 ? 70 : 36, 380); fxg.burst(h.cup[0], h.cup[1] - 20, '#f6f3ea', 24, 300); fxg.shake(strokes === 1 ? 12 : 6); }
     setTimeout(() => { if (over) return; if (hi < 2) { hi++; startHole(); } else finish(); }, 1300);
   }
@@ -367,7 +368,7 @@ function lift(body, done) {
       hits++; rep++; const p = d <= b.w * 0.15; if (p) { perfect++; chain++; } else chain = 0; flash = { ok: true, p, at: performance.now() }; liftT = performance.now();
       setTimeout(mgThud, 420); fx.burst(480, 250, p ? '#f6f3ea' : 'rgba(246,243,234,.6)', p ? 26 : 10, p ? 320 : 200); fx.shake(p ? 10 : 5);
       if (p) mgNote(rep % 5, true, rep * 2); if (chain >= 2) fx.pop(480, 170, `Perfect ×${chain}`, '#c9a23a', 30);
-      if (pr === 1 && rep >= 9) { pr = 2; fx.pop(480, 130, 'New PR!', '#c9a23a', 48); fx.burst(480, 200, '#c9a23a', 40, 420); sfx('win'); }
+      if (pr === 1 && rep >= 9) { pr = 2; A.markFun('pr'); fx.pop(480, 130, 'New PR!', '#c9a23a', 48); fx.burst(480, 200, '#c9a23a', 40, 420); sfx('win'); }
     }
     else if (pr === 1) { pr = 3; flash = { ok: false, at: performance.now() }; fx.shake(16); sfx('bad'); }
     else { miss++; chain = 0; flash = { ok: false, at: performance.now() }; fx.shake(12); mgTick(true); }
@@ -449,6 +450,7 @@ function pitch(body, done) {
     streak++; best = Math.max(best, streak); points += (n.hit === 2 ? 100 : 60) * mult();
     mgNote(lane, n.hit === 2, hitN++);
     fx.burst(LX(lane), HIT, COLORS[lane], n.hit === 2 ? 18 : 8, n.hit === 2 ? 300 : 180);
+    if (streak === 24) A.markFun('x4');
     if (MILESTONES[streak]) { fx.pop(480, 150, MILESTONES[streak], '#f6f3ea', 34); fx.shake(5); sfx('good'); }
     flashes.push({ lane, txt: n.hit === 2 ? 'Perfect' : 'Good', c: n.hit === 2 ? '#c9a23a' : '#5cc995', at: performance.now() });
   }

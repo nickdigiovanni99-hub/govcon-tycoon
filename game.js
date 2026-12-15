@@ -204,6 +204,7 @@
     fly: () => fly,
     fnCredit: () => fnCredit,
     founderHiring: () => founderHiring,
+    fun: () => fun,
     gainXP: () => gainXP,
     gameDate: () => gameDate,
     genAcqTarget: () => genAcqTarget,
@@ -253,6 +254,7 @@
     loanPayments: () => loanPayments,
     log: () => log,
     makeLook: () => makeLook,
+    markFun: () => markFun,
     marketPay: () => marketPay,
     mastery: () => mastery,
     mentors: () => mentors,
@@ -3975,17 +3977,17 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       rev: Math.round(tot.rev),
       op: Math.round(tot.op),
       wins: d("wins"),
-      bids: d("bids"),
+      bids: prev && base2.losses == null ? -1 : d("wins") < 0 ? -1 : d("wins") + d("losses"),
       hires: d("hires"),
       quits: d("quits"),
       heads: S.employees.length,
       cash: Math.round(S.cash),
-      snap: { wins: st2.wins || 0, bids: st2.bids || 0, hires: st2.hires || 0, quits: st2.quits || 0 }
+      snap: { wins: st2.wins || 0, losses: st2.losses || 0, bids: st2.bids || 0, hires: st2.hires || 0, quits: st2.quits || 0 }
     };
     qs().push(q);
     if (qs().length > 16) qs().shift();
     const g = prev && prev.rev > 0 ? Math.round((q.rev / prev.rev - 1) * 100) : null;
-    log(`Quarter ${q.q} review: revenue ${money(q.rev)}${g != null ? ` (${g >= 0 ? "+" : ""}${g}% on last quarter)` : ""}, operating ${q.rev ? Math.round(q.op / q.rev * 100) : 0}% margin${q.bids >= 0 ? `, ${q.wins} of ${q.bids} bids won` : ""}.`, q.op >= 0 ? "good" : "bad");
+    log(`Quarter ${q.q} review: revenue ${money(q.rev)}${g != null ? ` (${g >= 0 ? "+" : ""}${g}% on last quarter)` : ""}, operating ${q.rev ? Math.round(q.op / q.rev * 100) : 0}% margin${q.bids >= 0 ? `, won ${q.wins} of ${q.bids} bids decided` : ""}.`, q.op >= 0 ? "good" : "bad");
   }
 
   // src/config/cities.ts
@@ -5284,7 +5286,81 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ]
     }
   ];
-  QUIRKS.push(...MORE);
+  var ROAD = [
+    {
+      id: "parking",
+      need: "home",
+      title: () => "A ticket at the Pentagon",
+      text: () => 'You parked in a spot marked "Reserved: Deputy Assistant Secretary (Acting)". There is now a ticket on your windshield and a handwritten note that just says "Really?"',
+      choices: [
+        { label: "Pay it", note: "$85. Lesson learned.", go: () => {
+          spend(85, "Parking ticket, Pentagon");
+          return "Paid. You now park in the far lot like everyone else.";
+        } },
+        { label: "Write a polite apology note", note: "Leave it on their windshield tomorrow.", go: () => {
+          spend(85, "Parking ticket, Pentagon");
+          if (coin(0.4)) {
+            rep(1);
+            return "The Deputy Assistant Secretary (Acting) wrote back. You now have a contact in the E-Ring. Reputation +1.";
+          }
+          return "No reply. The ticket still had to be paid.";
+        } },
+        { label: "Contest it", note: "Forms in triplicate.", go: () => coin(0.3) ? "Somehow, it worked. The form was 14 pages but you won." : (spend(125, "Parking ticket with late fee"), S_4().energy = Math.max(0, S_4().energy - 6), "You lost, and now there is a late fee. $125.") }
+      ]
+    },
+    {
+      id: "beltway",
+      need: "home",
+      title: () => "The Beltway has stopped moving",
+      text: () => "There is a jackknifed truck on the inner loop, a funnel cloud over Tysons and a motorcade on the GW Parkway. Your 9 AM is in 40 minutes and 26 miles away.",
+      choices: [
+        { label: "Switch to a video call", note: "Your camera angle will be bad.", go: () => "You joined from the car, angled at your chin. Nobody minded. It is the Beltway." },
+        { label: "Take the Metro", note: "Two transfers and a mystery delay.", go: () => {
+          S_4().energy = Math.max(0, S_4().energy - 8);
+          return "You made it with four minutes to spare, smelling faintly of the Silver Line.";
+        } },
+        { label: "Push through", note: "Faith in traffic. Bold.", go: () => coin(0.35) ? "The road cleared like the Red Sea. You were early." : (rep(-1), "You were 30 minutes late. Everyone understood, but still. Reputation -1.") }
+      ]
+    },
+    {
+      id: "flight",
+      need: "away",
+      title: () => "Your flight home is delayed",
+      text: () => 'Your flight is delayed four hours "due to the late arrival of the aircraft," which is currently in a different time zone. The gate agent has stopped making eye contact.',
+      choices: [
+        { label: "Work from the airport lounge", note: "$60 day pass and real coffee.", go: () => {
+          spend(60, "Airport lounge pass");
+          S_4().energy = Math.min(S_4().maxEnergy, S_4().energy + 10);
+          return "You cleared your inbox and ate four free cookies. Energy +10.";
+        } },
+        { label: "Network at the gate", note: "Half the plane works in contracting.", go: () => {
+          S_4().contacts = (S_4().contacts || 0) + 2;
+          return "Two of the people at the gate were BD managers from primes. Contacts +2.";
+        } },
+        { label: "Sleep on the floor", note: "Free. Your back will remember.", go: () => {
+          S_4().energy = Math.max(0, S_4().energy - 10);
+          return "You slept, technically. Energy -10.";
+        } }
+      ]
+    },
+    {
+      id: "hotel",
+      need: "away",
+      title: () => "The hotel lost your reservation",
+      text: () => 'The hotel has no record of you. They do, however, have the "Presidential Suite," which they will offer at the government per diem rate if you agree not to look too closely at it.',
+      choices: [
+        { label: "Take the suite", note: "Per diem, baby.", go: () => {
+          S_4().energy = Math.min(S_4().maxEnergy, S_4().energy + 15);
+          return "The suite had a hot tub and a slightly concerning smell. You slept great. Energy +15.";
+        } },
+        { label: "Find another hotel", note: "Twenty minutes in a taxi.", go: () => {
+          spend(45, "Taxi between hotels");
+          return "The other hotel was fine. You will be writing a review.";
+        } }
+      ]
+    }
+  ];
+  QUIRKS.push(...MORE, ...ROAD);
   function misspell(name) {
     const w = name.split("");
     const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2)));
@@ -5315,7 +5391,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const d = QUIRKS.find((x) => x.id === q.id);
     S_4().quirk = null;
     if (!d || !valid(d, ctxOf(q))) return "";
-    const ch = d.choices[Math.max(0, Math.min(d.choices.length - 1, i))], r = ch.go(ctxOf(q));
+    const ci = Math.max(0, Math.min(d.choices.length - 1, i)), ch = d.choices[ci], r = ch.go(ctxOf(q));
+    if (i !== 99) {
+      markFun("q:" + d.id);
+      markFun(`c:${d.id}:${ci}`);
+    }
     log(`${d.title(ctxOf(q))}: ${r}`);
     if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`);
     bus.emit({ type: "changed" });
@@ -5329,7 +5409,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const E = G.S.employees, warm = BUYERS.filter((b) => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter((p) => (S.partners?.[p]?.rel || 0) >= 5);
     const recent = S.quirkSeen || [];
     const live2 = G.S.contracts.filter((c) => !c.terminated), wins = live2.filter((c) => S.day - c.startDay <= 45 && c.tier !== "micro"), subs2 = G.S.props.filter((p) => p.submitted && !p.done && S.day < p.awardDay), rv = rivals().filter((r) => r.str > 30);
-    const ok = QUIRKS.filter((d2) => !recent.includes(d2.id) && (!d2.need || d2.need === "emp" && E.length >= 1 || d2.need === "staff" && E.length >= 3 || d2.need === "two" && E.length >= 4 || d2.need === "office" && warm.length || d2.need === "partner" && parts.length || d2.need === "contract" && live2.length || d2.need === "win" && wins.length || d2.need === "big" && E.length >= 40 || d2.need === "prop" && subs2.length || d2.need === "rival" && E.length >= 6 && rv.length));
+    const ok = QUIRKS.filter((d2) => !recent.includes(d2.id) && (!d2.need || d2.need === "emp" && E.length >= 1 || d2.need === "staff" && E.length >= 3 || d2.need === "two" && E.length >= 4 || d2.need === "office" && warm.length || d2.need === "partner" && parts.length || d2.need === "contract" && live2.length || d2.need === "win" && wins.length || d2.need === "big" && E.length >= 40 || d2.need === "prop" && subs2.length || d2.need === "rival" && E.length >= 6 && rv.length || d2.need === "away" && away() || d2.need === "home" && !away() && S.day > 20));
     if (!ok.length) return;
     const d = rng.pick(ok), ctx = {};
     if (d.need === "emp" || d.need === "two") {
@@ -6402,8 +6482,26 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     { id: "exc", name: "Exceptional", how: "Earn an Exceptional CPARS", test: (s) => s.stats.exceptional >= 1 },
     { id: "seven", name: "Seven figures", how: "Reach $1M trailing revenue", test: () => ttm() >= 1e6 },
     { id: "deal", name: "Deal maker", how: "Acquire a company", test: (s) => s.stats.acquisitions >= 1 },
-    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 }
+    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 },
+    // the silly ones
+    { id: "dull", name: "Never a dull day", how: "Handle 10 office moments", test: (s) => Object.keys(fun(s)).filter((k) => k.startsWith("q:")).reduce((a, k) => a + fun(s)[k], 0) >= 10 },
+    { id: "hook", name: "The Golden Hook", how: "Hand out the phishing trophy", test: (s) => !!fun(s)["c:phish:1"] },
+    { id: "fridge", name: "Registered vendor", how: "Give the fridge creature a CAGE code", test: (s) => !!fun(s)["c:fridge:1"] },
+    { id: "biscuit", name: "Good boy, General", how: "Welcome a dog to the office", test: (s) => !!fun(s)["c:dog:0"] },
+    { id: "closet", name: "Strategic retreat", how: "Hide from a contracting officer", test: (s) => !!fun(s)["c:covisit:2"] },
+    { id: "perdiem", name: "Per diem royalty", how: "Take the suite", test: (s) => !!fun(s)["c:hotel:0"] },
+    { id: "gong", name: "Bang the gong", how: "Celebrate a win with a gong", test: (s) => !!fun(s)["c:winparty:1"] },
+    { id: "dad", name: "Leadership by pun", how: "Land 10 dad jokes", test: (s) => (fun(s).dadHits || 0) >= 10 },
+    { id: "pr", name: "New PR", how: "Hit the bonus rep in the power lift", test: (s) => !!fun(s).pr },
+    { id: "ace", name: "Ace", how: "Make a hole in one", test: (s) => !!fun(s).ace },
+    { id: "ovation", name: "Standing ovation", how: "Reach a \xD74 multiplier in an orals pitch", test: (s) => !!fun(s).x4 }
   ];
+  var fun = (s) => s.fun || (s.fun = {});
+  function markFun(k, n = 1) {
+    const f = fun(G.S);
+    f[k] = (f[k] || 0) + n;
+    checkAchievements();
+  }
   function checkAchievements() {
     checkGoals();
     const S = G.S;
@@ -9566,6 +9664,7 @@ ${lines}`, choices: ch });
       const J = ["Why did the contracting officer bring a ladder? To reach the ceiling price.", "I would tell you a joke about the FAR, but it has 53 parts.", "What do you call a proposal with no win themes? A Tuesday.", "Why do program managers love trains? Critical path."];
       const j = pick3(J), hit = Math.random() < (tr === "hothead" ? 0.35 : tr === "teamPlayer" || tr === "mentor" ? 0.85 : 0.6);
       e.morale = clamp2(e.morale + (hit ? 2 : -1), 0, 100);
+      if (hit) markFun("dadHits");
       UI.showDialog({ name: e.name, role: titleOf2(e), look: e.look, text: `You: "${j}"
 
 ${hit ? pick3(["They laughed. A real laugh, not a polite one. Morale +2.", "They groaned, then laughed anyway. Morale +2."]) : pick3(["They stared at you for a long time. Morale -1.", 'A single "ha." Morale -1.'])}` });
@@ -10563,6 +10662,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       msg(strokes === 1 ? "Hole in one!" : d <= -2 ? "Eagle!" : d === -1 ? "Birdie!" : d === 0 ? "Par. Solid." : d === 1 ? "Bogey." : `${d} over on that one.`);
       mgNote(2, true, 0);
       setTimeout(() => mgNote(4, true, 0), 120);
+      if (strokes === 1) markFun("ace");
       if (d <= -1) {
         sfx("win");
         fxg.burst(h2.cup[0], h2.cup[1] - 20, "#c9a23a", strokes === 1 ? 70 : 36, 380);
@@ -10706,6 +10806,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
         if (chain >= 2) fx.pop(480, 170, `Perfect \xD7${chain}`, "#c9a23a", 30);
         if (pr === 1 && rep2 >= 9) {
           pr = 2;
+          markFun("pr");
           fx.pop(480, 130, "New PR!", "#c9a23a", 48);
           fx.burst(480, 200, "#c9a23a", 40, 420);
           sfx("win");
@@ -10893,6 +10994,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       points += (n.hit === 2 ? 100 : 60) * mult();
       mgNote(lane, n.hit === 2, hitN++);
       fx.burst(LX(lane), HIT, COLORS[lane], n.hit === 2 ? 18 : 8, n.hit === 2 ? 300 : 180);
+      if (streak === 24) markFun("x4");
       if (MILESTONES2[streak]) {
         fx.pop(480, 150, MILESTONES2[streak], "#f6f3ea", 34);
         fx.shake(5);
@@ -12311,7 +12413,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     const qs2 = quarters().slice(-4);
     if (!qs2.length) return "";
     const yr = (q) => `Q${(q.q - 1) % 4 + 1} year ${Math.floor((q.q - 1) / 4) + 1}`;
-    return `<section class="card qbr"><h2>Quarterly business review</h2><div class="qtable"><div class="qr qh"><span>Quarter</span><span>Revenue</span><span>Operating margin</span><span>Bids won</span><span>Hired / left</span><span>People</span></div>
+    return `<section class="card qbr"><h2>Quarterly business review</h2><div class="qtable"><div class="qr qh"><span>Quarter</span><span>Revenue</span><span>Operating margin</span><span>Bids won of decided</span><span>Hired / left</span><span>People</span></div>
     ${qs2.map((q, i) => {
       const p = qs2[i - 1], g = p && p.rev > 0 ? Math.round((q.rev / p.rev - 1) * 100) : null, m = q.rev ? Math.round(q.op / q.rev * 1e3) / 10 : 0;
       return `<div class="qr"><span>${yr(q)}</span><span>${moneyShort2(q.rev)}${g != null ? ` <small class="${g >= 0 ? "up" : "down"}">${g >= 0 ? "+" : ""}${g}%</small>` : ""}</span><span class="${m < 0 ? "down" : ""}">${m}%</span><span>${q.bids >= 0 ? `${q.wins} of ${q.bids}` : "\u2013"}</span><span>${q.hires >= 0 ? `${q.hires} / ${q.quits}` : "\u2013"}</span><span>${q.heads}</span></div>`;

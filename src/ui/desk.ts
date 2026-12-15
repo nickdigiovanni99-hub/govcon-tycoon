@@ -720,7 +720,7 @@ function capPlan(o) {
 function quarterCard() {
   const qs = A.quarters().slice(-4); if (!qs.length) return '';
   const yr = q => `Q${(q.q - 1) % 4 + 1} year ${Math.floor((q.q - 1) / 4) + 1}`;
-  return `<section class="card qbr"><h2>Quarterly business review</h2><div class="qtable"><div class="qr qh"><span>Quarter</span><span>Revenue</span><span>Operating margin</span><span>Bids won</span><span>Hired / left</span><span>People</span></div>
+  return `<section class="card qbr"><h2>Quarterly business review</h2><div class="qtable"><div class="qr qh"><span>Quarter</span><span>Revenue</span><span>Operating margin</span><span>Bids won of decided</span><span>Hired / left</span><span>People</span></div>
     ${qs.map((q, i) => { const p = qs[i - 1], g = p && p.rev > 0 ? Math.round((q.rev / p.rev - 1) * 100) : null, m = q.rev ? Math.round(q.op / q.rev * 1000) / 10 : 0;
       return `<div class="qr"><span>${yr(q)}</span><span>${moneyShort(q.rev)}${g != null ? ` <small class="${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '+' : ''}${g}%</small>` : ''}</span><span class="${m < 0 ? 'down' : ''}">${m}%</span><span>${q.bids >= 0 ? `${q.wins} of ${q.bids}` : '–'}</span><span>${q.hires >= 0 ? `${q.hires} / ${q.quits}` : '–'}</span><span>${q.heads}</span></div>`; }).reverse().join('')}</div></section>`;
 }

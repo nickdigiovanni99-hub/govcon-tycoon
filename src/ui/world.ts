@@ -141,7 +141,7 @@ function empDialog(e) {
   if (!joked) choices.push({ label: 'Tell a dad joke', fn: () => {
     W.joked[tk] = 1; const J = ['Why did the contracting officer bring a ladder? To reach the ceiling price.', 'I would tell you a joke about the FAR, but it has 53 parts.', 'What do you call a proposal with no win themes? A Tuesday.', 'Why do program managers love trains? Critical path.'];
     const j = pick(J), hit = Math.random() < (tr === 'hothead' ? 0.35 : tr === 'teamPlayer' || tr === 'mentor' ? 0.85 : 0.6);
-    e.morale = clamp(e.morale + (hit ? 2 : -1), 0, 100);
+    e.morale = clamp(e.morale + (hit ? 2 : -1), 0, 100); if (hit) A.markFun('dadHits');
     UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: `You: "${j}"\n\n${hit ? pick(['They laughed. A real laugh, not a polite one. Morale +2.', 'They groaned, then laughed anyway. Morale +2.']) : pick(['They stared at you for a long time. Morale -1.', 'A single "ha." Morale -1.'])}` });
   } });
   return { text: `"${say}"\n\n${A.TRAITS[tr]?.name || ''} · morale ${Math.round(e.morale)} (${mood}) · working on ${asg || 'nothing yet'}.`, choices };
