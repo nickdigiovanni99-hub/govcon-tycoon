@@ -1,12 +1,12 @@
 // Big primes and their executives. Relationships with each prime's growth executive decide
 // whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
 import { G, log, toast, changed, money } from './ctx';
-import { PRIMES } from '../config/content';
+import { PRIMES, FUNCTIONS } from '../config/content';
 import { post } from '../core/ledger';
 import { genOpp } from './opps';
 import { invite } from './actions';
 import { hash01 } from '../core/rng';
-import { titleOf } from './derived';
+import { titleOf, staffChanged } from './derived';
 
 export interface PrimeProfile { co: string; exec: string; title: string; likes: 'golf' | 'dinner' | 'data'; focus: string; size: string; seed: number }
 const EXEC_NAMES = ['Dana Whitcombe', 'Marcus Feld', 'Priya Natarajan', 'Colin Ashby', 'Renee Castillo', 'Walt Brennan', 'Simone Achebe', 'Greg Halvorsen'];
@@ -95,6 +95,8 @@ function propose(): PartnerDecision | null {
   const warm = PRIMES.filter(c => prel(c) >= 15); if (!warm.length) return null;
   const co = rng.pick(warm), r = prel(co), p = profileOf(co)!, first = p.exec.split(' ')[0];
   const kinds = ['poach'];
+  const benched = (S.employees as any[]).filter(x => x.assign === 'bench' && FUNCTIONS[x.fn as keyof typeof FUNCTIONS]?.bill && x.skill >= 4);
+  if (benched.length) kinds.push('favor', 'favor');
   if (r >= 35) kinds.push('exclusive', 'drop');
   if (r >= 60) kinds.push('equity');
   const kind = rng.pick(kinds);
@@ -105,6 +107,12 @@ function propose(): PartnerDecision | null {
     return { ...base, title: `${co} wants ${e.name}`, data: { eid: e.id, fee },
       text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
       options: [{ label: `Let ${e.name.split(' ')[0]} go for ${money(fee)}`, note: `Relationship +12. You lose a skill ${e.skill} employee.` }, { label: 'Keep them', note: 'Relationship -4. They hear you fought for them: morale +8.' }] };
+  }
+  if (kind === 'favor') {
+    const e = rng.pick(benched), months = rng.pick([2, 3]), annual = Math.round(e.salary * 1.85 / 1000) * 1000;
+    return { ...base, title: `${co} needs a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()}`, data: { eid: e.id, months, annual },
+      text: `${p.exec} calls: "One of our programs just lost a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()} and the customer is watching. Can we borrow ${e.name} for ${months} months? We'll pay time and materials, about ${money(annual / 12)} a month."`,
+      options: [{ label: `Lend ${e.name.split(' ')[0]} for ${months} months`, note: `A short subcontract with ${co}. They come off the bench and bill. Relationship +8.` }, { label: 'Not right now', note: 'Relationship -3.' }] };
   }
   if (kind === 'exclusive') {
     const rival = rng.pick(PRIMES.filter(c => c !== co));
@@ -138,6 +146,15 @@ export function decide(id: string, choice: number): string {
     const e = S.employees.find((x: any) => x.id === d.data.eid); if (!e) return 'They already left.';
     if (yes) { S.employees = S.employees.filter((x: any) => x !== e); post(S, { d: S.day, a: 'fees', pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` }); addPrel(d.co, 12); log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, 'good'); }
     else { addPrel(d.co, -4); e.morale = Math.min(100, e.morale + 8); log(`You kept ${e.name}. Word got around that you fought for them.`); }
+  } else if (d.kind === 'favor') {
+    const e = S.employees.find((x: any) => x.id === d.data.eid);
+    if (!yes) { addPrel(d.co, -3); log(`You told ${d.co} you could not spare anyone right now.`); }
+    else if (!e || e.assign !== 'bench') return 'They are no longer on the bench.';
+    else {
+      const c = { id: G.rng.id(), title: `Staff support for ${d.co}`, agency: 'army', tier: 'sub', annual: d.data.annual, months: d.data.months, monthsDone: 0, lcats: [{ fn: e.fn, n: 1 }], selfDays: 0, cpars: [], avgCpars: 0, prime: d.co, setAside: 'Sub', startDay: S.day, badMonths: 0, favor: true };
+      S.contracts.push(c); e.assign = 'c:' + c.id; staffChanged(); addPrel(d.co, 8);
+      log(`${e.name} is helping ${d.co} for ${d.data.months} months on a time-and-materials subcontract.`, 'good');
+    }
   } else if (d.kind === 'exclusive') {
     if (yes) { addPrel(d.co, 14); addPrel(d.data.rival, -20); S.exclusive = { co: d.co, until: S.day + 365 }; log(`You are now exclusive with ${d.co} for a year.`, 'good'); }
     else { addPrel(d.co, -5); log(`You told ${d.co} you stay independent.`); }

@@ -2715,6 +2715,8 @@
     if (!warm.length) return null;
     const co = rng.pick(warm), r = prel(co), p = profileOf(co), first = p.exec.split(" ")[0];
     const kinds = ["poach"];
+    const benched = S.employees.filter((x) => x.assign === "bench" && FUNCTIONS[x.fn]?.bill && x.skill >= 4);
+    if (benched.length) kinds.push("favor", "favor");
     if (r >= 35) kinds.push("exclusive", "drop");
     if (r >= 60) kinds.push("equity");
     const kind = rng.pick(kinds);
@@ -2729,6 +2731,16 @@
         data: { eid: e.id, fee },
         text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
         options: [{ label: `Let ${e.name.split(" ")[0]} go for ${money(fee)}`, note: `Relationship +12. You lose a skill ${e.skill} employee.` }, { label: "Keep them", note: "Relationship -4. They hear you fought for them: morale +8." }]
+      };
+    }
+    if (kind === "favor") {
+      const e = rng.pick(benched), months = rng.pick([2, 3]), annual = Math.round(e.salary * 1.85 / 1e3) * 1e3;
+      return {
+        ...base2,
+        title: `${co} needs a ${FUNCTIONS[e.fn].noun.toLowerCase()}`,
+        data: { eid: e.id, months, annual },
+        text: `${p.exec} calls: "One of our programs just lost a ${FUNCTIONS[e.fn].noun.toLowerCase()} and the customer is watching. Can we borrow ${e.name} for ${months} months? We'll pay time and materials, about ${money(annual / 12)} a month."`,
+        options: [{ label: `Lend ${e.name.split(" ")[0]} for ${months} months`, note: `A short subcontract with ${co}. They come off the bench and bill. Relationship +8.` }, { label: "Not right now", note: "Relationship -3." }]
       };
     }
     if (kind === "exclusive") {
@@ -2788,6 +2800,20 @@
         addPrel(d.co, -4);
         e.morale = Math.min(100, e.morale + 8);
         log(`You kept ${e.name}. Word got around that you fought for them.`);
+      }
+    } else if (d.kind === "favor") {
+      const e = S.employees.find((x) => x.id === d.data.eid);
+      if (!yes) {
+        addPrel(d.co, -3);
+        log(`You told ${d.co} you could not spare anyone right now.`);
+      } else if (!e || e.assign !== "bench") return "They are no longer on the bench.";
+      else {
+        const c = { id: G.rng.id(), title: `Staff support for ${d.co}`, agency: "army", tier: "sub", annual: d.data.annual, months: d.data.months, monthsDone: 0, lcats: [{ fn: e.fn, n: 1 }], selfDays: 0, cpars: [], avgCpars: 0, prime: d.co, setAside: "Sub", startDay: S.day, badMonths: 0, favor: true };
+        S.contracts.push(c);
+        e.assign = "c:" + c.id;
+        staffChanged();
+        addPrel(d.co, 8);
+        log(`${e.name} is helping ${d.co} for ${d.data.months} months on a time-and-materials subcontract.`, "good");
       }
     } else if (d.kind === "exclusive") {
       if (yes) {
@@ -4335,7 +4361,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     for (const c of S.contracts.filter((c2) => !c2.terminated && c2.monthsDone >= c2.months)) {
       S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3, annual: c.annual });
       log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, "good");
-      if (c.tier !== "micro" && c.avgCpars >= 3) {
+      if (c.tier !== "micro" && c.avgCpars >= 3 && !c.favor) {
         const o = genOpp({ tier: c.tier === "to" ? "sb" : c.tier, office: c.office || buyer(c.agency).id, stage: "sources", seen: "recompete" });
         Object.assign(o, { title: c.title + " (recompete)", value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter((e) => e.assign === "c:" + c.id).length });
         S.opps.push(o);
