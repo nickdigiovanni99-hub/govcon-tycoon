@@ -7917,6 +7917,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const total2 = notes.length;
     let t = -0.6, lastTs2 = 0, raf = 0, over = false, streak = 0, best = 0, perfect = 0, good = 0, miss = 0, panel = 0.5;
     const flashes = [], press = [0, 0, 0, 0];
+    let k = 0;
+    const panelLooks = [0, 1, 2].map((i) => makeLook(() => {
+      const x = Math.sin((G4.S.day * 13 + i * 101 + k++ * 7.31) * 12.9898) * 43758.5453;
+      return x - Math.floor(x);
+    }));
+    preload([G4.S.player.look, ...panelLooks]);
     const LX = (i) => 300 + i * 90, HIT = 380;
     function judge(lane) {
       if (over) return;
@@ -7993,34 +7999,20 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ctx.beginPath();
       ctx.roundRect(260, 20, 440, 420, 14);
       ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        const x = 790 + i * 50, y = 360 - panel * 18 + Math.sin(t * 2 + i) * 2;
-        ctx.fillStyle = "#2c3d57";
-        ctx.fillRect(760, 380, 190, 14);
-        ctx.fillStyle = panel > 0.7 ? "#9fb7d6" : "#6f819b";
-        ctx.beginPath();
-        ctx.arc(x, y - 26, 13, 0, 7);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.roundRect(x - 16, y - 12, 32, 34, 8);
-        ctx.fill();
-      }
-      ctx.fillStyle = "#c9a23a";
-      ctx.beginPath();
-      ctx.arc(130, 300, 16, 0, 7);
-      ctx.fill();
-      ctx.fillStyle = "#13284a";
-      ctx.beginPath();
-      ctx.roundRect(110, 318, 40, 60, 10);
-      ctx.fill();
-      const gest = streak > 3 ? Math.sin(t * 6) * 10 : 0;
-      ctx.strokeStyle = "#13284a";
-      ctx.lineWidth = 8;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(146, 330);
-      ctx.lineTo(178, 310 + gest);
-      ctx.stroke();
+      const spot = ctx.createRadialGradient(150, 400, 10, 150, 400, 170);
+      spot.addColorStop(0, "rgba(255,226,170,0.22)");
+      spot.addColorStop(1, "rgba(255,226,170,0)");
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 200, 330, 260);
+      for (let i = 0; i < 3; i++) drawChar(ctx, panelLooks[i], "sw", 7, 800 + i * 55, 384 - (panel > 0.7 ? 3 : 0), 0.42);
+      ctx.fillStyle = "#3a4e6d";
+      ctx.fillRect(748, 372, 208, 8);
+      ctx.fillStyle = "#24344d";
+      ctx.fillRect(756, 380, 192, 34);
+      ctx.fillStyle = "rgba(201,162,58,0.8)";
+      ctx.fillRect(830, 388, 44, 10);
+      const walking = streak > 4, fr = walking ? 1 + Math.floor(t * 8) % 6 : 0, px = 150 + (walking ? Math.sin(t * 0.9) * 30 : 0);
+      drawChar(ctx, G4.S.player.look, walking && Math.cos(t * 0.9) < 0 ? "sw" : "se", fr, px, 420, 0.5);
       for (let i = 0; i < 4; i++) {
         const x = LX(i), lit = performance.now() - press[i] < 120;
         ctx.fillStyle = lit ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)";
@@ -8058,9 +8050,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       }
       while (flashes.length && now - flashes[0].at > 600) flashes.shift();
       ctx.fillStyle = "rgba(255,255,255,0.1)";
-      ctx.fillRect(760, 420, 190, 10);
+      ctx.fillRect(760, 428, 190, 10);
       ctx.fillStyle = panel > 0.7 ? "#5cc995" : panel > 0.35 ? "#c9a23a" : "#ef7d72";
-      ctx.fillRect(760, 420, 190 * panel, 10);
+      ctx.fillRect(760, 428, 190 * panel, 10);
       $("#pStreak").textContent = `Streak ${streak}`;
       $("#pPanel").textContent = `Panel interest ${Math.round(panel * 100)}%`;
       const left = notes.filter((n) => !n.hit).length;

@@ -4,6 +4,7 @@
 // power lift (time each rep). The sim side lives in sim/minigames.ts; this file is the play.
 import * as A from '../api';
 import { UI } from './hooks';
+import { drawChar, preload } from './sprites';
 const { G, MINIGAMES } = A as any;
 const $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -375,6 +376,8 @@ function pitch(body, done) {
   const total = notes.length;
   let t = -0.6, lastTs = 0, raf = 0, over = false, streak = 0, best = 0, perfect = 0, good = 0, miss = 0, panel = 0.5;
   const flashes = [], press = [0, 0, 0, 0];
+  let k = 0; const panelLooks = [0, 1, 2].map(i => A.makeLook(() => { const x = Math.sin((G.S.day * 13 + i * 101 + (k++) * 7.31) * 12.9898) * 43758.5453; return x - Math.floor(x); }));
+  preload([G.S.player.look, ...panelLooks]);
   const LX = (i) => 300 + i * 90, HIT = 380;
   function judge(lane) {
     if (over) return; press[lane] = performance.now();
@@ -402,10 +405,12 @@ function pitch(body, done) {
     const g = ctx.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, '#1a2a42'); g.addColorStop(1, '#0d1524'); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 460);
     ctx.fillStyle = 'rgba(246,243,234,0.06)'; ctx.beginPath(); ctx.roundRect(260, 20, 440, 420, 14); ctx.fill();
     // panel of evaluators on the right, leaning in with interest
-    for (let i = 0; i < 3; i++) { const x = 790 + i * 50, y = 360 - panel * 18 + Math.sin(t * 2 + i) * 2; ctx.fillStyle = '#2c3d57'; ctx.fillRect(760, 380, 190, 14); ctx.fillStyle = panel > 0.7 ? '#9fb7d6' : '#6f819b'; ctx.beginPath(); ctx.arc(x, y - 26, 13, 0, 7); ctx.fill(); ctx.beginPath(); ctx.roundRect(x - 16, y - 12, 32, 34, 8); ctx.fill(); }
-    // presenter on the left
-    ctx.fillStyle = '#c9a23a'; ctx.beginPath(); ctx.arc(130, 300, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#13284a'; ctx.beginPath(); ctx.roundRect(110, 318, 40, 60, 10); ctx.fill();
-    const gest = streak > 3 ? Math.sin(t * 6) * 10 : 0; ctx.strokeStyle = '#13284a'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(146, 330); ctx.lineTo(178, 310 + gest); ctx.stroke();
+    const spot = ctx.createRadialGradient(150, 400, 10, 150, 400, 170); spot.addColorStop(0, 'rgba(255,226,170,0.22)'); spot.addColorStop(1, 'rgba(255,226,170,0)'); ctx.fillStyle = spot; ctx.fillRect(0, 200, 330, 260);
+    for (let i = 0; i < 3; i++) drawChar(ctx, panelLooks[i], 'sw', 7, 800 + i * 55, 384 - (panel > 0.7 ? 3 : 0), 0.42);
+    ctx.fillStyle = '#3a4e6d'; ctx.fillRect(748, 372, 208, 8); ctx.fillStyle = '#24344d'; ctx.fillRect(756, 380, 192, 34); ctx.fillStyle = 'rgba(201,162,58,0.8)'; ctx.fillRect(830, 388, 44, 10);
+    // presenter on the left: walks the stage when the streak is going
+    const walking = streak > 4, fr = walking ? 1 + (Math.floor(t * 8) % 6) : 0, px = 150 + (walking ? Math.sin(t * 0.9) * 30 : 0);
+    drawChar(ctx, G.S.player.look, walking && Math.cos(t * 0.9) < 0 ? 'sw' : 'se', fr, px, 420, 0.5);
     // lanes
     for (let i = 0; i < 4; i++) {
       const x = LX(i), lit = performance.now() - press[i] < 120;
@@ -421,7 +426,7 @@ function pitch(body, done) {
     for (const f of flashes) { const a = 1 - (now - f.at) / 600; if (a <= 0) continue; ctx.globalAlpha = a; ctx.fillStyle = f.c; ctx.font = '700 22px "Source Serif 4", Georgia, serif'; ctx.fillText(f.txt, LX(f.lane), HIT - 30 - (1 - a) * 20); ctx.globalAlpha = 1; }
     while (flashes.length && now - flashes[0].at > 600) flashes.shift();
     // panel interest bar
-    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(760, 420, 190, 10); ctx.fillStyle = panel > 0.7 ? '#5cc995' : panel > 0.35 ? '#c9a23a' : '#ef7d72'; ctx.fillRect(760, 420, 190 * panel, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(760, 428, 190, 10); ctx.fillStyle = panel > 0.7 ? '#5cc995' : panel > 0.35 ? '#c9a23a' : '#ef7d72'; ctx.fillRect(760, 428, 190 * panel, 10);
     $('#pStreak').textContent = `Streak ${streak}`; $('#pPanel').textContent = `Panel interest ${Math.round(panel * 100)}%`;
     const left = notes.filter(n => !n.hit).length; $('#pLeft').textContent = `${left} beats left`;
     if (!over && left === 0 && t > notes[notes.length - 1].t + 0.4) { finish(); return; }
