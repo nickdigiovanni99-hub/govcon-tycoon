@@ -172,7 +172,7 @@ export function staffingGaps() {
       if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
     }
   }
-  return out;
+  return out.sort((x, y) => (y.c.badMonths || 0) - (x.c.badMonths || 0));
 }
 /** Cross-train someone into a neighboring skill: costs money and takes weeks, then it counts as their second competency. */
 export function crossTrain(eid: string, fn: Person['fn']) {
@@ -185,6 +185,21 @@ export function crossTrain(eid: string, fn: Person['fn']) {
   (e as any).xtrain = { fn, done: S.day + days };
   log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
   return '';
+}
+/** Tracks how long each person has sat on the bench, for the Dashboard's attention list. */
+export function dailyBench() { const S = G.S; for (const e of S.employees as any[]) { if (e.assign === 'bench') e.benchSince ??= S.day; else delete e.benchSince; } }
+/** Things the player should act on now: cure notices, understaffed contracts, idle bench, thin runway. */
+export function attention() {
+  const S = G.S, out: { kind: 'bad' | 'warn'; text: string; app: string }[] = [];
+  for (const c of S.contracts) {
+    if (c.terminated) continue;
+    const k = coverage(c);
+    if (c.badMonths >= 1) out.push({ kind: 'bad', text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: 'contracts' });
+    else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: 'warn', text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: 'contracts' });
+  }
+  const idle = S.employees.filter((e: any) => e.assign === 'bench' && e.benchSince != null && S.day - e.benchSince >= 30);
+  if (idle.length) out.push({ kind: 'warn', text: `${idle.length} ${idle.length === 1 ? 'person has' : 'people have'} sat on the bench 30+ days, costing ${money(Math.round(idle.reduce((a, e) => a + e.salary / 12, 0) * (1 + B.people.fringe)))} a month. Put them on a contract, cross-train them, or let them go.`, app: 'team' });
+  return out;
 }
 export function dailyCrossTrain() {
   const S = G.S;

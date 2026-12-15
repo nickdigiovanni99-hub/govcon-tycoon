@@ -239,6 +239,7 @@ const VIEWS = {
       <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${A.isSmall() ? S.player.certs.filter(c => hasCert(c)).join(', ') : 'Other than small business'}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
         <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
       ${todayStrip()}
+      ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p></div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
       ${pipelineBand()}

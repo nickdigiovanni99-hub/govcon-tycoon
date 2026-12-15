@@ -102,6 +102,7 @@
     amenityUpkeep: () => amenityUpkeep,
     applyForVehicle: () => applyForVehicle,
     applyStateCert: () => applyStateCert,
+    attention: () => attention,
     away: () => away,
     badgeFor: () => badgeFor,
     baseEnergy: () => baseEnergy,
@@ -154,6 +155,7 @@
     crossTrain: () => crossTrain,
     curCity: () => curCity,
     dailyAcq: () => dailyAcq,
+    dailyBench: () => dailyBench,
     dailyBidRules: () => dailyBidRules,
     dailyBids: () => dailyBids,
     dailyCapture: () => dailyCapture,
@@ -2539,7 +2541,7 @@
         if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
       }
     }
-    return out;
+    return out.sort((x, y) => (y.c.badMonths || 0) - (x.c.badMonths || 0));
   }
   function crossTrain(eid, fn) {
     const S = G.S, e = S.employees.find((x) => x.id === eid), D = BALANCE.delivery;
@@ -2552,6 +2554,25 @@
     e.xtrain = { fn, done: S.day + days };
     log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
     return "";
+  }
+  function dailyBench() {
+    const S = G.S;
+    for (const e of S.employees) {
+      if (e.assign === "bench") e.benchSince ?? (e.benchSince = S.day);
+      else delete e.benchSince;
+    }
+  }
+  function attention() {
+    const S = G.S, out = [];
+    for (const c of S.contracts) {
+      if (c.terminated) continue;
+      const k = coverage(c);
+      if (c.badMonths >= 1) out.push({ kind: "bad", text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: "contracts" });
+      else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: "warn", text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: "contracts" });
+    }
+    const idle = S.employees.filter((e) => e.assign === "bench" && e.benchSince != null && S.day - e.benchSince >= 30);
+    if (idle.length) out.push({ kind: "warn", text: `${idle.length} ${idle.length === 1 ? "person has" : "people have"} sat on the bench 30+ days, costing ${money(Math.round(idle.reduce((a, e) => a + e.salary / 12, 0) * (1 + BALANCE.people.fringe)))} a month. Put them on a contract, cross-train them, or let them go.`, app: "team" });
+    return out;
   }
   function dailyCrossTrain() {
     const S = G.S;
@@ -4179,6 +4200,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyDecisions();
     dailyReqs();
     dailyCrossTrain();
+    dailyBench();
     dailySled();
     if (S.day % 7 === 1) {
       weeklyStaffing();
@@ -9786,6 +9808,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held2.length ? " \xB7 holds " + held2.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
+      ${(() => {
+        const a = attention();
+        return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map((x) => `<li class="${x.kind}"><span>${esc2(x.text)}</span>${btn("Open", "app", x.app, "sm ghost")}</li>`).join("")}</ul></section>` : "";
+      })()}
       ${(() => {
         const left = goalsLeft();
         if (!left.length || S.day > 400) return "";
