@@ -382,7 +382,9 @@ const VIEWS = {
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${S.employees.map(e => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
         <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
-        <span>${e.skill}/10</span><span title="${esc(A.moraleTarget(e).parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>→ ${Math.round(A.moraleTarget(e).raw())}</small></span>
+        <span>${e.skill}/10${(() => { const a = A.altOf(e), x = e.xtrain, adj = (A.ADJACENT[e.fn] || []).filter(f => f !== a);
+          return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE.delivery.altFunctionCredit * 100)}% of a full ${esc(FUNCTIONS[a].noun.toLowerCase())}">Also ${esc(FUNCTIONS[a].name.toLowerCase())}</small>` : '')
+            + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span title="${esc(A.moraleTarget(e).parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>→ ${Math.round(A.moraleTarget(e).raw())}</small></span>
         <span><select data-act="mode" data-id="${e.id}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
         <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
         <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`).join('')}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
@@ -574,6 +576,7 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'assign') setAssign(s.dataset.id, s.value);
   if (s.dataset.act === 'mode') setMode(s.dataset.id, s.value);
   if (s.dataset.act === 'send' && s.value) { const [k, t] = s.dataset.id.split('|'); const err = A.sendDelegate(s.value, k, t); if (err) A.toast(err, 'bad'); }
+  if (s.dataset.act === 'xtrain' && s.value) { const err = A.crossTrain(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
   if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
   if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
   if (s.dataset.act === 'rule') A.setBidRule(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);

@@ -15,6 +15,7 @@
     ACHIEVEMENTS: () => ACHIEVEMENTS,
     ACTIONS: () => ACTIONS,
     ACTION_LABELS: () => ACTION_LABELS,
+    ADJACENT: () => ADJACENT,
     AGENCIES: () => AGENCIES,
     ALL_CITIES: () => ALL_CITIES,
     BACKGROUNDS: () => BACKGROUNDS,
@@ -88,6 +89,7 @@
     advance: () => advance,
     agency: () => agency,
     agencyRel: () => agencyRel,
+    altOf: () => altOf,
     applyForVehicle: () => applyForVehicle,
     applyStateCert: () => applyStateCert,
     away: () => away,
@@ -132,12 +134,14 @@
     credEffects: () => credEffects,
     credStatus: () => credStatus,
     creditLimit: () => creditLimit,
+    crossTrain: () => crossTrain,
     curCity: () => curCity,
     dailyAcq: () => dailyAcq,
     dailyBidRules: () => dailyBidRules,
     dailyBids: () => dailyBids,
     dailyCapture: () => dailyCapture,
     dailyCreds: () => dailyCreds,
+    dailyCrossTrain: () => dailyCrossTrain,
     dailyDecisions: () => dailyDecisions,
     dailyFinance: () => dailyFinance,
     dailyPartners: () => dailyPartners,
@@ -162,6 +166,7 @@
     fire: () => fire,
     fitnessBonus: () => fitnessBonus,
     fly: () => fly,
+    fnCredit: () => fnCredit,
     gainXP: () => gainXP,
     gameDate: () => gameDate,
     genAcqTarget: () => genAcqTarget,
@@ -469,6 +474,24 @@
     admin: { name: "Admin", noun: "Office Administrator", ws: "ops", bill: false, c: "Chief Administrative Officer", pool: "overhead" }
   };
   var FN_IDS = Object.keys(FUNCTIONS);
+  var ADJACENT = {
+    swe: ["data", "itops", "cyber"],
+    cyber: ["itops", "swe", "fso"],
+    data: ["swe", "ba"],
+    pm: ["ba", "contracts", "bd"],
+    ba: ["pm", "data"],
+    itops: ["cyber", "swe"],
+    bd: ["prop", "mkt", "pm"],
+    prop: ["bd", "mkt"],
+    contracts: ["legal", "fin", "pm"],
+    fin: ["contracts"],
+    hr: ["recruit", "admin"],
+    recruit: ["hr"],
+    legal: ["contracts"],
+    mkt: ["prop", "bd"],
+    fso: ["admin", "cyber"],
+    admin: ["hr", "fso"]
+  };
   var WORKSTREAMS = {
     bench: { name: "Bench (unassigned)", desc: "Waiting for a contract seat. Costs money, earns nothing." },
     bd: { name: "Business development", desc: "Finds bids every day and builds agency relationships." },
@@ -1113,7 +1136,7 @@
     },
     proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
     pricing: { aggressive: 0.97, balanced: 1, premium: 1.04 },
-    delivery: { billPerFte: 235e3, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
+    delivery: { billPerFte: 235e3, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, altFunctionCredit: 0.85, crossTrainCost: 6e3, crossTrainDays: 45, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
     cpars: { base: 1, coverage: 3, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.15, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },
     people: {
       fringe: 0.3,
@@ -1286,8 +1309,23 @@
   function personOutput(e) {
     return levelOf(e.level).out * (0.6 + e.skill * 0.08);
   }
+  function altOf(e) {
+    const x = e;
+    if (x.alt !== void 0) return x.alt;
+    let h2 = 11;
+    for (const c of e.id) h2 = h2 * 31 + c.charCodeAt(0) >>> 0;
+    const adj = ADJACENT[e.fn] || [];
+    return x.alt = h2 % 100 < 50 && adj.length ? adj[(h2 >>> 8) % adj.length] : null;
+  }
+  function fnCredit(e, fn) {
+    return e.fn === fn ? 1 : altOf(e) === fn ? BALANCE.delivery.altFunctionCredit : BALANCE.delivery.offFunctionCredit;
+  }
+  var wsFnCredit = (e, ws) => FUNCTIONS[e.fn].ws === ws ? 1 : (() => {
+    const a = altOf(e);
+    return a && FUNCTIONS[a].ws === ws ? BALANCE.delivery.altFunctionCredit : 0.6;
+  })();
   function wsCount(ws) {
-    return G.S.employees.filter((e) => e.assign === ws).reduce((a, e) => a + personOutput(e), 0);
+    return G.S.employees.filter((e) => e.assign === ws).reduce((a, e) => a + personOutput(e) * wsFnCredit(e, ws), 0);
   }
   function seatsUsed() {
     return G.S.employees.filter((e) => e.mode !== "remote").length;
@@ -1357,7 +1395,7 @@
     let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
     const staff = (byC || staffIndex()).get(c.id) || [];
     for (const e of staff) {
-      const f = (e.level === "intern" ? D.internCredit : 1) * (fns.includes(e.fn) ? 1 : D.offFunctionCredit);
+      const f = (e.level === "intern" ? D.internCredit : 1) * Math.max(...fns.map((fn) => fnCredit(e, fn)));
       have += f;
       skill += e.skill * f;
       w += f;
@@ -2446,12 +2484,38 @@
     for (const c of S.contracts) {
       if (c.terminated) continue;
       const staff = S.employees.filter((e) => e.assign === "c:" + c.id);
+      const used = /* @__PURE__ */ new Set();
+      for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
       for (const l of c.lcats) {
-        const have = staff.filter((e) => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / BALANCE.delivery.fteDays) : 0);
+        let have = staff.filter((e) => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / BALANCE.delivery.fteDays) : 0);
+        for (const e of staff) if (have < l.n && !used.has(e.id) && altOf(e) === l.fn) {
+          used.add(e.id);
+          have++;
+        }
         if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
       }
     }
     return out;
+  }
+  function crossTrain(eid, fn) {
+    const S = G.S, e = S.employees.find((x) => x.id === eid), D = BALANCE.delivery;
+    if (!e) return "Gone.";
+    if (!(ADJACENT[e.fn] || []).includes(fn)) return "Too far from what they do now.";
+    if (e.xtrain) return "Already in training.";
+    if (S.cash < D.crossTrainCost) return `Training costs ${money(D.crossTrainCost)}.`;
+    post(S, { d: S.day, a: "training", pl: -D.crossTrainCost, cash: -D.crossTrainCost, m: `Cross-training: ${e.name}` });
+    e.xtrain = { fn, done: S.day + D.crossTrainDays };
+    log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${D.crossTrainDays} days.`);
+    return "";
+  }
+  function dailyCrossTrain() {
+    const S = G.S;
+    for (const e of S.employees) if (e.xtrain && S.day >= e.xtrain.done) {
+      e.alt = e.xtrain.fn;
+      delete e.xtrain;
+      staffChanged();
+      log(`${e.name} finished cross-training: now also a ${FUNCTIONS[e.alt].noun.toLowerCase()}.`, "good");
+    }
   }
   var reqCapacity = () => Math.floor(wsCount("recruit") * BALANCE.people.reqsPerRecruiter);
   function weeklyStaffing() {
@@ -2466,6 +2530,15 @@
           staffChanged();
           short--;
           log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`);
+        }
+      }
+      for (const e of S.employees) {
+        if (short <= 0) break;
+        if (e.assign === "bench" && altOf(e) === g.fn) {
+          e.assign = "c:" + g.c.id;
+          staffChanged();
+          short--;
+          log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}, using their second skill.`);
         }
       }
       if (short <= 0) continue;
@@ -4116,6 +4189,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyPartners();
     dailyDecisions();
     dailyReqs();
+    dailyCrossTrain();
     dailySled();
     if (S.day % 7 === 1) {
       weeklyStaffing();
@@ -9581,7 +9655,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const t = ties(e.id), nm = (id) => esc2((S.employees.find((x) => x.id === id) || {}).name || "");
         return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(", ")}` : ""}${t.f.length && t.r.length ? " \xB7 " : ""}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(", ")}</b>` : ""}</small>` : "";
       })()}</span>
-        <span>${e.skill}/10</span><span title="${esc2(moraleTarget(e).parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>\u2192 ${Math.round(moraleTarget(e).raw())}</small></span>
+        <span>${e.skill}/10${(() => {
+        const a = altOf(e), x = e.xtrain, adj = (ADJACENT[e.fn] || []).filter((f) => f !== a);
+        return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE2.delivery.altFunctionCredit * 100)}% of a full ${esc2(FUNCTIONS2[a].noun.toLowerCase())}">Also ${esc2(FUNCTIONS2[a].name.toLowerCase())}</small>` : "") + (x ? `<small class="alt">Training in ${esc2(FUNCTIONS2[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money4(BALANCE2.delivery.crossTrainCost)} and takes ${BALANCE2.delivery.crossTrainDays} days"><option value="">Train\u2026</option>${adj.map((f) => `<option value="${f}">${esc2(FUNCTIONS2[f].name)}</option>`).join("")}</select>` : "");
+      })()}</span><span title="${esc2(moraleTarget(e).parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>\u2192 ${Math.round(moraleTarget(e).raw())}</small></span>
         <span><select data-act="mode" data-id="${e.id}">${["remote", "hybrid", "onsite"].map((m) => `<option ${e.mode === m ? "selected" : ""} value="${m}">${m === "onsite" ? "On-site" : m[0].toUpperCase() + m.slice(1)}</option>`).join("")}</select></span>
         <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
         <span>${btn("Bonus $2,500", "bonus", e.id + "|2500", "sm")} ${btn("Let go", "fire", e.id, "ghost sm")}</span></div>`).join("")}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
@@ -9921,6 +9998,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     if (s.dataset.act === "send" && s.value) {
       const [k, t] = s.dataset.id.split("|");
       const err = sendDelegate(s.value, k, t);
+      if (err) toast(err, "bad");
+    }
+    if (s.dataset.act === "xtrain" && s.value) {
+      const err = crossTrain(s.dataset.id, s.value);
       if (err) toast(err, "bad");
     }
     if ((s.dataset.act === "teamUp" || s.dataset.act === "keyPerson") && s.value) doAction3(s.dataset.act, s.dataset.id + "|" + s.value);

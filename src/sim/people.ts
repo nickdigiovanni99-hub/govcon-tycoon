@@ -1,11 +1,11 @@
 import { hasPerk } from './perks';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
-import { FIRST, LAST, FUNCTIONS, FN_IDS } from '../config/content';
+import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
 
@@ -162,12 +162,30 @@ export function staffingGaps() {
   for (const c of S.contracts) {
     if (c.terminated) continue;
     const staff = S.employees.filter(e => e.assign === 'c:' + c.id);
+    const used = new Set<string>();
+    for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
     for (const l of c.lcats) {
-      const have = staff.filter(e => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / B.delivery.fteDays) : 0);
+      let have = staff.filter(e => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / B.delivery.fteDays) : 0);
+      for (const e of staff) if (have < l.n && !used.has(e.id) && altOf(e) === l.fn) { used.add(e.id); have++; }
       if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
     }
   }
   return out;
+}
+/** Cross-train someone into a neighboring skill: costs money and takes weeks, then it counts as their second competency. */
+export function crossTrain(eid: string, fn: Person['fn']) {
+  const S = G.S, e = S.employees.find(x => x.id === eid), D = B.delivery; if (!e) return 'Gone.';
+  if (!(ADJACENT[e.fn] || []).includes(fn)) return 'Too far from what they do now.';
+  if ((e as any).xtrain) return 'Already in training.';
+  if (S.cash < D.crossTrainCost) return `Training costs ${money(D.crossTrainCost)}.`;
+  post(S, { d: S.day, a: 'training', pl: -D.crossTrainCost, cash: -D.crossTrainCost, m: `Cross-training: ${e.name}` });
+  (e as any).xtrain = { fn, done: S.day + D.crossTrainDays };
+  log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${D.crossTrainDays} days.`);
+  return '';
+}
+export function dailyCrossTrain() {
+  const S = G.S;
+  for (const e of S.employees as any[]) if (e.xtrain && S.day >= e.xtrain.done) { e.alt = e.xtrain.fn; delete e.xtrain; staffChanged(); log(`${e.name} finished cross-training: now also a ${FUNCTIONS[e.alt as Person['fn']].noun.toLowerCase()}.`, 'good'); }
 }
 /** Requisitions a recruiting team can run at once. */
 export const reqCapacity = () => Math.floor(wsCount('recruit') * B.people.reqsPerRecruiter);
@@ -184,6 +202,10 @@ export function weeklyStaffing() {
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
       if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`); }
+    }
+    for (const e of S.employees as Person[]) {
+      if (short <= 0) break;
+      if (e.assign === 'bench' && altOf(e) === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}, using their second skill.`); }
     }
     if (short <= 0) continue;
     const open = S.reqs.filter((r: any) => r.forC === g.c.id && r.fn === g.fn).reduce((a: number, r: Req) => a + r.seats, 0);

@@ -68,6 +68,12 @@ export const FUNCTIONS: Record<FnId, FnDef> = {
   admin:     { name: 'Admin', noun: 'Office Administrator', ws: 'ops', bill: false, c: 'Chief Administrative Officer', pool: 'overhead' },
 };
 export const FN_IDS = Object.keys(FUNCTIONS) as FnId[];
+/** Neighboring skills: a person's second competency comes from here, and cross-training picks from it. */
+export const ADJACENT: Record<FnId, FnId[]> = {
+  swe: ['data', 'itops', 'cyber'], cyber: ['itops', 'swe', 'fso'], data: ['swe', 'ba'], pm: ['ba', 'contracts', 'bd'], ba: ['pm', 'data'], itops: ['cyber', 'swe'],
+  bd: ['prop', 'mkt', 'pm'], prop: ['bd', 'mkt'], contracts: ['legal', 'fin', 'pm'], fin: ['contracts'], hr: ['recruit', 'admin'], recruit: ['hr'],
+  legal: ['contracts'], mkt: ['prop', 'bd'], fso: ['admin', 'cyber'], admin: ['hr', 'fso'],
+};
 
 export const WORKSTREAMS: Record<WsId, { name: string; desc: string }> = {
   bench:     { name: 'Bench (unassigned)', desc: 'Waiting for a contract seat. Costs money, earns nothing.' },

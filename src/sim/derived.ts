@@ -2,7 +2,7 @@ import { politicsMorale, traitOf } from './politics';
 import { hasPerk } from './perks';
 import { G } from './ctx';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
-import { FUNCTIONS, type WsId } from '../config/content';
+import { FUNCTIONS, ADJACENT, type WsId, type FnId } from '../config/content';
 import type { Contract, Person } from '../core/state';
 import { Breakdown } from '../core/modifiers';
 
@@ -40,7 +40,17 @@ export function fitnessBonus(f: number) {
 export function baseEnergy() { return G.S.player.bg === 'grad' ? B.energy.grad : B.energy.base; }
 export function nextEnergyTier(f: number) { const c = B.energy.curve; const n = c.find(p => p[0] > f); return n ? { at: n[0], energy: baseEnergy() + n[1] } : null; }
 export function personOutput(e: Person) { return levelOf(e.level).out * (0.6 + e.skill * 0.08); }
-export function wsCount(ws: WsId) { return G.S.employees.filter(e => e.assign === ws).reduce((a, e) => a + personOutput(e), 0); }
+/** A person's second competency: seeded from their id (about half have one), or set by cross-training. */
+export function altOf(e: Person): FnId | null {
+  const x = e as any; if (x.alt !== undefined) return x.alt;
+  let h = 11; for (const c of e.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const adj = ADJACENT[e.fn] || [];
+  return (x.alt = h % 100 < 50 && adj.length ? adj[(h >>> 8) % adj.length] : null);
+}
+/** How much of a full person they count for when doing work in function fn. */
+export function fnCredit(e: Person, fn: FnId) { return e.fn === fn ? 1 : altOf(e) === fn ? B.delivery.altFunctionCredit : B.delivery.offFunctionCredit; }
+const wsFnCredit = (e: Person, ws: WsId) => FUNCTIONS[e.fn].ws === ws ? 1 : (() => { const a = altOf(e); return a && FUNCTIONS[a].ws === ws ? B.delivery.altFunctionCredit : 0.6; })();
+export function wsCount(ws: WsId) { return G.S.employees.filter(e => e.assign === ws).reduce((a, e) => a + personOutput(e) * wsFnCredit(e, ws), 0); }
 export function seatsUsed() { return G.S.employees.filter(e => e.mode !== 'remote').length; }
 export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.finance.creditAr + ttm() * B.finance.creditTtm) * (hasPerk('banker') ? 1.25 : 1); }
 export function capacity() { return B.win.capacityBase + ttm() * B.win.capacityTtm + G.S.employees.length * B.win.capacityPerHead; }
@@ -74,7 +84,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   let have = c.selfDays / D.fteDays;
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
   const staff = (byC || staffIndex()).get(c.id) || [];
-  for (const e of staff) { const f = (e.level === 'intern' ? D.internCredit : 1) * (fns.includes(e.fn) ? 1 : D.offFunctionCredit); have += f; skill += e.skill * f; w += f; }
+  for (const e of staff) { const f = (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))); have += f; skill += e.skill * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {
