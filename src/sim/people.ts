@@ -1,4 +1,5 @@
 import { hasPerk } from './perks';
+import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
@@ -83,11 +84,11 @@ export function marketPay(fn: Person['fn'], level: string, clearance: string) {
 export function reqRate(r: Req) {
   const P = B.people, S = G.S;
   return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
-    * (1 + wsCount('recruit') * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
+    * (1 + wsCount('recruit') * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
     * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
 }
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
-export const hiringBandwidth = () => B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr;
+export const hiringBandwidth = () => (hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr;
 export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !(e as any).viaAgency).length;
 export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting'] }) {
   const S = G.S, L = levelOf(spec.level);

@@ -1,4 +1,5 @@
 import { monthlyDelivery, isStopped } from './delivery';
+import { hasCap } from './capabilities';
 import { monthlyLoans } from './loans';
 import { amenityUpkeep } from './amenities';
 import { G, log, modal, money } from './ctx';
@@ -22,6 +23,8 @@ export function cparsBreakdown(c: Contract) {
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
   b.add('Contracts and compliance team', wsCount('contracts') * C.contractsWeight);
   if (k.staff.some(e => e.fn === 'pm')) b.add('Program manager on the contract', C.pmBonus);
+  if (hasCap('qa')) b.add('Quality program', 0.2);
+  if (hasCap('excel')) b.add('Delivery excellence', 0.2);
   const S = G.S, n = S.employees.length;
   if (n >= 10) { const fresh = S.employees.filter(e => S.day - (e.hiredDay || 0) < 120).length / n; if (fresh > 0.35) b.add(`Growing fast: ${Math.round(fresh * 100)}% of staff joined in the last four months`, -Math.min(1.5, (fresh - 0.35) * 3)); }
   return b;

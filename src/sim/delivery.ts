@@ -1,5 +1,6 @@
 // Contract delivery: option years the government may or may not exercise, scope-growth mods,
 // customer escalations and stop-work orders.
+import { hasCap } from './capabilities';
 import { G, log, toast, money, valueLabel } from './ctx';
 import type { Contract } from '../core/state';
 import { addRel, agency } from './opps';
@@ -15,12 +16,12 @@ export function monthlyDelivery(c: Contract) {
   const S = G.S, rng = G.rng, x = c as any, off = c.office || c.agency;
   // option years: long contracts are a base year plus options the government decides on each year
   if (c.months >= 24 && c.monthsDone > 0 && c.monthsDone % 12 === 0 && c.monthsDone < c.months) {
-    const p = c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45;
+    const p = Math.min(0.99, (c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45) + (hasCap('excel') ? 0.05 : 0));
     if (rng.chance(p)) log(`${agency(c.agency).name} exercised option year ${c.monthsDone / 12} on ${c.title}.`, 'good');
     else { c.months = c.monthsDone; log(`${agency(c.agency).name} declined the next option on ${c.title}. It ends this month${c.avgCpars < 3 ? '; performance was the reason' : ', budget priorities changed'}.`, 'bad'); toast(`Option not exercised: ${c.title}`); return; }
   }
   x.stopDays = 0;
-  if (c.tier === 'micro' || c.monthsDone >= c.months || rng.next() > 0.05) return;
+  if (c.tier === 'micro' || c.monthsDone >= c.months || rng.next() > 0.05 * (hasCap('pmo') ? 0.6 : 1)) return;
   const kind = rng.pick(['mod', 'mod', 'escalation', 'escalation', 'stop'] as const);
   if (kind === 'stop') {
     if (isStopped(c)) return;

@@ -1,4 +1,5 @@
 import { credEffects } from './credentials';
+import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { officeProfile, intelEffects } from './intel';
 import { hasPerk } from './perks';
@@ -163,6 +164,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (ev === 'tech' && hasPerk('winThemes')) b.add('Win themes (founder perk)', 4);
   for (const [l, v] of credEffects(opp)) b.add(l, v);
   for (const [l, v] of intelEffects(opp)) b.add(l, v);
+  if (hasCap('pricing') && !['micro', 'vehicle', 'sub'].includes(opp.tier)) b.add('Pricing desk', 2);
   if (hasPerk('rainmaker') && rel(opp.office) >= 50 && opp.tier !== 'vehicle') b.add('Rainmaker (founder perk)', 3);
   if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);
   if (opp.setAside === 'SB') b.add('Small business set-aside', W.setAside);

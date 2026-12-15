@@ -1,4 +1,5 @@
 import { hasPerk } from './perks';
+import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { recordLoss, recordWin, rivalByName } from './rivals';
 import { marketPay } from './people';
@@ -21,6 +22,7 @@ export function proposalSessionPreview(p: Proposal) {
   if (mastery('sprint')) progress.mul(`Proposal sprint mastery ${mastery('sprint')}`, 1 + 0.02 * mastery('sprint'));
   if (buffActive('zone')) progress.mul('In the zone', 1.15);
   if (hasPerk('colorTeams')) progress.mul('Color team reviews perk', 1.15);
+  if (hasCap('library')) progress.mul('Proposal library', 1.1);
   progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
   return { progress };
 }
@@ -103,7 +105,7 @@ export function dailyBids() {
     const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
     for (const p of open) {
       const war = hasAmenity('war');
-      addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
+      addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
       if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
     }
   }

@@ -19,6 +19,7 @@ const APPS = [
   { g: 'Company' },
   { id: 'dash', name: 'Dashboard', ic: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
   { id: 'fin', name: 'Finance', ic: 'M4 20V10m6 10V4m6 16v-7m4 7H2' },
+  { id: 'caps', name: 'Capabilities', ic: 'M12 2v6m0 0l-6 5m6-5l6 5M6 13v4m12-4v4M4 17h4v4H4zm12 0h4v4h-4zM10 2h4' },
   { g: 'Growth' },
   { id: 'pipe', name: 'Pipeline', ic: 'M3 5h18l-7 8v6l-4 2v-8z' },
   { id: 'props', name: 'Proposals', ic: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8' },
@@ -55,6 +56,7 @@ export function renderDock() {
     if (a.id === 'pipe') { badge = S.opps.filter(o => o.tracked).length || ''; hot = rfps > 0; }
     if (a.id === 'props') badge = S.props.filter(p => !p.submitted).length || '';
     if (a.id === 'hire') { badge = apps || ''; hot = apps > 0; }
+    if (a.id === 'caps') { const n = A.capPoints(); badge = n > 0 ? n : ''; hot = n > 0; }
     if (a.id === 'partners') { const n = A.openDecisions().length; badge = n || ''; hot = n > 0; }
     if (a.id === 'contracts') { const bad = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length + A.openCEvents().length; badge = bad || ''; hot = bad > 0; }
     if (a.id === 'team') { const n = A.openIssues().length; badge = n || ''; hot = n > 0; }
@@ -409,6 +411,13 @@ const VIEWS = {
       <div class="ceo"><canvas width="72" height="72" data-look="me" class="av"></canvas><span><b>${esc(S.player.name)}</b><small>Founder and CEO · ${S.employees.length} people</small></span></div>
       ${S.employees.length ? `<div class="orgrid">${groups.filter(g => g.kind !== 'corp' || by.get(g.id)).map(col).join('')}</div><h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter(g => g.kind === 'corp' && !by.get(g.id)).map(col).join('')}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
   },
+  caps() {
+    const pts = A.capPoints();
+    return `<header class="ph"><div><h1>Capabilities</h1><p>Your company's own skill tree. Each branch unlocks in order, and every capability shows up by name in the numbers it changes.</p></div><div class="ptsbox"><b>${pts}</b><small>point${pts === 1 ? '' : 's'} to spend</small></div></header>
+      <section class="card"><h2>Earning points</h2><ul class="gaps">${A.capSources().map(([l, n]) => `<li>${esc(l)}: <b>${n}</b></li>`).join('')}</ul></section>
+      <div class="captree">${A.CAP_BRANCHES.map(br => `<section class="card capcol"><h2>${br}</h2>${A.CAPS.filter(c => c.branch === br).map((c, i) => { const own = A.hasCap(c.id), why = A.capBlock(c);
+        return `<article class="capnode ${own ? 'own' : why && !why.startsWith('No capability') ? 'locked' : ''}"><i>${i + 1}</i><div><h3>${esc(c.name)}</h3><p class="sub">${esc(c.text)}</p>${own ? '<span class="pill good">Built</span>' : why ? `<em class="why">${esc(why)}</em>` : btn('Build', 'cap', c.id, 'sm gold')}</div></article>`; }).join('')}</section>`).join('')}</div>`;
+  },
   creds() {
     const S = G.S;
     return `<header class="ph"><div><h1>Certifications</h1><p>Quality and security credentials cost real money and months of work, and evaluators reward them on the bids where they matter. Each one shows up by name in a bid's win-chance breakdown.</p></div></header>
@@ -563,6 +572,7 @@ export function onDeskClick(ev) {
     case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
     case 'amen': A.buyAmenity(id); break;
+    case 'cap': { const r = A.buildCap(id); if (r) A.toast(r, 'bad'); break; }
     case 'loan': { const [t, v] = id.split('|'); const r = A.takeLoan(t, +v); if (r) A.toast(r, 'bad'); break; }
     case 'payoff': { const r = A.payoffLoan(id); if (r) A.toast(r, 'bad'); break; }
     case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }

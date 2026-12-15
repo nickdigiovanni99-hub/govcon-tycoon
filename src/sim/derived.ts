@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { hasCap } from './capabilities';
 import { loanPayments } from './loans';
 import { hasAmenity, amenityList } from './amenities';
 import { hasPerk } from './perks';
@@ -54,11 +55,11 @@ export function fnCredit(e: Person, fn: FnId) { return e.fn === fn ? 1 : altOf(e
 const wsFnCredit = (e: Person, ws: WsId) => FUNCTIONS[e.fn].ws === ws ? 1 : (() => { const a = altOf(e); return a && FUNCTIONS[a].ws === ws ? B.delivery.altFunctionCredit : 0.6; })();
 export function wsCount(ws: WsId) { return G.S.employees.filter(e => e.assign === ws).reduce((a, e) => a + personOutput(e) * wsFnCredit(e, ws), 0); }
 export function seatsUsed() { return G.S.employees.filter(e => e.mode !== 'remote').length; }
-export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.finance.creditAr + ttm() * B.finance.creditTtm) * (hasPerk('banker') ? 1.25 : 1); }
+export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.finance.creditAr + ttm() * B.finance.creditTtm) * (hasPerk('banker') ? 1.25 : 1) * (hasCap('treasury') ? 1.15 : 1); }
 export function capacity() { return B.win.capacityBase + ttm() * B.win.capacityTtm + G.S.employees.length * B.win.capacityPerHead; }
 export function overheadSavings() {
   const f = B.finance;
-  return Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), wsCount('finance') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
+  return (hasCap('erp') ? 0.05 : 0) + (hasCap('shared') ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), wsCount('finance') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
 }
 export function titleOf(e: Person) {
   const F = FUNCTIONS[e.fn];
@@ -104,6 +105,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
   if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }
   if (hasAmenity('train')) b.add('Training classroom', 1);
+  if (hasCap('career')) b.add('Career ladders', 3);
   if (S.employees.length > 25 && ops < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);

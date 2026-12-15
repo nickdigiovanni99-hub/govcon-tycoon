@@ -26,6 +26,8 @@
     BRANCH: () => BRANCH,
     BUYERS: () => BUYERS,
     Breakdown: () => Breakdown,
+    CAPS: () => CAPS,
+    CAP_BRANCHES: () => CAP_BRANCHES,
     CAR_COLORS: () => CAR_COLORS,
     CAR_MODELS: () => CAR_MODELS,
     CERTS: () => CERTS,
@@ -111,6 +113,7 @@
     branchRent: () => branchRent,
     branchSeats: () => branchSeats,
     buffActive: () => buffActive,
+    buildCap: () => buildCap,
     bureaucracy: () => bureaucracy,
     burn: () => burn,
     bus: () => bus,
@@ -120,6 +123,10 @@
     buyProperty: () => buyProperty,
     buyer: () => buyer,
     canBid: () => canBid,
+    capBlock: () => capBlock,
+    capPoints: () => capPoints,
+    capPointsEarned: () => capPointsEarned,
+    capSources: () => capSources,
     capacity: () => capacity,
     casinoSettle: () => casinoSettle,
     cents: () => cents,
@@ -187,6 +194,7 @@
     goalsLeft: () => goalsLeft,
     hasAmenity: () => hasAmenity,
     hasBranch: () => hasBranch,
+    hasCap: () => hasCap,
     hasCert: () => hasCert,
     hasCred: () => hasCred,
     hasInvite: () => hasInvite,
@@ -988,6 +996,55 @@
     return "";
   }
 
+  // src/sim/capabilities.ts
+  var CAP_BRANCHES = ["Delivery", "Growth", "People", "Operations"];
+  var CAPS = [
+    { id: "qa", branch: "Delivery", name: "Quality program", text: "CPARS score +0.2 on every contract." },
+    { id: "pmo", branch: "Delivery", name: "Program management office", text: "Customer complaints, escalations and stop-work orders happen 40% less often." },
+    { id: "excel", branch: "Delivery", name: "Delivery excellence", text: "CPARS score +0.2 more, and option years are more likely." },
+    { id: "crm", branch: "Growth", name: "Pipeline reviews", text: "Customer meetings and solution workshops build 15% more capture." },
+    { id: "library", branch: "Growth", name: "Proposal library", text: "Proposals move 10% faster, yours and your team's." },
+    { id: "pricing", branch: "Growth", name: "Pricing desk", text: "+2 win chance on every competitive bid." },
+    { id: "onboard", branch: "People", name: "Onboarding program", text: "Your team can onboard 3 more hires a month." },
+    { id: "career", branch: "People", name: "Career ladders", text: "Morale +3 for everyone." },
+    { id: "brand", branch: "People", name: "Employer brand", text: "20% more applicants on every requisition." },
+    { id: "erp", branch: "Operations", name: "ERP system", text: "Per-person overhead 5% lower." },
+    { id: "treasury", branch: "Operations", name: "Treasury function", text: "Credit limit 15% higher and factoring fees 30% lower." },
+    { id: "shared", branch: "Operations", name: "Shared services", text: "Per-person overhead another 5% lower." }
+  ];
+  var MILESTONES = [1e6, 5e6, 2e7, 5e7, 1e8];
+  var owned = () => {
+    var _a;
+    return (_a = G.S).caps || (_a.caps = []);
+  };
+  var hasCap = (id) => owned().includes(id);
+  function capPointsEarned() {
+    const S = G.S, t = Math.max(ttm(), S.peakTtm || 0);
+    if (t > (S.peakTtm || 0)) S.peakTtm = t;
+    return Math.floor(S.stats.wins / 3) + S.pastPerf.filter((p) => !p.bad).length + MILESTONES.filter((m) => t >= m).length;
+  }
+  var capPoints = () => capPointsEarned() - owned().length;
+  function capBlock(c) {
+    if (hasCap(c.id)) return "Done.";
+    const br = CAPS.filter((x) => x.branch === c.branch), i = br.indexOf(c);
+    if (i > 0 && !hasCap(br[i - 1].id)) return `Needs ${br[i - 1].name} first.`;
+    if (capPoints() < 1) return "No capability points. Win work, finish contracts and grow revenue to earn them.";
+    return "";
+  }
+  function buildCap(id) {
+    const c = CAPS.find((x) => x.id === id);
+    const why = capBlock(c);
+    if (why) return why;
+    owned().push(id);
+    log(`Your company built a new capability: ${c.name}. ${c.text}`, "good");
+    changed();
+    return "";
+  }
+  function capSources() {
+    const S = G.S, t = Math.max(ttm(), S.peakTtm || 0);
+    return [["Every 3 wins", Math.floor(S.stats.wins / 3)], ["Contracts finished well", S.pastPerf.filter((p) => !p.bad).length], ["Revenue milestones ($1M, $5M, $20M, $50M, $100M)", MILESTONES.filter((m) => t >= m).length]];
+  }
+
   // src/core/ledger.ts
   var ACCOUNT_NAMES = {
     revenue: "Contract revenue",
@@ -1771,7 +1828,7 @@
     let face = 0, fee = 0;
     for (const x of open) {
       face += x.amt;
-      fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10) * (hasPerk("cleanBooks") ? 0.5 : 1);
+      fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10) * (hasPerk("cleanBooks") ? 0.5 : 1) * (hasCap("treasury") ? 0.7 : 1);
     }
     return { face: Math.round(face * 100) / 100, fee: Math.round(fee * 100) / 100, n: open.length };
   }
@@ -2328,9 +2385,9 @@
   }
   function reqRate(r) {
     const P4 = BALANCE.people, S = G.S;
-    return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (hasPerk("magnet") ? 1.2 : 1) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
+    return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (hasPerk("magnet") ? 1.2 : 1) * (hasCap("brand") ? 1.2 : 1) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
   }
-  var hiringBandwidth = () => BALANCE.people.onboardFounder + wsCount("recruit") * BALANCE.people.onboardRecruiter + wsCount("hr") * BALANCE.people.onboardHr;
+  var hiringBandwidth = () => (hasCap("onboard") ? 3 : 0) + BALANCE.people.onboardFounder + wsCount("recruit") * BALANCE.people.onboardRecruiter + wsCount("hr") * BALANCE.people.onboardHr;
   var hiringLoad = () => G.S.employees.filter((e) => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !e.viaAgency).length;
   function openReq(spec) {
     const S = G.S, L2 = levelOf(spec.level);
@@ -2797,6 +2854,7 @@
     if (mastery("sprint")) progress.mul(`Proposal sprint mastery ${mastery("sprint")}`, 1 + 0.02 * mastery("sprint"));
     if (buffActive("zone")) progress.mul("In the zone", 1.15);
     if (hasPerk("colorTeams")) progress.mul("Color team reviews perk", 1.15);
+    if (hasCap("library")) progress.mul("Proposal library", 1.1);
     progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
     return { progress };
   }
@@ -2933,7 +2991,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
       for (const p of open) {
         const war = hasAmenity("war");
-        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
+        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap("library") ? 1.1 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
         if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
       }
     }
@@ -3153,7 +3211,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function monthlyDelivery(c) {
     const S = G.S, rng = G.rng, x = c, off = c.office || c.agency;
     if (c.months >= 24 && c.monthsDone > 0 && c.monthsDone % 12 === 0 && c.monthsDone < c.months) {
-      const p = c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45;
+      const p = Math.min(0.99, (c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45) + (hasCap("excel") ? 0.05 : 0));
       if (rng.chance(p)) log(`${agency(c.agency).name} exercised option year ${c.monthsDone / 12} on ${c.title}.`, "good");
       else {
         c.months = c.monthsDone;
@@ -3163,7 +3221,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       }
     }
     x.stopDays = 0;
-    if (c.tier === "micro" || c.monthsDone >= c.months || rng.next() > 0.05) return;
+    if (c.tier === "micro" || c.monthsDone >= c.months || rng.next() > 0.05 * (hasCap("pmo") ? 0.6 : 1)) return;
     const kind = rng.pick(["mod", "mod", "escalation", "escalation", "stop"]);
     if (kind === "stop") {
       if (isStopped(c)) return;
@@ -3841,6 +3899,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C2.skillPivot}`, (k.skill - C2.skillPivot) * C2.skillWeight);
     b.add("Contracts and compliance team", wsCount("contracts") * C2.contractsWeight);
     if (k.staff.some((e) => e.fn === "pm")) b.add("Program manager on the contract", C2.pmBonus);
+    if (hasCap("qa")) b.add("Quality program", 0.2);
+    if (hasCap("excel")) b.add("Delivery excellence", 0.2);
     const S = G.S, n = S.employees.length;
     if (n >= 10) {
       const fresh = S.employees.filter((e) => S.day - (e.hiredDay || 0) < 120).length / n;
@@ -4501,7 +4561,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
       const e = spend(A.meet.e, A.meet.h);
       if (e) return e;
-      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1);
+      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1);
       o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
@@ -4604,7 +4664,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastSolution && S.day - o.lastSolution < C2.solutionCooldown) return "You workshopped this solution recently. Let it breathe.";
       const e = spend(A.solution.e, A.solution.h);
       if (e) return e;
-      const gain2 = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120) * (hasPerk("architect") ? 1.25 : 1);
+      const gain2 = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120) * (hasPerk("architect") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1);
       o.capture = Math.min(100, o.capture + gain2);
       o.lastSolution = S.day;
       o.tracked = true;
@@ -4989,6 +5049,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (ev === "tech" && hasPerk("winThemes")) b.add("Win themes (founder perk)", 4);
     for (const [l, v] of credEffects(opp)) b.add(l, v);
     for (const [l, v] of intelEffects(opp)) b.add(l, v);
+    if (hasCap("pricing") && !["micro", "vehicle", "sub"].includes(opp.tier)) b.add("Pricing desk", 2);
     if (hasPerk("rainmaker") && rel(opp.office) >= 50 && opp.tier !== "vehicle") b.add("Rainmaker (founder perk)", 3);
     if (!["F&O", "Micro", "Sub", "SB", "Open"].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + " set-aside you qualify for", W3.setAside);
     if (opp.setAside === "SB") b.add("Small business set-aside", W3.setAside);
@@ -5246,14 +5307,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return G.S.employees.filter((e) => e.mode !== "remote").length;
   }
   function creditLimit() {
-    return (BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm) * (hasPerk("banker") ? 1.25 : 1);
+    return (BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm) * (hasPerk("banker") ? 1.25 : 1) * (hasCap("treasury") ? 1.15 : 1);
   }
   function capacity() {
     return BALANCE.win.capacityBase + ttm() * BALANCE.win.capacityTtm + G.S.employees.length * BALANCE.win.capacityPerHead;
   }
   function overheadSavings() {
     const f = BALANCE.finance;
-    return Math.min(f.financeWsMax + (G.S.player.bg === "finance" ? f.financePerk : 0), wsCount("finance") * f.financeWsDiscount + (G.S.player.bg === "finance" ? f.financePerk : 0));
+    return (hasCap("erp") ? 0.05 : 0) + (hasCap("shared") ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === "finance" ? f.financePerk : 0), wsCount("finance") * f.financeWsDiscount + (G.S.player.bg === "finance" ? f.financePerk : 0));
   }
   function titleOf(e) {
     const F = FUNCTIONS[e.fn];
@@ -5338,6 +5399,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (hasAmenity("gym")) b.add("Fitness center", 3);
     }
     if (hasAmenity("train")) b.add("Training classroom", 1);
+    if (hasCap("career")) b.add("Career ladders", 3);
     if (S.employees.length > 25 && ops < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
     if (e.assign === "bench") b.add("Sitting on the bench", P4.moraleBench);
     if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P4.moraleWrongMode);
@@ -9432,6 +9494,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     { g: "Company" },
     { id: "dash", name: "Dashboard", ic: "M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z" },
     { id: "fin", name: "Finance", ic: "M4 20V10m6 10V4m6 16v-7m4 7H2" },
+    { id: "caps", name: "Capabilities", ic: "M12 2v6m0 0l-6 5m6-5l6 5M6 13v4m12-4v4M4 17h4v4H4zm12 0h4v4h-4zM10 2h4" },
     { g: "Growth" },
     { id: "pipe", name: "Pipeline", ic: "M3 5h18l-7 8v6l-4 2v-8z" },
     { id: "props", name: "Proposals", ic: "M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8" },
@@ -9471,6 +9534,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       if (a.id === "hire") {
         badge = apps || "";
         hot = apps > 0;
+      }
+      if (a.id === "caps") {
+        const n = capPoints();
+        badge = n > 0 ? n : "";
+        hot = n > 0;
       }
       if (a.id === "partners") {
         const n = openDecisions().length;
@@ -9922,6 +9990,15 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <div class="ceo"><canvas width="72" height="72" data-look="me" class="av"></canvas><span><b>${esc2(S.player.name)}</b><small>Founder and CEO \xB7 ${S.employees.length} people</small></span></div>
       ${S.employees.length ? `<div class="orgrid">${groups.filter((g) => g.kind !== "corp" || by.get(g.id)).map(col).join("")}</div><h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter((g) => g.kind === "corp" && !by.get(g.id)).map(col).join("")}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
     },
+    caps() {
+      const pts = capPoints();
+      return `<header class="ph"><div><h1>Capabilities</h1><p>Your company's own skill tree. Each branch unlocks in order, and every capability shows up by name in the numbers it changes.</p></div><div class="ptsbox"><b>${pts}</b><small>point${pts === 1 ? "" : "s"} to spend</small></div></header>
+      <section class="card"><h2>Earning points</h2><ul class="gaps">${capSources().map(([l, n]) => `<li>${esc2(l)}: <b>${n}</b></li>`).join("")}</ul></section>
+      <div class="captree">${CAP_BRANCHES.map((br) => `<section class="card capcol"><h2>${br}</h2>${CAPS.filter((c) => c.branch === br).map((c, i) => {
+        const own = hasCap(c.id), why = capBlock(c);
+        return `<article class="capnode ${own ? "own" : why && !why.startsWith("No capability") ? "locked" : ""}"><i>${i + 1}</i><div><h3>${esc2(c.name)}</h3><p class="sub">${esc2(c.text)}</p>${own ? '<span class="pill good">Built</span>' : why ? `<em class="why">${esc2(why)}</em>` : btn("Build", "cap", c.id, "sm gold")}</div></article>`;
+      }).join("")}</section>`).join("")}</div>`;
+    },
     creds() {
       const S = G5.S;
       return `<header class="ph"><div><h1>Certifications</h1><p>Quality and security credentials cost real money and months of work, and evaluators reward them on the bids where they matter. Each one shows up by name in a bid's win-chance breakdown.</p></div></header>
@@ -10182,6 +10259,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "amen":
         buyAmenity(id);
         break;
+      case "cap": {
+        const r = buildCap(id);
+        if (r) toast(r, "bad");
+        break;
+      }
       case "loan": {
         const [t, v] = id.split("|");
         const r = takeLoan(t, +v);
