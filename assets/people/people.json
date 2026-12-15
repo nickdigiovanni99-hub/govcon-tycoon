@@ -1,0 +1,221 @@
+{
+ "w": 176,
+ "h": 344,
+ "anchor": 304,
+ "ppm": 144,
+ "pw": 300,
+ "ph": 600,
+ "panchor": 572,
+ "pppm": 300,
+ "frames": 8,
+ "ids": {
+  "skin": 1,
+  "brow": 2,
+  "eye": 3,
+  "shoe": 8,
+  "hair": 9,
+  "outfit": [
+   5,
+   6,
+   7
+  ]
+ },
+ "bodies": [
+  "m_slim",
+  "m_avg",
+  "m_heavy",
+  "m_large",
+  "f_slim",
+  "f_avg",
+  "f_heavy",
+  "f_large"
+ ],
+ "hairs": [
+  "short01",
+  "short02",
+  "short03",
+  "short04",
+  "afro01",
+  "bob01",
+  "bob02",
+  "long01",
+  "ponytail01",
+  "braid01",
+  "rehmanpolanski_hair_bun_brown",
+  "toigo_blunt_bob_with_bangs",
+  "toigo_curled_under_bob",
+  "culturalibre_hair_01",
+  "culturalibre_hair_02",
+  "elvs_reverse_french_braid_bun"
+ ],
+ "outfits": {
+  "male_elegantsuit01": {
+   "label": "Classic suit",
+   "colors": [
+    "#292929"
+   ],
+   "regions": 1
+  },
+  "toigo_male_double-breasted_suit": {
+   "label": "Double-breasted suit",
+   "colors": [
+    "#34364d",
+    "#c7d9bf"
+   ],
+   "regions": 2
+  },
+  "toigo_suit_with_jacket_and_bowtie": {
+   "label": "Bow tie suit",
+   "colors": [
+    "#3e3f41",
+    "#bfc2ca",
+    "#63597d"
+   ],
+   "regions": 3
+  },
+  "toigo_suit_with_dinner_jacket": {
+   "label": "Dinner jacket",
+   "colors": [
+    "#262729",
+    "#eeedeb",
+    "#b69a38"
+   ],
+   "regions": 3
+  },
+  "toigo_female_suit": {
+   "label": "Skirt suit",
+   "colors": [
+    "#333333",
+    "#f2ebdd",
+    "#000000"
+   ],
+   "regions": 3
+  },
+  "toigo_female_double-breasted_suit": {
+   "label": "Pantsuit",
+   "colors": [
+    "#474249",
+    "#d4d4d4"
+   ],
+   "regions": 2
+  },
+  "female_elegantsuit01": {
+   "label": "Blouse and slacks",
+   "colors": [
+    "#444843",
+    "#261b1c",
+    "#63343f"
+   ],
+   "regions": 3
+  },
+  "male_casualsuit03": {
+   "label": "Button-down and chinos",
+   "colors": [
+    "#3f5f7b",
+    "#271b1d",
+    "#613640"
+   ],
+   "regions": 3
+  },
+  "male_casualsuit05": {
+   "label": "Sweater and jeans",
+   "colors": [
+    "#3f423d",
+    "#3a5a78",
+    "#5f798d"
+   ],
+   "regions": 3
+  },
+  "male_casualsuit06": {
+   "label": "Polo and jeans",
+   "colors": [
+    "#cfcfcf",
+    "#3a5a78",
+    "#60798d"
+   ],
+   "regions": 3
+  },
+  "male_casualsuit01": {
+   "label": "Henley and jeans",
+   "colors": [
+    "#40495e"
+   ],
+   "regions": 1
+  },
+  "male_casualsuit02": {
+   "label": "Tee and jeans",
+   "colors": [
+    "#41607b",
+    "#2d558c"
+   ],
+   "regions": 2
+  },
+  "male_casualsuit04": {
+   "label": "Tank and jeans",
+   "colors": [
+    "#41607b",
+    "#2c558b"
+   ],
+   "regions": 2
+  },
+  "female_casualsuit01": {
+   "label": "Casual top and jeans",
+   "colors": [
+    "#2c558b",
+    "#42617b"
+   ],
+   "regions": 2
+  },
+  "female_casualsuit02": {
+   "label": "Cardigan and jeans",
+   "colors": [
+    "#2d558b",
+    "#617195"
+   ],
+   "regions": 2
+  },
+  "female_sportsuit01": {
+   "label": "Gym wear",
+   "colors": [
+    "#333333",
+    "#2d568e",
+    "#ce8d8b"
+   ],
+   "regions": 3
+  },
+  "toigo_halter_dress_midi": {
+   "label": "Halter dress",
+   "colors": [
+    "#5d1623"
+   ],
+   "regions": 1
+  },
+  "toigo_dress_with_tiered_skirt": {
+   "label": "Tiered dress",
+   "colors": [
+    "#d8aab3",
+    "#cdcfc8",
+    "#bacb98"
+   ],
+   "regions": 3
+  },
+  "toigo_cut_out_dress": {
+   "label": "Cocktail dress",
+   "colors": [
+    "#4d2e18",
+    "#6a5541",
+    "#97856c"
+   ],
+   "regions": 3
+  },
+  "male_worksuit01": {
+   "label": "Work overalls",
+   "colors": [
+    "#6491ce",
+    "#ffffff",
+    "#1c1b21"
+   ],
+   "regions": 3
+  }
+ }
+}
