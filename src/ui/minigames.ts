@@ -238,7 +238,8 @@ function golf(body, done) {
   const lvl = A.mastery('golf');
   body.innerHTML = `<div class="golf"><div class="ghud"><span id="gHole"></span><span id="gStrokes"></span><span id="gWind"></span><span id="gLie"></span></div><canvas id="gCv" width="960" height="560" aria-label="Golf hole. Drag back from the ball to aim, release to swing."></canvas><p class="sub" id="gMsg">Drag back from the ball. The dotted line shows where you are aiming.</p></div>`;
   const cv = $('#gCv'), ctx = cv.getContext('2d');
-  let hi = 0, h = HOLES[0], ball, last, vel = [0, 0], z = 0, vz = 0, strokes = 0, total = 0, perHole = [], drag = null, moving = false, raf = 0, over = false, sunk = 0, msgT = 0;
+  let hi = 0, h = HOLES[0], ball, last, vel = [0, 0], z = 0, vz = 0, strokes = 0, total = 0, perHole = [], drag = null, moving = false, raf = 0, over = false, sunk = 0, msgT = 0, acc = 0, lastTs = 0, wasAir = false;
+  const fxg = makeFx(cv), trail = [];
   const wind = () => { const s = 1 - lvl * 0.04; return [h.wind[0] * s, h.wind[1] * s]; };
   // the static course layer is painted once per hole
   const bg = document.createElement('canvas'); bg.width = 960; bg.height = 560; const bx = bg.getContext('2d');
@@ -284,27 +285,30 @@ function golf(body, done) {
     // a little hand shake: mastery steadies it
     const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * (putt ? 0.02 : 0.09) * (1 - lvl * 0.06);
     vel = [Math.cos(ang) * power, Math.sin(ang) * power];
-    vz = putt ? 0 : power * 0.55; z = 0.01; last = [...ball]; strokes++; moving = true; hud();
+    vz = putt ? 0 : power * 0.55; z = 0.01; last = [...ball]; strokes++; moving = true; hud(); trail.length = 0;
+    if (putt) mgTick(false); else { mgThud(); if (lie === 'sand') fxg.burst(ball[0], ball[1], '#e2cf9a', 22, 200); else fxg.burst(ball[0], ball[1], '#6fb365', 8, 140); }
   });
   function step() {
     if (!moving) return;
     if (z > 0) { // in the air: wind pushes, no friction
       const w = wind(); vel[0] += w[0] * 0.04; vel[1] += w[1] * 0.04;
-      z += vz * 0.3; vz -= 0.55; if (z <= 0) { z = 0; vz = 0; vel[0] *= 0.6; vel[1] *= 0.6; }
+      z += vz * 0.3; vz -= 0.55; if (z <= 0) { z = 0; vz = 0; vel[0] *= 0.6; vel[1] *= 0.6; const s = surface(h, ball); if (s === 'sand') fxg.burst(ball[0], ball[1], '#e2cf9a', 14, 120); else if (s !== 'water') fxg.burst(ball[0], ball[1], 'rgba(120,200,110,.8)', 5, 80); }
     } else {
       const s = surface(h, ball); const f = FRICTION[s] - (s === 'rough' ? 0 : 0); vel[0] *= f; vel[1] *= f;
       // cup: near and slow enough drops in
       const dc = Math.hypot(ball[0] - h.cup[0], ball[1] - h.cup[1]), sp = Math.hypot(vel[0], vel[1]);
-      if (dc < 9 && sp < 5.5) { moving = false; holeDone(); return; }
+      if (dc < 9 && sp < 5.5) { moving = false; ball = [...h.cup]; holeDone(); return; }
       if (dc < 7 && sp < 8) { vel[0] *= 0.7; vel[1] *= 0.7; }
-      if (s === 'water' || s === 'out') { moving = false; strokes++; ball = [...last]; vel = [0, 0]; msg(s === 'water' ? 'Splash. One stroke penalty, playing from where you were.' : 'Out of bounds. One stroke penalty.'); hud(); return; }
+      if (s === 'water' || s === 'out') { if (s === 'water') { fxg.burst(ball[0], ball[1], '#bfe3ff', 26, 240); fxg.shake(4); sfx('bad'); } moving = false; strokes++; ball = [...last]; vel = [0, 0]; msg(s === 'water' ? 'Splash. One stroke penalty, playing from where you were.' : 'Out of bounds. One stroke penalty.'); hud(); return; }
     }
-    ball[0] += vel[0]; ball[1] += vel[1];
+    ball[0] += vel[0]; ball[1] += vel[1]; trail.push([ball[0], ball[1] - z]); if (trail.length > 26) trail.shift();
     if (z === 0 && Math.hypot(vel[0], vel[1]) < 0.08) { moving = false; vel = [0, 0]; hud(); if (strokes >= h.par + 4) { msg('Picking up. Max strokes for this hole.'); holeDone(); } }
   }
   function holeDone() {
     total += strokes; perHole.push(strokes); sunk = performance.now();
-    const d = strokes - h.par; msg(d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par. Solid.' : d === 1 ? 'Bogey.' : `${d} over on that one.`);
+    const d = strokes - h.par; msg(strokes === 1 ? 'Hole in one!' : d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par. Solid.' : d === 1 ? 'Bogey.' : `${d} over on that one.`);
+    mgNote(2, true, 0); setTimeout(() => mgNote(4, true, 0), 120);
+    if (d <= -1) { sfx('win'); fxg.burst(h.cup[0], h.cup[1] - 20, '#c9a23a', strokes === 1 ? 70 : 36, 380); fxg.burst(h.cup[0], h.cup[1] - 20, '#f6f3ea', 24, 300); fxg.shake(strokes === 1 ? 12 : 6); }
     setTimeout(() => { if (over) return; if (hi < 2) { hi++; startHole(); } else finish(); }, 1300);
   }
   function finish() {
@@ -314,8 +318,11 @@ function golf(body, done) {
     done(score, 30 - total, [`${total} strokes on a par ${par} (${d === 0 ? 'even' : d > 0 ? '+' + d : d}).`, `Holes: ${perHole.map((s, i) => `${s}/${HOLES[i].par}`).join(', ')}.`, score >= 0.7 ? 'Your guest is still talking about that round.' : 'Good conversation, at least.']);
   }
   function draw(ts) {
-    step();
+    // fixed 60 Hz physics so the ball flies the same on a 120 Hz screen
+    const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; acc += dt;
+    while (acc >= 1 / 60) { step(); acc -= 1 / 60; }
     ctx.drawImage(bg, 0, 0);
+    if (trail.length > 1) { for (let i = 1; i < trail.length; i++) { ctx.strokeStyle = `rgba(255,255,255,${i / trail.length * 0.45})`; ctx.lineWidth = 1 + i / trail.length * 3; ctx.beginPath(); ctx.moveTo(trail[i - 1][0], trail[i - 1][1]); ctx.lineTo(trail[i][0], trail[i][1]); ctx.stroke(); } if (!moving && trail.length) trail.shift(); }
     // flag (waves unless reduced motion)
     const fx = h.cup[0], fy = h.cup[1], wv = reduced() ? 0 : Math.sin(ts / 260) * 3;
     ctx.strokeStyle = '#f6f3ea'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 56); ctx.stroke();
@@ -333,6 +340,7 @@ function golf(body, done) {
     const r = 6 + z * 0.05; const g = ctx.createRadialGradient(ball[0] - 2, ball[1] - z - 2, 1, ball[0], ball[1] - z, r); g.addColorStop(0, '#fff'); g.addColorStop(1, '#cfd6de');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ball[0], ball[1] - z, r, 0, 7); ctx.fill();
     if (!moving && !drag && !over && !reduced()) { ctx.strokeStyle = `rgba(255,255,255,${0.35 + Math.sin(ts / 300) * 0.25})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ball[0], ball[1], 16, 0, 7); ctx.stroke(); }
+    fxg.draw(ctx, dt);
     if (sunk && ts - sunk < 1200) { ctx.globalAlpha = 1 - (ts - sunk) / 1200; ctx.font = '700 44px "Source Serif 4", Georgia, serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText($('#gMsg').textContent, 480, 290); ctx.globalAlpha = 1; ctx.textAlign = 'left'; }
     if (!over) raf = requestAnimationFrame(draw);
   }

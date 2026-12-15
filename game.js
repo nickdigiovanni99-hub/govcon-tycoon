@@ -9491,7 +9491,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const lvl = mastery("golf");
     body.innerHTML = `<div class="golf"><div class="ghud"><span id="gHole"></span><span id="gStrokes"></span><span id="gWind"></span><span id="gLie"></span></div><canvas id="gCv" width="960" height="560" aria-label="Golf hole. Drag back from the ball to aim, release to swing."></canvas><p class="sub" id="gMsg">Drag back from the ball. The dotted line shows where you are aiming.</p></div>`;
     const cv = $("#gCv"), ctx = cv.getContext("2d");
-    let hi = 0, h2 = HOLES[0], ball, last, vel = [0, 0], z = 0, vz = 0, strokes = 0, total2 = 0, perHole = [], drag = null, moving = false, raf = 0, over = false, sunk = 0, msgT = 0;
+    let hi = 0, h2 = HOLES[0], ball, last, vel = [0, 0], z = 0, vz = 0, strokes = 0, total2 = 0, perHole = [], drag = null, moving = false, raf = 0, over = false, sunk = 0, msgT = 0, acc = 0, lastTs2 = 0, wasAir = false;
+    const fxg = makeFx(cv), trail = [];
     const wind = () => {
       const s = 1 - lvl * 0.04;
       return [h2.wind[0] * s, h2.wind[1] * s];
@@ -9649,6 +9650,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       strokes++;
       moving = true;
       hud();
+      trail.length = 0;
+      if (putt) mgTick(false);
+      else {
+        mgThud();
+        if (lie === "sand") fxg.burst(ball[0], ball[1], "#e2cf9a", 22, 200);
+        else fxg.burst(ball[0], ball[1], "#6fb365", 8, 140);
+      }
     });
     function step() {
       if (!moving) return;
@@ -9663,6 +9671,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
           vz = 0;
           vel[0] *= 0.6;
           vel[1] *= 0.6;
+          const s = surface(h2, ball);
+          if (s === "sand") fxg.burst(ball[0], ball[1], "#e2cf9a", 14, 120);
+          else if (s !== "water") fxg.burst(ball[0], ball[1], "rgba(120,200,110,.8)", 5, 80);
         }
       } else {
         const s = surface(h2, ball);
@@ -9672,6 +9683,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const dc = Math.hypot(ball[0] - h2.cup[0], ball[1] - h2.cup[1]), sp = Math.hypot(vel[0], vel[1]);
         if (dc < 9 && sp < 5.5) {
           moving = false;
+          ball = [...h2.cup];
           holeDone();
           return;
         }
@@ -9680,6 +9692,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
           vel[1] *= 0.7;
         }
         if (s === "water" || s === "out") {
+          if (s === "water") {
+            fxg.burst(ball[0], ball[1], "#bfe3ff", 26, 240);
+            fxg.shake(4);
+            sfx("bad");
+          }
           moving = false;
           strokes++;
           ball = [...last];
@@ -9691,6 +9708,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       }
       ball[0] += vel[0];
       ball[1] += vel[1];
+      trail.push([ball[0], ball[1] - z]);
+      if (trail.length > 26) trail.shift();
       if (z === 0 && Math.hypot(vel[0], vel[1]) < 0.08) {
         moving = false;
         vel = [0, 0];
@@ -9706,7 +9725,15 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       perHole.push(strokes);
       sunk = performance.now();
       const d = strokes - h2.par;
-      msg(d <= -2 ? "Eagle!" : d === -1 ? "Birdie!" : d === 0 ? "Par. Solid." : d === 1 ? "Bogey." : `${d} over on that one.`);
+      msg(strokes === 1 ? "Hole in one!" : d <= -2 ? "Eagle!" : d === -1 ? "Birdie!" : d === 0 ? "Par. Solid." : d === 1 ? "Bogey." : `${d} over on that one.`);
+      mgNote(2, true, 0);
+      setTimeout(() => mgNote(4, true, 0), 120);
+      if (d <= -1) {
+        sfx("win");
+        fxg.burst(h2.cup[0], h2.cup[1] - 20, "#c9a23a", strokes === 1 ? 70 : 36, 380);
+        fxg.burst(h2.cup[0], h2.cup[1] - 20, "#f6f3ea", 24, 300);
+        fxg.shake(strokes === 1 ? 12 : 6);
+      }
       setTimeout(() => {
         if (over) return;
         if (hi < 2) {
@@ -9723,8 +9750,25 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       done(score, 30 - total2, [`${total2} strokes on a par ${par} (${d === 0 ? "even" : d > 0 ? "+" + d : d}).`, `Holes: ${perHole.map((s, i) => `${s}/${HOLES[i].par}`).join(", ")}.`, score >= 0.7 ? "Your guest is still talking about that round." : "Good conversation, at least."]);
     }
     function draw2(ts) {
-      step();
+      const dt = lastTs2 ? Math.min(0.1, (ts - lastTs2) / 1e3) : 1 / 60;
+      lastTs2 = ts;
+      acc += dt;
+      while (acc >= 1 / 60) {
+        step();
+        acc -= 1 / 60;
+      }
       ctx.drawImage(bg, 0, 0);
+      if (trail.length > 1) {
+        for (let i = 1; i < trail.length; i++) {
+          ctx.strokeStyle = `rgba(255,255,255,${i / trail.length * 0.45})`;
+          ctx.lineWidth = 1 + i / trail.length * 3;
+          ctx.beginPath();
+          ctx.moveTo(trail[i - 1][0], trail[i - 1][1]);
+          ctx.lineTo(trail[i][0], trail[i][1]);
+          ctx.stroke();
+        }
+        if (!moving && trail.length) trail.shift();
+      }
       const fx = h2.cup[0], fy = h2.cup[1], wv = reduced() ? 0 : Math.sin(ts / 260) * 3;
       ctx.strokeStyle = "#f6f3ea";
       ctx.lineWidth = 3;
@@ -9777,6 +9821,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         ctx.arc(ball[0], ball[1], 16, 0, 7);
         ctx.stroke();
       }
+      fxg.draw(ctx, dt);
       if (sunk && ts - sunk < 1200) {
         ctx.globalAlpha = 1 - (ts - sunk) / 1200;
         ctx.font = '700 44px "Source Serif 4", Georgia, serif';
