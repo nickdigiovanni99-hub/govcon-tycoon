@@ -266,7 +266,7 @@ export class City3D {
   async proto(model: string) {
     const def = CARS[model] || CARS.sedan; let p = this.protos.get(def.file);
     if (!p) {
-      const g = await new GLTFLoader().loadAsync(this.base + def.file + '.glb'); p = g.scene;
+      const g = await new GLTFLoader().loadAsync(this.base + def.file + '.json'); p = g.scene;
       const size = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3()); p.scale.setScalar(def.len / Math.max(size.x, size.z));
       this.protos.set(def.file, p);
     }
