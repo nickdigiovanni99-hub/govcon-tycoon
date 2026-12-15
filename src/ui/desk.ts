@@ -30,6 +30,7 @@ const APPS = [
   { id: 'contracts', name: 'Contracts', ic: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
   { g: 'People' },
   { id: 'team', name: 'Team', ic: 'M9 11a4 4 0 100-8 4 4 0 000 8zm8 0a3 3 0 100-6 3 3 0 000 6zM1 21c0-4 4-7 8-7s8 3 8 7zm16 0c0-2-1-4-2.5-5.5C19 15 23 17 23 21z' },
+  { id: 'org', name: 'Org chart', ic: 'M10 3h4v4h-4zM4 17h4v4H4zm12 0h4v4h-4zm-6 0h4v4h-4zM12 7v5M6 17v-3h12v3M12 12v5' },
   { id: 'hire', name: 'Hiring', ic: 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z' },
   { id: 'office', name: 'Office', ic: 'M3 21V5l9-3 9 3v16h-7v-5h-4v5zM7 8h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zM7 12h2v2H7zm8 0h2v2h-2z' },
   { id: 'acq', name: 'Acquisitions', ic: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z' },
@@ -64,6 +65,13 @@ export function renderDesk() {
   const el = document.getElementById('pane'), y = el.scrollTop;
   el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
   el.scrollTop = y;
+  if (!el.dataset.dnd) {
+    el.dataset.dnd = '1';
+    el.addEventListener('dragstart', ev => { const c = ev.target.closest && ev.target.closest('[data-eid]'); if (c) { ev.dataTransfer.setData('text/plain', c.dataset.eid); c.classList.add('dragging'); } });
+    el.addEventListener('dragover', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) { ev.preventDefault(); z.classList.add('over'); } });
+    el.addEventListener('dragleave', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) z.classList.remove('over'); });
+    el.addEventListener('drop', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (!z) return; ev.preventDefault(); const id = ev.dataTransfer.getData('text/plain'); if (id) { setAssign(id, z.dataset.drop); afterAction(); } });
+  }
   el.querySelectorAll('canvas[data-look]').forEach(cv => {
     const id = cv.dataset.look, S = G.S;
     if (id.startsWith('exec:')) { const pr = A.profileOf(id.slice(5)); let x = pr.seed; portrait(cv, A.makeLook(() => (x = (x * 16807) % 2147483647) / 2147483647, { business: true })); return; }
@@ -369,6 +377,21 @@ const VIEWS = {
         <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
         <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`).join('')}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
+  },
+  org() {
+    const S = G.S, LV = LEVELS.map(l => l.id);
+    const rank = e => LV.indexOf(e.level) * 10 + e.skill;
+    const groups = [...Object.keys(WORKSTREAMS).filter(k => k !== 'bench').map(k => ({ id: k, name: WORKSTREAMS[k].name, sub: 'Corporate', kind: 'corp' })),
+      ...S.contracts.map(c => ({ id: 'c:' + c.id, name: c.title, sub: `${agency(c.agency).name} · ${Math.round(contractCoverage(c).cov * 100)}% staffed`, kind: 'contract', cov: contractCoverage(c).cov })),
+      { id: 'bench', name: WORKSTREAMS.bench.name, sub: 'Not billing', kind: 'bench' }];
+    const by = new Map(); for (const e of S.employees) { const g = by.get(e.assign) || []; g.push(e); by.set(e.assign, g); }
+    const card = (e, lead) => `<div class="oc ${lead ? 'lead' : ''}" draggable="true" data-eid="${e.id}" title="${esc(A.TRAITS[A.traitOf(e)].name)} · morale ${Math.round(e.morale)} · drag to reassign"><canvas width="56" height="56" data-look="${e.id}" class="av"></canvas><span><b>${esc(e.name)}</b><small>${esc(titleOf(e))}</small></span><i class="mood" style="--m:${e.morale}"></i></div>`;
+    const col = g => { const ps = (by.get(g.id) || []).sort((a, b) => rank(b) - rank(a)); const shown = ps.slice(0, 14);
+      return `<section class="ocol ${g.kind}${g.cov != null && g.cov < 0.9 ? ' short' : ''}" data-drop="${g.id}"><header><b>${esc(g.name)}</b><small>${esc(g.sub)} · ${ps.length} ${ps.length === 1 ? 'person' : 'people'}</small></header>
+        ${shown.length ? shown.map((e, i) => card(e, i === 0 && ps.length > 1)).join('') : '<p class="sub drop">Drop someone here</p>'}${ps.length > shown.length ? `<p class="sub">and ${ps.length - shown.length} more</p>` : ''}</section>`; };
+    return `<header class="ph"><div><h1>Org chart</h1><p>Your whole company at a glance. The most senior person on each team leads it. Drag a person onto another team to reassign them. Contracts under 90% staffed are outlined in red.</p></div></header>
+      <div class="ceo"><canvas width="72" height="72" data-look="me" class="av"></canvas><span><b>${esc(S.player.name)}</b><small>Founder and CEO · ${S.employees.length} people</small></span></div>
+      ${S.employees.length ? `<div class="orgrid">${groups.filter(g => g.kind !== 'corp' || by.get(g.id)).map(col).join('')}</div><h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter(g => g.kind === 'corp' && !by.get(g.id)).map(col).join('')}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
   },
   hire() {
     const S = G.S, o = { ...office(), seats: A.totalSeats() }, free = o.seats - seatsUsed();
