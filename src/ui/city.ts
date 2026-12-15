@@ -623,7 +623,8 @@ export function drawCity(ctx, cw, ch, dpr) {
       if (fade < 0.99) ctx.globalAlpha = fade;
       const nim = dark > 0.02 && b.night ? img('b_' + it.model + '_n') : null;
       if (nim) {
-        if (dark < 0.98) { ctx.globalAlpha = fade * (1 - dark); ctx.drawImage(im, x0, y0, b.w * z, b.h * z); }
+        // day picture underneath at full strength, night picture blended on top: two half-transparent layers would let the street show through at dusk
+        if (dark < 0.98) { ctx.globalAlpha = fade; ctx.drawImage(im, x0, y0, b.w * z, b.h * z); }
         ctx.globalAlpha = fade * dark; ctx.drawImage(nim, x0, y0, b.w * z, b.h * z);
       } else if (dark > 0.1) { const d = dstep(dark); ctx.drawImage(dimmed('b' + it.model, im.width, im.height, d, c => c.drawImage(im, 0, 0)), x0, y0, b.w * z, b.h * z); }
       else ctx.drawImage(im, x0, y0, b.w * z, b.h * z);

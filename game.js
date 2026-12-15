@@ -7955,7 +7955,7 @@ ${lines}`, choices: ch });
         const nim = dark > 0.02 && b.night ? img("b_" + it.model + "_n") : null;
         if (nim) {
           if (dark < 0.98) {
-            ctx.globalAlpha = fade * (1 - dark);
+            ctx.globalAlpha = fade;
             ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
           }
           ctx.globalAlpha = fade * dark;
