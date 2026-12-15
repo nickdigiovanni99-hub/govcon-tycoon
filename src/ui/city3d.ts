@@ -92,7 +92,7 @@ function paintMat(base: THREE.Material, hue: number | 'white', color: string) {
   const mm = (base as THREE.MeshStandardMaterial).clone(); const tint = new THREE.Color(color);
   mm.onBeforeCompile = (sh) => {
     sh.uniforms.uTint = { value: tint }; sh.uniforms.uHue = { value: hue === 'white' ? -1 : hue };
-    sh.fragmentShader = 'uniform vec3 uTint; uniform float uHue;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform vec3 uTint; uniform float uHue;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
         float sat = mx > 0.0 ? d / mx : 0.0, h = 0.0;
         if (d > 0.0) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
@@ -103,6 +103,12 @@ function paintMat(base: THREE.Material, hue: number | 'white', color: string) {
   mm.customProgramCacheKey = () => 'paint' + hue; paintCache.set(key, mm); return mm;
 }
 
+async function loadPacked(url: string): Promise<any> {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const j = await r.json(), bin = atob(j.glb), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new GLTFLoader().parseAsync(u8.buffer, '');
+}
 function deinter(a: any) {
   const n = a.count, k = a.itemSize, arr = new (a.array.constructor)(n * k);
   for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) arr[i * k + j] = a.data.array[i * a.data.stride + a.offset + j];
@@ -136,7 +142,7 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
-    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['m_suit', 'f_suit', 'm_hoodie', 'f_casual', 'm_casual', 'f_formal', 'm_worker', 'f_worker'], opts.peds ?? 90));
+    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['m_suit', 'f_suit', 'm_hoodie', 'f_casual', 'm_casual', 'f_formal', 'm_worker', 'f_worker'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
   // ---------- static city ----------
   build() {
@@ -331,9 +337,9 @@ export class City3D {
   async proto(model: string) {
     const def = CARS[model] || CARS.sedan; let p = this.protos.get(def.file);
     if (!p) {
-      const g = await new GLTFLoader().loadAsync(this.base + def.file + '.json'); p = g.scene;
-      const size = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3()); p.scale.setScalar(def.len / Math.max(size.x, size.z));
-      this.protos.set(def.file, p);
+      const g = await loadPacked(this.base + def.file + '.json'); p = g.scene;
+      const size = new THREE.Box3().setFromObject(p!).getSize(new THREE.Vector3()); p!.scale.setScalar(def.len / Math.max(size.x, size.z));
+      this.protos.set(def.file, p!);
     }
     return p;
   }
@@ -350,15 +356,21 @@ export class City3D {
     this.car.position.set(this.st.x, 0.02, this.st.z); this.car.rotation.y = -this.st.h;
   }
   async loadCars(model: string, color: string | null, n = 46) {
+    // a simple stand-in car so you can drive the moment the street appears
+    const ph = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 1.9), new THREE.MeshStandardMaterial({ color: color || '#2f4a6b', roughness: 0.5 }));
+    body.position.y = 0.75; const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1.7), new THREE.MeshStandardMaterial({ color: '#2a3440', roughness: 0.3 })); cab.position.set(-0.2, 1.65, 0);
+    ph.add(body, cab); this.car = ph; this.scene.add(ph); this.ready = true;
+    try { await this.setPlayerCar(model, color); } catch (e) { console.warn('car model failed', e); }
     const mix = ['sedan', 'sedan', 'suv', 'hatch', 'taxi', 'van', 'pickup', 'sedan', 'suv', 'lux', 'delivery', 'police', 'coupe'];
-    await Promise.all([model, ...new Set(mix)].map(m => this.proto(m)));
-    await this.setPlayerCar(model, color);
+    const ok: string[] = [];
+    await Promise.all([...new Set(mix)].map(async m => { try { await this.proto(m); ok.push(m); } catch (e) { console.warn('traffic model failed', m, e); } }));
+    if (!ok.length) return;
     const tint = ['#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#3d5677', '#c46a3c', '#e9e6df', '#2f4a6b', '#7a2230'];
     for (let k = 0; k < n; k++) {
-      const m = mix[k % mix.length], o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
+      let m = mix[k % mix.length]; if (!ok.includes(m)) m = ok[k % ok.length];
+      const o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
       const a = { o, x: 0, z: 0, dx: 1, dz: 0, v: 8 + (k % 5) * 1.5, seg: 0 }; this.spawnAI(a, k); this.ai.push(a);
     }
-    this.ready = true;
   }
   spawnAI(a: any, k: number) {
     const Gd = this.map.grid; let r = k * 9301 + 49297; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
@@ -476,10 +488,10 @@ export class City3D {
   peds: { o: THREE.Object3D; mix: THREE.AnimationMixer; walk: THREE.AnimationAction; idle: THREE.AnimationAction; x0: number; z0: number; B: number; t: number; dir: number; v: number; pause: number; on: boolean }[] = [];
   pedBlocks: { i: number; j: number }[] = [];
   async loadPeople(files: string[], n = 70) {
-    const loader = new GLTFLoader(), protos: { scene: THREE.Object3D; clips: THREE.AnimationClip[] }[] = [];
+    const protos: { scene: THREE.Object3D; clips: THREE.AnimationClip[] }[] = [];
     await Promise.all(files.map(async f => {
       try {
-        const g = await loader.loadAsync(this.base.replace('car3d', 'people3d') + f + '.json');
+        const g = await loadPacked(this.base.replace('car3d', 'people3d') + f + '.json');
         // the pack is flat-shaded with split faces: weld and smooth for a softer, less blocky look
         g.scene.traverse((m: any) => { if (m.isSkinnedMesh) { const geo = m.geometry; geo.deleteAttribute('normal'); for (const k of Object.keys(geo.attributes)) { const a: any = geo.attributes[k]; if (a.isInterleavedBufferAttribute) geo.setAttribute(k, deinter(a)); } const w = mergeVertices(geo, 1e-4); w.computeVertexNormals(); m.geometry = w; m.castShadow = true; m.frustumCulled = false; [].concat(m.material).forEach((mt: any) => { mt.flatShading = false; mt.roughness = 0.8; mt.metalness = 0; }); } });
         const h = new THREE.Box3().setFromObject(g.scene).getSize(new THREE.Vector3()).y; g.scene.scale.setScalar(1.72 / h);
