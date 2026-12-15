@@ -7473,7 +7473,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         const rx = x - p.x, ry = y - p.y, f = rx * p.dx + ry * p.dy, side = Math.abs(rx * p.dy - ry * p.dx);
         return f > 0 && f < (["garbage", "fire", "delivery"].includes(c.model) ? 16 : 12) && side < 2.6;
       };
-      if (ahead(C.car.x, C.car.y) && Math.hypot(C.car.x - p.x, C.car.y - p.y) > 2.5) blocked = true;
+      if (ahead(C.car.x, C.car.y)) blocked = true;
+      else if (C.peds.some((q) => q.cross && ahead(q.x, q.y))) blocked = true;
       else for (const o of C.ai) {
         if (o === c) continue;
         const q = o.p || aiPos(o);
@@ -7483,7 +7484,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         }
       }
       c.wait = blocked ? (c.wait || 0) + dt : 0;
-      if (c.wait > 5) blocked = false;
+      if (c.wait > 5) {
+        blocked = false;
+        c.ghost = 2.5;
+      }
+      if (c.ghost > 0) c.ghost -= dt;
       c.v = blocked ? Math.max(0, c.v - 14 * dt) : Math.min(c.vmax, c.v + 4 * dt);
       c.t += c.v * dt;
       if (c.t >= p.L) {
@@ -7871,7 +7876,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     }
     for (const c of C.ai) {
       const p = c.p;
-      if (!p) continue;
+      if (!p || c.ghost > 0) continue;
       const d = Math.hypot(p.x - car.x, p.y - car.y);
       if (d < 3.6) {
         const ux = (car.x - p.x) / (d || 1), uy = (car.y - p.y) / (d || 1);
