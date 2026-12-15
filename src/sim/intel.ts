@@ -1,5 +1,5 @@
 // Customer intel: every buying office has habits you learn one at a time through research, industry days and meetings.
-import { G } from './ctx';
+import { G, log } from './ctx';
 import { BUYERS, VEHICLES } from '../config/content';
 import type { Opp } from '../core/state';
 
@@ -66,4 +66,19 @@ export function intelEffects(o: Opp): [string, number][] {
   if (p.sb === 'high' && o.setAside !== 'F&O') out.push(['Small-business-friendly office', 2]);
   if (p.sb === 'low' && o.setAside === 'F&O') out.push(['Office favors large, proven firms', -3]);
   return out;
+}
+
+/**
+ * Monthly: contracting officers and program managers rotate. When the person you knew moves on, part of the
+ * relationship goes with them; what you learned about the office's habits stays.
+ */
+export function monthlyTurnover() {
+  const S = G.S;
+  for (const b of BUYERS) {
+    const r = S.relations[b.id] || 0;
+    if (r < 25 || !G.rng.chance(0.03)) continue;
+    const kept = Math.round(r * 0.65);
+    S.relations[b.id] = kept;
+    log(`New contracting officer at ${b.short}: your contact moved to another command. Relationship ${Math.round(r)} → ${kept}; what you know about how the office buys still holds.`, 'bad');
+  }
 }

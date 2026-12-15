@@ -258,6 +258,7 @@
     monthlyBilling: () => monthlyBilling,
     monthlyDelivery: () => monthlyDelivery,
     monthlyLoans: () => monthlyLoans,
+    monthlyTurnover: () => monthlyTurnover,
     moraleTarget: () => moraleTarget,
     netDaysFor: () => netDaysFor,
     newGame: () => newGame,
@@ -1377,6 +1378,16 @@
     if (p.sb === "high" && o.setAside !== "F&O") out.push(["Small-business-friendly office", 2]);
     if (p.sb === "low" && o.setAside === "F&O") out.push(["Office favors large, proven firms", -3]);
     return out;
+  }
+  function monthlyTurnover() {
+    const S = G.S;
+    for (const b of BUYERS) {
+      const r = S.relations[b.id] || 0;
+      if (r < 25 || !G.rng.chance(0.03)) continue;
+      const kept = Math.round(r * 0.65);
+      S.relations[b.id] = kept;
+      log(`New contracting officer at ${b.short}: your contact moved to another command. Relationship ${Math.round(r)} \u2192 ${kept}; what you know about how the office buys still holds.`, "bad");
+    }
   }
 
   // src/sim/perks.ts
@@ -4506,6 +4517,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     hubzoneCheck();
     realEstateMonth();
     rivalsMonth();
+    monthlyTurnover();
     {
       const small2 = isSmall(), was = S.wasSmall ?? true;
       if (was && !small2) {
