@@ -6961,6 +6961,10 @@ ${lines}`, choices: ch });
   function preloadScene(d) {
     img2(d.img);
     img2(d.atlas);
+    if (d.keep) {
+      img2(d.bare);
+      img2(d.shadows);
+    }
   }
   var hashStr = hash012;
   function randomNameSeed(n) {
@@ -7109,8 +7113,21 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   function sceneKey(id) {
     return id === "office" ? "office_" + G3.S.office : id;
   }
+  function staffedOffice(d) {
+    const all = (d.spots.seats || []).length;
+    if (!all) return d;
+    const keep = Math.min(all, Math.max(3, G3.S.employees.length + 2));
+    const gone = /* @__PURE__ */ new Set();
+    for (let i = keep; i < all; i++) {
+      gone.add("ws" + i);
+      gone.add("ch" + i);
+    }
+    if (!d.bare) return d;
+    return { ...d, keep, props: d.props.filter((p) => !gone.has(p.id)), spots: { ...d.spots, seats: d.spots.seats.slice(0, keep) } };
+  }
   function buildScene(id) {
-    const d = W2.data[sceneKey(id)];
+    let d = W2.data[sceneKey(id)];
+    if (id === "office") d = staffedOffice(d);
     const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
     const npcs = logic.npcs.map((n) => {
       const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
@@ -7305,7 +7322,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     else cy = (d.size[1] - vh) / 2;
     ctx.setTransform(z * dpr, 0, 0, z * dpr, -cx * z * dpr, -cy * z * dpr);
     ctx.imageSmoothingQuality = "high";
-    if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+    if (d.keep != null) {
+      const bare = img2(d.bare), sh = img2(d.shadows);
+      if (bare.complete && bare.naturalWidth && sh.complete && sh.naturalWidth) {
+        ctx.drawImage(bare, 0, 0);
+        for (const r of d.shadowRects) if (r.i < d.keep) ctx.drawImage(sh, r.a[0], r.a[1], r.a[2], r.a[3], r.px[0], r.px[1], r.a[2], r.a[3]);
+      } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+    } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
     const labels = [];
     const pulse = 0.55 + 0.25 * Math.sin(W2.t * 2.4);
     for (const e of d.exits) {

@@ -29,7 +29,7 @@ function img(name) {
   if (!i) { i = new Image(); i.src = SCENE_ROOT + name + '.webp'; W.imgs.set(name, i); }
   return i;
 }
-function preloadScene(d) { img(d.img); img(d.atlas); }
+function preloadScene(d) { img(d.img); img(d.atlas); if (d.keep) { img(d.bare); img(d.shadows); } }
 
 // ---------- helpers ----------
 const hashStr = hash01;
@@ -110,8 +110,17 @@ function empDialog(e) {
 
 // ---------- entering scenes ----------
 function sceneKey(id) { return id === 'office' ? 'office_' + G.S.office : id; }
+// An office shows only the workstations you have people for, plus two spares: it fills up as you hire.
+function staffedOffice(d) {
+  const all = (d.spots.seats || []).length; if (!all) return d;
+  const keep = Math.min(all, Math.max(3, G.S.employees.length + 2));
+  const gone = new Set(); for (let i = keep; i < all; i++) { gone.add('ws' + i); gone.add('ch' + i); }
+  if (!d.bare) return d; // only offices with a bare background can hide desks without leaving their shadows behind
+  return { ...d, keep, props: d.props.filter(p => !gone.has(p.id)), spots: { ...d.spots, seats: d.spots.seats.slice(0, keep) } };
+}
 function buildScene(id) {
-  const d = W.data[sceneKey(id)];
+  let d = W.data[sceneKey(id)];
+  if (id === 'office') d = staffedOffice(d);
   const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
   const npcs = logic.npcs.map(n => {
     const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
@@ -239,7 +248,13 @@ function drawWorld(ctx, cw, ch, dpr) {
   if (d.size[1] > vh) cy = clamp(cy, 0, d.size[1] - vh); else cy = (d.size[1] - vh) / 2;
   ctx.setTransform(z * dpr, 0, 0, z * dpr, -cx * z * dpr, -cy * z * dpr);
   ctx.imageSmoothingQuality = 'high';
-  if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+  if (d.keep != null) {
+    const bare = img(d.bare), sh = img(d.shadows);
+    if (bare.complete && bare.naturalWidth && sh.complete && sh.naturalWidth) {
+      ctx.drawImage(bare, 0, 0);
+      for (const r of d.shadowRects) if (r.i < d.keep) ctx.drawImage(sh, r.a[0], r.a[1], r.a[2], r.a[3], r.px[0], r.px[1], r.a[2], r.a[3]);
+    } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+  } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
   // doorways: a lit threshold on the floor so exits are easy to find
   const labels = [];
   const pulse = 0.55 + 0.25 * Math.sin(W.t * 2.4);
