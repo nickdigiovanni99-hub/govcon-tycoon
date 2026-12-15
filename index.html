@@ -385,7 +385,7 @@ table.fin td.bad{color:var(--red)}
 #qkChoices button b{font-size:15px}#qkChoices button small{color:var(--mut)}
 #qkChoices button.later{background:none;border:0;padding:4px 0;color:var(--mut);font-size:13px}
 @media (max-width:560px){.qk{grid-template-columns:1fr}.qk canvas{width:72px;height:72px}}
-.ev{background:var(--card);border-radius:14px;padding:28px;max-width:520px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.ev{position:relative;z-index:1;background:var(--card);border-radius:14px;padding:28px;max-width:520px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.4)}
 .ev h2{font:700 30px var(--serif);margin-bottom:10px}
 .ev p{white-space:pre-line;margin:0 0 20px}
 #event.win .ev{border-top:8px solid var(--gold)}
@@ -454,7 +454,7 @@ table.fin td.bad{color:var(--red)}
 .mgres{position:relative}.mgres .pb{color:var(--gold);font-weight:700;margin:0 0 6px}
 .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:conf 2.2s cubic-bezier(.2,.6,.4,1) forwards}
-@keyframes conf{to{transform:translate(var(--dx),420px) rotate(var(--r));opacity:0}}
+@keyframes conf{to{transform:translate(var(--dx),90vh) rotate(var(--r));opacity:0}}
 .spstreak{min-height:22px;font-weight:700;font-size:14px;color:var(--mut);transition:color .2s}
 .spstreak.hot1{color:#2f8f5f}.spstreak.hot2{color:var(--gold)}.spstreak.hot3{color:#d9534f}
 .sptext.flow{box-shadow:0 0 0 2px var(--gold),0 0 24px rgba(201,162,58,.35)}

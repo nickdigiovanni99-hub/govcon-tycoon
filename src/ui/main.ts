@@ -8,7 +8,7 @@ import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange } from './desk';
-import { MG, openMinigame, closeMinigame } from './minigames';
+import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading } from './city';
 import { initHudTips } from './hudtips';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
@@ -190,7 +190,7 @@ function toast (text, kind) {
 };
 function showEvent (title, text, celebrate) {
   $('#evTitle').textContent = title; $('#evText').textContent = text;
-  if (celebrate) sfx('win');
+  if (celebrate) { sfx('win'); setTimeout(() => confetti($('#event'), /first contract/.test(title) ? 140 : 46), 60); }
   $('#event').classList.toggle('win', !!celebrate); $('#event').hidden = false; $('#evOk').focus();
 };
 $('#evOk').onclick = () => { $('#event').hidden = true; };

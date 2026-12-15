@@ -24,11 +24,11 @@ function makeFx(cv) {
   };
 }
 // DOM confetti over the results ring for a personal best or a great run
-function confetti(host) {
+export function confetti(host, n = 46) {
   if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const box = document.createElement('div'); box.className = 'confetti';
   const cs = ['#c9a23a', '#5cc995', '#1f5fae', '#ef7d72', '#f6f3ea'];
-  for (let i = 0; i < 46; i++) { const b = document.createElement('i'); b.style.cssText = `left:${Math.random() * 100}%;background:${cs[i % 5]};animation-delay:${Math.random() * 0.4}s;--dx:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 720 - 360}deg`; box.appendChild(b); }
+  for (let i = 0; i < n; i++) { const b = document.createElement('i'); b.style.cssText = `left:${Math.random() * 100}%;background:${cs[i % 5]};animation-delay:${Math.random() * 0.4}s;--dx:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 720 - 360}deg`; box.appendChild(b); }
   host.appendChild(box); setTimeout(() => box.remove(), 2600);
 }
 const { G, MINIGAMES } = A as any;

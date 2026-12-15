@@ -129,7 +129,8 @@ function award(p: Proposal) {
   S.rep = clamp(S.rep + (o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8), 0, 100);
   addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
   log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? 's' : ''}.`, 'big');
-  modal('You won!', `${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
+  const firstWin = S.stats.wins === 1;
+  modal(firstWin ? 'Your first contract!' : 'You won!', `${firstWin ? `Every firm inside the Beltway started with one award, and this is yours. Frame the award letter. Call your mother. Then staff it.\n\n` : ''}${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
 }
 export function dailyBids() {
   const S = G.S;

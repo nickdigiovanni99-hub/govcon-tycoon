@@ -8,11 +8,12 @@ import { titleOf } from './derived';
 import { addRel } from './opps';
 import { addPrel, profileOf } from './partners';
 import { BUYERS, PRIMES } from '../config/content';
+import { rivals } from './rivals';
 import type { Person } from '../core/state';
 
-interface Ctx { e?: Person; e2?: Person; office?: string; co?: string }
+interface Ctx { e?: Person; e2?: Person; office?: string; co?: string; c?: any; p?: any; rival?: string }
 interface Choice { label: string; note: string; go: (c: Ctx) => string }
-interface QuirkDef { id: string; need?: 'emp' | 'two' | 'office' | 'partner' | 'staff'; title: (c: Ctx) => string; text: (c: Ctx) => string; choices: Choice[] }
+interface QuirkDef { id: string; need?: 'emp' | 'two' | 'office' | 'partner' | 'staff' | 'contract' | 'win' | 'big' | 'prop' | 'rival'; title: (c: Ctx) => string; text: (c: Ctx) => string; choices: Choice[] }
 
 const S_ = () => G.S as any;
 const first = (p?: Person) => (p?.name || '').split(' ')[0];
@@ -94,18 +95,92 @@ const QUIRKS: QuirkDef[] = [
       { label: 'Install a thermostat lock', note: 'You control the climate now.', go: () => { moraleAll(-1); return 'Your power is absolute. Everyone is slightly annoyed. Morale -1.'; } },
     ] },
 ];
+const MORE: QuirkDef[] = [
+  { id: 'protest', need: 'win', title: c => `Protest filed on ${c.c.title}`,
+    text: c => `A losing bidder filed a GAO protest on ${c.c.title}. Their filing is 40 pages long. Twelve of those pages are about your font choice.`,
+    choices: [
+      { label: 'Hire outside counsel', note: '$18,000. They bill in six-minute increments, and they use all six.', go: () => { spend(18000, 'Outside counsel: GAO protest'); rep(1); return 'GAO dismissed the protest in 41 days. Your font was found to be "reasonable." Reputation +1.'; } },
+      { label: 'Let the agency defend it', note: 'Free. The agency lawyers are very busy.', go: c => coin(0.75) ? 'GAO denied the protest. The agency lawyer sent you a single thumbs-up emoji.' : ((c.c.office && addRel(c.c.office, -3)), rep(-1), 'The agency took corrective action and re-evaluated. You kept the work, barely. Relationship -3, reputation -1.') },
+      { label: 'Send the protester a fruit basket', note: 'Psychological warfare.', go: () => coin(0.5) ? (rep(1), 'They withdrew the protest and asked to team on the next one. Reputation +1.') : 'They ate the fruit and kept the protest going. GAO denied it anyway.' },
+    ] },
+  { id: 'igaudit', need: 'big', title: () => 'The Inspector General would like a word',
+    text: () => 'The Office of Inspector General wants three years of timesheets, travel receipts and "any documents relating to the pizza" by Friday.',
+    choices: [
+      { label: 'All hands on deck', note: 'Everyone pitches in. It will not be fun.', go: () => { moraleAll(-2); rep(2); S_().energy = Math.max(0, S_().energy - 20); return 'Every receipt found, including the pizza. The IG called your records "unusually boring," which is the highest praise. Reputation +2.'; } },
+      { label: 'Let finance handle it', note: 'That is what they are for.', go: () => G.S.employees.some(e => e.fn === 'fin') ? (rep(1), 'Finance had it in a binder before you asked. Reputation +1.') : (spend(6500, 'Questioned costs: IG audit'), 'You do not have a finance team. Some costs were questioned. $6,500 repaid.') },
+      { label: 'Hope for the best', note: 'A classic strategy.', go: () => coin(0.65) ? 'The audit found nothing. You will never know how close it was.' : (spend(9000, 'Questioned costs: IG audit'), rep(-3), 'The pizza was not allowable. Neither were a few other things. $9,000 repaid, reputation -3.') },
+    ] },
+  { id: 'badge', need: 'emp', title: c => `${first(c.e)} is stuck at the badge office`,
+    text: c => `${c.e!.name} has been in line at the badge office for six hours. They have made friends. They have seen things. The sign says "Back in 15 minutes" and has said so since lunch.`,
+    choices: [
+      { label: 'Send snacks', note: '$20 of trail mix and moral support.', go: c => { spend(20, 'Snacks for the badge line'); moraleOf(c.e, 4); return `${first(c.e)} shared the trail mix and is now beloved by the whole line. Their morale +4.`; } },
+      { label: 'Escalate to your security officer', note: 'They know a guy.', go: c => G.S.employees.some(e => e.fn === 'fso') ? (moraleOf(c.e, 2), 'Your security officer made one call. Badge issued in eleven minutes.') : (moraleOf(c.e, -2), 'You do not have a security officer. The sign still says 15 minutes.') },
+      { label: 'Tell them to watch training videos while they wait', note: 'Efficient. Heartless.', go: c => { moraleOf(c.e, -3); return `${first(c.e)} finished all twelve annual trainings in the line. Their morale -3, compliance 100%.`; } },
+    ] },
+  { id: 'hackathon', need: 'staff', title: () => 'The engineers want a hackathon',
+    text: () => 'Your engineers want to run a weekend hackathon. The pitch deck promises "AI-powered synergy for the warfighter" and unlimited energy drinks.',
+    choices: [
+      { label: 'Fund it', note: '$2,500 for pizza, prizes and a questionable amount of caffeine.', go: () => { spend(2500, 'Hackathon'); moraleAll(4); S_().library = Math.min(20, (S_().library || 0) + 2); return 'The winning team built a demo you can put in proposals. Morale +4, proposal library +2.'; } },
+      { label: 'Make it mandatory', note: 'Fun, by order.', go: () => { moraleAll(-4); return 'Mandatory fun was had. Nobody had fun. Morale -4.'; } },
+      { label: 'Not this quarter', note: 'Maybe next quarter. (It will not be next quarter.)', go: () => { moraleAll(-1); return 'The engineers held it anyway, on Discord. Morale -1.'; } },
+    ] },
+  { id: 'emoji', need: 'contract', title: c => `Emoji concerns on ${c.c.title}`,
+    text: c => `The government program manager on ${c.c.title} asked, in writing, why your weekly status report has 31 emojis. One of them is a rocket. Another is a skull.`,
+    choices: [
+      { label: 'Remove the emojis', note: 'Professional. Grey. Correct.', go: () => 'The next report had zero emojis. The program manager seemed almost disappointed.' },
+      { label: 'Send an emoji legend', note: 'A one-page guide. The skull means "risk".', go: c => coin(0.5) ? ((c.c.office && addRel(c.c.office, 3)), 'They loved the legend and now use it themselves. Relationship +3.') : ((c.c.office && addRel(c.c.office, -2)), 'They forwarded it to their branch chief. Relationship -2.') },
+      { label: 'Add more emojis', note: 'Commit to the bit.', go: c => { (c.c.office && addRel(c.c.office, -2)); moraleAll(2); return 'The team is delighted. The customer is not. Relationship -2, morale +2.'; } },
+    ] },
+  { id: 'dog', need: 'emp', title: c => `${first(c.e)} wants to bring their dog`,
+    text: c => `${c.e!.name} asks if their dog, Major General Biscuit, can come to the office. Biscuit has a resume. It is better formatted than most.`,
+    choices: [
+      { label: 'Yes, welcome Biscuit', note: 'Morale up. Risk to proposal drafts: real.', go: c => { moraleAll(3); moraleOf(c.e, 5); if (coin(0.2)) { S_().library = Math.max(0, (S_().library || 0) - 1); return 'Biscuit is a hit. Biscuit also ate part of the proposal library. Morale +3, library -1.'; } return 'Biscuit is a hit. Attendance at the office is up. Morale +3.'; } },
+      { label: 'Fridays only', note: 'A compromise everyone can live with.', go: c => { moraleAll(1); moraleOf(c.e, 3); return 'Fridays are now the most popular day of the week. Morale +1.'; } },
+      { label: 'No dogs', note: 'Somebody is allergic, probably.', go: c => { moraleOf(c.e, -4); return `${first(c.e)} understands. Biscuit does not. Their morale -4.`; } },
+    ] },
+  { id: 'poach', need: 'rival', title: c => `${c.rival} is messaging your team`,
+    text: c => `A recruiter from ${c.rival} sent LinkedIn messages to everyone on your team. Each one starts "Exciting opportunity!!" and uses the wrong first name.`,
+    choices: [
+      { label: 'Give everyone a $500 thank-you bonus', note: 'Loyalty, bought at retail.', go: () => { const n = G.S.employees.length; spend(Math.round(500 * Math.min(n, 400) * 1.0765), 'Retention thank-you bonuses'); moraleAll(5); return 'Your people felt appreciated. Morale +5. The recruiter got zero replies.'; } },
+      { label: 'Post a team photo with "Not going anywhere"', note: 'Free, smug, effective.', go: () => { moraleAll(2); rep(1); return 'It got 600 likes. The recruiter liked it too. Morale +2, reputation +1.'; } },
+      { label: 'Ignore it', note: 'Most people ignore recruiters.', go: () => { const e = G.rng.pick(G.S.employees); moraleOf(e, -6); return `Most people ignored it. ${e.name} replied. Their morale -6.`; } },
+    ] },
+  { id: 'conference', need: 'staff', title: () => 'Conference season',
+    text: () => 'A big defense IT conference is next week. A booth costs $6,000. The free tote bags are, by all accounts, excellent.',
+    choices: [
+      { label: 'Get a booth', note: '$6,000 and two days of standing.', go: () => { spend(6000, 'Conference booth'); rep(2); S_().contacts = (S_().contacts || 0) + 6; return 'You met six real buyers and one man who only wanted pens. Reputation +2, contacts +6.'; } },
+      { label: 'Walk the floor for free', note: 'Bring a big bag.', go: () => { S_().contacts = (S_().contacts || 0) + 2; return 'You came back with two contacts and eleven tote bags. Contacts +2.'; } },
+      { label: 'Skip it', note: 'There is always next year.', go: () => 'Your competitors posted booth photos all week. You enjoyed a quiet office.' },
+    ] },
+  { id: 'typo', need: 'prop', title: c => `A typo in ${c.p.opp.title}`,
+    text: c => `Someone just noticed that your submitted proposal for ${c.p.opp.title} calls the agency by a different agency's name. Twice. In bold.`,
+    choices: [
+      { label: 'Send the CO a correction letter', note: 'Honest. Might help, might draw attention.', go: c => coin(0.6) ? 'The CO wrote back "Noted." That is all. It is fine.' : (c.p.chance = Math.max(1, (c.p.chance || 30) - 2), 'The letter made the evaluators reread that page. Win chance -2.') },
+      { label: 'Say nothing and pray', note: 'Evaluators are tired. Maybe they missed it.', go: c => coin(0.5) ? 'They missed it. Nobody will ever know. Except you.' : (c.p.chance = Math.max(1, (c.p.chance || 30) - 4), 'They did not miss it. Win chance -4.') },
+      { label: 'Start a pink team checklist item', note: '"Check the agency name." Item 1 forever.', go: () => { S_().library = Math.min(20, (S_().library || 0) + 1); return 'It will never happen again. Proposal library +1.'; } },
+    ] },
+  { id: 'winparty', need: 'win', title: c => `Celebrating ${c.c.title}`,
+    text: c => `The team wants to celebrate winning ${c.c.title}. Someone already put "WE WON" in the company chat in 72-point font.`,
+    choices: [
+      { label: 'Happy hour on the company', note: 'About $35 a head.', go: () => { const n = Math.min(G.S.employees.length, 80); spend(35 * n + 50, 'Win celebration'); moraleAll(5); return 'Toasts were made. Someone did karaoke. Morale +5.'; } },
+      { label: 'Ring a gong in the office', note: 'Buy the gong once, ring it forever.', go: () => { spend(180, 'Office gong'); moraleAll(3); return 'The gong is now a tradition. Every win, one ring. Morale +3.'; } },
+      { label: 'Send an email with lots of exclamation points', note: 'Free!!!', go: () => { moraleAll(1); return 'Twelve people replied all with "Congrats!!!" Morale +1.'; } },
+    ] },
+];
+QUIRKS.push(...MORE);
 function misspell(name: string) { const w = name.split(''); const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2))); [w[i], w[i + 1]] = [w[i + 1], w[i]]; return w.join(''); }
 
 export interface Quirk { id: string; day: number; ctx: { e?: string; e2?: string; office?: string; co?: string } }
 export const pendingQuirk = (): Quirk | null => S_().quirk || null;
-function ctxOf(q: Quirk): Ctx { const E = G.S.employees; return { e: E.find(x => x.id === q.ctx.e), e2: E.find(x => x.id === q.ctx.e2), office: q.ctx.office, co: q.ctx.co }; }
+function ctxOf(q: Quirk): Ctx { const S = G.S, E = S.employees; return { e: E.find(x => x.id === q.ctx.e), e2: E.find(x => x.id === q.ctx.e2), office: q.ctx.office, co: q.ctx.co, rival: (q.ctx as any).rival, c: S.contracts.find(x => x.id === (q.ctx as any).cid), p: S.props.find(x => x.id === (q.ctx as any).pid) }; }
 export function quirkView() {
   const q = pendingQuirk(); if (!q) return null; const d = QUIRKS.find(x => x.id === q.id); if (!d) return null; const c = ctxOf(q);
-  if ((d.need === 'emp' && !c.e) || (d.need === 'two' && (!c.e || !c.e2))) { S_().quirk = null; return null; }
+  if (!valid(d, c)) { S_().quirk = null; return null; }
   return { title: d.title(c), text: d.text(c), look: c.e?.look, role: c.e ? titleOf(c.e) : c.co || '', choices: d.choices.map(x => ({ label: x.label, note: x.note })) };
 }
+const valid = (d: QuirkDef, c: Ctx) => !((d.need === 'emp' && !c.e) || (d.need === 'two' && (!c.e || !c.e2)) || ((d.need === 'contract' || d.need === 'win') && !c.c) || (d.need === 'prop' && (!c.p || c.p.done || c.p.submitted === false)));
 export function answerQuirk(i: number) {
-  const q = pendingQuirk(); if (!q) return ''; const d = QUIRKS.find(x => x.id === q.id); S_().quirk = null; if (!d) return '';
+  const q = pendingQuirk(); if (!q) return ''; const d = QUIRKS.find(x => x.id === q.id); S_().quirk = null; if (!d || !valid(d, ctxOf(q))) return '';
   const ch = d.choices[Math.max(0, Math.min(d.choices.length - 1, i))], r = ch.go(ctxOf(q));
   log(`${d.title(ctxOf(q))}: ${r}`); if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`); bus.emit({ type: 'changed' }); return r;
 }
@@ -116,13 +191,18 @@ export function dailyQuirks() {
   if (pendingQuirk() || isWeekend(S.day) || S.day < 10 || S.day - (S.quirkLast || -99) < 5 || !rng.chance(0.2)) return;
   const E = G.S.employees, warm = BUYERS.filter(b => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter(p => (S.partners?.[p]?.rel || 0) >= 5);
   const recent: string[] = S.quirkSeen || [];
-  const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length)));
+  const live = G.S.contracts.filter(c => !c.terminated), wins = live.filter(c => S.day - c.startDay <= 45 && c.tier !== 'micro'), subs = G.S.props.filter((p: any) => p.submitted && !p.done && S.day < p.awardDay), rv = rivals().filter(r => r.str > 30);
+  const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length) || (d.need === 'contract' && live.length) || (d.need === 'win' && wins.length) || (d.need === 'big' && E.length >= 40) || (d.need === 'prop' && subs.length) || (d.need === 'rival' && E.length >= 6 && rv.length)));
   if (!ok.length) return;
   const d = rng.pick(ok), ctx: Quirk['ctx'] = {};
   if (d.need === 'emp' || d.need === 'two') { const a = rng.pick(E); ctx.e = a.id; if (d.need === 'two') ctx.e2 = rng.pick(E.filter(x => x !== a)).id; }
   if (d.need === 'office') ctx.office = rng.pick(warm).id;
   if (d.need === 'partner') ctx.co = rng.pick(parts);
+  if (d.need === 'contract') (ctx as any).cid = rng.pick(live).id;
+  if (d.need === 'win') (ctx as any).cid = rng.pick(wins).id;
+  if (d.need === 'prop') (ctx as any).pid = rng.pick(subs).id;
+  if (d.need === 'rival') (ctx as any).rival = rng.pick(rv).name;
   S.quirk = { id: d.id, day: S.day, ctx }; S.quirkLast = S.day;
-  S.quirkSeen = [d.id, ...recent].slice(0, 6);
+  S.quirkSeen = [d.id, ...recent].slice(0, 12);
   bus.emit({ type: 'quirk' });
 }
