@@ -80,7 +80,12 @@ export function dailyCapture() {
 export function dailyFiscal() {
   const S = G.S, d = gameDate(S.day), m = d.getMonth();
   if (m === 8 && d.getDate() === 1 && S.registered) { log('Fiscal year-end: agencies are spending what is left of their budgets. Expect quick awards with short deadlines from offices that know you, all through September.', 'big'); toast('Fiscal year-end spending is on'); }
-  if (m === 9 && d.getDate() === 1 && S.registered) log('New fiscal year under a continuing resolution: new starts slow down for a few weeks.');
+  if (m === 9 && d.getDate() === 1) {
+    // continuing resolution: agencies cannot start new programs, so many upcoming RFPs slip (recompetes keep going)
+    let n = 0;
+    for (const o of S.opps) if ((o.stage === 'forecast' || o.stage === 'sources') && !o.recompete && o.tier !== 'vehicle' && o.rfpDay - S.day < 75 && G.rng.chance(0.5)) { const slip = G.rng.int(14, 40); o.rfpDay += slip; o.due += slip; n++; }
+    if (S.registered) log(`New fiscal year under a continuing resolution: agencies cannot start new programs yet.${n ? ` ${n} RFP${n > 1 ? 's' : ''} you were watching slipped by two to six weeks.` : ''} Recompetes and option years carry on.`, n ? 'bad' : '');
+  }
   if (m !== 8 || !S.registered || !G.rng.chance(0.22)) return;
   const warm = BUYERS.filter(b => rel(b.id) >= 15 && b.agency !== 'sled'); if (!warm.length) return;
   const b = G.rng.pick(warm), o = genOpp({ office: b.id, tier: G.rng.chance(0.65) ? 'micro' : 'sb', stage: 'rfp', seen: 'forecast' });

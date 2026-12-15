@@ -3492,7 +3492,16 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log("Fiscal year-end: agencies are spending what is left of their budgets. Expect quick awards with short deadlines from offices that know you, all through September.", "big");
       toast("Fiscal year-end spending is on");
     }
-    if (m === 9 && d.getDate() === 1 && S.registered) log("New fiscal year under a continuing resolution: new starts slow down for a few weeks.");
+    if (m === 9 && d.getDate() === 1) {
+      let n = 0;
+      for (const o2 of S.opps) if ((o2.stage === "forecast" || o2.stage === "sources") && !o2.recompete && o2.tier !== "vehicle" && o2.rfpDay - S.day < 75 && G.rng.chance(0.5)) {
+        const slip = G.rng.int(14, 40);
+        o2.rfpDay += slip;
+        o2.due += slip;
+        n++;
+      }
+      if (S.registered) log(`New fiscal year under a continuing resolution: agencies cannot start new programs yet.${n ? ` ${n} RFP${n > 1 ? "s" : ""} you were watching slipped by two to six weeks.` : ""} Recompetes and option years carry on.`, n ? "bad" : "");
+    }
     if (m !== 8 || !S.registered || !G.rng.chance(0.22)) return;
     const warm = BUYERS.filter((b2) => rel(b2.id) >= 15 && b2.agency !== "sled");
     if (!warm.length) return;
