@@ -4,7 +4,7 @@
 import * as A from '../api';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
-import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract } from './city';
+import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights } from './city';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
 const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -280,9 +280,10 @@ function drawWorld(ctx, cw, ch, dpr) {
 function dayTint(ctx, cw, ch, exterior) {
   const h = G.S.hour; let tint = null;
   if (exterior) {
-    if (h >= 17 && h < 19.5) tint = `rgba(255,140,60,${(h - 17) / 2.5 * 0.16})`;
-    else if (h >= 19.5) tint = `rgba(16,26,70,${Math.min(0.5, 0.2 + (h - 19.5) * 0.08)})`;
-    else if (h < 8) tint = 'rgba(255,190,140,0.10)';
+    if (exterior === 'city') { if (h >= 16.5 && h < 20) tint = `rgba(255,130,50,${Math.sin((h - 16.5) / 3.5 * Math.PI) * 0.14})`; }
+    else if (h >= 17 && h < 19.5) tint = `rgba(255,140,60,${(h - 17) / 2.5 * 0.16})`;
+    else if (h >= 19.5) tint = `rgba(12,20,58,${Math.min(0.62, 0.3 + (h - 19.5) * 0.12)})`;
+    else if (h < 6) tint = 'rgba(12,20,58,0.55)'; else if (h < 8) tint = 'rgba(255,190,140,0.10)';
   } else if (h >= 21) tint = `rgba(16,26,70,${Math.min(0.25, (h - 21) * 0.06)})`;
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, cw, ch); }
   if (W.fade > 0) { ctx.fillStyle = `rgba(14,20,30,${W.fade})`; ctx.fillRect(0, 0, cw, ch); }
@@ -300,7 +301,7 @@ function worldFrame(ts) {
   const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
   const kh = document.getElementById('keysHint'); if (kh) { const t = G.S && G.S.scene === 'city' ? 'WASD to drive · E to stop at a place · G for GPS · scroll to zoom' : 'WASD to walk · E to interact · Tab for desk · P to pause'; if (kh.textContent !== t) kh.textContent = t; }
-  if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); dayTint(ctx, cw, ch, true); }
+  if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); dayTint(ctx, cw, ch, 'city'); drawCityLights(ctx, cw, ch); }
   else if (W.scene) { updateWorld(dt); if (W.scene) drawWorld(ctx, cw, ch, dpr); }
   else { ctx.fillStyle = '#17202b'; ctx.fillRect(0, 0, cv.width, cv.height); }
 }

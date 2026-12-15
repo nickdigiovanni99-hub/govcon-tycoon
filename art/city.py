@@ -12,6 +12,7 @@ from PIL import Image
 OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '/tmp/city'
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
 FAST = '--fast' in sys.argv
+NIGHT = '--night' in sys.argv   # night pass: same framing, moonlight, most windows lit; written as b_<id>_n.webp
 os.makedirs(OUT, exist_ok=True)
 TMP = OUT + '/_tmp'; os.makedirs(TMP, exist_ok=True)
 BPPM = 20     # building pixels per meter (the map's 1x zoom)
@@ -27,6 +28,7 @@ def node_mat(name, build):
     nt = m.node_tree; b = nt.nodes['Principled BSDF']; build(nt, b); return m
 
 def facade_mat(name, wall, glass='#2c3e52', floor_h=3.6, bay=2.6, win_frac=0.62, lit=0.10, rough=0.75, base_h=0.0):
+    if NIGHT: lit = min(0.34, lit * 1.5 + 0.1)
     """Walls with a window grid from a brick texture on (x + y, z): bricks are windows, mortar is wall."""
     def build(nt, b):
         tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sep.inputs[0])
@@ -58,7 +60,9 @@ def facade_mat(name, wall, glass='#2c3e52', floor_h=3.6, bay=2.6, win_frac=0.62,
         gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 1 - lit; nt.links.new(nz.outputs['Value'], gt.inputs[0])
         inv = nt.nodes.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1; nt.links.new(br.outputs['Fac'], inv.inputs[1])
         mu = nt.nodes.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; nt.links.new(gt.outputs[0], mu.inputs[0]); nt.links.new(inv.outputs[0], mu.inputs[1])
-        b.inputs['Emission Color'].default_value = (*lin('#ffe2a8'), 1); nt.links.new(mu.outputs[0], b.inputs['Emission Strength'])
+        b.inputs['Emission Color'].default_value = (*lin('#ffb35c' if NIGHT else '#ffe2a8'), 1)
+        st = nt.nodes.new('ShaderNodeMath'); st.operation = 'MULTIPLY'; st.inputs[1].default_value = 2.2 if NIGHT else 1.0
+        nt.links.new(mu.outputs[0], st.inputs[0]); nt.links.new(st.outputs[0], b.inputs['Emission Strength'])
     return node_mat(name, build)
 
 def curtain_mat(name, glass, mull='#c9d2da', floor_h=3.8, bay=1.6):
@@ -502,8 +506,12 @@ def sun_dir():
 
 def setup_scene():
     sc = reset(); import common; common._mats.clear()
-    sun(sc, energy=3.4, az=SUN_AZ, el=SUN_EL, angle=3)
-    w = sc.world; w.node_tree.nodes['Background'].inputs[0].default_value = (0.6, 0.68, 0.8, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.7
+    if NIGHT:
+        sun(sc, energy=0.35, az=SUN_AZ, el=SUN_EL, angle=3, color=(0.62, 0.72, 1.0))
+        w = sc.world; w.node_tree.nodes['Background'].inputs[0].default_value = (0.16, 0.2, 0.34, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.35
+    else:
+        sun(sc, energy=3.4, az=SUN_AZ, el=SUN_EL, angle=3)
+        w = sc.world; w.node_tree.nodes['Background'].inputs[0].default_value = (0.6, 0.68, 0.8, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.7
     sc.render.film_transparent = True; sc.cycles.max_bounces = 4
     return sc
 
@@ -538,7 +546,7 @@ def render_building(bid):
     o = project(sc, cam, (0, 0, 0))
     render(f'{TMP}/b.png', 12 if FAST else 48)
     im = Image.open(f'{TMP}/b.png').convert('RGBA')
-    im.save(f'{OUT}/b_{bid}.webp', 'WEBP', quality=86, method=5)
+    im.save(f'{OUT}/b_{bid}' + ('_n' if NIGHT else '') + '.webp', 'WEBP', quality=86, method=5)
     print('building', bid, im.size, round(time.time() - t0, 1), 's', flush=True)
     return dict(w=wpx, h=hpx, ox=round(o[0], 1), oy=round(o[1], 1), fw=fw, fd=fd, top=round(z1, 1))
 
@@ -660,10 +668,14 @@ CARS = ['sedan', 'suv', 'pickup', 'coupe', 'hatch', 'van', 'bus', 'taxi']
 if __name__ == '__main__':
     meta = json.load(open(f'{OUT}/city.json')) if os.path.exists(f'{OUT}/city.json') else {'ppm': BPPM, 'buildings': {}, 'cars': {}}
     meta['ppm'] = BPPM; meta['sun'] = [SUN_AZ, SUN_EL]
-    for k in CARS:
+    for k in ([] if NIGHT else CARS):
         if ONLY and k not in ONLY: continue
         meta['cars'][k] = render_car(k); json.dump(meta, open(f'{OUT}/city.json', 'w'), indent=1)
     for k in BUILDINGS:
         if ONLY and k not in ONLY: continue
-        meta['buildings'][k] = render_building(k); json.dump(meta, open(f'{OUT}/city.json', 'w'), indent=1)
+        if NIGHT and k.split('_')[0] in ('tree', 'palm', 'pine'): continue
+        r = render_building(k)
+        if NIGHT: meta['buildings'].setdefault(k, r)['night'] = 1
+        else: meta['buildings'][k] = {**r, **({'night': 1} if meta['buildings'].get(k, {}).get('night') else {})}
+        json.dump(meta, open(f'{OUT}/city.json', 'w'), indent=1)
     print('city done', flush=True)

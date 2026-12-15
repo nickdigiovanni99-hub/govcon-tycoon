@@ -837,7 +837,7 @@
     },
     proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
     pricing: { aggressive: 0.9, balanced: 1, premium: 1.1 },
-    delivery: { billPerFte: 2e5, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
+    delivery: { billPerFte: 235e3, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
     cpars: { base: 1, coverage: 3, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.15, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },
     people: {
       fringe: 0.3,
@@ -1307,7 +1307,8 @@
     suv: { name: "SUV", price: 44800, top: 21, accel: 8 },
     pickup: { name: "Pickup", price: 47200, top: 21, accel: 8 },
     van: { name: "Passenger van", price: 39900, top: 18, accel: 6.5 },
-    coupe: { name: "Sports coupe", price: 68500, top: 28, accel: 12 }
+    coupe: { name: "Sports coupe", price: 68500, top: 28, accel: 12 },
+    lux: { name: "Luxury SUV", price: 86900, top: 24, accel: 9.5 }
   };
   var CAR_COLORS = ["#2f4a6b", "#a33b32", "#d9d6cf", "#1d1f23", "#8a9099", "#2f5d50", "#c9a23a", "#5b3a6b", "#e9e6df", "#3d5677", "#7a2230", "#c46a3c"];
 
@@ -4364,7 +4365,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return c;
   }
   var ROOT2 = "assets/city/";
-  var C = { meta: null, imgs: /* @__PURE__ */ new Map(), cars: /* @__PURE__ */ new Map(), chunks: /* @__PURE__ */ new Map(), zoom: 0.62, keys: {}, t: 0 };
+  var C = { meta: null, imgs: /* @__PURE__ */ new Map(), cars: /* @__PURE__ */ new Map(), chunks: /* @__PURE__ */ new Map(), zoom: 0.4, keys: {}, t: 0 };
   var CITY = C;
   var S2 = Math.SQRT1_2;
   var KX = S2;
@@ -4689,6 +4690,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (c) return c === "loading" ? null : c;
     const im = img("car_" + model);
     if (!im) return null;
+    const mm = C.meta.cars[model];
+    if (mm && mm.kit) {
+      const kc = kitSheet(im, mm, color);
+      C.cars.set(k, kc);
+      return kc;
+    }
     const cv = document.createElement("canvas");
     cv.width = im.width;
     cv.height = im.height;
@@ -4714,6 +4721,34 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     C.cars.set(k, cv);
     return cv;
   }
+  function kitSheet(im, m, color) {
+    const w = im.width, h2 = m.h;
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h2;
+    const x = cv.getContext("2d", { willReadFrequently: true });
+    x.drawImage(im, 0, 0, w, h2, 0, 0, w, h2);
+    if (!m.tint) return cv;
+    const mk = document.createElement("canvas");
+    mk.width = w;
+    mk.height = h2;
+    const mx = mk.getContext("2d", { willReadFrequently: true });
+    mx.drawImage(im, 0, h2, w, h2, 0, 0, w, h2);
+    const d = x.getImageData(0, 0, w, h2), p = d.data, q = mx.getImageData(0, 0, w, h2).data, body = hexc(color);
+    const ls = [];
+    for (let i = 0; i < p.length; i += 64) if (q[i] > 128 && p[i + 3] > 200) ls.push(Math.max(p[i], p[i + 1], p[i + 2]));
+    ls.sort((a, b) => a - b);
+    const ref = ls.length ? ls[Math.floor(ls.length * 0.8)] : 220;
+    for (let i = 0; i < p.length; i += 4) {
+      const t = q[i] / 255;
+      if (!t || !p[i + 3]) continue;
+      const k2 = Math.max(p[i], p[i + 1], p[i + 2]) / ref;
+      for (let c = 0; c < 3; c++) p[i + c] = p[i + c] * (1 - t) + Math.min(255, body[c] * k2 * 1.04) * t;
+    }
+    x.putImageData(d, 0, 0);
+    return cv;
+  }
+  var CAR_SCALE = 1.45;
   function drawCar(ctx, car, sx, sy, z) {
     const m = C.meta.cars[car.model];
     if (!m) return;
@@ -4721,10 +4756,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (!sh) return;
     const deg = car.a * 180 / Math.PI;
     const i = (Math.round((-90 - deg) / 22.5) % 16 + 16) % 16;
-    const s = z * PPM / m.ppm;
+    const s = z * PPM / m.ppm * CAR_SCALE;
     ctx.drawImage(sh, i * m.w, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
   }
-  var TRAFFIC = ["sedan", "sedan", "suv", "suv", "hatch", "pickup", "van", "coupe", "taxi", "sedan", "bus"];
+  var TRAFFIC = ["sedan", "sedan", "sedan", "suv", "suv", "lux", "hatch", "pickup", "van", "coupe", "taxi", "taxi", "delivery", "police", "sedan", "suv", "delivery", "hatch", "sedan", "lux", "van", "suv", "garbage", "ambulance", "fire"];
   function spawnTraffic(n) {
     C.ai = [];
     for (let k = 0; k < n; k++) newAI(true);
@@ -4733,12 +4768,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const near = C.edges.filter((e2) => {
       const d = Math.hypot((e2.x + e2.x2) / 2 - C.car.x, (e2.y + e2.y2) / 2 - C.car.y);
       const dp = Math.hypot((e2.x + e2.x2) / 2 - C.car.x, (e2.y + e2.y2) / 2 - C.car.y);
-      return dp > 50 && (anywhere ? d < 520 : d > 260 && d < 520);
+      return dp > 30 && (anywhere ? d < 240 : d > 170 && d < 260);
     });
     const e = near[Math.floor(Math.random() * near.length)];
     if (!e) return;
     const fwd = Math.random() < 0.5, model = TRAFFIC[Math.floor(Math.random() * TRAFFIC.length)];
-    C.ai.push({ from: fwd ? e.a : e.b, to: fwd ? e.b : e.a, t: Math.random() * 60, v: 0, vmax: model === "bus" ? 8 : 9 + Math.random() * 4, model, color: model === "taxi" ? "#e0b62e" : model === "bus" ? "#e9e6df" : CAR_COLORS2[Math.floor(Math.random() * CAR_COLORS2.length)] });
+    C.ai.push({ from: fwd ? e.a : e.b, to: fwd ? e.b : e.a, t: Math.random() * 60, v: 0, vmax: ["garbage", "fire", "delivery"].includes(model) ? 8 : 9 + Math.random() * 4, model, color: model === "taxi" ? "#e0b62e" : CAR_COLORS2[Math.floor(Math.random() * CAR_COLORS2.length)] });
   }
   var nodeXY = (k) => {
     const [i, j] = k.split(",").map(Number);
@@ -4754,7 +4789,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       let blocked = false;
       const ahead = (x, y) => {
         const rx = x - p.x, ry = y - p.y, f = rx * p.dx + ry * p.dy, side = Math.abs(rx * p.dy - ry * p.dx);
-        return f > 0 && f < (c.model === "bus" ? 14 : 9) && side < 2.6;
+        return f > 0 && f < (["garbage", "fire", "delivery"].includes(c.model) ? 16 : 12) && side < 2.6;
       };
       if (ahead(C.car.x, C.car.y) && Math.hypot(C.car.x - p.x, C.car.y - p.y) > 2.5) blocked = true;
       else for (const o of C.ai) {
@@ -4777,7 +4812,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         c.t = 0;
       }
       c.p = aiPos(c);
-      if (Math.hypot(c.p.x - C.car.x, c.p.y - C.car.y) > 620) {
+      if (Math.hypot(c.p.x - C.car.x, c.p.y - C.car.y) > 290) {
         c.dead = true;
       }
     }
@@ -4792,7 +4827,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     for (let k = 0; k < n; k++) newPed(true);
   }
   function newPed(anywhere) {
-    const bs = BLOCKS2.filter((b2) => b2.kind !== "water" && Math.hypot(bx0(b2.i) + 36 - C.car.x, by0(b2.j) + 36 - C.car.y) < (anywhere ? 260 : 320));
+    const bs = BLOCKS2.filter((b2) => b2.kind !== "water" && Math.hypot(bx0(b2.i) + 36 - C.car.x, by0(b2.j) + 36 - C.car.y) < (anywhere ? 170 : 220));
     const b = bs[Math.floor(Math.random() * bs.length)];
     if (!b) return;
     const r = lotRect(b, -1), side = Math.floor(Math.random() * 4), t = Math.random() * 72;
@@ -4811,7 +4846,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         p.x = Math.max(p.r[0], Math.min(p.r[2], p.x));
         p.y = Math.max(p.r[1], Math.min(p.r[3], p.y));
       }
-      if (Math.hypot(p.x - C.car.x, p.y - C.car.y) > 340) p.dead = true;
+      if (Math.hypot(p.x - C.car.x, p.y - C.car.y) > 240) p.dead = true;
     }
     const before = C.peds.length;
     C.peds = C.peds.filter((p) => !p.dead);
@@ -4840,8 +4875,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away2 ? "taxi" : S.car.model, color: away2 ? "#e0b62e" : S.car.color };
     C.meter = 0;
     S.scene = "city";
-    spawnTraffic(34);
-    spawnPeds(30);
+    spawnTraffic(70);
+    spawnPeds(80);
     const pn = document.getElementById("placeName");
     if (pn) pn.textContent = city.label + (away2 ? "  \xB7  taxi" : "");
   }
@@ -5011,12 +5046,24 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     }
     const m = CAR_MODELS2[car.model] || CAR_MODELS2.sedan;
     const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
-    if (up) car.v += (car.v < 0 ? 18 : m.accel) * dt;
-    else if (dn) car.v -= (car.v > 0 ? 18 : 6) * dt;
-    else car.v *= Math.pow(0.55, dt);
+    const sx = (rt ? 1 : 0) - (lf ? 1 : 0), sy = (dn ? 1 : 0) - (up ? 1 : 0);
+    const fwd = Math.cos(car.a), fwdy = Math.sin(car.a);
+    if (sx || sy) {
+      const wx = (sx / KX + sy / KY) / 2, wy = (sx / KX - sy / KY) / 2, wl = Math.hypot(wx, wy), tx = wx / wl, ty = wy / wl;
+      const dot = tx * fwd + ty * fwdy, cross = fwd * ty - fwdy * tx;
+      if (dot < -0.6 && car.v > 3) car.v -= 26 * dt;
+      else {
+        const want = Math.atan2(ty, tx);
+        let d = want - car.a;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        const rate = (2.2 + 1.6 * Math.min(1, Math.abs(car.v) / 10)) * dt;
+        car.a += Math.max(-rate, Math.min(rate, d)) * Math.min(1, 0.35 + Math.abs(car.v) / 6);
+        const aligned = Math.max(0, Math.cos(d));
+        car.v += m.accel * (0.35 + 0.65 * aligned) * dt;
+      }
+    } else car.v *= Math.pow(0.45, dt);
+    if (k[" "] || k.Shift) car.v *= Math.pow(0.05, dt);
     car.v = Math.max(-7, Math.min(m.top, car.v));
-    const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
-    car.a += steer * 2.3 * dt * Math.min(1, Math.abs(car.v) / 5) * Math.sign(car.v || 1);
     const nx = car.x + Math.cos(car.a) * car.v * dt, ny = car.y + Math.sin(car.a) * car.v * dt;
     const hit = (x, y) => [[2.1, 0], [-2.1, 0], [0, 0.9], [0, -0.9]].some(([f, s]) => solidAt(x + Math.cos(car.a) * f - Math.sin(car.a) * s, y + Math.sin(car.a) * f + Math.cos(car.a) * s));
     if (!hit(nx, ny)) {
@@ -5025,13 +5072,13 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
       car.y = ny;
     } else if (!hit(nx, car.y)) {
       car.x = nx;
-      car.v *= 0.7;
+      car.v *= Math.pow(0.4, dt * 4);
     } else if (!hit(car.x, ny)) {
       car.y = ny;
-      car.v *= 0.7;
+      car.v *= Math.pow(0.4, dt * 4);
     } else {
-      if (Math.abs(car.v) > 8) bump();
-      car.v *= -0.25;
+      if (Math.abs(car.v) > 12) bump();
+      car.v *= -0.15;
     }
     for (const c of C.ai) {
       const p = c.p;
@@ -5081,7 +5128,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     C.target = id ? C.places.find((p) => p.id === id) : null;
   }
   function cityZoom(d) {
-    C.zoom = Math.max(0.35, Math.min(1.2, C.zoom * (d > 0 ? 1.12 : 1 / 1.12)));
+    C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12)));
   }
   function inFront(c, f) {
     const ahead = c.x >= f[2] - 0.05 || c.y <= f[1] + 0.05, behind = c.x <= f[0] + 0.05 || c.y >= f[3] - 0.05;
@@ -5092,8 +5139,8 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
   function drawCity(ctx, cw, ch, dpr) {
     const z = C.zoom, car = C.car;
     const [px, py] = P(car.x, car.y);
-    const lead = Math.max(-1, Math.min(1, car.v / 20));
-    const [lx, ly] = P(car.x + Math.cos(car.a) * 30 * lead, car.y + Math.sin(car.a) * 30 * lead);
+    const lead = Math.max(-1, Math.min(1, car.v / 18));
+    const [lx, ly] = P(car.x + Math.cos(car.a) * 40 * lead, car.y + Math.sin(car.a) * 40 * lead);
     C.camX = C.camX == null ? lx : C.camX + (lx - C.camX) * 0.08;
     C.camY = C.camY == null ? ly : C.camY + (ly - C.camY) * 0.08;
     const ox = Math.round(cw / 2 - C.camX * z), oy = Math.round(ch / 2 - C.camY * z);
@@ -5103,10 +5150,22 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     const zk = Math.round(z * 100) / 100;
     const c0 = Math.floor(-ox / CH), c1 = Math.floor((cw - ox) / CH), r0 = Math.floor(-oy / CH), r1 = Math.floor((ch - oy) / CH);
     for (let cx = c0; cx <= c1; cx++) for (let cy = r0; cy <= r1; cy++) ctx.drawImage(chunk(cx, cy, zk), ox + cx * CH, oy + cy * CH);
+    const dark = darkness(G2.S.hour);
+    C.dark = dark;
+    if (dark > 0) {
+      ctx.fillStyle = `rgba(10,16,44,${0.62 * dark})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    const dim = dark > 0 ? `brightness(${(1 - 0.55 * dark).toFixed(2)}) saturate(${(1 - 0.3 * dark).toFixed(2)})` : "none";
     const toS = (x, y, zz = 0) => {
       const [sx, sy] = P(x, y, zz);
       return [ox + sx * z, oy + sy * z];
     };
+    C.ox = ox;
+    C.oy = oy;
+    C.cw = cw;
+    C.ch = ch;
+    if (dark > 0) groundLights(ctx, cw, ch, dark, ox, oy, z);
     for (const p of C.places) {
       const [sx, sy] = toS(p.ex, p.ey);
       if (sx < -60 || sy < -60 || sx > cw + 60 || sy > ch + 60) continue;
@@ -5158,24 +5217,68 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
         const b = C.meta.buildings[it.model], im = b && img("b_" + it.model);
         if (!im) continue;
         const [sx, sy] = toS(it.x, it.y), x0 = sx - b.ox * z, y0 = sy - b.oy * z;
-        let fade = 1;
-        if (passed && !it.tree) {
-          const f = it.foot, X = car.x + car.y;
-          if (X > f[0] + f[1] - 4 && X < f[2] + f[3] + 4) {
-            const [, topY] = toS(it.x, it.y, b.top || 20);
-            if (csy > topY - 20 && csy < sy + 40) fade = 0.32;
-          }
+        let want = 1;
+        if (passed) {
+          const f = it.foot, top = it.tree ? 9 : b.top || 20;
+          const pts = [[f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]].flatMap(([x, y]) => [toS(x, y, 0), toS(x, y, top)]);
+          const X0 = Math.min(...pts.map((q) => q[0])), X1 = Math.max(...pts.map((q) => q[0])), Y0 = Math.min(...pts.map((q) => q[1])), Y1 = Math.max(...pts.map((q) => q[1]));
+          if (csx > X0 - 6 && csx < X1 + 6 && csy - 12 > Y0 && csy - 12 < Y1) want = it.tree ? 0.45 : 0.2;
         }
-        if (fade < 1) ctx.globalAlpha = fade;
-        ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
+        it.fa = it.fa == null ? want : it.fa + (want - it.fa) * Math.min(1, C.dt * 10 || 0.2);
+        const fade = it.fa;
+        if (fade < 0.99) ctx.globalAlpha = fade;
+        const nim = dark > 0.02 && b.night ? img("b_" + it.model + "_n") : null;
+        if (nim) {
+          if (dark < 0.98) {
+            ctx.globalAlpha = fade * (1 - dark);
+            ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
+          }
+          ctx.globalAlpha = fade * dark;
+          ctx.drawImage(nim, x0, y0, b.w * z, b.h * z);
+        } else {
+          if (dark > 0) ctx.filter = dim;
+          ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
+          ctx.filter = "none";
+        }
         ctx.globalAlpha = 1;
       } else if (it.car) {
         const [sx, sy] = toS(it.x, it.y);
+        if (it.me) {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.scale(1, 0.5);
+          ctx.strokeStyle = "rgba(240,200,90,0.85)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.6 * PPM * z, 0, 7);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (dark > 0) ctx.filter = dim;
         drawCar(ctx, it.car, sx, sy, z);
+        ctx.filter = "none";
       } else if (it.ped) {
         const [sx, sy] = toS(it.x, it.y);
+        if (dark > 0) ctx.filter = dim;
         drawChar(ctx, it.ped.look, pedDir(it.ped), 1 + Math.floor(it.ped.wt * 8) % 6, sx, sy, pscale);
+        ctx.filter = "none";
       }
+    }
+    if (G2.S.hour > 7 && G2.S.hour < 18.5) {
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      for (let k = 0; k < 5; k++) {
+        const wx = (hash(k * 7.3) * 2200 + C.t * 6 * (1 + hash(k) * 0.6)) % 2400 - 300, wy = hash(k * 3.1) * 1600 - 200;
+        const [sx, sy] = [ox + (wx - 900) * z + (C.camX || 0) * z * 0, oy + wy * z];
+        const R2 = (380 + hash(k * 5.7) * 420) * z, g = ctx.createRadialGradient(sx, sy, R2 * 0.15, sx, sy, R2);
+        g.addColorStop(0, "rgba(120,130,150,0.22)");
+        g.addColorStop(1, "rgba(120,130,150,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, R2, R2 * 0.55, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.font = '600 12px "Public Sans", sans-serif';
     ctx.textAlign = "center";
@@ -5296,6 +5399,72 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
   }
   function tickCity(dt) {
     C.t += dt;
+    C.dt = dt;
+  }
+  function unreachablePlaces() {
+    const st2 = 2, W3 = Math.ceil(MAP2.w / st2), H = Math.ceil(MAP2.h / st2), seen = new Uint8Array(W3 * H);
+    const start = C.places.find((p) => !solidAt(p.ex, p.ey));
+    if (!start) return C.places.map((p) => p.id);
+    const q = [[Math.round(start.ex / st2), Math.round(start.ey / st2)]];
+    seen[q[0][1] * W3 + q[0][0]] = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W3 || ny >= H || seen[ny * W3 + nx]) continue;
+        if (solidAt(nx * st2, ny * st2)) continue;
+        seen[ny * W3 + nx] = 1;
+        q.push([nx, ny]);
+      }
+    }
+    return C.places.filter((p) => {
+      const x = Math.round(p.ex / st2), y = Math.round(p.ey / st2);
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (seen[(y + dy) * W3 + x + dx]) return false;
+      return true;
+    }).map((p) => p.id + (solidAt(p.ex, p.ey) ? " (solid)" : ""));
+  }
+  var darkness = (h2) => h2 >= 18.5 ? Math.min(1, (h2 - 18.5) / 1.5) : h2 < 6 ? 1 : h2 < 7.25 ? (7.25 - h2) / 1.25 : 0;
+  function groundLights(ctx, cw, ch, dark, ox, oy, z) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const pool = (x, y, r, a, col) => {
+      const [sx, sy] = P(x, y);
+      const X = ox + sx * z, Y = oy + sy * z, R2 = r * PPM * z;
+      if (X < -R2 || Y < -R2 || X > cw + R2 || Y > ch + R2) return;
+      ctx.setTransform(1, 0, 0, 0.5, 0, Y * 0.5);
+      const g = ctx.createRadialGradient(X, Y, 0, X, Y, R2);
+      g.addColorStop(0, `rgba(${col},${a})`);
+      g.addColorStop(0.45, `rgba(${col},${a * 0.45})`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(X - R2, Y - R2, R2 * 2, R2 * 2);
+    };
+    for (let i = 0; i <= GRID2.cols; i++) for (let j = 0; j <= GRID2.rows; j++) {
+      const [x, y] = node(i, j);
+      for (const [dx, dy] of [[9, 9], [-9, -9], [9, -9], [-9, 9]]) pool(x + dx, y + dy, 7, 0.34 * dark, "255,178,96");
+    }
+    for (const c of [C.car, ...C.ai.map((c2) => c2.p).filter(Boolean)]) {
+      for (const d of [5, 9, 13]) pool(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d, 2.2 + d * 0.22, 0.16 * dark, "255,238,200");
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.restore();
+  }
+  function drawCityLights(ctx, cw, ch) {
+    const h2 = G2.S.hour, z = C.zoom, ox = C.ox, oy = C.oy;
+    if (ox == null) return;
+    const dark = darkness(h2);
+    if (dark < 1) {
+      ctx.save();
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = `rgba(255,196,140,${0.35 * (1 - dark)})`;
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.restore();
+    }
+    const g = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.45, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
+    g.addColorStop(0, "rgba(10,16,30,0)");
+    g.addColorStop(1, `rgba(10,16,30,${0.28 + dark * 0.2})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, cw, ch);
   }
 
   // src/ui/world.ts
@@ -5737,8 +5906,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const h2 = G3.S.hour;
     let tint = null;
     if (exterior) {
-      if (h2 >= 17 && h2 < 19.5) tint = `rgba(255,140,60,${(h2 - 17) / 2.5 * 0.16})`;
-      else if (h2 >= 19.5) tint = `rgba(16,26,70,${Math.min(0.5, 0.2 + (h2 - 19.5) * 0.08)})`;
+      if (exterior === "city") {
+        if (h2 >= 16.5 && h2 < 20) tint = `rgba(255,130,50,${Math.sin((h2 - 16.5) / 3.5 * Math.PI) * 0.14})`;
+      } else if (h2 >= 17 && h2 < 19.5) tint = `rgba(255,140,60,${(h2 - 17) / 2.5 * 0.16})`;
+      else if (h2 >= 19.5) tint = `rgba(12,20,58,${Math.min(0.62, 0.3 + (h2 - 19.5) * 0.12)})`;
+      else if (h2 < 6) tint = "rgba(12,20,58,0.55)";
       else if (h2 < 8) tint = "rgba(255,190,140,0.10)";
     } else if (h2 >= 21) tint = `rgba(16,26,70,${Math.min(0.25, (h2 - 21) * 0.06)})`;
     if (tint) {
@@ -5779,7 +5951,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       tickCity(dt);
       updateCity(dt);
       drawCity(ctx, cw, ch, dpr);
-      dayTint(ctx, cw, ch, true);
+      dayTint(ctx, cw, ch, "city");
+      drawCityLights(ctx, cw, ch);
     } else if (W2.scene) {
       updateWorld(dt);
       if (W2.scene) drawWorld(ctx, cw, ch, dpr);
@@ -7094,7 +7267,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     office() {
       const S = G5.S;
       return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
-      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money3(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
+      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" class="offthumb" src="assets/scenes/${o.id === "home" ? "apartment" : "office_" + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money3(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money3(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
       <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money3(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
     },
@@ -7729,7 +7902,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   $2("#pane").addEventListener("click", onDeskClick);
   $2("#dock").addEventListener("click", onDeskClick);
   $2("#pane").addEventListener("change", onDeskChange);
-  var keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1 };
+  var keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, " ": 1, Shift: 1 };
   addEventListener("keydown", (e) => {
     if ($2("#s-game").hidden) return;
     if (e.target.matches("input,select,textarea")) return;
@@ -7825,6 +7998,6 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     }
   });
   window.__game = api_exports;
-  window.__ui = { W: W2, enterScene, afterAction: afterAction2 };
+  window.__ui = { W: W2, enterScene, afterAction: afterAction2, unreachablePlaces, useCity };
   loadWorldData();
 })();

@@ -97,5 +97,6 @@ export const CAR_MODELS: Record<string, { name: string; price: number; top: numb
   pickup: { name: 'Pickup', price: 47200, top: 21, accel: 8 },
   van: { name: 'Passenger van', price: 39900, top: 18, accel: 6.5 },
   coupe: { name: 'Sports coupe', price: 68500, top: 28, accel: 12 },
+  lux: { name: 'Luxury SUV', price: 86900, top: 24, accel: 9.5 },
 };
 export const CAR_COLORS = ['#2f4a6b', '#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#c9a23a', '#5b3a6b', '#e9e6df', '#3d5677', '#7a2230', '#c46a3c'];

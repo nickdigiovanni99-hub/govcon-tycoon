@@ -7,7 +7,7 @@ import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadW
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange } from './desk';
 import { MG, openMinigame, closeMinigame } from './minigames';
-import { CITY, cityTarget, cityZoom } from './city';
+import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity } from './city';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -217,7 +217,7 @@ $('#dock').addEventListener('click', onDeskClick);
 $('#pane').addEventListener('change', onDeskChange);
 
 // keyboard
-const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1 };
+const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, ' ': 1, Shift: 1 };
 addEventListener('keydown', e => {
   if ($('#s-game').hidden) return;
   if (e.target.matches('input,select,textarea')) return;
@@ -265,5 +265,5 @@ A.bus.on(e => {
 });
 // exposed for automated browser tests
 window.__game = A;
-window.__ui = { W, enterScene, afterAction };
+window.__ui = { W, enterScene, afterAction, unreachablePlaces, useCity };
 loadWorldData();

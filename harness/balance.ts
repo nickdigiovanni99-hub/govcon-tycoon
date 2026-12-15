@@ -51,6 +51,7 @@ function playDay(st: Strategy) {
     if (S.opps.length < 6 && S.energy >= 10) { A.doAction('scan'); continue; }
     break;
   }
+  (G.S as any).autoStaff = false; // the bot staffs contracts itself
   if (st.hires) manage(st);
   A.sleep();
 }

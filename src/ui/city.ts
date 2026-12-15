@@ -15,7 +15,7 @@ export function useCity(id) {
 }
 
 const ROOT = 'assets/city/';
-const C = { meta: null, imgs: new Map(), cars: new Map(), chunks: new Map(), zoom: 0.62, keys: {}, t: 0 };
+const C: any = { meta: null, imgs: new Map(), cars: new Map(), chunks: new Map(), zoom: 0.4, keys: {}, t: 0 };
 export const CITY = C;
 const S2 = Math.SQRT1_2, KX = S2, KY = 0.35355, KZ = 0.866;
 let PPM = 20;
@@ -209,6 +209,8 @@ function hexc(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), 
 function carSheet(model, color) {
   const k = model + color; let c = C.cars.get(k); if (c) return c === 'loading' ? null : c;
   const im = img('car_' + model); if (!im) return null;
+  const mm = C.meta.cars[model];
+  if (mm && mm.kit) { const kc = kitSheet(im, mm, color); C.cars.set(k, kc); return kc; }
   const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
   const d = x.getImageData(0, 0, im.width, im.height), p = d.data, body = hexc(color);
   const pal = { 5: body, 3: [70, 92, 112], 8: [34, 35, 38], 2: [255, 248, 228], 7: [196, 44, 36], 9: [246, 243, 236] };
@@ -220,26 +222,46 @@ function carSheet(model, color) {
   }
   x.putImageData(d, 0, 0); C.cars.set(k, cv); return cv;
 }
+// Kenney kit sheets: colour render on top, paint mask below. Recolour masked pixels by their brightness.
+function kitSheet(im, m, color) {
+  const w = im.width, h = m.h;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0, w, h, 0, 0, w, h);
+  if (!m.tint) return cv;
+  const mk = document.createElement('canvas'); mk.width = w; mk.height = h; const mx = mk.getContext('2d', { willReadFrequently: true });
+  mx.drawImage(im, 0, h, w, h, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h), p = d.data, q = mx.getImageData(0, 0, w, h).data, body = hexc(color);
+  // reference brightness: the bright end of the painted pixels
+  const ls = []; for (let i = 0; i < p.length; i += 64) if (q[i] > 128 && p[i + 3] > 200) ls.push(Math.max(p[i], p[i + 1], p[i + 2]));
+  ls.sort((a, b) => a - b); const ref = ls.length ? ls[Math.floor(ls.length * 0.8)] : 220;
+  for (let i = 0; i < p.length; i += 4) {
+    const t = q[i] / 255; if (!t || !p[i + 3]) continue;
+    const k2 = Math.max(p[i], p[i + 1], p[i + 2]) / ref;
+    for (let c = 0; c < 3; c++) p[i + c] = p[i + c] * (1 - t) + Math.min(255, body[c] * k2 * 1.04) * t;
+  }
+  x.putImageData(d, 0, 0); return cv;
+}
+const CAR_SCALE = 1.45; // cars and people are drawn larger than life so they read next to tall buildings
 function drawCar(ctx, car, sx, sy, z) {
   const m = C.meta.cars[car.model]; if (!m) return;
   const sh = carSheet(car.model, car.color); if (!sh) return;
   // frame i shows heading -90 - 22.5 i degrees (world)
   const deg = car.a * 180 / Math.PI; const i = ((Math.round((-90 - deg) / 22.5) % 16) + 16) % 16;
-  const s = z * PPM / m.ppm;
+  const s = z * PPM / m.ppm * CAR_SCALE;
   ctx.drawImage(sh, i * m.w, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
 }
 
 // ---------- traffic ----------
-const TRAFFIC = ['sedan', 'sedan', 'suv', 'suv', 'hatch', 'pickup', 'van', 'coupe', 'taxi', 'sedan', 'bus'];
+const TRAFFIC = ['sedan', 'sedan', 'sedan', 'suv', 'suv', 'lux', 'hatch', 'pickup', 'van', 'coupe', 'taxi', 'taxi', 'delivery', 'police', 'sedan', 'suv', 'delivery', 'hatch', 'sedan', 'lux', 'van', 'suv', 'garbage', 'ambulance', 'fire'];
 function spawnTraffic(n) {
   C.ai = [];
   for (let k = 0; k < n; k++) newAI(true);
 }
 function newAI(anywhere) {
-  const near = C.edges.filter(e => { const d = Math.hypot((e.x + e.x2) / 2 - C.car.x, (e.y + e.y2) / 2 - C.car.y); const dp = Math.hypot((e.x + e.x2) / 2 - C.car.x, (e.y + e.y2) / 2 - C.car.y); return dp > 50 && (anywhere ? d < 520 : d > 260 && d < 520); });
+  const near = C.edges.filter(e => { const d = Math.hypot((e.x + e.x2) / 2 - C.car.x, (e.y + e.y2) / 2 - C.car.y); const dp = Math.hypot((e.x + e.x2) / 2 - C.car.x, (e.y + e.y2) / 2 - C.car.y); return dp > 30 && (anywhere ? d < 240 : d > 170 && d < 260); });
   const e = near[Math.floor(Math.random() * near.length)]; if (!e) return;
   const fwd = Math.random() < 0.5, model = TRAFFIC[Math.floor(Math.random() * TRAFFIC.length)];
-  C.ai.push({ from: fwd ? e.a : e.b, to: fwd ? e.b : e.a, t: Math.random() * 60, v: 0, vmax: model === 'bus' ? 8 : 9 + Math.random() * 4, model, color: model === 'taxi' ? '#e0b62e' : model === 'bus' ? '#e9e6df' : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] });
+  C.ai.push({ from: fwd ? e.a : e.b, to: fwd ? e.b : e.a, t: Math.random() * 60, v: 0, vmax: ['garbage', 'fire', 'delivery'].includes(model) ? 8 : 9 + Math.random() * 4, model, color: model === 'taxi' ? '#e0b62e' : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] });
 }
 const nodeXY = k => { const [i, j] = k.split(',').map(Number); return node(i, j); };
 function aiPos(c) {
@@ -252,7 +274,7 @@ function updateAI(dt) {
     const p = aiPos(c);
     // brake for the player or a car ahead in the same lane
     let blocked = false;
-    const ahead = (x, y) => { const rx = x - p.x, ry = y - p.y, f = rx * p.dx + ry * p.dy, side = Math.abs(rx * p.dy - ry * p.dx); return f > 0 && f < (c.model === 'bus' ? 14 : 9) && side < 2.6; };
+    const ahead = (x, y) => { const rx = x - p.x, ry = y - p.y, f = rx * p.dx + ry * p.dy, side = Math.abs(rx * p.dy - ry * p.dx); return f > 0 && f < (['garbage', 'fire', 'delivery'].includes(c.model) ? 16 : 12) && side < 2.6; };
     if (ahead(C.car.x, C.car.y) && Math.hypot(C.car.x - p.x, C.car.y - p.y) > 2.5) blocked = true;
     else for (const o of C.ai) { if (o === c) continue; const q = o.p || aiPos(o); if (ahead(q.x, q.y)) { blocked = true; break; } }
     c.wait = blocked ? (c.wait || 0) + dt : 0; if (c.wait > 5) blocked = false;
@@ -264,7 +286,7 @@ function updateAI(dt) {
       c.from = c.to; c.to = next; c.t = 0;
     }
     c.p = aiPos(c);
-    if (Math.hypot(c.p.x - C.car.x, c.p.y - C.car.y) > 620) { c.dead = true; }
+    if (Math.hypot(c.p.x - C.car.x, c.p.y - C.car.y) > 290) { c.dead = true; }
   }
   const before = C.ai.length; C.ai = C.ai.filter(c => !c.dead);
   for (let k = C.ai.length; k < before; k++) newAI(false);
@@ -278,7 +300,7 @@ function spawnPeds(n) {
   for (let k = 0; k < n; k++) newPed(true);
 }
 function newPed(anywhere) {
-  const bs = BLOCKS.filter(b => b.kind !== 'water' && Math.hypot(bx0(b.i) + 36 - C.car.x, by0(b.j) + 36 - C.car.y) < (anywhere ? 260 : 320));
+  const bs = BLOCKS.filter(b => b.kind !== 'water' && Math.hypot(bx0(b.i) + 36 - C.car.x, by0(b.j) + 36 - C.car.y) < (anywhere ? 170 : 220));
   const b = bs[Math.floor(Math.random() * bs.length)]; if (!b) return;
   const r = lotRect(b, -1), side = Math.floor(Math.random() * 4), t = Math.random() * 72;
   const pts = [[r[0] + t, r[1] + 1.3, 1, 0], [r[2] - 1.3, r[1] + t, 0, 1], [r[0] + t, r[3] - 1.3, -1, 0], [r[0] + 1.3, r[1] + t, 0, -1]][side];
@@ -289,7 +311,7 @@ function updatePeds(dt) {
   for (const p of C.peds) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.wt += dt;
     if (p.x < p.r[0] || p.x > p.r[2] || p.y < p.r[1] || p.y > p.r[3]) { p.vx *= -1; p.vy *= -1; p.x = Math.max(p.r[0], Math.min(p.r[2], p.x)); p.y = Math.max(p.r[1], Math.min(p.r[3], p.y)); }
-    if (Math.hypot(p.x - C.car.x, p.y - C.car.y) > 340) p.dead = true;
+    if (Math.hypot(p.x - C.car.x, p.y - C.car.y) > 240) p.dead = true;
   }
   const before = C.peds.length; C.peds = C.peds.filter(p => !p.dead);
   for (let k = C.peds.length; k < before; k++) newPed(false);
@@ -310,7 +332,7 @@ export function enterCity(spot) {
   C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away ? 'taxi' : S.car.model, color: away ? '#e0b62e' : S.car.color };
   C.meter = 0;
   S.scene = 'city';
-  spawnTraffic(34); spawnPeds(30);
+  spawnTraffic(70); spawnPeds(80);
   const pn = document.getElementById('placeName'); if (pn) pn.textContent = city.label + (away ? '  ·  taxi' : '');
 }
 export function placeNear() { return C.near; }
@@ -401,18 +423,30 @@ export function updateCity(dt) {
   if (UI.dialogOpen()) { car.v *= 0.9; return; }
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
-  if (up) car.v += (car.v < 0 ? 18 : m.accel) * dt;
-  else if (dn) car.v -= (car.v > 0 ? 18 : 6) * dt;
-  else car.v *= Math.pow(0.55, dt);
+  // Arcade steering: the keys point where you want to go on screen, and the car turns to get there.
+  const sx = (rt ? 1 : 0) - (lf ? 1 : 0), sy = (dn ? 1 : 0) - (up ? 1 : 0);
+  const fwd = Math.cos(car.a), fwdy = Math.sin(car.a);
+  if (sx || sy) {
+    const wx = (sx / KX + sy / KY) / 2, wy = (sx / KX - sy / KY) / 2, wl = Math.hypot(wx, wy), tx = wx / wl, ty = wy / wl;
+    const dot = tx * fwd + ty * fwdy, cross = fwd * ty - fwdy * tx;
+    if (dot < -0.6 && car.v > 3) car.v -= 26 * dt;                     // pointing backwards at speed: brake first
+    else {
+      const want = Math.atan2(ty, tx); let d = want - car.a; d = Math.atan2(Math.sin(d), Math.cos(d));
+      const rate = (2.2 + 1.6 * Math.min(1, Math.abs(car.v) / 10)) * dt;   // quick at low speed, steady at speed
+      car.a += Math.max(-rate, Math.min(rate, d)) * Math.min(1, 0.35 + Math.abs(car.v) / 6);
+      const aligned = Math.max(0, Math.cos(d));
+      car.v += m.accel * (0.35 + 0.65 * aligned) * dt;
+    }
+    void cross;
+  } else car.v *= Math.pow(0.45, dt);
+  if (k[' '] || k.Shift) car.v *= Math.pow(0.05, dt);                    // handbrake
   car.v = Math.max(-7, Math.min(m.top, car.v));
-  const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
-  car.a += steer * 2.3 * dt * Math.min(1, Math.abs(car.v) / 5) * Math.sign(car.v || 1);
   const nx = car.x + Math.cos(car.a) * car.v * dt, ny = car.y + Math.sin(car.a) * car.v * dt;
   const hit = (x, y) => [[2.1, 0], [-2.1, 0], [0, 0.9], [0, -0.9]].some(([f, s]) => solidAt(x + Math.cos(car.a) * f - Math.sin(car.a) * s, y + Math.sin(car.a) * f + Math.cos(car.a) * s));
   if (!hit(nx, ny)) { C.meter = (C.meter || 0) + Math.hypot(nx - car.x, ny - car.y); car.x = nx; car.y = ny; }
-  else if (!hit(nx, car.y)) { car.x = nx; car.v *= 0.7; }
-  else if (!hit(car.x, ny)) { car.y = ny; car.v *= 0.7; }
-  else { if (Math.abs(car.v) > 8) bump(); car.v *= -0.25; }
+  else if (!hit(nx, car.y)) { car.x = nx; car.v *= Math.pow(0.4, dt * 4); }
+  else if (!hit(car.x, ny)) { car.y = ny; car.v *= Math.pow(0.4, dt * 4); }
+  else { if (Math.abs(car.v) > 12) bump(); car.v *= -0.15; }
   for (const c of C.ai) { const p = c.p; if (!p) continue; const d = Math.hypot(p.x - car.x, p.y - car.y); if (d < 3.6) { const ux = (car.x - p.x) / (d || 1), uy = (car.y - p.y) / (d || 1); car.x += ux * (3.6 - d); car.y += uy * (3.6 - d); if (Math.abs(car.v) > 7) bump(); car.v *= 0.4; } }
   S.cx = car.x; S.cy = car.y; S.ca = car.a;
   updateAI(dt); updatePeds(dt);
@@ -427,7 +461,7 @@ let lastBump = 0;
 function bump() { const t = performance.now(); if (t - lastBump < 1500) return; lastBump = t; UI.toast && UI.toast('Bump. Careful out there.', 'bad'); }
 export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; openPlace(C.near); } }
 export function cityTarget(id) { C.target = id ? C.places.find(p => p.id === id) : null; }
-export function cityZoom(d) { C.zoom = Math.max(0.35, Math.min(1.2, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
+export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
 
 // ---------- draw ----------
 function inFront(c, f) {
@@ -439,8 +473,8 @@ export function drawCity(ctx, cw, ch, dpr) {
   const z = C.zoom, car = C.car;
   const [px, py] = P(car.x, car.y);
   // camera leads the car a little
-  const lead = Math.max(-1, Math.min(1, car.v / 20));
-  const [lx, ly] = P(car.x + Math.cos(car.a) * 30 * lead, car.y + Math.sin(car.a) * 30 * lead);
+  const lead = Math.max(-1, Math.min(1, car.v / 18));
+  const [lx, ly] = P(car.x + Math.cos(car.a) * 40 * lead, car.y + Math.sin(car.a) * 40 * lead);
   C.camX = C.camX == null ? lx : C.camX + (lx - C.camX) * 0.08; C.camY = C.camY == null ? ly : C.camY + (ly - C.camY) * 0.08;
   const ox = Math.round(cw / 2 - C.camX * z), oy = Math.round(ch / 2 - C.camY * z);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -449,7 +483,12 @@ export function drawCity(ctx, cw, ch, dpr) {
   const zk = Math.round(z * 100) / 100;
   const c0 = Math.floor(-ox / CH), c1 = Math.floor((cw - ox) / CH), r0 = Math.floor(-oy / CH), r1 = Math.floor((ch - oy) / CH);
   for (let cx = c0; cx <= c1; cx++) for (let cy = r0; cy <= r1; cy++) ctx.drawImage(chunk(cx, cy, zk), ox + cx * CH, oy + cy * CH);
+  const dark = darkness(G.S.hour); C.dark = dark;
+  if (dark > 0) { ctx.fillStyle = `rgba(10,16,44,${0.62 * dark})`; ctx.fillRect(0, 0, cw, ch); }
+  const dim = dark > 0 ? `brightness(${(1 - 0.55 * dark).toFixed(2)}) saturate(${(1 - 0.3 * dark).toFixed(2)})` : 'none';
   const toS = (x, y, zz = 0) => { const [sx, sy] = P(x, y, zz); return [ox + sx * z, oy + sy * z]; };
+  C.ox = ox; C.oy = oy; C.cw = cw; C.ch = ch;
+  if (dark > 0) groundLights(ctx, cw, ch, dark, ox, oy, z);
   // place markers on the ground
   for (const p of C.places) {
     const [sx, sy] = toS(p.ex, p.ey); if (sx < -60 || sy < -60 || sx > cw + 60 || sy > ch + 60) continue;
@@ -482,15 +521,43 @@ export function drawCity(ctx, cw, ch, dpr) {
       const b = C.meta.buildings[it.model], im = b && img('b_' + it.model); if (!im) continue;
       const [sx, sy] = toS(it.x, it.y), x0 = sx - b.ox * z, y0 = sy - b.oy * z;
       // a building standing between the camera and your car fades out so you can see the street
-      let fade = 1;
-      if (passed && !it.tree) { const f = it.foot, X = car.x + car.y; if (X > f[0] + f[1] - 4 && X < f[2] + f[3] + 4) { const [, topY] = toS(it.x, it.y, b.top || 20); if (csy > topY - 20 && csy < sy + 40) fade = 0.32; } }
-      if (fade < 1) ctx.globalAlpha = fade;
-      ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
+      // anything drawn after your car whose picture covers the car (or the place you're stopping at) turns see-through
+      let want = 1;
+      if (passed) {
+        // the building's own silhouette: its footprint corners from the ground to the roof
+        const f = it.foot, top = it.tree ? 9 : (b.top || 20);
+        const pts = [[f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]].flatMap(([x, y]) => [toS(x, y, 0), toS(x, y, top)]);
+        const X0 = Math.min(...pts.map(q => q[0])), X1 = Math.max(...pts.map(q => q[0])), Y0 = Math.min(...pts.map(q => q[1])), Y1 = Math.max(...pts.map(q => q[1]));
+        if (csx > X0 - 6 && csx < X1 + 6 && csy - 12 > Y0 && csy - 12 < Y1) want = it.tree ? 0.45 : 0.2;
+      }
+      it.fa = it.fa == null ? want : it.fa + (want - it.fa) * Math.min(1, C.dt * 10 || 0.2);
+      const fade = it.fa;
+      if (fade < 0.99) ctx.globalAlpha = fade;
+      const nim = dark > 0.02 && b.night ? img('b_' + it.model + '_n') : null;
+      if (nim) {
+        if (dark < 0.98) { ctx.globalAlpha = fade * (1 - dark); ctx.drawImage(im, x0, y0, b.w * z, b.h * z); }
+        ctx.globalAlpha = fade * dark; ctx.drawImage(nim, x0, y0, b.w * z, b.h * z);
+      } else { if (dark > 0) ctx.filter = dim; ctx.drawImage(im, x0, y0, b.w * z, b.h * z); ctx.filter = 'none'; }
       ctx.globalAlpha = 1;
-    } else if (it.car) { const [sx, sy] = toS(it.x, it.y); drawCar(ctx, it.car, sx, sy, z); }
-    else if (it.ped) { const [sx, sy] = toS(it.x, it.y); drawChar(ctx, it.ped.look, pedDir(it.ped), 1 + Math.floor(it.ped.wt * 8) % 6, sx, sy, pscale); }
+    } else if (it.car) {
+      const [sx, sy] = toS(it.x, it.y);
+      if (it.me) { ctx.save(); ctx.translate(sx, sy); ctx.scale(1, 0.5); ctx.strokeStyle = 'rgba(240,200,90,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 3.6 * PPM * z, 0, 7); ctx.stroke(); ctx.restore(); }
+      if (dark > 0) ctx.filter = dim; drawCar(ctx, it.car, sx, sy, z); ctx.filter = 'none';
+    }
+    else if (it.ped) { const [sx, sy] = toS(it.x, it.y); if (dark > 0) ctx.filter = dim; drawChar(ctx, it.ped.look, pedDir(it.ped), 1 + Math.floor(it.ped.wt * 8) % 6, sx, sy, pscale);  ctx.filter = 'none'; }
   }
-  // the player's car shows through buildings as a ghost
+  // drifting cloud shadows give the streets a little weather
+  if (G.S.hour > 7 && G.S.hour < 18.5) {
+    ctx.save(); ctx.globalCompositeOperation = 'multiply';
+    for (let k = 0; k < 5; k++) {
+      const wx = ((hash(k * 7.3) * 2200 + C.t * 6 * (1 + hash(k) * 0.6)) % 2400) - 300, wy = hash(k * 3.1) * 1600 - 200;
+      const [sx, sy] = [ox + (wx - 900) * z + (C.camX || 0) * z * 0, oy + wy * z];
+      const R = (380 + hash(k * 5.7) * 420) * z, g = ctx.createRadialGradient(sx, sy, R * 0.15, sx, sy, R);
+      g.addColorStop(0, 'rgba(120,130,150,0.22)'); g.addColorStop(1, 'rgba(120,130,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(sx, sy, R, R * 0.55, 0, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
   // pins and labels for places
   ctx.font = '600 12px "Public Sans", sans-serif'; ctx.textAlign = 'center';
   for (const p of C.places) {
@@ -536,4 +603,45 @@ function drawMinimap(ctx, cw, ch) {
   ctx.restore();
   C.miniRect = [x0, y0, w, h];
 }
-export function tickCity(dt) { C.t += dt; }
+export function tickCity(dt) { C.t += dt; C.dt = dt; }
+/** Test hook: which places can't be reached by road from the first entrance. */
+export function unreachablePlaces() {
+  const st = 2, W = Math.ceil(MAP.w / st), H = Math.ceil(MAP.h / st), seen = new Uint8Array(W * H);
+  const start = C.places.find(p => !solidAt(p.ex, p.ey)); if (!start) return C.places.map(p => p.id);
+  const q = [[Math.round(start.ex / st), Math.round(start.ey / st)]]; seen[q[0][1] * W + q[0][0]] = 1;
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ny * W + nx]) continue; if (solidAt(nx * st, ny * st)) continue; seen[ny * W + nx] = 1; q.push([nx, ny]); } }
+  return C.places.filter(p => { const x = Math.round(p.ex / st), y = Math.round(p.ey / st); for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (seen[(y + dy) * W + x + dx]) return false; return true; }).map(p => p.id + (solidAt(p.ex, p.ey) ? ' (solid)' : ''));
+}
+
+/** Evening and night: streetlights at intersections, headlights, and a soft vignette. Drawn over the day tint. */
+export const darkness = (h) => h >= 18.5 ? Math.min(1, (h - 18.5) / 1.5) : h < 6 ? 1 : h < 7.25 ? (7.25 - h) / 1.25 : 0;
+// Light pools on the ground at night: street lamps at the sidewalk corners and headlight beams.
+// Drawn before the sprites so buildings in front hide them.
+function groundLights(ctx, cw, ch, dark, ox, oy, z) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const pool = (x, y, r, a, col) => {
+    const [sx, sy] = P(x, y); const X = ox + sx * z, Y = oy + sy * z, R = r * PPM * z;
+    if (X < -R || Y < -R || X > cw + R || Y > ch + R) return;
+    ctx.setTransform(1, 0, 0, 0.5, 0, Y * 0.5);
+    const g = ctx.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.45, `rgba(${col},${a * 0.45})`); g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g; ctx.fillRect(X - R, Y - R, R * 2, R * 2);
+  };
+  for (let i = 0; i <= GRID.cols; i++) for (let j = 0; j <= GRID.rows; j++) {
+    const [x, y] = node(i, j);
+    for (const [dx, dy] of [[9, 9], [-9, -9], [9, -9], [-9, 9]]) pool(x + dx, y + dy, 7, 0.34 * dark, '255,178,96');
+  }
+  for (const c of [C.car, ...C.ai.map(c => c.p).filter(Boolean)]) {
+    for (const d of [5, 9, 13]) pool(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d, 2.2 + d * 0.22, 0.16 * dark, '255,238,200');
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.restore();
+}
+export function drawCityLights(ctx, cw, ch) {
+  const h = G.S.hour, z = C.zoom, ox = C.ox, oy = C.oy; if (ox == null) return;
+  const dark = darkness(h);
+  // a warm grade by day keeps the city from looking flat and gray
+  if (dark < 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(255,196,140,${0.35 * (1 - dark)})`; ctx.fillRect(0, 0, cw, ch); ctx.restore(); }
+  // vignette
+  const g = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.45, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
+  g.addColorStop(0, 'rgba(10,16,30,0)'); g.addColorStop(1, `rgba(10,16,30,${0.28 + dark * 0.2})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+}
