@@ -16,20 +16,24 @@ const setMode = (m) => UI.setMode(m);
 const confirmSleep = () => UI.confirmSleep();
 const showDialog = (d) => UI.showDialog(d);
 
-export const W = { scene: null, def: null, keys: {}, t: 0, dir: 'se', moving: false, walkT: 0, running: false, last: 0, near: null, dialogOpen: false, fade: 0, data: null, imgs: new Map(), ready: false };
+// build mode hooks (src/ui/build.ts fills these in)
+export const BUILD: any = { on: false, hide: null, draw: () => {} };
+export const W: any = { scene: null, def: null, keys: {}, t: 0, dir: 'se', moving: false, walkT: 0, running: false, last: 0, near: null, dialogOpen: false, fade: 0, data: null, imgs: new Map(), ready: false };
 const SCENE_ROOT = 'assets/scenes/';
 
 // ---------- assets ----------
 export function loadWorldData() {
   if (W.data) return Promise.resolve(W.data);
-  return Promise.all([fetch(SCENE_ROOT + 'scenes.json').then(r => r.json()), loadCity()]).then(([d]) => { W.data = d; W.ready = true; return d; });
+  return Promise.all([fetch(SCENE_ROOT + 'scenes.json').then(r => r.json()), fetch('assets/catalog/catalog.json').then(r => r.json()), loadCity()]).then(([d, cat]) => { W.data = d; W.cat = cat; W.ready = true; return d; });
 }
 function img(name) {
   let i = W.imgs.get(name);
   if (!i) { i = new Image(); i.src = SCENE_ROOT + name + '.webp'; W.imgs.set(name, i); }
   return i;
 }
-function preloadScene(d) { img(d.img); img(d.atlas); if (d.keep) { img(d.bare); img(d.shadows); } }
+const CAT_IMG = new Image();
+export function catImg() { if (!CAT_IMG.src) CAT_IMG.src = 'assets/catalog/catalog__atlas.webp'; return CAT_IMG; }
+function preloadScene(d) { if (d.layout) catImg(); img(d.img); img(d.atlas); if (d.keep) { img(d.bare); img(d.shadows); } }
 
 // ---------- helpers ----------
 const hashStr = hash01;
@@ -157,10 +161,62 @@ function staffedOffice(d) {
   if (!d.bare) return d; // only offices with a bare background can hide desks without leaving their shadows behind
   return { ...d, keep, props: d.props.filter(p => !gone.has(p.id)), spots: { ...d.spots, seats: d.spots.seats.slice(0, keep) } };
 }
+// ---------- furnished rooms: your home and office are built from the furniture you own ----------
+const KIND = { coffee_bar: 'coffee_bar', sofa: 'sofa', sofa_big: 'sofa', lounge_set: 'sofa', water_cooler: 'water_cooler', printer: 'printer', conf_table: 'conf_table', conf_big: 'conf_table', whiteboard: 'whiteboard', dining_table: 'table', coffee_table: 'table' };
+export function catKey(s, r) {
+  r = ((Math.round(r) % 360) + 360) % 360; const c = W.cat || {};
+  for (const k of [r, r % 180, (r + 180) % 360, 0, 90]) if (c[s + '_' + k]) return s + '_' + k;
+  return null;
+}
+const rot = (dx, dy, r) => { const a = r * Math.PI / 180, c = Math.round(Math.cos(a) * 1e6) / 1e6, n = Math.round(Math.sin(a) * 1e6) / 1e6; return [dx * c - dy * n, dx * n + dy * c]; };
+/** The sprite parts of one placed item, in scene coordinates. */
+export function itemProps(d, it) {
+  const f = A.FURN_BY_ID[it.f]; if (!f || !W.cat) return [];
+  return f.parts.map((pt, k) => {
+    const [ox, oy] = rot(pt.dx || 0, pt.dy || 0, it.r), x = it.x + ox, y = it.y + oy;
+    const key = catKey(pt.s, it.r + (pt.dr || 0)); if (!key) return null;
+    const m = W.cat[key], [sx, sy] = P(d, x, y, 0);
+    return { id: it.u + ':' + k, u: it.u, f: f.id, x, y, cat: true, a: m.a, px: [sx + m.off[0], sy + m.off[1]], foot: [x + m.foot[0], y + m.foot[1], x + m.foot[2], y + m.foot[3]],
+      solid: pt.solid !== false && !f.flat, flat: !!f.flat, kind: KIND[f.id] };
+  }).filter(Boolean);
+}
+export function isLayoutScene(id) { return !!(W.data && W.cat && A.DEFAULT_ROOMS[sceneKey(id)] && W.data[sceneKey(id)]); }
+function layoutScene(id, base) {
+  const key = sceneKey(id), items = A.roomItems(key), props = [], seats = []; let mydesk = null;
+  for (const it of items) {
+    const f = A.FURN_BY_ID[it.f]; if (!f) continue;
+    const ps = itemProps(base, it); props.push(...ps);
+    if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), u: it.u }; continue; }
+    for (const st of f.seats || []) { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : dirOf(-ox, -oy) }); }
+  }
+  const d = { ...base, img: key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
+  return { d, mydeskU: mydesk && mydesk.u };
+}
+const ACT_LABEL = { sleep: 'Sleep until morning', laptop: 'Open your laptop', wardrobe: 'Change clothes', cook: 'Cook a meal ($7, counts as lunch)', tv: 'Watch TV (1h, eases burnout)', play: 'Play a game (1h, eases burnout)', nap: 'Take a power nap' };
+function layoutActs(id, d, mydeskU) {
+  const acts = {}, home = id === 'apartment';
+  for (const p of d.props) {
+    const f = A.FURN_BY_ID[p.f]; if (!f || !f.act) continue;
+    let a = null;
+    switch (f.act) {
+      case 'sleep': if (home) a = { label: ACT_LABEL.sleep, fn: () => confirmSleep() }; break;
+      case 'laptop': a = { label: ACT_LABEL.laptop, fn: () => setMode('desk') }; break;
+      case 'mydesk': if (!home && p.u === mydeskU) a = { label: 'Sit at your desk', fn: () => setMode('desk') }; else if (home) a = { label: ACT_LABEL.laptop, fn: () => setMode('desk') }; break;
+      case 'wardrobe': if (home) a = { label: ACT_LABEL.wardrobe, fn: () => (UI as any).openWardrobe() }; break;
+      case 'coffee': a = home ? { label: 'Make an espresso ($1)', fn: () => doAction('coffee', 'home') } : { label: 'Grab a coffee (free)', fn: () => doAction('coffee', 'office') }; break;
+      default: a = { label: ACT_LABEL[f.act], fn: () => f.act === 'cook' ? doAction('cook') : f.act === 'nap' ? doAction('nap') : doAction('unwind', f.act) };
+    }
+    if (a) acts[p.id] = a;
+  }
+  return acts;
+}
 function buildScene(id) {
-  let d = W.data[sceneKey(id)];
-  if (id === 'office') d = staffedOffice(d);
+  let d = W.data[sceneKey(id)], mydeskU = null;
+  const lay = isLayoutScene(id);
+  if (lay) ({ d, mydeskU } = layoutScene(id, d));
+  else if (id === 'office') d = staffedOffice(d);
   const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
+  if (lay) logic.acts = layoutActs(id, d, mydeskU);
   const npcs = logic.npcs.map(n => {
     const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
     let dir = n.face || at.face || 'se';
@@ -301,7 +357,9 @@ function drawWorld(ctx, cw, ch, dpr) {
   let cx = ppx - vw / 2, cy = ppy - vh / 2;
   if (d.size[0] > vw) cx = clamp(cx, 0, d.size[0] - vw); else cx = (d.size[0] - vw) / 2;
   if (d.size[1] > vh) cy = clamp(cy, 0, d.size[1] - vh); else cy = (d.size[1] - vh) / 2;
+  if (BUILD.on && !d.exterior) cx += 165 / z; // keep the room clear of the build panel
   ctx.setTransform(z * dpr, 0, 0, z * dpr, -cx * z * dpr, -cy * z * dpr);
+  W.cam = { z, cx, cy };
   ctx.imageSmoothingQuality = 'high';
   if (d.keep != null) {
     const bare = img(d.bare), sh = img(d.shadows);
@@ -318,12 +376,15 @@ function drawWorld(ctx, cw, ch, dpr) {
     const q = [P(d, r[0], y0), P(d, r[2], y0), P(d, r[2], y1), P(d, r[0], y1)];
     ctx.fillStyle = `rgba(201,162,58,${(d.exterior ? 0.28 : 0.38) * pulse})`;
     ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
-    if (Math.hypot((r[0] + r[2]) / 2 - G.S.px, (y0 + y1) / 2 - G.S.py) < 2.2) labels.push([P(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
+    if (!d.exterior || Math.hypot((r[0] + r[2]) / 2 - G.S.px, (y0 + y1) / 2 - G.S.py) < 2.2) labels.push([P(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
   }
+  // rugs and other flat pieces lie under everything
+  const cim = d.layout ? catImg() : null, cok = cim && cim.complete && cim.naturalWidth;
+  if (cok) for (const p of d.props) if (p.flat && !(BUILD.hide && BUILD.hide === p.u)) ctx.drawImage(cim, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]);
   // depth-sorted props and people
   const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
   chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
-  const props = d.props.slice().sort((a, b) => ((a.foot[0] + a.foot[2]) - (a.foot[1] + a.foot[3])) - ((b.foot[0] + b.foot[2]) - (b.foot[1] + b.foot[3])));
+  const props = d.props.filter(p => !p.flat && !(BUILD.hide && BUILD.hide === p.u)).sort((a, b) => ((a.foot[0] + a.foot[2]) - (a.foot[1] + a.foot[3])) - ((b.foot[0] + b.foot[2]) - (b.foot[1] + b.foot[3])));
   chars.sort((a, b) => (a.x - a.y) - (b.x - b.y));
   const list = props.map(p => ({ p }));
   for (const c of chars) {
@@ -334,15 +395,19 @@ function drawWorld(ctx, cw, ch, dpr) {
   }
   const s = d.ppm / 144;
   for (const it of list) {
+    if (it.p && it.p.cat) { if (cok) ctx.drawImage(cim, it.p.a[0], it.p.a[1], it.p.a[2], it.p.a[3], it.p.px[0], it.p.px[1], it.p.a[2], it.p.a[3]); continue; }
     if (it.p) { const im = img(d.atlas), a = it.p.a; if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]); continue; }
     const [x, y] = P(d, it.x, it.y, 0);
     drawChar(ctx, it.look, it.dir, it.fr, x, y, s, it.br || 0);
   }
+  if (BUILD.on) BUILD.draw(ctx, d, P);
   for (const [[lx, ly], label] of labels) {
-    ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
-    const tw = ctx.measureText(label).width + 16;
-    ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly + 8, tw, 22, 4); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ly + 23);
+    const t = 'EXIT  ' + label;
+    ctx.font = '700 14px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+    const tw = ctx.measureText(t).width + 22;
+    ctx.fillStyle = 'rgba(19,40,74,0.92)'; ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly + 8, tw, 26, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd76a'; ctx.fillText(t, lx, ly + 26);
   }
   // what the staff are up to
   for (const n of sc.npcs) { const [x, y] = P(d, n.x, n.y, n.sit ? 1.45 : 1.85); drawActivity(ctx, n, x, y, W.t); }
@@ -408,6 +473,7 @@ export function worldLoop(ts) {
 }
 function worldFrame(ts) {
   const dt = Math.min(0.05, (ts - (W.last || ts)) / 1000); W.last = ts; W.t += dt;
+  if (BUILD.tick) BUILD.tick();
   if (W.fade > 0) W.fade = Math.max(0, W.fade - dt * 3);
   const cv = document.getElementById('world'), ctx = cv.getContext('2d');
   const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;

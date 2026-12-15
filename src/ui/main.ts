@@ -7,6 +7,7 @@ import { weatherFor } from './weather';
 import { UI } from './hooks';
 import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
+import { initBuild, buildKey } from './build';
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
@@ -310,6 +311,7 @@ $('#slotList').onclick = ev => {
   if (t.dataset.slotLoad) { if (A.loadSlot(+t.dataset.slotLoad)) { $('#slots').hidden = true; startGame(); } else toast('That slot could not be loaded', 'bad'); }
 };
 $('#pane').addEventListener('click', onDeskClick);
+initBuild();
 $('#dock').addEventListener('click', onDeskClick);
 $('#pane').addEventListener('change', onDeskChange);
 
@@ -328,6 +330,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Tab') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode(MODE === 'desk' ? 'world' : 'desk'); return; }
   if (e.key === 'p' || e.key === 'P') { setSpeed(SPEED ? 0 : 1); return; }
   if (['1', '2', '3', '4'].includes(e.key)) { setSpeed(+e.key - 1); return; }
+  if (MODE === 'world' && !W.dialogOpen && $('#event').hidden && buildKey(e)) { e.preventDefault(); return; }
   if (e.key === 'Escape') { if (!$('#event').hidden) $('#event').hidden = true; else if (W.dialogOpen) closeDialog(); return; }
   if (MODE !== 'world') return;
   if (keyMap[e.key]) { W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; e.preventDefault(); }

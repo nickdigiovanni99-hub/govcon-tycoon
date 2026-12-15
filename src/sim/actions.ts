@@ -1,3 +1,4 @@
+import { hasFurniture, roomKey } from './rooms';
 import { hasPerk, PERKS } from './perks';
 import { dressMeetMult } from './culture';
 import { recordTask, burnoutCostMult } from './wellbeing';
@@ -212,15 +213,41 @@ export const ACTIONS: Record<string, ActionFn> = {
     else log(`Solid workout. Streak ${S.streak} day${S.streak > 1 ? 's' : ''}.${nx ? ` Keep going: ${nx.energy} max energy at fitness ${nx.at}.` : ''}`);
     S.energy = Math.min(S.maxEnergy, S.energy + E.endorphins); return '';
   },
-  coffee: () => {
+  coffee: (arg) => {
     const S = G.S, E = B.energy;
-    const bar = hasAmenity('coffee');
+    // your own espresso machine at home, or the office coffee bar from build mode, makes it a dollar or free
+    const own = arg === 'home' ? hasFurniture('apartment', 'coffee') : arg === 'office' ? hasFurniture(roomKey('office'), 'coffee') : false;
+    if (arg === 'home' && !own) return 'Buy an espresso machine in build mode first.';
+    const bar = hasAmenity('coffee') || arg === 'office';
     if (!bar && S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
     if (S.coffeeDay !== S.day) { S.coffeeDay = S.day; S.coffees = 0; }
     if ((S.coffees || 0) >= E.coffeeMax) return 'Two coffees is your limit. Your hands are shaking.';
     const e = spend(0, A.coffee.h); if (e) return e;
-    S.coffees = (S.coffees || 0) + 1; if (!bar) payPersonal(E.coffeeCost, 'Coffee');
+    S.coffees = (S.coffees || 0) + 1; if (!bar) payPersonal(arg === 'home' ? 1 : E.coffeeCost, 'Coffee');
     S.energy = Math.min(S.maxEnergy, S.energy + E.coffee + (bar ? 4 : 0)); return '';
+  },
+  // ---- at home (build mode furniture) ----
+  cook: () => {
+    const S = G.S as any; if (!hasFurniture('apartment', 'cook')) return 'You need a kitchen or a fridge at home.';
+    if (S.cookDay === S.day && (S.cooks || 0) >= 2) return 'Two home-cooked meals is plenty for one day.';
+    const e = spend(0, 0.75); if (e) return e;
+    if (S.cookDay !== S.day) { S.cookDay = S.day; S.cooks = 0; } S.cooks++;
+    payPersonal(7, 'Groceries'); S.energy = Math.min(S.maxEnergy, S.energy + 16);
+    log(G.rng.pick(['You cooked. It was edible.', 'Pasta again. Reliable, like a firm-fixed-price contract.', 'You made a real meal. Your mother would be proud.'])); return '';
+  },
+  unwind: (arg) => {
+    const S = G.S as any, what = arg === 'tv' ? 'tv' : 'play';
+    if (!hasFurniture('apartment', what)) return what === 'tv' ? 'Buy a TV in build mode first.' : 'Buy something fun in build mode first: a gaming setup, an arcade cabinet or a pool table.';
+    if (S.unwindDay !== S.day) { S.unwindDay = S.day; S.unwinds = 0; }
+    const e = spend(0, 1); if (e) return e;
+    if (S.unwinds < 2 && S.wb) S.wb.burn = Math.max(0, S.wb.burn - 1.5);
+    S.unwinds++;
+    log(what === 'tv' ? G.rng.pick(['You watched an episode. Then three more.', 'A documentary about the Pentagon budget. Relaxing, somehow.', 'You fell asleep during the opening credits.']) : G.rng.pick(['You played for an hour and won nothing. Perfect.', 'New high score. Nobody will ever know.', 'You ran the table. Rack them up again.'])); return '';
+  },
+  nap: () => {
+    const S = G.S as any; if (S.napDay === S.day) return 'One nap a day. Any more and it is just sleeping.';
+    const e = spend(0, 1); if (e) return e;
+    S.napDay = S.day; S.energy = Math.min(S.maxEnergy, S.energy + 15); log('Power nap. You wake up sharper.'); return '';
   },
   network: () => {
     const S = G.S, e = spend(A.network.e, A.network.h); if (e) return e;
@@ -334,7 +361,7 @@ export const ACTIONS: Record<string, ActionFn> = {
 };
 export const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
-  course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
+  cook: 'Cooking', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
   interview: 'Interviewing', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
 };

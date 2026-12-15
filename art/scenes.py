@@ -10,6 +10,7 @@ OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '/tmp/sc
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
 FAST = '--fast' in sys.argv
 BARE = '--bare' in sys.argv  # office backgrounds with no workstations (and no workstation shadows)
+EMPTY = '--empty' in sys.argv  # backgrounds with no furniture at all, for build mode
 os.makedirs(OUT, exist_ok=True)
 SPPM = 100  # background pixels per meter
 R = math.radians
@@ -456,6 +457,12 @@ def build_and_render(S, extra=None):
     # background: props cast shadows but are invisible to the camera
     for p, objs, fp, top in prop_objs:
         for o in objs: o.visible_camera = False
+    if EMPTY:
+        for p, objs, fp, top in prop_objs:
+            for o in objs: o.hide_render = True
+        sc.render.film_transparent = not S.exterior; sc.render.use_border = False
+        render(f'{OUT}/{S.id}_empty.png', samples)
+        return None
     if BARE:
         import re as _re
         for p, objs, fp, top in prop_objs:
@@ -466,7 +473,7 @@ def build_and_render(S, extra=None):
         return None
     sc.render.film_transparent = not S.exterior
     sc.render.use_border = False
-    render(f'{OUT}/{S.id}.png', samples)
+    if not getattr(S, 'skip_bg', False): render(f'{OUT}/{S.id}.png', samples)
     out_props = []
     for p, objs, fp, top in prop_objs:
         for q, qo, _, _ in prop_objs:
@@ -748,7 +755,7 @@ if __name__ == '__main__':
         if ONLY and fn.__name__ not in ONLY: continue
         S = fn()
         info = build_and_render(S, street_extra if S.id == 'street' else None)
-        if info is None: print('bare done', S.id, flush=True); continue
+        if info is None: print('bare/empty done', S.id, flush=True); continue
         meta[S.id] = info
         json.dump(meta, open(f'{OUT}/scenes.json', 'w'))
         print('scene done', S.id, flush=True)

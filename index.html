@@ -596,6 +596,32 @@ table.fin td.bad{color:var(--red)}
 .pill.good{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
 .achip{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1px 8px;margin:4px 4px 0 0}
 .knows{color:var(--green);font-size:13px;font-weight:600;margin:2px 0}
+
+.buildbtn{position:absolute;left:14px;top:52px;background:rgba(10,18,30,.8);color:#fff;border:1px solid rgba(201,162,58,.7);border-radius:8px;padding:6px 12px 6px 6px;font:700 13.5px "Public Sans",sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer}
+.buildbtn[hidden]{display:none}
+.buildbtn kbd{background:#c9a23a;color:#13284a;border-radius:5px;padding:2px 7px;font:800 12px "Public Sans",sans-serif}
+#build{position:absolute;right:0;top:0;bottom:0;width:330px;background:#f7f5f0;color:#17202b;box-shadow:-10px 0 30px rgba(0,0,0,.35);display:flex;flex-direction:column;z-index:5;font-size:13px}
+#build[hidden]{display:none}
+#build header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px}
+#build h3{margin:0;font-size:17px}
+#build .bx{background:#13284a;color:#fff;border:0;border-radius:6px;padding:6px 14px;font-weight:700;cursor:pointer}
+#build .bst{margin:0 14px 8px;padding:8px 10px;background:#fff;border:1px solid #e2ddd2;border-radius:8px;display:grid;gap:2px}
+#build .bst span{color:#4b5563}
+#build .bad{color:#b4372d !important;font-weight:600}
+#build .btabs{display:flex;flex-wrap:wrap;gap:4px;padding:0 14px 8px}
+#build .btabs button{border:1px solid #d6d0c3;background:#fff;border-radius:14px;padding:3px 10px;font-size:12.5px;cursor:pointer}
+#build .btabs button.on{background:#13284a;color:#fff;border-color:#13284a}
+#build .bgrid{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 14px 8px;align-content:start}
+#build .bitem{background:#fff;border:1px solid #e2ddd2;border-radius:8px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;text-align:center}
+#build .bitem:hover{border-color:#c9a23a}
+#build .bitem.on{border-color:#13284a;box-shadow:0 0 0 2px #13284a inset}
+#build .bitem b{font-size:12.5px;line-height:1.2}
+#build .bitem small{color:#13284a;font-weight:700}
+#build .bitem em{font-style:normal;color:#5b6472;font-size:11.5px}
+#build .bth{display:block;background-image:url(assets/catalog/catalog__atlas.webp);background-repeat:no-repeat;margin:0 auto 4px}
+#build .bsel{border-top:1px solid #e2ddd2;padding:10px 14px 14px;display:grid;gap:4px;color:#4b5563}
+#build .bsel b{color:#17202b}
+#build .bacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 </style>
 </head>
 <body>

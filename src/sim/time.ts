@@ -1,3 +1,5 @@
+import { comfortEnergy, hasFurniture } from './rooms';
+import { away } from './travel';
 import { dailyBidRules } from './bids';
 import { dailyCreds } from './credentials';
 import { weeklyPolitics } from './politics';
@@ -42,7 +44,9 @@ export function sleep(passedOut = false) {
   nightAway();
   S.day++; S.hour = T.dayStart;
   dailyTick();
-  S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0) - burnHit);
+  const home = !away(), bed = !home || hasFurniture('apartment', 'sleep');
+  S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0) - burnHit + (home ? comfortEnergy() : 0) - (bed ? 0 : 15));
+  if (!bed && !passedOut) log('No bed at home: you slept on the floor. Buy one in build mode.', 'bad');
   dailySeat();
   if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');
   if ((S.day - 1) % T.monthDays === 0) monthClose();

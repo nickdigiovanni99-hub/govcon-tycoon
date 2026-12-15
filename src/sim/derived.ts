@@ -5,6 +5,7 @@ import { loanPayments } from './loans';
 import { hasAmenity, amenityList } from './amenities';
 import { hasPerk } from './perks';
 import { G } from './ctx';
+import { officeStats } from './rooms';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
 import { defaultTitle } from '../config/positions';
 import { FUNCTIONS, ADJACENT, type WsId, type FnId } from '../config/content';
@@ -62,8 +63,14 @@ export function areasOf(e: Person): string[] { const x = e as any; return x.area
 export function focusShare(e: Person) { return FOCUS[areasOf(e).length - 1] || 0.45; }
 /** A COO runs operations: half of a full person in every operations area, on top of their own seat. */
 export function isCOO(e: Person) { return e.level === 'c' && (e.fn === 'pm' || /operating/i.test(String((e as any).title || ''))); }
+/** Working in the office: collaboration and focus from the build-out lift output. Hybrid gets half. */
+export function inOfficeMult(e: Person) {
+  if (e.mode === 'remote') return 1;
+  const o = officeStats(), k = e.mode === 'onsite' ? 1 : 0.5;
+  return 1 + k * (o.collabPct + o.focusPct) / 100;
+}
 export function wsShare(e: Person, ws: WsId) {
-  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) : 0;
+  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) : 0;
   if (isCOO(e) && !e.assign.startsWith('c:') && OPS_WS.includes(ws) && e.assign !== ws) v += personOutput(e) * 0.5;
   return v;
 }
@@ -107,7 +114,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
   const staff = (byC || staffIndex()).get(c.id) || [];
   const pods = hasAmenity('pods');
-  for (const e of staff) { const f = timeShare(e) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))); have += f; skill += e.skill * f; w += f; }
+  for (const e of staff) { const m = inOfficeMult(e), f = timeShare(e) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))) * (1 + (m - 1) * 0.5); have += f; skill += Math.min(10, e.skill * m) * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {
@@ -123,6 +130,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
+  if (e.mode !== 'remote') { const o = officeStats(); if (o.morale) b.add('Office build-out', Math.round(o.morale * 10) / 10); if (o.desks && onsiteCount() > o.desks) b.add('Hot-desking: not enough desks', -4); }
   if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }
   if (hasAmenity('train')) b.add('Training classroom', 1);
   if (hasCap('career')) b.add('Career ladders', 3);
@@ -132,3 +140,5 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (e.wantsMode !== 'any' && e.wantsMode !== e.mode && !(e.mode === 'remote' && e.wantsMode === 'onsite')) b.add('Not their preferred work mode', -4);
   return b;
 }
+
+export function onsiteCount() { return G.S.employees.filter(e => e.mode === 'onsite' || e.mode === 'hybrid').length; }
