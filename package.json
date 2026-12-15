@@ -8,11 +8,13 @@
     "balance": "esbuild harness/balance.ts --bundle --platform=node --outfile=.harness.cjs && node .harness.cjs"
   },
   "devDependencies": {
+    "@electron/packager": "^18.3.6",
     "@types/node": "^22.20.8",
-    "esbuild": "^0.24.2",
-    "typescript": "^5.6.3",
+    "@types/three": "^0.170.0",
     "electron": "^33.4.11",
-    "@electron/packager": "^18.3.6"
+    "esbuild": "^0.24.2",
+    "three": "^0.170.0",
+    "typescript": "^5.6.3"
   },
   "private": true
 }
