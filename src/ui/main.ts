@@ -156,7 +156,7 @@ function startGame() {
   if (!clockLoop.on) { clockLoop.on = 1; requestAnimationFrame(clockLoop); }
 }
 function setMode (m) {
-  MODE = m; $('#s-game').dataset.mode = m;
+  MODE = m; $('#s-game').dataset.mode = m; G.deskMode = m === 'desk';
   $('#tabDesk').classList.toggle('on', m === 'desk'); $('#tabWorld').classList.toggle('on', m === 'world');
   if (m === 'world') { if (!W.running) { W.running = true; W.last = 0; requestAnimationFrame(worldLoop); } $('#world').focus(); }
   else { W.running = false; audioTick('desk', {}); renderDesk(); }

@@ -248,6 +248,7 @@ const VIEWS = {
       <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${A.isSmall() ? S.player.certs.filter(c => hasCert(c)).join(', ') : 'Other than small business'}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
         <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
       ${todayStrip()}
+      ${autoCard()}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p></div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
@@ -590,6 +591,7 @@ export function onDeskClick(ev) {
     case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
     case 'amen': A.buyAmenity(id); break;
+    case 'autoon': A.setAutopilot('on', !A.autopilot().on); break;
     case 'teamf': TEAM_F = id; TEAM_P = 0; break;
     case 'teamp': TEAM_P = Math.max(0, +id); break;
     case 'cap': { const r = A.buildCap(id); if (r) A.toast(r, 'bad'); break; }
@@ -615,6 +617,7 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'assign') setAssign(s.dataset.id, s.value);
   if (s.dataset.act === 'mode') setMode(s.dataset.id, s.value);
   if (s.dataset.act === 'send' && s.value) { const [k, t] = s.dataset.id.split('|'); const err = A.sendDelegate(s.value, k, t); if (err) A.toast(err, 'bad'); }
+  if (s.dataset.act === 'auto') A.setAutopilot(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);
   if (s.dataset.act === 'split') { const err = A.setSplit(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
   if (s.dataset.act === 'xtrain' && s.value) { const err = A.crossTrain(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
   if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
@@ -642,6 +645,13 @@ function capPlan(o) {
   </ul>`;
 }
 
+function autoCard() {
+  const a = A.autopilot(), nx = A.nextAutoAction();
+  const box = (k, l) => `<label><input type="checkbox" data-act="auto" data-id="${k}" ${a[k] ? 'checked' : ''}> ${l}</label>`;
+  return `<section class="card autop ${a.on ? 'on' : ''}"><div><h2>Autopilot ${a.on ? 'is on' : 'is off'}</h2><p class="sub">${a.on ? `While you sit at your desk on weekdays from 7:30 AM to 6 PM, your day runs itself and stops at ${a.keep} energy. You go to bed at 10:30 PM. ${G.S.busy ? '' : nx ? `Next: ${esc(nx[2])}.` : 'Nothing to do right now.'} Deciding which RFPs to bid stays with you, or with your bid rules in Pipeline.` : 'Let the founder work through the day without clicking: deliver short contracts, write proposals, answer RFIs, meet customers and scan SAM. Pause any time.'}</p>
+    ${a.on ? `<div class="autobox">${box('deliver', 'Deliver contract work')}${box('write', 'Write proposals')}${box('capture', 'Capture work')}${box('gym', 'Morning workout')}${box('scan', 'Scan SAM')}<label>Stop at <select data-act="auto" data-id="keep">${[10, 25, 40, 60].map(v => `<option ${a.keep === v ? 'selected' : ''}>${v}</option>`).join('')}</select> energy</label></div>` : ''}</div>
+    ${btn(a.on ? 'Turn off' : 'Turn on autopilot', 'autoon', '', a.on ? 'ghost' : 'pri')}</section>`;
+}
 function staffPlan() {
   const S: any = G.S, gaps = A.staffingGaps(), rec = A.wsCount('recruit'), cap = A.reqCapacity(), on = S.autoStaff !== false;
   const rows = gaps.map(g => `<li><b>${esc(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS[g.fn].noun.toLowerCase()}${g.short > 1 ? 's' : ''}${S.reqs.some(r => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ''}</li>`).join('');

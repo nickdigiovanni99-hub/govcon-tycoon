@@ -19,6 +19,7 @@
     AGENCIES: () => AGENCIES,
     ALL_CITIES: () => ALL_CITIES,
     AMENITIES: () => AMENITIES,
+    AUTO_DEFAULT: () => AUTO_DEFAULT,
     BACKGROUNDS: () => BACKGROUNDS,
     BALANCE: () => BALANCE,
     BLOCKS: () => BLOCKS,
@@ -103,6 +104,8 @@
     applyForVehicle: () => applyForVehicle,
     applyStateCert: () => applyStateCert,
     attention: () => attention,
+    autopilot: () => autopilot,
+    autopilotTick: () => autopilotTick,
     away: () => away,
     badgeFor: () => badgeFor,
     baseEnergy: () => baseEnergy,
@@ -251,6 +254,7 @@
     moraleTarget: () => moraleTarget,
     netDaysFor: () => netDaysFor,
     newGame: () => newGame,
+    nextAutoAction: () => nextAutoAction,
     nextEnergyTier: () => nextEnergyTier,
     nightAway: () => nightAway,
     offer: () => offer,
@@ -311,6 +315,7 @@
     sendDelegate: () => sendDelegate,
     setAssign: () => setAssign,
     setAutoStaff: () => setAutoStaff,
+    setAutopilot: () => setAutopilot,
     setBidRule: () => setBidRule,
     setMode: () => setMode,
     setPrice: () => setPrice,
@@ -1589,6 +1594,66 @@
     { id: "floor", name: "Corporate floor", rent: 38e3, seats: 60, desc: "A full floor with a break room and training room." },
     { id: "hq", name: "Headquarters building", rent: 16e4, seats: 250, desc: "Your name on the building. Executive suite and SCIF." }
   ];
+
+  // src/sim/autopilot.ts
+  var AUTO_DEFAULT = { on: false, keep: 25, deliver: true, write: true, capture: true, gym: true, scan: true };
+  var autopilot = () => {
+    var _a;
+    return (_a = G.S).auto || (_a.auto = { ...AUTO_DEFAULT });
+  };
+  function setAutopilot(k, v) {
+    autopilot()[k] = v;
+  }
+  function nextAutoAction() {
+    const S = G.S, a = autopilot(), C2 = BALANCE.capture;
+    if (!S.registered) return ["register", void 0, "Registering in SAM"];
+    if (a.gym && S.lastWorkout !== S.day && S.hour < 9 && S.energy >= 15) return ["workout", void 0, "Morning workout"];
+    if (S.energy < a.keep) return null;
+    if (a.deliver) {
+      const used = S.contracts.reduce((x, c) => x + c.selfDays, 0);
+      const short = used < BALANCE.delivery.founderMaxDays ? S.contracts.find((c) => !c.terminated && coverage(c).cov < 1 && c.selfDays < BALANCE.delivery.fteDays * c.lcats.reduce((x, l) => x + l.n, 0)) : void 0;
+      if (short) return ["deliver", short.id, "Delivering " + short.title];
+    }
+    const open = S.props.filter((p) => !p.submitted).sort((x, y) => x.opp.due - y.opp.due);
+    if (a.write && open[0] && open[0].progress < 100 && open[0].opp.due - S.day < 14) return ["writeProp", open[0].id, "Writing " + open[0].opp.title];
+    if (a.capture) {
+      const pre = S.opps.filter((o) => (o.tracked || o.seen === "forecast") && o.stage !== "rfp" && o.tier !== "vehicle");
+      const rfi = pre.find((o) => o.stage === "sources" && !o.rfiDone);
+      if (rfi) return ["rfi", rfi.id, "Answering the RFI for " + rfi.title];
+      const meet = pre.filter((o) => rel(o.office) >= C2.meetMinRel && (!o.lastMeet || S.day - o.lastMeet >= C2.meetCooldown) && o.capture < 80).sort((x, y) => y.capture - x.capture)[0];
+      if (meet) return ["meet", meet.id, "Meeting " + buyer(meet.office).short];
+      if (a.write && open[0] && open[0].progress < 100) return ["writeProp", open[0].id, "Writing " + open[0].opp.title];
+      const offices = [...new Set(S.opps.filter((o) => o.tracked).map((o) => o.office))].filter((id) => rel(id) < 25);
+      if (offices[0] && S.energy >= 8) return ["research", offices[0], "Researching " + buyer(offices[0]).short];
+      const warm = [...BUYERS].filter((b) => !b.city || b.city === (S.city || "dc")).sort((x, y) => rel(y.id) - rel(x.id)).slice(0, 3).find((b) => rel(b.id) < 25);
+      if (warm && S.energy >= 8 && pre.length < 3) return ["research", warm.id, "Researching " + warm.short];
+    }
+    if (a.scan && S.opps.filter((o) => !o.tracked).length < 6 && S.energy >= 10) return ["scan", void 0, "Scanning SAM"];
+    if (a.capture && S.energy >= 40) {
+      const next = [...BUYERS].filter((b) => !b.city || b.city === (S.city || "dc")).sort((x, y) => rel(y.id) - rel(x.id)).slice(0, 6).find((b) => rel(b.id) < 30);
+      if (next) return ["research", next.id, "Researching " + next.short];
+      return ["network", void 0, "Networking"];
+    }
+    return null;
+  }
+  var failDay = -1;
+  var failHour = -1;
+  function autopilotTick(doAction4) {
+    const S = G.S, a = S.auto;
+    if (!a?.on || S.busy || S.gameOver || isWeekend(S.day) || S.hour < 7.5 || S.hour >= 18) return false;
+    if (failDay === S.day && S.hour - failHour < 1) return false;
+    const nx = nextAutoAction();
+    if (!nx) return false;
+    const err = doAction4(nx[0], nx[1]);
+    if (err) {
+      failDay = S.day;
+      failHour = S.hour;
+      return false;
+    }
+    const bz = G.S.busy;
+    if (bz) bz.label = "Autopilot: " + nx[2];
+    return true;
+  }
 
   // src/core/modifiers.ts
   var Breakdown = class {
@@ -4833,6 +4898,20 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       changed();
     }
     if (S.hour >= BALANCE.time.dayEnd) sleep(true);
+    else if (!S.busy && G.deskMode) {
+      if (S.auto?.on && S.hour >= 22.5) sleep();
+      else autopilotTick((n, a) => doActionQuiet(n, a));
+    }
+  }
+  function doActionQuiet(name, arg) {
+    const S = G.S;
+    pendingHours = 0;
+    const err = ACTIONS[name](arg);
+    if (err) return err;
+    if (pendingHours > 0) S.busy = { label: ACTION_LABELS[name] || "Working", from: S.hour, until: S.hour + pendingHours };
+    checkAchievements();
+    changed();
+    return "";
   }
 
   // src/sim/minigames.ts
@@ -9872,6 +9951,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held2.length ? " \xB7 holds " + held2.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
+      ${autoCard()}
       ${(() => {
         const a = attention();
         return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map((x) => `<li class="${x.kind}"><span>${esc2(x.text)}</span>${btn("Open", "app", x.app, "sm ghost")}</li>`).join("")}</ul></section>` : "";
@@ -10363,6 +10443,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "amen":
         buyAmenity(id);
         break;
+      case "autoon":
+        setAutopilot("on", !autopilot().on);
+        break;
       case "teamf":
         TEAM_F = id;
         TEAM_P = 0;
@@ -10445,6 +10528,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const err = sendDelegate(s.value, k, t);
       if (err) toast(err, "bad");
     }
+    if (s.dataset.act === "auto") setAutopilot(s.dataset.id, s.type === "checkbox" ? s.checked : +s.value);
     if (s.dataset.act === "split") {
       const err = setSplit(s.dataset.id, s.value);
       if (err) toast(err, "bad");
@@ -10477,6 +10561,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     ${step(!!o.team, o.team ? `Teamed with ${esc2(o.team)}` : "Line up a teaming partner", teamSel)}
     ${step(!!kp, kp ? `Key personnel: ${esc2(kp.name)}` : "Name key personnel", kpSel)}
   </ul>`;
+  }
+  function autoCard() {
+    const a = autopilot(), nx = nextAutoAction();
+    const box = (k, l) => `<label><input type="checkbox" data-act="auto" data-id="${k}" ${a[k] ? "checked" : ""}> ${l}</label>`;
+    return `<section class="card autop ${a.on ? "on" : ""}"><div><h2>Autopilot ${a.on ? "is on" : "is off"}</h2><p class="sub">${a.on ? `While you sit at your desk on weekdays from 7:30 AM to 6 PM, your day runs itself and stops at ${a.keep} energy. You go to bed at 10:30 PM. ${G5.S.busy ? "" : nx ? `Next: ${esc2(nx[2])}.` : "Nothing to do right now."} Deciding which RFPs to bid stays with you, or with your bid rules in Pipeline.` : "Let the founder work through the day without clicking: deliver short contracts, write proposals, answer RFIs, meet customers and scan SAM. Pause any time."}</p>
+    ${a.on ? `<div class="autobox">${box("deliver", "Deliver contract work")}${box("write", "Write proposals")}${box("capture", "Capture work")}${box("gym", "Morning workout")}${box("scan", "Scan SAM")}<label>Stop at <select data-act="auto" data-id="keep">${[10, 25, 40, 60].map((v) => `<option ${a.keep === v ? "selected" : ""}>${v}</option>`).join("")}</select> energy</label></div>` : ""}</div>
+    ${btn(a.on ? "Turn off" : "Turn on autopilot", "autoon", "", a.on ? "ghost" : "pri")}</section>`;
   }
   function staffPlan() {
     const S = G5.S, gaps = staffingGaps(), rec = wsCount("recruit"), cap = reqCapacity(), on = S.autoStaff !== false;
@@ -10817,6 +10908,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   function setMode4(m) {
     MODE = m;
     $2("#s-game").dataset.mode = m;
+    G7.deskMode = m === "desk";
     $2("#tabDesk").classList.toggle("on", m === "desk");
     $2("#tabWorld").classList.toggle("on", m === "world");
     if (m === "world") {
