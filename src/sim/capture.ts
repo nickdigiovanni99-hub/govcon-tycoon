@@ -3,7 +3,8 @@
 import { G, log, toast, dateLabel, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { BUYERS, VEHICLES } from '../config/content';
-import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle } from './opps';
+import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle, canBid, winChance } from './opps';
+import { tally } from './backoffice';
 import { wsCount, pastPerfCount } from './derived';
 
 export function scheduleOnramps() {
@@ -39,10 +40,18 @@ export function dailyCapture() {
   // BD staff: find forecasts, warm up offices and work tracked pursuits
   const bd = wsCount('bd');
   if (bd > 0) {
-    if (rng.chance(Math.min(0.9, C.bdForecastChance * bd))) { const o = genOpp({ stage: rng.chance(0.6) ? 'forecast' : 'sources', seen: 'forecast' }); S.opps.push(o); log(`Your BD team found ${o.title} on the ${buyer(o.office).short} forecast.`); }
+    if (rng.chance(Math.min(0.9, C.bdForecastChance * bd))) { const o = genOpp({ stage: rng.chance(0.6) ? 'forecast' : 'sources', seen: 'forecast' }); S.opps.push(o); tally('bd', 'found', 1); log(`Your BD team found ${o.title} on the ${buyer(o.office).short} forecast.`); }
+    // capture qualifies leads on its own: the best untracked opportunity you can actually compete for
+    const nTracked = S.opps.filter(o => o.tracked).length, cap = 2 + Math.floor(bd * 2.5);
+    if (nTracked < cap && rng.chance(Math.min(0.6, 0.18 * bd))) {
+      const pick = S.opps.filter(o => !o.tracked && o.tier !== 'vehicle' && o.due > S.day + 10 && !(o.stage === 'rfp' && canBid(o)))
+        .map(o => ({ o, s: o.value * winChance(o, null) / 100 })).sort((a, b) => b.s - a.s)[0];
+      if (pick && winChance(pick.o, null) >= 15) { pick.o.tracked = true; tally('bd', 'tracked', 1); log(`Your capture team qualified ${pick.o.title} (${winChance(pick.o, null)}% win chance today) and started tracking it.`, 'good'); }
+    }
     const tracked = S.opps.filter(o => o.tracked && o.stage !== 'rfp' && o.tier !== 'vehicle');
-    for (const o of tracked) { o.capture = Math.min(100, o.capture + C.bdDailyCapture * bd / tracked.length * (1 - o.capture / 110)); }
+    for (const o of tracked) { const g = Math.min(100, o.capture + C.bdDailyCapture * bd / tracked.length * (1 - o.capture / 110)) - o.capture; o.capture += g; tally('bd', 'cap', g); }
     if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * bd); else addRel(rng.pick(BUYERS).id, 0.6 * bd);
+    tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * bd);
   }
   // vehicles: on-ramps open, held vehicles issue task orders
   for (const v of VEHICLES) {

@@ -55,7 +55,20 @@ export function altOf(e: Person): FnId | null {
 /** How much of a full person they count for when doing work in function fn. */
 export function fnCredit(e: Person, fn: FnId) { return e.fn === fn ? 1 : altOf(e) === fn ? B.delivery.altFunctionCredit : B.delivery.offFunctionCredit; }
 const wsFnCredit = (e: Person, ws: WsId) => FUNCTIONS[e.fn].ws === ws ? 1 : (() => { const a = altOf(e); return a && FUNCTIONS[a].ws === ws ? B.delivery.altFunctionCredit : 0.6; })();
-export function wsCount(ws: WsId) { return G.S.employees.filter(e => e.assign === ws).reduce((a, e) => a + personOutput(e) * wsFnCredit(e, ws), 0); }
+/** Focus: one area = full effort; spreading someone over 2 or 3 areas gives each a smaller share (total effort rises a little). */
+export const FOCUS = [1, 0.6, 0.45];
+export const OPS_WS: WsId[] = ['contracts', 'finance', 'hr', 'recruit', 'ops'];
+export function areasOf(e: Person): string[] { const x = e as any; return x.areas?.length && e.assign !== 'bench' && !e.assign.startsWith('c:') ? [e.assign, ...x.areas] : [e.assign]; }
+export function focusShare(e: Person) { return FOCUS[areasOf(e).length - 1] || 0.45; }
+/** A COO runs operations: half of a full person in every operations area, on top of their own seat. */
+export function isCOO(e: Person) { return e.level === 'c' && (e.fn === 'pm' || /operating/i.test(String((e as any).title || ''))); }
+export function wsShare(e: Person, ws: WsId) {
+  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) : 0;
+  if (isCOO(e) && !e.assign.startsWith('c:') && OPS_WS.includes(ws) && e.assign !== ws) v += personOutput(e) * 0.5;
+  return v;
+}
+export function wsCount(ws: WsId) { let a = 0; for (const e of G.S.employees) a += wsShare(e, ws); return a; }
+export function wsPeople(ws: WsId) { return G.S.employees.filter(e => wsShare(e, ws) > 0); }
 export function seatsUsed() { return G.S.employees.filter(e => e.mode !== 'remote').length; }
 export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.finance.creditAr + ttm() * B.finance.creditTtm) * (hasPerk('banker') ? 1.25 : 1) * (hasCap('treasury') ? 1.15 : 1); }
 export function capacity() { return B.win.capacityBase + ttm() * B.win.capacityTtm + G.S.employees.length * B.win.capacityPerHead; }

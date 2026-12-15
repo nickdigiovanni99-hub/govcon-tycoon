@@ -14,6 +14,7 @@ import { agency } from './opps';
 import { counterIssue, openIssues, resolveIssue } from './politics';
 import { openDecisions, decide } from './partners';
 import { RIVALS } from '../config/content';
+import { tally } from './backoffice';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -69,6 +70,12 @@ export function fire(eid: string) {
 }
 export function setAssign(eid: string, a: string) { staffChanged(); const e = G.S.employees.find(x => x.id === eid); if (e) { e.assign = a; if ((e as any).split === a.slice(2) || !a.startsWith('c:')) delete (e as any).split; } }
 /** Put someone half-time on a second contract (or '' to undo). Only for people already on a contract. */
+/** Extra areas (up to 2 more) for someone on a corporate workstream; focus drops with each one. */
+export function setAreas(eid: string, areas: string[]) {
+  const e: any = G.S.employees.find(x => x.id === eid); if (!e) return;
+  if (e.assign === 'bench' || e.assign.startsWith('c:')) { e.areas = []; staffChanged(); return; }
+  e.areas = [...new Set(areas.filter(a => a && a !== 'bench' && a !== e.assign && !a.startsWith('c:')))].slice(0, 2); staffChanged();
+}
 export function setSplit(eid: string, cid: string) {
   const S = G.S, e = S.employees.find(x => x.id === eid) as any; if (!e) return 'Gone.';
   if (!cid) { delete e.split; staffChanged(); return ''; }
@@ -169,8 +176,8 @@ export function dailyReqs() {
   const S = G.S, P = B.people, screen = wsCount('recruit') >= 0.5;
   for (const r of S.reqs) {
     r.acc += reqRate(r);
-    while (r.acc >= 1) { r.acc -= 1; r.applicants.push(genApplicant(r)); }
-    if (G.rng.chance(r.acc)) { r.acc = 0; r.applicants.push(genApplicant(r)); }
+    while (r.acc >= 1) { r.acc -= 1; r.applicants.push(genApplicant(r)); if (screen) tally('recruit', 'apps', 1); }
+    if (G.rng.chance(r.acc)) { r.acc = 0; r.applicants.push(genApplicant(r)); if (screen) tally('recruit', 'apps', 1); }
     for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P.screenDays) a.known = true;
     const gone = r.applicants.filter(a => S.day - (a.applied || 0) > P.applicantDays);
     if (gone.length) r.applicants = r.applicants.filter(a => !gone.includes(a));
@@ -182,7 +189,7 @@ export function dailyReqs() {
       if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) continue;
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
-      if (best) { log(`Your recruiter made an offer to ${best.name} for the ${FUNCTIONS[r.fn].noun.toLowerCase()} opening.`); offer(r.id, best.id); }
+      if (best) { log(`Your recruiter made an offer to ${best.name} for the ${FUNCTIONS[r.fn].noun.toLowerCase()} opening.`); offer(r.id, best.id); tally('recruit', 'hires', 1); }
     }
   }
 }

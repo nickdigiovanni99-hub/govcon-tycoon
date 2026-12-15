@@ -2,6 +2,7 @@
 export * from './core/rng';
 export * from './sim/ctx';
 export * from './sim/wellbeing';
+export * from './sim/backoffice';
 export * from './sim/derived';
 export * from './sim/opps';
 export * from './sim/people';

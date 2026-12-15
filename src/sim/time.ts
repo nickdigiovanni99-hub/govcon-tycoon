@@ -15,6 +15,7 @@ import { dailyPartners, dailyDecisions } from './partners';
 import { nightAway } from './travel';
 import { dailyQuirks } from './quirks';
 import { dailySled } from './sled';
+import { dailyChores, weeklyReport, dailySeat } from './backoffice';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -26,7 +27,8 @@ function dailyTick() {
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled();
-  if (S.day % 7 === 1) { weeklyStaffing(); weeklyPolitics(); }
+  if (S.day % 7 === 1) { weeklyReport(); weeklyStaffing(); weeklyPolitics(); }
+  dailyChores();
   dailyPeople(); dailyCreds();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
@@ -41,6 +43,7 @@ export function sleep(passedOut = false) {
   S.day++; S.hour = T.dayStart;
   dailyTick();
   S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0) - burnHit);
+  dailySeat();
   if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');
   if ((S.day - 1) % T.monthDays === 0) monthClose();
   checkAchievements(); syncSeed(); changed();

@@ -402,6 +402,8 @@ const VIEWS = {
       ${todayStrip()}
       ${(() => { const q = A.quirkView(); return q ? `<section class="card quirkc"><div><h2>${esc(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn('See what happened', 'quirk', '', 'sm pri')}</section>` : ''; })()}
       ${wellCard()}
+      ${plateCard()}
+      ${reportCard(false)}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], 'sm pri')}</p>` : ''}</div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
@@ -543,7 +545,7 @@ const VIEWS = {
           <p class="sub">Needs ${c.lcats.map(l => `${l.n} ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(' and ')}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? '' : 's'} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + ' of 5', 'Score (rounded, 1 to 5)')}
           <div class="chips">${staff.map(e => `<span class="chip">${esc(e.name)} · ${esc(titleOf(e))}${e.split ? ' · half-time' : ''}</span>`).join('') || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
-          <div class="acts">${btn('Deliver work yourself ' + cost('deliver'), 'deliver', c.id, 'pri', !!S.busy)}</div></article>`;
+          <div class="acts">${btn('Deliver work yourself ' + cost('deliver'), 'deliver', c.id, 'pri', !!S.busy)} ${A.founderSeat() === c.id ? btn('Step off your seat', 'seat', c.id, 'ghost') : btn(`Take a full-time seat (${A.SEAT.e} energy every weekday)`, 'seat', c.id)}</div>${A.founderSeat() === c.id ? `<p class="sub">You are working this contract full time: one FTE billed, ${A.SEAT.e} energy and about ${A.SEAT.h} hours of your weekday.</p>` : ''}</article>`;
       }).join('')}</div>` : `<p class="empty big">No contracts yet.</p>`}
       ${S.pastPerf.length ? `<section class="card"><h2>Past performance</h2>${S.pastPerf.map(p => `<div class="row"><div><b>${esc(p.title)}</b><small>${agency(p.agency).name}</small></div><span class="pill ${p.bad ? 'bad' : ''}">${CPARS[p.rating]}</span></div>`).join('')}</section>` : ''}`;
   },
@@ -559,6 +561,8 @@ const VIEWS = {
     const chip = (k, label, n) => `<button class="${TEAM_F === k ? 'on' : ''}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
     const pager = pages > 1 ? `<div class="pager">${btn('Previous', 'teamp', String(TEAM_P - 1), 'sm ghost', TEAM_P === 0)}<span>Page ${TEAM_P + 1} of ${pages}</span>${btn('Next', 'teamp', String(TEAM_P + 1), 'sm ghost', TEAM_P >= pages - 1)}</div>` : '';
     return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.contracts.length && S.employees.length > 2 ? `<button class="btn" data-act="rebalance" title="Take people off contracts that have more staff than seats (billing stops at 100%) and put bench people into open seats.">Rebalance staff</button>` : ''} ${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
+      ${reportCard(true)}
+      ${backOffice()}
       ${(() => { const r = A.exitReasons(), n = r.reduce((a, x) => a + x[1], 0); return n >= 2 ? `<section class="card exits"><h2>Why people left</h2><p class="sub">${n} resignation${n > 1 ? 's' : ''} in the last 12 months. From exit interviews:</p><ul>${r.slice(0, 4).map(([w, k]) => `<li><b>${k}</b> ${esc(w)}</li>`).join('')}</ul></section>` : ''; })()}
       ${A.openIssues().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="issue" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
       ${TEAM_F.startsWith('one:') ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>` : ''}${S.employees.length ? `<div class="wsum teamf">${chip('all', 'Everyone', S.employees.length)}${nC ? chip('contracts', 'On contracts', nC) : ''}${counts.map(x => chip(x.k, WORKSTREAMS[x.k].name, x.n)).join('')}</div>` : ''}${pager}
@@ -569,7 +573,7 @@ const VIEWS = {
           return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE.delivery.altFunctionCredit * 100)}% of a full ${esc(FUNCTIONS[a].noun.toLowerCase())}">Also ${esc(FUNCTIONS[a].name.toLowerCase())}</small>` : '')
             + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span title="${esc(mt.parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} ${Math.round(mt.clamped(0, 100)) !== Math.round(e.morale) ? `<small>→ ${Math.round(mt.clamped(0, 100))}</small>` : ""}</span>
         <span><select data-act="mode" data-id="${e.id}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
-        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
+        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${areasHTML(e)}${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
           return others.length || e.split ? `<select class="xtrain" data-act="split" data-id="${e.id}" title="Split their time 50/50 with a second contract. Good for small jobs that need half a person."><option value="">${e.split ? 'Stop splitting' : 'Also half-time on…'}</option>${others.map(c => `<option value="${c.id}" ${e.split === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''; })() : ''}</span>
         <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`; }).join('')}</div>${pager}` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
@@ -768,6 +772,11 @@ export function onDeskClick(ev) {
     case 'deliver': doAction('deliver', id); break;
     case 'hire': { const [cid, m] = id.split('|'); hire(cid, m); break; }
     case 'fire': fire(id); break;
+    case 'chore': { const err = A.doChore(id); if (err) A.toast(err, 'bad'); break; }
+    case 'vendor': A.setVendor(id, !A.vendorOn(id)); break;
+    case 'rep': REPORT_I = +id; break;
+    case 'seat': A.setSeat(A.founderSeat() === id ? '' : id); break;
+    case 'unarea': { const [eid, a] = id.split('|'); const e = S.employees.find(x => x.id === eid); if (e) A.setAreas(eid, ((e as any).areas || []).filter(x => x !== a)); break; }
     case 'bonus': { const [eid, amt] = id.split('|'); A.bonus(eid, +amt); break; }
     case 'payme': A.payOwner(+id); break;
     case 'sellprop': { const r = A.sellProperty(id); if (r) A.toast(r, 'bad'); break; }
@@ -813,6 +822,7 @@ export function onDeskChange(ev) {
   const s = ev.target; if (!s.dataset.act) return;
   if (s.dataset.act === 'assign') setAssign(s.dataset.id, s.value);
   if (s.dataset.act === 'mode') setMode(s.dataset.id, s.value);
+  if (s.dataset.act === 'area' && s.value) { const e = G.S.employees.find(x => x.id === s.dataset.id); if (e) A.setAreas(e.id, [...((e as any).areas || []), s.value]); }
   if (s.dataset.act === 'send' && s.value) { const [k, t] = s.dataset.id.split('|'); const err = A.sendDelegate(s.value, k, t); if (err) A.toast(err, 'bad'); }
   if (s.dataset.act === 'auto') A.setAutopilot(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);
   if (s.dataset.act === 'split') { const err = A.setSplit(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
@@ -855,6 +865,38 @@ function newsCard() {
   return `<section class="card paper"><header><b>The Beltway Ledger</b><small>Week ${n.week} · ${dateLabel(G.S.day, { month: 'long', day: 'numeric', year: 'numeric' })}</small></header>
     <article class="lead ${n.lead.kind}"><h2>${esc(n.lead.head)}</h2><p>${esc(n.lead.body)}</p></article>
     ${n.briefs.length ? `<div class="briefs">${n.briefs.map(s => `<article class="${s.kind}"><h3>${esc(s.head)}</h3><p>${esc(s.body)}</p></article>`).join('')}</div>` : ''}</section>`;
+}
+// Chores the back office has not covered: they wait on you.
+function plateCard() {
+  const due = A.choresDue(), S = G.S;
+  if (!due.length) return '';
+  return `<section class="card plate"><div class="plh"><h2>On your plate</h2><p class="sub">Back-office work nobody else covers yet. Hire for it, outsource it in Team, or do it yourself.</p></div>
+    <ul>${due.map(d => `<li class="${d.overdue > 0 ? 'late' : ''}"><span><b>${esc(d.c.name)}</b><small>${d.overdue > 0 ? `${d.overdue} day${d.overdue > 1 ? 's' : ''} late` : 'Due today'} · ${d.e} energy · ${d.h} h</small></span>${btn('Do it', 'chore', d.c.id, 'sm pri', !!S.busy)}</li>`).join('')}</ul>
+    ${btn('Back office options', 'app', 'team', 'sm ghost')}</section>`;
+}
+let REPORT_I = -1;
+function reportCard(full) {
+  const S: any = G.S, all = S.reports || []; if (!all.length) return '';
+  const i = REPORT_I < 0 || REPORT_I >= all.length ? all.length - 1 : REPORT_I, r = all[i];
+  const secs = r.sections.map(s => `<div class="rsec"><h3>${esc(s.title)}</h3>${s.lines.map(l => `<p>${esc(l)}</p>`).join('')}${s.people.length ? `<ul class="rppl">${s.people.map(p => `<li><b>${esc(p.name)}</b> ${esc(p.title)} <span class="pct">${p.pct}%</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</li>`).join('')}</ul>` : ''}</div>`).join('');
+  return `<section class="card report"><div class="rhead"><h2>Weekly team report</h2><span class="sub">${A.reportLabel(r)}</span>${full && all.length > 1 ? `<span class="rnav">${btn('Older', 'rep', String(i - 1), 'sm ghost', i === 0)}${btn('Newer', 'rep', String(i + 1), 'sm ghost', i === all.length - 1)}</span>` : ''}</div>
+    <div class="rgrid ${full ? '' : 'short'}">${secs}</div>${full ? '' : btn('All reports', 'app', 'team', 'sm ghost')}</section>`;
+}
+function backOffice() {
+  const S: any = G.S, n = S.employees.length;
+  const rows = A.CHORES.map(c => { const cv = A.choreCover(c), k = A.choreCost(c), need = c.need(n);
+    return `<div class="tr"><span><b>${esc(c.name)}</b><small>every ${c.every === 7 ? 'week' : c.every === 14 ? 'two weeks' : 'month'}</small></span><span>${!need ? '<span class="sub">Not needed yet</span>' : cv.by ? `<span class="pill good">${esc(cv.who)}</span>` : `<span class="pill bad">You: ${k.e} energy, ${k.h} h</span>${cv.who ? `<small>${esc(cv.who)}</small>` : ''}`}</span><span class="sub">${A.WORKSTREAMS[c.team].name} team covers ${c.perCap} people per full person</span></div>`; }).join('');
+  const vend = Object.entries(A.VENDORS).map(([id, v]) => { const on = A.vendorOn(id);
+    return `<div class="tr"><span><b>${esc(v.name)}</b><small>${esc(v.what)}</small></span><span>${money(A.vendorCost(id))}/mo</span><span>${btn(on ? 'Cancel' : 'Sign up', 'vendor', id, on ? 'sm ghost' : 'sm pri')}</span></div>`; }).join('');
+  return `<section class="card backoff"><h2>Back office</h2><p class="sub">Payroll, books, HR and admin come due on a schedule. A staffed team, an outsourced vendor or a COO handles them. Otherwise they land on your plate.</p>
+    <div class="table bo">${rows}</div><h3>Outsource it</h3><div class="table bo">${vend}</div></section>`;
+}
+function areasHTML(e) {
+  if (e.assign === 'bench' || e.assign.startsWith('c:')) return '';
+  const cur = e.areas || [], left = Object.keys(A.WORKSTREAMS).filter(k => k !== 'bench' && k !== e.assign && !cur.includes(k));
+  const chips = cur.map(a => `<span class="achip">+ ${esc(A.WORKSTREAMS[a].name)} <button class="linkbtn" data-act="unarea" data-id="${e.id}|${a}" aria-label="Remove">×</button></span>`).join('');
+  const f = Math.round(A.focusShare(e) * 100);
+  return `${chips}${cur.length < 2 ? `<select class="xtrain" data-act="area" data-id="${e.id}" title="Spread them over up to three areas. Each area gets less of their focus."><option value="">Also covers…</option>${left.map(k => `<option value="${k}">${esc(A.WORKSTREAMS[k].name)}</option>`).join('')}</select>` : ''}${cur.length ? `<small class="alt">${f}% focus on each area</small>` : ''}${A.isCOO(e) ? '<small class="alt">COO: also covers every operations area at half strength</small>' : ''}`;
 }
 function wellCard() {
   const b = A.burnout(), d = A.wellbeingNotes(), S = G.S;

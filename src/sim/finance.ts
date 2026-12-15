@@ -1,3 +1,4 @@
+import { monthlyVendors } from './backoffice';
 import { monthlyDelivery, isStopped } from './delivery';
 import { monthlyTurnover } from './intel';
 import { quarterClose } from './quarter';
@@ -155,7 +156,7 @@ export function monthClose() {
   const billed = processContracts(day);
   postCosts(day + 1);
   for (const r of S.reqs.filter(r => r.posting === 'boards')) post(S, { d: day, a: 'recruiting', pl: -B.people.reqBoardsMonthly, cash: -B.people.reqBoardsMonthly, m: 'Job boards: ' + r.fn });
-  hubzoneCheck();
+  hubzoneCheck(); monthlyVendors(day);
   realEstateMonth(); rivalsMonth(); monthlyTurnover();
   { const small = isSmall(), was = (S as any).wasSmall ?? true;
     if (was && !small) { log(`Your three-year average revenue passed ${money(B_size())}: you are no longer a small business. Set-asides and 8(a) sole-source awards are closed; from here you compete full and open against the large primes. Your current contracts continue.`, 'big'); (S as any).sizeDay = S.day; }

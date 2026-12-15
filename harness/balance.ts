@@ -57,6 +57,8 @@ function playDay(st: Strategy) {
     if (S.opps.length < 6 && S.energy >= 10) { A.doAction('scan'); continue; }
     break;
   }
+  // back office: a sensible founder outsources once there are a few people, and does the rest by hand
+  for (const d of A.choresDue()) { if (S.employees.length >= 4 && !A.vendorOn(d.c.vendor)) A.setVendor(d.c.vendor, true); else A.doChore(d.c.id); }
   (G.S as any).autoStaff = false; // the bot staffs contracts itself
   if (st.hires) manage(st);
   A.sleep();

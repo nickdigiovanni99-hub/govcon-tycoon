@@ -1,8 +1,9 @@
 // Big primes and their executives. Relationships with each prime's growth executive decide
 // whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
 import { G, log, toast, changed, money } from './ctx';
-import { PRIMES, FUNCTIONS } from '../config/content';
+import { PRIMES, FUNCTIONS, BUYERS } from '../config/content';
 import { post } from '../core/ledger';
+import { BALANCE as B } from '../config/balance';
 import { genOpp } from './opps';
 import { invite } from './actions';
 import { hash01 } from '../core/rng';
@@ -97,6 +98,7 @@ function propose(): PartnerDecision | null {
   const kinds = ['poach'];
   const benched = (S.employees as any[]).filter(x => x.assign === 'bench' && FUNCTIONS[x.fn as keyof typeof FUNCTIONS]?.bill && x.skill >= 4);
   if (benched.length) kinds.push('favor', 'favor');
+  if (r >= 20) kinds.push('seat', 'seat');
   if (r >= 35) kinds.push('exclusive', 'drop');
   if (r >= 60) kinds.push('equity');
   const kind = rng.pick(kinds);
@@ -113,6 +115,15 @@ function propose(): PartnerDecision | null {
     return { ...base, title: `${co} needs a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()}`, data: { eid: e.id, months, annual },
       text: `${p.exec} calls: "One of our programs just lost a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()} and the customer is watching. Can we borrow ${e.name} for ${months} months? We'll pay time and materials, about ${money(annual / 12)} a month."`,
       options: [{ label: `Lend ${e.name.split(' ')[0]} for ${months} months`, note: `A short subcontract with ${co}. They come off the bench and bill. Relationship +8.` }, { label: 'Not right now', note: 'Relationship -3.' }] };
+  }
+  if (kind === 'seat') {
+    // a spot on a program they already run: you staff it, they pay T&M, and it becomes past performance
+    const fns = ['swe', 'cyber', 'data', 'pm', 'ba', 'itops'], fn = rng.pick(fns) as keyof typeof FUNCTIONS, n = rng.pick([1, 1, 2, 2, 3, 4]), months = rng.pick([12, 18, 24, 36]);
+    const b = rng.pick(BUYERS.filter((x: any) => x.agency !== 'sled')), annual = Math.round(n * (B.delivery.billPerFte * 0.82) / 1000) * 1000;
+    const noun = FUNCTIONS[fn].noun.toLowerCase();
+    return { ...base, title: `${co} offers ${n} seat${n > 1 ? 's' : ''} on a ${b.short} program`, data: { fn, n, months, annual, office: b.id, agency: b.agency },
+      text: `${p.exec} calls: "We are adding ${n} ${noun}${n > 1 ? 's' : ''} on our ${b.short} program and want your company to fill ${n > 1 ? 'them' : 'it'}. ${months} months, time and materials, about ${money(annual)} a year to you. You'd have about 30 days to get people in the seats."`,
+      options: [{ label: `Take the ${n > 1 ? `${n} seats` : 'seat'}`, note: `A ${months}-month subcontract under ${co}: staff it to keep CPARS strong, and it becomes past performance. Relationship +6.` }, { label: 'Pass this time', note: 'Relationship -2.' }] };
   }
   if (kind === 'exclusive') {
     const rival = rng.pick(PRIMES.filter(c => c !== co));
@@ -154,6 +165,13 @@ export function decide(id: string, choice: number): string {
       const c = { id: G.rng.id(), title: `Staff support for ${d.co}`, agency: 'army', tier: 'sub', annual: d.data.annual, months: d.data.months, monthsDone: 0, lcats: [{ fn: e.fn, n: 1 }], selfDays: 0, cpars: [], avgCpars: 0, prime: d.co, setAside: 'Sub', startDay: S.day, badMonths: 0, favor: true };
       S.contracts.push(c); e.assign = 'c:' + c.id; staffChanged(); addPrel(d.co, 8);
       log(`${e.name} is helping ${d.co} for ${d.data.months} months on a time-and-materials subcontract.`, 'good');
+    }
+  } else if (d.kind === 'seat') {
+    if (!yes) { addPrel(d.co, -2); log(`You passed on ${d.co}'s open seats.`); }
+    else {
+      const x = d.data, c = { id: G.rng.id(), title: `${FUNCTIONS[x.fn as keyof typeof FUNCTIONS].name} support for ${d.co}`, agency: x.agency, office: x.office, tier: 'sub', annual: x.annual, months: x.months, monthsDone: 0, lcats: [{ fn: x.fn, n: x.n }], selfDays: 0, cpars: [], avgCpars: 0, prime: d.co, setAside: 'Sub', startDay: S.day, badMonths: 0 };
+      S.contracts.push(c); staffChanged(); addPrel(d.co, 6);
+      log(`You took ${x.n} seat${x.n > 1 ? 's' : ''} on ${d.co}'s program. Staff ${x.n > 1 ? 'them' : 'it'} from Team or Hiring, or sit in a seat yourself.`, 'good');
     }
   } else if (d.kind === 'exclusive') {
     if (yes) { addPrel(d.co, 14); addPrel(d.data.rival, -20); S.exclusive = { co: d.co, until: S.day + 365 }; log(`You are now exclusive with ${d.co} for a year.`, 'good'); }
