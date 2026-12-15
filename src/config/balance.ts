@@ -44,7 +44,7 @@ export const BALANCE = {
     forecastLead: [60, 150] as [number, number], samSourcesShare: 0.25,
   },
   proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
-  pricing: { aggressive: 0.9, balanced: 1, premium: 1.1 },
+  pricing: { aggressive: 0.97, balanced: 1, premium: 1.04 },
   delivery: { billPerFte: 235000, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
   cpars: { base: 1, coverage: 3, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.15, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },
   people: {

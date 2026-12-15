@@ -32,7 +32,13 @@ function playDay(st: Strategy) {
     if (open.length < st.maxOpen && (st.greedy || !st.hires || S.cash > A.burn() * 2.5)) {
       const o = S.opps.filter(o => o.stage === 'rfp' && !A.canBid(o) && affordable(o) && (o.tier === 'vehicle' ? A.pastPerfCount() >= A.vehicle(o.vehicle!).minPP && S.rep >= A.vehicle(o.vehicle!).minRep : true))
         .sort((a, b) => A.winChance(b, null) - A.winChance(a, null))[0];
-      if (o && (st.greedy || A.winChance(o, null) >= 12)) { A.pursue(o.id); continue; }
+      if (o && (st.greedy || A.winChance(o, null) >= 12)) {
+        A.pursue(o.id);
+        // careful players price to the evaluation method (or the price to win, once they know it)
+        const pr = S.props.find(x => x.opp.id === o.id);
+        if (pr && !st.greedy && o.tier !== 'vehicle') { const ev = A.evalOf(o); const mode = process.env.PRICE || 'smart'; A.setPrice(pr.id, mode === 'flat' ? 'balanced' : mode === 'lpta' ? (ev === 'lpta' ? 'aggressive' : 'balanced') : (A.priceToWin(o) || (ev === 'lpta' ? 'aggressive' : ev === 'tech' ? 'premium' : 'balanced'))); }
+        continue;
+      }
     }
     const p = open.sort((a, b) => a.opp.due - b.opp.due)[0];
     if (p && p.progress >= 100) { A.submitProp(p.id); continue; }

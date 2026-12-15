@@ -871,7 +871,7 @@
       samSourcesShare: 0.25
     },
     proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
-    pricing: { aggressive: 0.9, balanced: 1, premium: 1.1 },
+    pricing: { aggressive: 0.97, balanced: 1, premium: 1.04 },
     delivery: { billPerFte: 235e3, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
     cpars: { base: 1, coverage: 3, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.15, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },
     people: {
@@ -2598,7 +2598,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const ev = evalOf(o), f = field(o), rv = rivalByName(f.rival);
     if (ev === "lpta") return "aggressive";
     if (ev === "tech") return rv && rv.str > 70 ? "balanced" : "premium";
-    return rv && rv.str > 60 ? "aggressive" : "balanced";
+    return "balanced";
   }
 
   // src/sim/capture.ts

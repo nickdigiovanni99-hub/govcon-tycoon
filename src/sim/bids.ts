@@ -119,5 +119,5 @@ export function priceToWin(o: Opp): Proposal['price'] | null {
   const ev = evalOf(o), f = field(o), rv = rivalByName(f.rival);
   if (ev === 'lpta') return 'aggressive';
   if (ev === 'tech') return rv && rv.str > 70 ? 'balanced' : 'premium';
-  return rv && rv.str > 60 ? 'aggressive' : 'balanced';
+  return 'balanced';
 }
