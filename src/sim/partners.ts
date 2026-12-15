@@ -6,6 +6,7 @@ import { post } from '../core/ledger';
 import { BALANCE as B } from '../config/balance';
 import { genOpp } from './opps';
 import { invite } from './actions';
+import { towerFor } from '../config/city';
 import { hash01 } from '../core/rng';
 import { titleOf, staffChanged } from './derived';
 
@@ -62,7 +63,7 @@ export function partnerOuting(co: string, kind: string, spend: (e: number, h: nu
   addPrel(co, gain); S.partners[co].touch = S.day; S.partners[co].met = (S.partners[co].met || 0) + 1;
   // good outings sometimes turn into a teaming invitation
   let extra = '';
-  if (G.rng.chance(0.12 + prel(co) / 250)) { invite(co, 21); extra = ` ${p.exec.split(' ')[0]} asked you to come by their office to talk about a bid.`; }
+  if (G.rng.chance(0.12 + prel(co) / 250)) { invite(co, 21); const tw = towerFor(co); extra = ` ${p.exec.split(' ')[0]} asked you to come by their office${tw ? ` in ${tw.name}` : ''} to talk about a bid.`; }
   log(`${delegateName ? delegateName + ' had' : 'You had'} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain)}${likes ? ' (they love this)' : ''}.${extra}`, 'good');
   changed(); return '';
 }

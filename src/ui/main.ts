@@ -8,6 +8,7 @@ import { UI } from './hooks';
 import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
 import { initBuild, buildKey } from './build';
+import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
@@ -366,7 +367,13 @@ $('#btnSlots').hidden = ![1, 2, 3].some(n => A.slotInfo(n));
 showScreen('s-title'); requestAnimationFrame(titleLoop);
 
 // wire the shell into the sim and the other UI modules
-Object.assign(UI, { openGym, closeMinigame, openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
+function gpsTo(id) {
+  const p = (CITY.places || []).find(x => x.id === id) || PLACES.find(x => x.id === id);
+  if (A.away()) { toast(`You are out of town. ${p ? p.name : 'Their office'} is in D.C.`, 'bad'); return; }
+  cityTarget(id); setMode('world');
+  if (G.S.scene !== 'city') toast(`GPS set to ${p ? p.name : 'their office'}. Head outside and follow the gold arrow.`);
+}
+Object.assign(UI, { gpsTo, openGym, closeMinigame, openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
 let pendingRender = false, lastSoft = 0;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);

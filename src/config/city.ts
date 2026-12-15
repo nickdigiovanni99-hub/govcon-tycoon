@@ -53,6 +53,8 @@ export const BLOCKS = B;
 // at: block i, j and lot index (quadrant, or half when the block is wide); or mega id.
 export type PlaceKind = 'home' | 'gym' | 'club' | 'coffee' | 'office' | 'agency' | 'fedcenter' | 'tower' | 'restaurant' | 'venue' | 'golf' | 'local' | 'landmark' | 'hotel' | 'dealer';
 export interface Place { id: string; name: string; kind: PlaceKind; at: [number, number, number] | string; blurb: string; agencies?: string[]; tenants?: string[]; scene?: string; spot?: string; cost?: string }
+/** The tower a contractor has its offices in (D.C.). */
+export function towerFor(co: string) { return PLACES.find(p => p.tenants && p.tenants.includes(co)); }
 export const PLACES: Place[] = [
   { id: 'home', name: 'The Ellington', kind: 'home', at: [1, 4, 0], scene: 'apartment', spot: 'apartment_door', blurb: 'Your apartment in Clarendon.' },
   { id: 'irongym', name: 'Iron District Gym', kind: 'gym', at: [1, 4, 1], scene: 'gym', spot: 'gym_door', blurb: 'Your neighborhood gym. Free with your lease.' },

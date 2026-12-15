@@ -2,6 +2,7 @@
 // GovCon Tycoon: desk mode (the CEO's workstation)
 import * as A from '../api';
 import { UI } from './hooks';
+import { towerFor } from '../config/city';
 import { portrait } from './people';
 import { openMinigame, minigameCards } from './minigames';
 const { G, money, moneyShort, valueLabel, dateLabel, clockLabel, agency, buyer, vehicle, rel, winChance, winBreakdown, canBid, eligibleSetAside, pastPerfCount, seatsUsed, office, levelOf, titleOf,
@@ -432,7 +433,7 @@ const VIEWS = {
     const C = BALANCE.capture;
     return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
       <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Research offices', 'app', 'offices', 'pri')}</div></header>
-      ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}. Drive to their tower, or</span>${sendSel('teaming', i.co)}</div>`).join('')}</section>` : ''; })()}
+      ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}. ${(() => { const t = towerFor(i.co); return t ? `Their office is in <b>${esc(t.name)}</b>. <button class="btn sm" data-act="gpsto" data-id="${t.id}">Drive there</button> or` : 'Drive to their tower, or'; })()}</span>${sendSel('teaming', i.co)}</div>`).join('')}</section>` : ''; })()}
       ${(() => { const r = A.bidRules(), team = A.wsCount('prop') > 0; return `<section class="card rules"><div><h2>Bid rules</h2><p class="sub">${team ? 'Let your capture and proposals team start bids on their own. They pick the best RFPs that clear your bar and price them to the evaluation method.' : 'Put someone on the Capture and proposals team to let them start bids on their own.'}</p></div>
         <div class="rulectl"><label><input type="checkbox" data-act="rule" data-id="on" ${r.on ? 'checked' : ''} ${team ? '' : 'disabled'}> Auto-bid</label>
         <label>Minimum win chance <select data-act="rule" data-id="minChance">${[10, 15, 25, 35, 50].map(v => `<option value="${v}" ${r.minChance === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
@@ -701,7 +702,7 @@ const VIEWS = {
         const t = A.tierOf(r), met = S.partners?.[p.co]?.met || 0, seen = S.partners?.[p.co]?.touch === S.day;
         const acts = Object.entries(O).filter(([k]) => ['call', 'lunch', 'golf', 'dinner'].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? ' ' + money(o.cost) : ''}`, 'partner', p.co + '|' + k, k === 'call' ? 'sm ghost' : 'sm', r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? ' Needs relationship ' + o.min + '.' : ''}"`)).join('');
         return `<article class="partner"><canvas width="96" height="96" data-look="exec:${esc(p.co)}" class="av big"></canvas>
-          <div class="pinfo"><h3>${esc(p.exec)}</h3><p class="sub">${esc(p.title)}, <b>${esc(p.co)}</b> · ${p.size}</p><p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === 'golf' ? 'golf' : p.likes === 'dinner' ? 'a long dinner' : 'a working lunch with real data'}.` : met ? '. Meet once more to learn what they enjoy.' : ''}</p>
+          <div class="pinfo"><h3>${esc(p.exec)}</h3><p class="sub">${esc(p.title)}, <b>${esc(p.co)}</b> · ${p.size}</p>${(() => { const t = towerFor(p.co); return t ? `<p class="sub">Office: ${esc(t.name)} <button class="btn sm ghost" data-act="gpsto" data-id="${t.id}">Drive there</button></p>` : ''; })()}<p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === 'golf' ? 'golf' : p.likes === 'dinner' ? 'a long dinner' : 'a working lunch with real data'}.` : met ? '. Meet once more to learn what they enjoy.' : ''}</p>
           <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> · relationship ${Math.round(r)}${seen ? ' · seen today' : ''}</p>
           <div class="acts">${acts}${['call', 'lunch', 'golf', 'dinner'].filter(k => r >= O[k].min).length ? sendSel('p:' + (r >= 10 ? 'lunch' : 'call'), p.co, seen) : ''}</div></div></article>`;
       }).join('')}</div>`;
@@ -749,6 +750,7 @@ export function onDeskClick(ev) {
   switch (a) {
     case 'app': APP = id; document.getElementById('pane').scrollTop = 0; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; break;
     case 'jump': openJump(); return;
+    case 'gpsto': UI.gpsTo(id); return;
     case 'do': doAction(id); break;
     case 'research': doAction('research', id); break;
     case 'industry': doAction('industryDay', id); break;

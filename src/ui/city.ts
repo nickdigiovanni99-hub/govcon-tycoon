@@ -118,6 +118,7 @@ function build() {
   C.solids = solids;
   C.sprites = sprites.sort((a, b) => (a.x - a.y) - (b.x - b.y));
   // places: entrance points on the road beside each lot
+  setTimeout(() => { if (C.wantTarget) { const t = C.wantTarget; C.wantTarget = null; cityTarget(t); } }, 0);
   C.places = PLACES.map(p => {
     let r, side = 'S';
     if (typeof p.at === 'string') { const m = MEGAS.find(q => q.id === p.at); r = megaRect(m); }
@@ -627,7 +628,7 @@ function investDialog(p, id) {
 }
 export const city3dOn = () => !!(C3 && use3d() && !C.no3d);
 export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; if (C3) { C3.st.vx = C3.st.vz = 0; } openPlace(C.near); } }
-export function cityTarget(id) { C.target = id ? C.places.find(p => p.id === id) : null; }
+export function cityTarget(id) { if (!C.places) { C.wantTarget = id; return; } C.target = id ? C.places.find(p => p.id === id) : null; }
 export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
 
 // ---------- draw ----------
