@@ -103,7 +103,7 @@ const LOGIC = {
     const seats = d.spots.seats || [];
     const day = gameDate(G.S.day).getDay();
     const present = weekend() ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
-    const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
+    const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: dressFor(e.look, e.id), talk: () => empDialog(e) }));
     return { acts: { mydesk: { label: 'Sit at your desk', fn: () => setMode('desk') }, mychair: { label: 'Sit at your desk', fn: () => setMode('desk') }, bar: { label: 'Grab a coffee ($6)', fn: () => doAction('coffee') } }, npcs };
   },
   street: () => {
@@ -275,6 +275,16 @@ function inFront(c, p) {
   if (ahead && !behind) return true;
   if (behind && !ahead) return false;
   return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
+}
+// Staff dress to the company dress code at the office (their own look is kept for everything else).
+const DRESS_SETS: Record<string, Record<string, string[]>> = { casual: { m: ['m_tee', 'm_hoodie', 'm_vest'], f: ['f_casual', 'f_jeans'] }, bizcas: { m: ['m_shirt'], f: ['f_blouse'] }, suits: { m: ['m_suit'], f: ['f_suit'] } };
+function dressFor(look, id) {
+  const set = DRESS_SETS[A.dressCode()]; if (!set || !look || !look.body) return look;
+  const opts = set[look.body[0]]; if (!opts || opts.includes(look.outfit)) return look;
+  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const outfit = opts[h % opts.length], base = A.OUTFITS[outfit]; if (!base) return look;
+  const oc = [...base.colors]; if (A.dressCode() !== 'suits' && look.oc && look.oc[0] && oc.length) oc[0] = look.oc[0];
+  return { ...look, outfit, oc };
 }
 function frameOf(moving, t, sit) { return sit ? 7 : moving ? 1 + (Math.floor(t * 8) % 6) : 0; }
 

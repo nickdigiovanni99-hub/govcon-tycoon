@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { dressMorale } from './culture';
 import { hasCap } from './capabilities';
 import { loanPayments } from './loans';
 import { hasAmenity, amenityList } from './amenities';
@@ -105,6 +106,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const S = G.S, P = B.people, hr = ctx ? ctx.hr : wsCount('hr'), ops = ctx ? ctx.ops : wsCount('ops');
   const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hr * P.moraleHr);
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
+  { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);

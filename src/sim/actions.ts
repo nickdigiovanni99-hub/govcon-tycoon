@@ -1,4 +1,5 @@
 import { hasPerk, PERKS } from './perks';
+import { dressMeetMult } from './culture';
 import { autopilotTick } from './autopilot';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
@@ -6,6 +7,7 @@ import { learnIntel } from './intel';
 import { G, log, toast, changed, clockLabel, dateLabel, money } from './ctx';
 import { mastery, buffActive, MINIGAMES } from './minigames';
 const quizMult = () => (1 + 0.02 * mastery('quiz')) * (buffActive('sharp') ? 1.2 : 1);
+const meetMult = () => quizMult() * dressMeetMult();
 import { BALANCE as B } from '../config/balance';
 import { SKILL_NAMES, type SkillId } from '../config/content';
 import { clamp } from '../core/modifiers';
@@ -236,7 +238,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (rel(o.office) < C.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet (relationship ${Math.round(rel(o.office))} of ${C.meetMinRel} needed). Research them or go to an industry day first.`;
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C.meetCooldown, { month: 'short', day: 'numeric' })}.`;
     const e = spend(A.meet.e, A.meet.h); if (e) return e;
-    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * quizMult();
+    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * meetMult();
     o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 1; addRel(o.office, C.meetRel);
     let learned = '';
     if (!o.evKnown && o.stage !== 'rfp') { o.evKnown = true; const ev = evalOf(o); learned = ev === 'lpta' ? ' They plan to buy on lowest price technically acceptable, so sharpen your rates.' : ev === 'tech' ? ' They care most about the technical approach and the team, more than price.' : ' They will trade off price against technical quality.'; }

@@ -40,6 +40,7 @@
     CREDS: () => CREDS,
     DEPARTMENTS: () => DEPARTMENTS,
     DOWN: () => DOWN,
+    DRESS: () => DRESS,
     EVAL_NAME: () => EVAL_NAME,
     FIRST: () => FIRST,
     FN_IDS: () => FN_IDS,
@@ -187,6 +188,9 @@
     delegates: () => delegates,
     deleteSlot: () => deleteSlot,
     doAction: () => doAction,
+    dressCode: () => dressCode,
+    dressMeetMult: () => dressMeetMult,
+    dressMorale: () => dressMorale,
     dropProp: () => dropProp,
     eligibleSetAside: () => eligibleSetAside,
     equity: () => equity,
@@ -347,6 +351,7 @@
     setAutoStaff: () => setAutoStaff,
     setAutopilot: () => setAutopilot,
     setBidRule: () => setBidRule,
+    setDressCode: () => setDressCode,
     setMode: () => setMode,
     setPrice: () => setPrice,
     setReqAuto: () => setReqAuto,
@@ -1280,6 +1285,24 @@
     }
     return "";
   }
+
+  // src/sim/culture.ts
+  var DRESS = {
+    none: { name: "No dress code", text: "Everyone wears what they like. No effect either way.", morale: 0, meet: 1 },
+    casual: { name: "Casual", text: "Jeans and hoodies. Morale +3, but customers take your meetings a little less seriously (relationship gains -5%).", morale: 3, meet: 0.95 },
+    bizcas: { name: "Business casual", text: "Shirts and slacks. Relationship gains from customer meetings +3%.", morale: 0, meet: 1.03 },
+    suits: { name: "Suits", text: "Full suits every day. Customers notice (relationship gains +8%), staff grumble (morale -3).", morale: -3, meet: 1.08 }
+  };
+  function dressCode() {
+    return G.S.dress || "none";
+  }
+  function setDressCode(c) {
+    if (!DRESS[c] || dressCode() === c) return;
+    G.S.dress = c;
+    log(c === "suits" ? 'New policy: suits every day. Someone printed "casual Friday" on a sign and taped it to the break room door.' : c === "casual" ? "New policy: casual dress. Hoodie sales in Arlington spike." : `New dress code: ${DRESS[c].name.toLowerCase()}.`);
+  }
+  var dressMeetMult = () => DRESS[dressCode()].meet;
+  var dressMorale = () => DRESS[dressCode()].morale;
 
   // src/sim/capabilities.ts
   var CAP_BRANCHES = ["Delivery", "Growth", "People", "Operations"];
@@ -5503,6 +5526,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
 
   // src/sim/actions.ts
   var quizMult = () => (1 + 0.02 * mastery("quiz")) * (buffActive("sharp") ? 1.2 : 1);
+  var meetMult = () => quizMult() * dressMeetMult();
   var pendingHours = 0;
   function spend2(energy, hours) {
     const S = G.S;
@@ -5875,7 +5899,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
       const e = spend2(A.meet.e, A.meet.h);
       if (e) return e;
-      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1) * quizMult();
+      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1) * meetMult();
       o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
@@ -6768,6 +6792,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const S = G.S, P4 = BALANCE.people, hr = ctx ? ctx.hr : wsCount("hr"), ops = ctx ? ctx.ops : wsCount("ops");
     const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", hr * P4.moraleHr);
     if (hasPerk("mentor")) b.add("Your leadership (Mentor perk)", 4);
+    {
+      const dm = dressMorale();
+      if (dm) b.add("Dress code", dm);
+    }
     for (const [l, v] of politicsMorale(e)) b.add(l, v);
     if (traitOf(e) === "mentor") b.add("Mentor: enjoys helping others", 2);
     if (S.office === "floor" || S.office === "hq") b.add("Nice office", P4.moraleBigOffice);
@@ -9676,7 +9704,7 @@ ${lines}`, choices: ch });
       const seats = d.spots.seats || [];
       const day2 = gameDate2(G3.S.day).getDay();
       const present = weekend() ? [] : G3.S.employees.filter((e) => e.mode === "onsite" || e.mode === "hybrid" && [2, 3, 4].includes(day2));
-      const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf2(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
+      const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf2(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: dressFor(e.look, e.id), talk: () => empDialog(e) }));
       return { acts: { mydesk: { label: "Sit at your desk", fn: () => setMode2("desk") }, mychair: { label: "Sit at your desk", fn: () => setMode2("desk") }, bar: { label: "Grab a coffee ($6)", fn: () => doAction2("coffee") } }, npcs };
     },
     street: () => {
@@ -9932,6 +9960,20 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     if (ahead && !behind) return true;
     if (behind && !ahead) return false;
     return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
+  }
+  var DRESS_SETS = { casual: { m: ["m_tee", "m_hoodie", "m_vest"], f: ["f_casual", "f_jeans"] }, bizcas: { m: ["m_shirt"], f: ["f_blouse"] }, suits: { m: ["m_suit"], f: ["f_suit"] } };
+  function dressFor(look, id) {
+    const set = DRESS_SETS[dressCode()];
+    if (!set || !look || !look.body) return look;
+    const opts = set[look.body[0]];
+    if (!opts || opts.includes(look.outfit)) return look;
+    let h2 = 0;
+    for (const ch of String(id)) h2 = h2 * 31 + ch.charCodeAt(0) >>> 0;
+    const outfit = opts[h2 % opts.length], base2 = OUTFITS[outfit];
+    if (!base2) return look;
+    const oc = [...base2.colors];
+    if (dressCode() !== "suits" && look.oc && look.oc[0] && oc.length) oc[0] = look.oc[0];
+    return { ...look, outfit, oc };
   }
   function frameOf(moving, t, sit) {
     return sit ? 7 : moving ? 1 + Math.floor(t * 8) % 6 : 0;
@@ -12328,6 +12370,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
       <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" class="offthumb" src="assets/scenes/${o.id === "home" ? "apartment" : "office_" + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money4(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money4(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
+      <section class="card dress"><h2>Dress code</h2><p class="sub">Sets what your staff wear at the office and in front of customers.</p><div class="dopts">${Object.entries(DRESS).map(([k, d]) => `<button class="btn ${dressCode() === k ? "gold" : ""}" data-act="dress" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join("")}</div></section>
       <section class="card"><h2>Build-out</h2><p class="sub">Upgrades for your current office. They stay behind if you move.${amenityList().length ? ` Upkeep now ${money4(amenityList().reduce((a, x) => a + x.upkeep, 0))} a month.` : ""}</p>
         <div class="amens">${AMENITIES.map((a) => {
         const why = amenityBlock(a), own = hasAmenity(a.id);
@@ -12620,6 +12663,9 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       case "quirk":
         UI.showQuirk && UI.showQuirk();
         return;
+      case "dress":
+        setDressCode(id);
+        break;
       case "wardrobe":
         UI.openWardrobe && UI.openWardrobe();
         return;

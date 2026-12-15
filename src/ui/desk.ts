@@ -607,6 +607,7 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
       <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" class="offthumb" src="assets/scenes/${o.id === 'home' ? 'apartment' : 'office_' + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
+      <section class="card dress"><h2>Dress code</h2><p class="sub">Sets what your staff wear at the office and in front of customers.</p><div class="dopts">${Object.entries(A.DRESS).map(([k, d]: [string, any]) => `<button class="btn ${A.dressCode() === k ? 'gold' : ''}" data-act="dress" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
       <section class="card"><h2>Build-out</h2><p class="sub">Upgrades for your current office. They stay behind if you move.${A.amenityList().length ? ` Upkeep now ${money(A.amenityList().reduce((a, x) => a + x.upkeep, 0))} a month.` : ''}</p>
         <div class="amens">${A.AMENITIES.map(a => { const why = A.amenityBlock(a), own = A.hasAmenity(a.id); return `<article class="amen ${own ? 'own' : ''}"><h3>${esc(a.name)}</h3><p class="sub">${esc(a.text)}</p><p class="price"><b>${money(a.cost)}</b> + ${money(a.upkeep)}/mo</p>${own ? '<span class="pill good">Installed</span>' : why && !why.startsWith('Costs') ? `<em class="why">${esc(why)}</em>` : btn('Build it', 'amen', a.id, 'sm', !!why)}</article>`; }).join('')}</div></section>
       <section class="card"><h2>Branch offices</h2>${A.branchList().length ? `<ul class="gaps">${A.branchList().map(b => `<li><b>${esc(A.cityOf(b.city).name)}</b>: ${b.seats} seats, ${money(b.rent)} a month, open since ${day(b.opened)}</li>`).join('')}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
@@ -745,6 +746,7 @@ export function onDeskClick(ev) {
     case 'reqclose': closeReq(id); break;
     case 'hiredept': HIRE_DEPT = id; break;
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
+    case 'dress': A.setDressCode(id); break;
     case 'wardrobe': UI.openWardrobe && UI.openWardrobe(); return;
     case 'pickpos': { const P = A.POSITIONS.find(x => x.id === id); if (P && HIRE_FORM) { Object.assign(HIRE_FORM, { fn: P.fn, level: P.level, title: P.title, salary: 0 }); HIRE_DEPT = (A.DEPARTMENTS.find(d => d.fns.includes(P.fn)) || {}).id || HIRE_DEPT; setTimeout(() => document.getElementById('reqform')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); } break; }
     case 'compIntel': doAction('compIntel', id); break;
