@@ -131,7 +131,21 @@ def split_by_materials(ob, keep, name):
 
 def smooth(ob, angle=50):
     """Soften the low-poly facets (skin and cloth read better smooth at sprite size) but keep hard creases."""
-    for pl in ob.data.polygons: pl.use_smooth = True
+    me = ob.data
+    # Imported glTF meshes carry custom split normals that override smoothing; drop them first.
+    if 'custom_normal' in me.attributes:
+        me.attributes.remove(me.attributes['custom_normal'])
+    elif getattr(me, 'has_custom_normals', False):
+        with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    # The packs export flat-shaded meshes with every face split apart; weld them so smoothing can work.
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    bm.to_mesh(me); bm.free()
+    for pl in me.polygons: pl.use_smooth = True
+    if not any(m.type == 'SUBSURF' for m in ob.modifiers):
+        sub = ob.modifiers.new('soft', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
     try:
         ob.data.set_sharp_from_angle(angle=math.radians(angle))
     except Exception:
