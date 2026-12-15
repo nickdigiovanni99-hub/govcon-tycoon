@@ -198,6 +198,7 @@
     evalVisible: () => evalVisible,
     execLookSeed: () => execLookSeed,
     exitReasons: () => exitReasons,
+    extraStaff: () => extraStaff,
     factorInvoices: () => factorInvoices,
     factorQuote: () => factorQuote,
     field: () => field,
@@ -325,6 +326,7 @@
     randomName: () => randomName,
     rates: () => rates,
     realEstateMonth: () => realEstateMonth,
+    rebalanceStaff: () => rebalanceStaff,
     recordLoss: () => recordLoss,
     recordWin: () => recordWin,
     refreshCandidates: () => refreshCandidates,
@@ -2946,6 +2948,7 @@
     const S = G.S, out = [];
     for (const c of S.contracts) {
       if (c.terminated) continue;
+      if (coverage(c).cov >= 0.999) continue;
       const staff = S.employees.filter((e) => e.assign === "c:" + c.id || e.split === c.id), sh = (e) => timeShare(e);
       const used = /* @__PURE__ */ new Set();
       for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
@@ -2994,6 +2997,19 @@
       else if (c.badMonths === 1) out.push({ kind: "bad", text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: "contracts" });
       else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: "warn", text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: "contracts" });
     }
+    {
+      let extra = 0, cost2 = 0, n = 0;
+      for (const c of S.contracts) {
+        if (c.terminated) continue;
+        const x = extraStaff(c);
+        if (x.length) {
+          n++;
+          extra += x.length;
+          cost2 += x.reduce((a, e) => a + e.salary / 12 * (1 + BALANCE.people.fringe), 0);
+        }
+      }
+      if (extra >= 1) out.push({ kind: "warn", text: `${n} contract${n > 1 ? "s are" : " is"} overstaffed by ${extra} ${extra === 1 ? "person" : "people"} in total. Billing stops at 100%, so that costs about ${money(Math.round(cost2))} a month. Use Rebalance staff on the Team page.`, app: "team" });
+    }
     const idle = S.employees.filter((e) => e.assign === "bench" && e.benchSince != null && S.day - e.benchSince >= 30);
     if (idle.length) out.push({ kind: "warn", text: `${idle.length} ${idle.length === 1 ? "person has" : "people have"} sat on the bench 30+ days, costing ${money(Math.round(idle.reduce((a, e) => a + e.salary / 12, 0) * (1 + BALANCE.people.fringe)))} a month. Put them on a contract, cross-train them, or let them go.`, app: "team" });
     return out;
@@ -3012,9 +3028,51 @@
     }
     return n;
   }
+  function extraStaff(c) {
+    const k = coverage(c), fns = c.lcats.map((l) => l.fn), out = [];
+    const credit = (e) => timeShare(e) * (e.level === "intern" ? BALANCE.delivery.internCredit : 1) * Math.max(...fns.map((fn) => fnCredit(e, fn)));
+    let have = k.have;
+    for (const e of k.staff.filter((e2) => !e2.split).sort((a, b) => credit(a) - credit(b) || a.skill - b.skill)) {
+      const f = credit(e);
+      if (have - f >= k.req - 1e-9) {
+        out.push(e);
+        have -= f;
+      }
+    }
+    return out;
+  }
+  function rebalanceStaff(quiet = false) {
+    const S = G.S;
+    let freed = 0, filled = 0;
+    for (const c of S.contracts) {
+      if (c.terminated) continue;
+      for (const e of extraStaff(c)) {
+        e.assign = "bench";
+        e.benchSince = S.day;
+        freed++;
+      }
+    }
+    if (freed) staffChanged();
+    for (const g of staffingGaps()) filled += fillFromBench(g.c, g.fn, g.short, "Rebalance");
+    if (filled) {
+      let back = 0;
+      for (const c of S.contracts) if (!c.terminated) for (const e of extraStaff(c)) {
+        e.assign = "bench";
+        e.benchSince = S.day;
+        back++;
+      }
+      if (back) {
+        staffChanged();
+        filled -= Math.min(filled, back);
+      }
+    }
+    if (!quiet || freed || filled) log(freed || filled ? `${quiet ? "Your recruiters r" : "R"}ebalanced staff: ${freed} ${freed === 1 ? "person" : "people"} came off overstaffed contracts, ${filled} open seat${filled === 1 ? "" : "s"} filled from the bench.` : "Rebalance found nothing to move.", freed || filled ? "good" : "");
+    return { freed, filled };
+  }
   function founderHiring() {
     const S = G.S;
     if (!S.auto?.on || S.auto.hire === false) return;
+    if ((S.day - 1) % 30 === 15) rebalanceStaff(true);
     for (const i of openIssues().filter((i2) => i2.kind === "counter")) {
       const e = S.employees.find((x) => x.id === i.data.eid);
       if (e && S.day >= i.until - 1) {
@@ -3091,6 +3149,7 @@
   function weeklyStaffing() {
     const S = G.S;
     if (S.autoStaff === false || wsCount("recruit") < 1) return;
+    rebalanceStaff(true);
     for (const g of staffingGaps()) {
       let short = g.short;
       const half = (c, fn) => c.lcats.filter((l) => l.fn === fn).reduce((a, l) => a + l.n, 0) <= 0.5;
@@ -12328,7 +12387,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       const shown = pool.slice(TEAM_P * TEAM_PAGE_SIZE, (TEAM_P + 1) * TEAM_PAGE_SIZE);
       const chip = (k, label, n) => `<button class="${TEAM_F === k ? "on" : ""}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
       const pager = pages > 1 ? `<div class="pager">${btn("Previous", "teamp", String(TEAM_P - 1), "sm ghost", TEAM_P === 0)}<span>Page ${TEAM_P + 1} of ${pages}</span>${btn("Next", "teamp", String(TEAM_P + 1), "sm ghost", TEAM_P >= pages - 1)}</div>` : "";
-      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money4(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
+      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money4(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.contracts.length && S.employees.length > 2 ? `<button class="btn" data-act="rebalance" title="Take people off contracts that have more staff than seats (billing stops at 100%) and put bench people into open seats.">Rebalance staff</button>` : ""} ${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
       ${(() => {
         const r = exitReasons(), n = r.reduce((a, x) => a + x[1], 0);
         return n >= 2 ? `<section class="card exits"><h2>Why people left</h2><p class="sub">${n} resignation${n > 1 ? "s" : ""} in the last 12 months. From exit interviews:</p><ul>${r.slice(0, 4).map(([w, k]) => `<li><b>${k}</b> ${esc2(w)}</li>`).join("")}</ul></section>` : "";
@@ -12645,6 +12704,11 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       case "bonusall":
         bonusEveryone(+id);
         break;
+      case "rebalance": {
+        const r = rebalanceStaff();
+        UI.toast && UI.toast(r.freed || r.filled ? `Moved ${r.freed} off overstaffed contracts, filled ${r.filled} seats` : "Staffing already balanced");
+        break;
+      }
       case "lease":
         leaseOffice2(id);
         break;

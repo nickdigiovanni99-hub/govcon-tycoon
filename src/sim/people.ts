@@ -8,7 +8,7 @@ import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, creditLimit, burn } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, fnCredit, creditLimit, burn } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
 import { counterIssue, openIssues, resolveIssue } from './politics';
@@ -194,6 +194,8 @@ export function staffingGaps() {
   const S = G.S, out: { c: Contract; fn: Person['fn']; short: number }[] = [];
   for (const c of S.contracts) {
     if (c.terminated) continue;
+    // billing and CPARS use pooled coverage: a fully covered contract has no gap, whatever its seat mix
+    if (coverage(c).cov >= 0.999) continue;
     const staff = S.employees.filter(e => e.assign === 'c:' + c.id || (e as any).split === c.id), sh = (e: Person) => timeShare(e);
     const used = new Set<string>();
     for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
@@ -236,6 +238,10 @@ export function attention() {
     else if (c.badMonths === 1) out.push({ kind: 'bad', text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: 'contracts' });
     else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: 'warn', text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: 'contracts' });
   }
+  // Overstaffing: billing caps at 100% staffed, so people beyond the seats are paid but earn nothing.
+  { let extra = 0, cost = 0, n = 0;
+    for (const c of S.contracts) { if (c.terminated) continue; const x = extraStaff(c); if (x.length) { n++; extra += x.length; cost += x.reduce((a, e) => a + e.salary / 12 * (1 + B.people.fringe), 0); } }
+    if (extra >= 1) out.push({ kind: 'warn', text: `${n} contract${n > 1 ? 's are' : ' is'} overstaffed by ${extra} ${extra === 1 ? 'person' : 'people'} in total. Billing stops at 100%, so that costs about ${money(Math.round(cost))} a month. Use Rebalance staff on the Team page.`, app: 'team' }); }
   const idle = S.employees.filter((e: any) => e.assign === 'bench' && e.benchSince != null && S.day - e.benchSince >= 30);
   if (idle.length) out.push({ kind: 'warn', text: `${idle.length} ${idle.length === 1 ? 'person has' : 'people have'} sat on the bench 30+ days, costing ${money(Math.round(idle.reduce((a, e) => a + e.salary / 12, 0) * (1 + B.people.fringe)))} a month. Put them on a contract, cross-train them, or let them go.`, app: 'team' });
   return out;
@@ -253,6 +259,32 @@ function fillFromBench(c: Contract, fn: Person['fn'], short: number, who: string
   }
   return n;
 }
+/** Whole people a contract can lose and still be fully staffed (weakest fit first). Half-time people are left alone. */
+export function extraStaff(c: Contract): Person[] {
+  const k = coverage(c), fns = c.lcats.map(l => l.fn), out: Person[] = [];
+  const credit = (e: Person) => timeShare(e) * (e.level === 'intern' ? B.delivery.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn)));
+  let have = k.have;
+  for (const e of (k.staff as Person[]).filter(e => !(e as any).split).sort((a, b) => credit(a) - credit(b) || a.skill - b.skill)) {
+    const f = credit(e); if (have - f >= k.req - 1e-9) { out.push(e); have -= f; }
+  }
+  return out;
+}
+/**
+ * One-click rebalance: take whole people beyond each labor category's seats off their contract
+ * (weakest first), then fill open seats from the bench by main skill, then second skill.
+ */
+export function rebalanceStaff(quiet = false) {
+  const S = G.S; let freed = 0, filled = 0;
+  for (const c of S.contracts) {
+    if (c.terminated) continue;
+    for (const e of extraStaff(c)) { e.assign = 'bench'; (e as any).benchSince = S.day; freed++; }
+  }
+  if (freed) staffChanged();
+  for (const g of staffingGaps()) filled += fillFromBench(g.c, g.fn, g.short, 'Rebalance');
+  if (filled) { let back = 0; for (const c of S.contracts) if (!c.terminated) for (const e of extraStaff(c)) { e.assign = 'bench'; (e as any).benchSince = S.day; back++; } if (back) { staffChanged(); filled -= Math.min(filled, back); } }
+  if (!quiet || freed || filled) log(freed || filled ? `${quiet ? 'Your recruiters r' : 'R'}ebalanced staff: ${freed} ${freed === 1 ? 'person' : 'people'} came off overstaffed contracts, ${filled} open seat${filled === 1 ? '' : 's'} filled from the bench.` : 'Rebalance found nothing to move.', freed || filled ? 'good' : '');
+  return { freed, filled };
+}
 /**
  * Autopilot hiring for a founder with no recruiter: use the bench first, then post jobs for real gaps
  * (at least most of a full-time seat, and only when the company can carry the salary), and let go of
@@ -261,6 +293,7 @@ function fillFromBench(c: Contract, fn: Person['fn'], short: number, who: string
 export function founderHiring() {
   const S: any = G.S;
   if (!S.auto?.on || S.auto.hire === false) return;
+  if ((S.day - 1) % 30 === 15) rebalanceStaff(true);
   for (const i of openIssues().filter(i => i.kind === 'counter')) {
     const e = S.employees.find((x: Person) => x.id === i.data.eid);
     if (e && S.day >= i.until - 1) { const keep = e.skill >= 8 && S.cash > i.data.raise * 2; log(`Autopilot: ${keep ? 'countered to keep' : 'let go of'} ${e.name}.`); resolveIssue(i.id, keep ? 0 : 1); }
@@ -312,6 +345,7 @@ export const reqCapacity = () => Math.floor(wsCount('recruit') * B.people.reqsPe
 export function weeklyStaffing() {
   const S: any = G.S;
   if (S.autoStaff === false || wsCount('recruit') < 1) return;
+  rebalanceStaff(true);
   for (const g of staffingGaps()) {
     let short = g.short;
     const half = (c: Contract, fn: Person['fn']) => c.lcats.filter(l => l.fn === fn).reduce((a, l) => a + l.n, 0) <= 0.5;
