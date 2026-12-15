@@ -9,7 +9,7 @@ import { BALANCE as B } from '../config/balance';
 import { FUNCTIONS } from '../config/content';
 import type { Proposal, Opp } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
-import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field } from './opps';
+import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field, winBreakdown } from './opps';
 import { personOutput, bureaucracy, wsCount } from './derived';
 import { checkAchievements } from './achievements';
 import { mastery, buffActive } from './minigames';
@@ -39,6 +39,24 @@ export function addPropWork(p: Proposal, prog: number, qual: number) {
   p.progress = Math.min(100, p.progress + prog);
   p.sessions++; qual += G.S.library;
   p.quality = Math.round(clamp(p.quality + (qual - p.quality) / Math.min(p.sessions, 4), 0, 100));
+}
+/** Shipley color team reviews: each is done once, at its point in the writing. */
+export const REVIEWS: Record<string, { name: string; at: number; win: number; blurb: string }> = {
+  pink: { name: 'Pink team', at: 30, win: 2, blurb: 'Checks the outline and compliance matrix against Section L and M before the heavy writing.' },
+  red: { name: 'Red team', at: 70, win: 3, blurb: 'Scores the draft the way the evaluators will and names its biggest weakness.' },
+  gold: { name: 'Gold team', at: 100, win: 1, blurb: 'Final executive read before it goes out.' },
+};
+export function reviewReady(p: Proposal, kind: string) { const r = REVIEWS[kind]; return !!r && !p.submitted && p.progress >= r.at && !(p.reviews || []).includes(kind); }
+/** Run a review (the founder, or the proposal team on their own). Returns the red team's finding when there is one. */
+export function runReview(p: Proposal, kind: string, who = 'Your') {
+  (p.reviews ||= []).push(kind);
+  let note = '';
+  if (kind === 'red') {
+    const worst = winBreakdown(p.opp, p).parts.filter(i => i.kind === 'add' && i.value < 0).sort((a, b) => a.value - b.value)[0];
+    note = worst ? ` Biggest weakness: ${worst.label.toLowerCase()} (${Math.round(worst.value)} win chance).` : ' No major weaknesses.';
+  }
+  log(`${who} ${REVIEWS[kind].name.toLowerCase()} review of ${p.opp.title} is done.${note}`, 'good');
+  return note;
 }
 export function pursue(oid: string) {
   const S = G.S, o = S.opps.find(x => x.id === oid); if (!o) return;
@@ -106,6 +124,7 @@ export function dailyBids() {
     for (const p of open) {
       const war = hasAmenity('war');
       addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
+      for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'gold' || pw.length >= 2)) runReview(p, k, 'Your proposal team ran the');
       if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
     }
   }

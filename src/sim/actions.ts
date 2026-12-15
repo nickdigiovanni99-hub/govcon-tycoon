@@ -14,7 +14,7 @@ import { BUYERS } from '../config/content';
 import { CAR_MODELS } from '../config/city';
 import { payPersonal, personal } from './money';
 import { baseEnergy, fitnessBonus, nextEnergyTier, hasCert } from './derived';
-import { addPropWork, proposalSession } from './bids';
+import { addPropWork, proposalSession, reviewReady, runReview, REVIEWS } from './bids';
 import { checkAchievements } from './achievements';
 import { sleep } from './time';
 import { addPrel, partnerOuting, prel } from './partners';
@@ -151,6 +151,13 @@ export const ACTIONS: Record<string, ActionFn> = {
     const s = proposalSession(p);
     addPropWork(p, s.progress.raw(), s.quality.raw());
     gainXP('prop', 8); return '';
+  },
+  review: (arg) => {
+    const S = G.S, [pid, kind] = String(arg).split('|'), p = S.props.find(x => x.id === pid); if (!p) return 'No proposal.';
+    if (!reviewReady(p, kind)) return `Not ready for a ${REVIEWS[kind]?.name.toLowerCase() || 'review'}.`;
+    const half = hasPerk('colorTeams') ? 0.5 : 1;
+    const e = spend(Math.round(A.review.e * half), A.review.h); if (e) return e;
+    runReview(p, kind); gainXP('prop', 5); return '';
   },
   deliver: (cid) => {
     const S = G.S, c = S.contracts.find(x => x.id === cid); if (!c) return 'No contract.';
@@ -310,7 +317,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   },
 };
 export const ACTION_LABELS: Record<string, string> = {
-  register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', deliver: 'Delivering contract work',
+  register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', deliver: 'Delivering contract work',
   course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
   interview: 'Interviewing', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',

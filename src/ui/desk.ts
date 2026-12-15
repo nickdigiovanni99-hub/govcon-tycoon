@@ -330,6 +330,7 @@ const VIEWS = {
           <p class="sub pricebuild">${o.tier === 'micro' ? '' : `Direct labor ${moneyShort(pb.labor)} for ${+pb.fte.toFixed(1)} FTE, fringe and overhead bring cost to ${moneyShort(pb.cost)}. Wrap rate ${pb.wrap.toFixed(2)}, before G&amp;A (rent, corporate staff, BD). ${pb.fee < 0 ? '<b class="bad">This price loses money on every hour.</b>' : pb.fee < 0.12 ? 'Thin once G&amp;A comes out.' : ''}`} ${evalVisible(o) ? EVAL_NAME[evalOf(o)] + '.' : ''} ${ptw ? '' : 'Run a solution workshop during capture to learn the price to win.'}</p>`; })()}
           ${bdHTML(winBreakdown(o, p), `Win chance now <b class="${chanceCls(ch)}">${ch}%</b>. See why`, ch + '%', 'Total (kept between 1 and 90)')}
           ${bdHTML(pv, 'Each writing session adds about ' + Math.round(pv.raw()) + '% progress', Math.round(pv.raw()) + '%', 'Per session')}
+          <div class="reviews">${Object.entries(A.REVIEWS).map(([k, r]) => { const done = (p.reviews || []).includes(k); return `<button class="rv ${k} ${done ? 'done' : ''}" data-act="review" data-id="${p.id}|${k}" ${done || !A.reviewReady(p, k) || S.busy ? 'disabled' : ''} title="${esc(r.blurb)}"><b>${r.name}</b><small>${done ? 'Done' : p.progress < r.at ? `At ${r.at}%` : cost('review')}</small></button>`; }).join('')}</div>
           <div class="acts">${btn('Write ' + cost('writeProp'), 'write', p.id, 'pri', !!S.busy)} ${btn('Submit', 'submit', p.id, 'gold', p.progress < 100)} ${btn('Drop', 'drop', p.id, 'ghost')}</div>`}</article>`;
       }).join('')}</div>` : `<p class="empty big">No proposals in progress. Start one from a pursuit in the Pipeline once its RFP is out.</p>`}`;
   },
@@ -579,6 +580,7 @@ export function onDeskClick(ev) {
     case 'sole': doAction('soleSource', id); break;
     case 'pursue': pursue(id); if (S.props.some(p => p.opp.id === id)) APP = 'props'; break;
     case 'write': doAction('writeProp', id); break;
+    case 'review': doAction('review', id); break;
     case 'submit': submitProp(id); break;
     case 'drop': dropProp(id); break;
     case 'price': setPrice(id, b.dataset.v); break;

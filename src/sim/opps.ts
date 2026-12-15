@@ -156,6 +156,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   const ev = opp.tier === 'vehicle' ? 'tradeoff' : evalOf(opp);
   const qw = ev === 'lpta' ? 0.5 : ev === 'tech' ? 1.4 : 1;
   b.add(ev === 'lpta' ? 'Proposal quality (LPTA: only has to be acceptable)' : 'Proposal quality vs. competitors', (quality - W.qualityPivot) * W.qualityWeight * (quality < W.qualityPivot ? 1 : qw));
+  for (const k of prop?.reviews || []) b.add(k === 'pink' ? 'Pink team review: compliant outline' : k === 'red' ? 'Red team review: fixed what evaluators would mark down' : 'Gold team review: final polish', k === 'pink' ? 2 : k === 'red' ? (ev === 'tech' ? 4 : 3) : 1);
   const price = prop ? prop.price : 'balanced';
   if (ev === 'lpta') b.add(price === 'aggressive' ? 'Low price on an LPTA buy' : price === 'premium' ? 'Premium price on an LPTA buy: lowest price wins' : 'Middle-of-the-pack price on an LPTA buy', price === 'aggressive' ? W.priceAggressive + 4 : price === 'premium' ? -16 : -4);
   else if (ev === 'tech') { if (price !== 'balanced') b.add(price === 'aggressive' ? 'Low price on a technical buy reads as risky' : 'Premium price buys a stronger team on a technical buy', price === 'aggressive' ? -2 : 3); }

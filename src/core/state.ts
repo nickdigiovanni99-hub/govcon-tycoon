@@ -16,7 +16,7 @@ export interface Opp {
   comp?: number; rival?: string; compKnown?: boolean; meets?: number; team?: string; kp?: string;
   evKnown?: boolean; // learned the evaluation method before the RFP
 }
-export interface Proposal { id: string; opp: Opp; progress: number; quality: number; sessions: number; price: 'aggressive' | 'balanced' | 'premium'; submitted: boolean; awardDay: number; chance?: number; spent: number }
+export interface Proposal { id: string; opp: Opp; progress: number; quality: number; sessions: number; price: 'aggressive' | 'balanced' | 'premium'; submitted: boolean; awardDay: number; chance?: number; spent: number; reviews?: string[] }
 export interface Contract {
   billedMonth?: number;
   id: string; title: string; agency: string; tier: string; annual: number; months: number; monthsDone: number; lcats: LaborCat[];
