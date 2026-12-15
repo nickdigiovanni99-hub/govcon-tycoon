@@ -2387,7 +2387,7 @@
     const P4 = BALANCE.people, S = G.S;
     return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (hasPerk("magnet") ? 1.2 : 1) * (hasCap("brand") ? 1.2 : 1) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
   }
-  var hiringBandwidth = () => (hasCap("onboard") ? 3 : 0) + BALANCE.people.onboardFounder + wsCount("recruit") * BALANCE.people.onboardRecruiter + wsCount("hr") * BALANCE.people.onboardHr;
+  var hiringBandwidth = () => Math.floor((hasCap("onboard") ? 3 : 0) + BALANCE.people.onboardFounder + wsCount("recruit") * BALANCE.people.onboardRecruiter + wsCount("hr") * BALANCE.people.onboardHr);
   var hiringLoad = () => G.S.employees.filter((e) => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !e.viaAgency).length;
   function openReq(spec) {
     const S = G.S, L2 = levelOf(spec.level);
@@ -10368,7 +10368,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const rows = gaps.map((g) => `<li><b>${esc2(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS2[g.fn].noun.toLowerCase()}${g.short > 1 ? "s" : ""}${S.reqs.some((r) => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ""}</li>`).join("");
     const lead = rec < 1 ? "Hire a full-time recruiter and they will keep your contracts staffed: they move people off the bench, open requisitions for the gaps, screen applicants and make offers." : on ? `Your recruiting team checks every Monday. They fill gaps from the bench first, then open requisitions. They can run ${cap} requisitions at once (${S.reqs.length} open).` : "The staffing plan is off. Your recruiters only work requisitions you open.";
     const load3 = hiringLoad(), bw = hiringBandwidth();
-    const bwLine = `<p class="sub ${load3 >= bw ? "warnline" : ""}">Onboarding: ${load3} of ${bw} new hires in the last 30 days (you 5, each recruiter 8, each HR person 3).${load3 >= bw ? " Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency." : ""}</p>`;
+    const bwLine = `<p class="sub ${load3 >= bw ? "warnline" : ""}">Onboarding: ${load3} of ${bw} new hires in the last 30 days (you 5, each recruiter about 8 and each HR person about 3, more for senior people).${load3 >= bw ? " Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency." : ""}</p>`;
     return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p>${bwLine}</div>${rec >= 1 ? `<span>${btn(on ? "Turn off" : "Turn on", "autostaff", "", "ghost sm")}</span>` : ""}</div>
     ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
   }

@@ -629,7 +629,7 @@ function staffPlan() {
     : on ? `Your recruiting team checks every Monday. They fill gaps from the bench first, then open requisitions. They can run ${cap} requisitions at once (${S.reqs.length} open).`
     : 'The staffing plan is off. Your recruiters only work requisitions you open.';
   const load = A.hiringLoad(), bw = A.hiringBandwidth();
-  const bwLine = `<p class="sub ${load >= bw ? 'warnline' : ''}">Onboarding: ${load} of ${bw} new hires in the last 30 days (you 5, each recruiter 8, each HR person 3).${load >= bw ? ' Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency.' : ''}</p>`;
+  const bwLine = `<p class="sub ${load >= bw ? 'warnline' : ''}">Onboarding: ${load} of ${bw} new hires in the last 30 days (you 5, each recruiter about 8 and each HR person about 3, more for senior people).${load >= bw ? ' Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency.' : ''}</p>`;
   return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p>${bwLine}</div>${rec >= 1 ? `<span>${btn(on ? 'Turn off' : 'Turn on', 'autostaff', '', 'ghost sm')}</span>` : ''}</div>
     ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
 }

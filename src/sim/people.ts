@@ -88,7 +88,7 @@ export function reqRate(r: Req) {
     * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
 }
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
-export const hiringBandwidth = () => (hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr;
+export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr);
 export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !(e as any).viaAgency).length;
 export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting'] }) {
   const S = G.S, L = levelOf(spec.level);
