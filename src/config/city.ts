@@ -87,6 +87,7 @@ export const PLACES: Place[] = [
   { id: 'capclub', name: 'Capitol Athletic Club', kind: 'club', at: [10, 5, 1], blurb: 'Members-only gym with a sauna. $180 a month. Workouts here count 20% more.', cost: '$180/mo' },
   { id: 'links', name: 'Potomac Links', kind: 'golf', at: [5, 3, -1], blurb: 'Nine holes on the river. Play three with a client.' },
   { id: 'dealer', name: 'Beltway Motors', kind: 'dealer' as any, at: [2, 5, 0], blurb: 'New and used cars. Paid from your company account as a personal expense.' },
+  { id: 'dc_realty', name: 'Capitol Hill Realty', kind: 'realty' as any, at: [2, 5, 1], blurb: 'Rowhouses, condos and small office buildings across the District and Arlington.' },
   { id: 'hotel', name: 'The Mayflower Grand', kind: 'hotel', at: [8, 5, 2], blurb: 'Hotel ballrooms host conferences. Networking nights Wednesday, 5 to 10 PM.' },
 ];
 

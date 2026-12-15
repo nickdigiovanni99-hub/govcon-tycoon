@@ -415,7 +415,8 @@ const VIEWS = {
     const curve = BALANCE.energy.curve;
     return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div></header>
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi('Personal account', usd(A.personal()), 'Yours, separate from the company')}${kpi('Company cash', usd(S.cash), 'What the business can spend')}${kpi('Your ownership', Math.round((S.ownership ?? 1) * 100) + '%', S.ownership < 1 ? 'Partners own the rest' : 'All yours')}</div>
-      ${A.portfolio().length ? `<h3 class="mini">Real estate</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}` : ''}
+      ${A.portfolio().length || A.holdings().length ? `<h3 class="mini">Real estate${A.holdings().length ? `, ${usd(A.equity())} equity in rentals` : ''}</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}${A.holdings().map(h => `<div class="re"><span>${esc(h.name)}<small class="sub"> ${h.occ >= 1 ? 'fully leased' : h.occ > 0 ? Math.round(h.occ * 100) + '% leased' : 'vacant'}, ${usd(h.rentMo)}/mo rent</small></span><span>Owe ${usd(h.loan)}</span><b>Worth ${usd(h.value)}</b>${btn('Sell', 'sellprop', h.id)}</div>`).join('')}` : ''}
+        ${A.holdings().length ? '' : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
         <p class="sub">Pay yourself whenever you like. It is an owner distribution: no effect on profit, but the cash leaves the company. Coffee, meals, cars and club dues come out of your personal account first.</p>
         <div class="row">${[1000, 5000, 25000, 100000].map(v => btn('Pay yourself ' + moneyShort(v), 'payme', v, '', S.cash < v)).join(' ')}</div>
         ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map(t => `<tr><td>${day(t.d)}</td><td>${esc(t.m)}</td><td class="num ${t.amt < 0 ? '' : 'good'}">${usd(t.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</section>
@@ -483,6 +484,7 @@ export function onDeskClick(ev) {
     case 'fire': fire(id); break;
     case 'bonus': { const [eid, amt] = id.split('|'); A.bonus(eid, +amt); break; }
     case 'payme': A.payOwner(+id); break;
+    case 'sellprop': { const r = A.sellProperty(id); if (r) A.toast(r, 'bad'); break; }
     case 'bonusall': A.bonusEveryone(+id); break;
     case 'lease': leaseOffice(id); break;
     case 'stReg': { const r = A.registerState(id); if (r) A.toast(r, 'bad'); break; }

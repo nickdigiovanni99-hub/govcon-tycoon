@@ -32,6 +32,7 @@
     COMPANY_PREFIX: () => COMPANY_PREFIX,
     COMPANY_SUFFIX: () => COMPANY_SUFFIX,
     CPARS: () => CPARS,
+    DOWN: () => DOWN,
     FIRST: () => FIRST,
     FN_IDS: () => FN_IDS,
     FN_PAY_MULT: () => FN_PAY_MULT,
@@ -55,14 +56,18 @@
     PLACES: () => PLACES,
     PRIMES: () => PRIMES,
     PRIME_PROFILES: () => PRIME_PROFILES,
+    PROP_TYPES: () => PROP_TYPES,
+    RATE: () => RATE,
     RIVALS: () => RIVALS,
     RIVER: () => RIVER,
     Rng: () => Rng,
     SAVE_KEY: () => SAVE_KEY,
+    SELL_FEE: () => SELL_FEE,
     SERVICES: () => SERVICES,
     SKILL_NAMES: () => SKILL_NAMES,
     STATES: () => STATES,
     STATE_IDS: () => STATE_IDS,
+    TERM_MONTHS: () => TERM_MONTHS,
     TIERS: () => TIERS,
     TRIP_COST: () => TRIP_COST,
     TRIP_LABEL: () => TRIP_LABEL,
@@ -94,6 +99,7 @@
     bus: () => bus,
     busyToday: () => busyToday,
     buyCondo: () => buyCondo,
+    buyProperty: () => buyProperty,
     buyer: () => buyer,
     canBid: () => canBid,
     capacity: () => capacity,
@@ -130,6 +136,7 @@
     doAction: () => doAction,
     dropProp: () => dropProp,
     eligibleSetAside: () => eligibleSetAside,
+    equity: () => equity,
     execLookSeed: () => execLookSeed,
     field: () => field,
     fieldSkill: () => fieldSkill,
@@ -150,6 +157,7 @@
     hash01: () => hash01,
     hire: () => hire,
     hireFee: () => hireFee,
+    holdings: () => holdings,
     interview: () => interview,
     invite: () => invite,
     isBlueBird: () => isBlueBird,
@@ -158,6 +166,8 @@
     leaseOffice: () => leaseOffice,
     levelNeed: () => levelNeed,
     levelOf: () => levelOf,
+    listPrice: () => listPrice,
+    listings: () => listings,
     load: () => load,
     log: () => log,
     makeLook: () => makeLook,
@@ -189,6 +199,7 @@
     payOwner: () => payOwner,
     payPersonal: () => payPersonal,
     payTaxi: () => payTaxi,
+    payment: () => payment,
     personOutput: () => personOutput,
     personal: () => personal,
     pnl: () => pnl,
@@ -202,6 +213,7 @@
     randomLook: () => randomLook,
     randomName: () => randomName,
     rates: () => rates,
+    realEstateMonth: () => realEstateMonth,
     refreshCandidates: () => refreshCandidates,
     registerState: () => registerState,
     rel: () => rel,
@@ -212,6 +224,7 @@
     scheduleOnramps: () => scheduleOnramps,
     seatsUsed: () => seatsUsed,
     sellCondo: () => sellCondo,
+    sellProperty: () => sellProperty,
     sendDelegate: () => sendDelegate,
     setAssign: () => setAssign,
     setAutoStaff: () => setAutoStaff,
@@ -1301,6 +1314,7 @@
     { id: "capclub", name: "Capitol Athletic Club", kind: "club", at: [10, 5, 1], blurb: "Members-only gym with a sauna. $180 a month. Workouts here count 20% more.", cost: "$180/mo" },
     { id: "links", name: "Potomac Links", kind: "golf", at: [5, 3, -1], blurb: "Nine holes on the river. Play three with a client." },
     { id: "dealer", name: "Beltway Motors", kind: "dealer", at: [2, 5, 0], blurb: "New and used cars. Paid from your company account as a personal expense." },
+    { id: "dc_realty", name: "Capitol Hill Realty", kind: "realty", at: [2, 5, 1], blurb: "Rowhouses, condos and small office buildings across the District and Arlington." },
     { id: "hotel", name: "The Mayflower Grand", kind: "hotel", at: [8, 5, 2], blurb: "Hotel ballrooms host conferences. Networking nights Wednesday, 5 to 10 PM." }
   ];
   var CAR_MODELS = {
@@ -1490,13 +1504,13 @@
     if (r >= 35) kinds.push("exclusive", "drop");
     if (r >= 60) kinds.push("equity");
     const kind = rng.pick(kinds);
-    const base = { id: rng.id(), co, kind, until: S.day + 10 };
+    const base2 = { id: rng.id(), co, kind, until: S.day + 10 };
     if (kind === "poach") {
       const e = [...S.employees].filter((x) => x.skill >= 6).sort((a, b) => b.skill - a.skill)[0];
       if (!e) return null;
       const fee = Math.round(e.salary * 0.25);
       return {
-        ...base,
+        ...base2,
         title: `${co} wants ${e.name}`,
         data: { eid: e.id, fee },
         text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
@@ -1506,7 +1520,7 @@
     if (kind === "exclusive") {
       const rival = rng.pick(PRIMES.filter((c) => c !== co));
       return {
-        ...base,
+        ...base2,
         title: `${co} asks for exclusivity`,
         data: { rival },
         text: `${p.exec} wants you exclusive on their team for the next year, which means no teaming with ${rival}.`,
@@ -1517,7 +1531,7 @@
       const o = S.opps.find((x) => x.tracked && x.tier !== "sub" && x.tier !== "vehicle" && x.tier !== "micro" && x.value >= 1e6);
       if (!o) return null;
       return {
-        ...base,
+        ...base2,
         title: `${co} wants your seat on ${o.title}`,
         data: { oid: o.id },
         text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
@@ -1526,7 +1540,7 @@
     }
     const val = Math.max(5e5, valuation()), amt = Math.round(val * 0.2 / 1e3) * 1e3;
     return {
-      ...base,
+      ...base2,
       title: `${co} offers to invest`,
       data: { amt },
       text: `${p.exec} wants a strategic stake: ${money(amt)} for 20% of your company. Cash in the bank today, a partner who wants you to win, and a smaller slice of the company for you.`,
@@ -2064,9 +2078,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const skin = pc(PALETTE.skin);
     const age = r();
     const hc = age > 0.85 ? pc(["#9a9a98", "#d9d7d2"]) : pc(PALETTE.hairColor.slice(0, 8));
-    const base = OUTFITS[outfit].colors;
-    const oc = base.map((c, i) => i === 0 && r() < 0.7 && OUTFITS[outfit].kind !== "active" ? pc(PALETTE.cloth) : c);
-    return { v: 3, body: `${g}_${build2}`, ht: Math.round((0.92 + r() * 0.16 + (g === "m" ? 0.02 : -0.02)) * 100) / 100, outfit, oc, shoe: base.length && OUTFITS[outfit].kind === "active" ? "#e9e6df" : pc(PALETTE.shoe.slice(0, 3)), hair, hairColor: hc, skin, eye: pc(PALETTE.eye) };
+    const base2 = OUTFITS[outfit].colors;
+    const oc = base2.map((c, i) => i === 0 && r() < 0.7 && OUTFITS[outfit].kind !== "active" ? pc(PALETTE.cloth) : c);
+    return { v: 3, body: `${g}_${build2}`, ht: Math.round((0.92 + r() * 0.16 + (g === "m" ? 0.02 : -0.02)) * 100) / 100, outfit, oc, shoe: base2.length && OUTFITS[outfit].kind === "active" ? "#e9e6df" : pc(PALETTE.shoe.slice(0, 3)), hair, hairColor: hc, skin, eye: pc(PALETTE.eye) };
   }
   function upgradeLook(l, seed = 0.5) {
     if (l && l.v === 3) return l;
@@ -2082,13 +2096,13 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     let s = Math.floor((seed || 0.37) * 2147483646) + 1;
     const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-    const base = makeLook(r);
-    if (!l) return base;
-    const fem = l.outfit === "Dress" || l.hair === "Long" || l.hair === "Bun" ? true : l.hair === "Buzz" || l.hair === "Bald" ? false : base.body.startsWith("f");
+    const base2 = makeLook(r);
+    if (!l) return base2;
+    const fem = l.outfit === "Dress" || l.hair === "Long" || l.hair === "Bun" ? true : l.hair === "Buzz" || l.hair === "Bald" ? false : base2.body.startsWith("f");
     const g = fem ? "f" : "m";
-    const hair = { Short: fem ? "bob01" : "short01", Buzz: "short04", "Side part": fem ? "bob02" : "short02", Long: "long01", Bun: "rehmanpolanski_hair_bun_brown", Curly: "afro01", Bald: "none" }[l.hair] || base.hair;
-    const outfit = { Suit: fem ? "toigo_female_suit" : "male_elegantsuit01", Blazer: fem ? "toigo_female_double-breasted_suit" : "toigo_male_double-breasted_suit", Polo: "male_casualsuit06", Hoodie: fem ? "female_casualsuit02" : "male_casualsuit05", Dress: "toigo_halter_dress_midi" }[l.outfit] || base.outfit;
-    const v2 = { ...base, v: 2, body: g + base.body.slice(1), outfit, hair, oc: [l.outfitColor || OUTFITS[base.outfit].colors[0]], hairColor: l.hairColor || base.hairColor, skin: l.skin || base.skin };
+    const hair = { Short: fem ? "bob01" : "short01", Buzz: "short04", "Side part": fem ? "bob02" : "short02", Long: "long01", Bun: "rehmanpolanski_hair_bun_brown", Curly: "afro01", Bald: "none" }[l.hair] || base2.hair;
+    const outfit = { Suit: fem ? "toigo_female_suit" : "male_elegantsuit01", Blazer: fem ? "toigo_female_double-breasted_suit" : "toigo_male_double-breasted_suit", Polo: "male_casualsuit06", Hoodie: fem ? "female_casualsuit02" : "male_casualsuit05", Dress: "toigo_halter_dress_midi" }[l.outfit] || base2.outfit;
+    const v2 = { ...base2, v: 2, body: g + base2.body.slice(1), outfit, hair, oc: [l.outfitColor || OUTFITS[base2.outfit].colors[0]], hairColor: l.hairColor || base2.hairColor, skin: l.skin || base2.skin };
     return upgradeLook(v2, seed);
   }
   var OLD_KIND = {
@@ -2910,6 +2924,115 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var CITY_IDS = CITY_LIST.map((c) => c.id);
   var cityOf = (id) => CITIES[id || "dc"] || CITIES.dc;
 
+  // src/sim/realestate.ts
+  var S_2 = () => G.S;
+  var PROP_TYPES = [
+    { id: "rental", name: "Rental condo", mult: 0.85, yield: 0.07, upkeep: 0.014, vacancy: 0.05, units: "1 unit", blurb: "A one-bedroom near the metro. Easy to rent to young consultants." },
+    { id: "town", name: "Townhouse", mult: 1.5, yield: 0.066, upkeep: 0.016, vacancy: 0.05, units: "1 family", blurb: "Three floors and a patio. Families sign long leases." },
+    { id: "fourplex", name: "Fourplex", mult: 2.6, yield: 0.082, upkeep: 0.022, vacancy: 0.04, units: "4 units", blurb: "Four apartments under one roof. One empty unit is only a quarter of the rent." },
+    { id: "retail", name: "Retail strip", mult: 4.2, yield: 0.092, upkeep: 0.02, vacancy: 0.08, units: "5 shops", blurb: "A coffee shop, a dry cleaner, a sandwich place and two more storefronts." },
+    { id: "officebldg", name: "Small office building", mult: 9, yield: 0.097, upkeep: 0.024, vacancy: 0.1, units: "12 suites", blurb: "Twelve suites, mostly small contractors. Your kind of tenant." }
+  ];
+  var DOWN = 0.25;
+  var RATE = 0.0699;
+  var TERM_MONTHS = 360;
+  var SELL_FEE = 0.06;
+  var base = (city) => cityOf(city).condo || 64e4;
+  var TREND = { dc: 0.032, nyc: 0.035, la: 0.045, sd: 0.042, mia: 0.05, hsv: 0.055, ric: 0.04, las: 0.045, sea: 0.04, cle: 0.025 };
+  function h01(n) {
+    const x = Math.sin(n * 91.7 + 13.1) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function listPrice(city, type) {
+    const t = PROP_TYPES.find((p) => p.id === type);
+    const m = Math.floor((S_2().day || 1) / 30), wob = 1 + (h01(m * 7 + city.length * 3 + t.mult) - 0.5) * 0.06;
+    return Math.round(base(city) * t.mult * wob / 1e3) * 1e3;
+  }
+  var listings = (city) => PROP_TYPES.map((t) => ({ ...t, price: listPrice(city, t.id), rentMo: Math.round(listPrice(city, t.id) * t.yield / 12) }));
+  function payment(loan) {
+    const r = RATE / 12;
+    return loan > 0 ? loan * r / (1 - Math.pow(1 + r, -TERM_MONTHS)) : 0;
+  }
+  var holdings = () => S_2().holdings || [];
+  function buyProperty(city, type, cash = false) {
+    const S = S_2(), t = PROP_TYPES.find((p) => p.id === type);
+    if (!t) return "Unknown property.";
+    const price = listPrice(city, type), closing = Math.round(price * 0.02), down = cash ? price : Math.round(price * DOWN);
+    const need = down + closing;
+    if (personal() < need) return `You need ${money(need)} in your personal account (${cash ? "the full price" : "25% down"} plus 2% closing). You have ${money(personal())}. Pay yourself from the company first.`;
+    S.personal = Math.round((personal() - need) * 100) / 100;
+    (S.plog || (S.plog = [])).push({ d: S.day, amt: -need, m: `${cash ? "Bought" : "Down payment on"} ${t.name.toLowerCase()} in ${cityOf(city).name}` });
+    const loan = price - down;
+    (S.holdings || (S.holdings = [])).push({ id: "h" + G.rng.id(), city, type, price, value: price, day: S.day, loan, pay: Math.round(payment(loan) * 100) / 100, occ: 1, rentMo: Math.round(price * t.yield / 12), name: `${t.name}, ${cityOf(city).name}` });
+    log(`You bought a ${t.name.toLowerCase()} in ${cityOf(city).name} for ${money(price)}${loan ? ` with a ${money(loan)} mortgage` : " in cash"}.`, "big");
+    changed();
+    return "";
+  }
+  function sellProperty(hid) {
+    const S = S_2(), h2 = holdings().find((x) => x.id === hid);
+    if (!h2) return "You do not own that.";
+    const fee = Math.round(h2.value * SELL_FEE), net = Math.round((h2.value - fee - h2.loan) * 100) / 100;
+    S.holdings = holdings().filter((x) => x.id !== hid);
+    S.personal = Math.round((personal() + net) * 100) / 100;
+    (S.plog || (S.plog = [])).push({ d: S.day, amt: net, m: `Sold ${h2.name} (after the mortgage and 6% fees)` });
+    log(`You sold the ${h2.name} for ${money(h2.value)}. After paying off ${money(h2.loan)} and ${money(fee)} in fees, ${money(net)} went to your account.`, net >= 0 ? "good" : "bad");
+    changed();
+    return "";
+  }
+  function equity() {
+    return holdings().reduce((a, h2) => a + h2.value - h2.loan, 0);
+  }
+  function realEstateMonth() {
+    const S = S_2();
+    if (!holdings().length) return;
+    let net = 0;
+    const notes = [];
+    for (const h2 of holdings()) {
+      const t = PROP_TYPES.find((p) => p.id === h2.type);
+      if (h2.occ >= 1 && G.rng.next() < t.vacancy) {
+        h2.occ = t.id === "fourplex" ? 0.75 : t.id === "retail" ? 0.8 : t.id === "officebldg" ? 0.83 : 0;
+        notes.push(`a tenant moved out of your ${h2.name}`);
+      } else if (h2.occ < 1 && G.rng.next() < 0.45) h2.occ = 1;
+      const rent = Math.round(h2.rentMo * h2.occ * 100) / 100;
+      const upkeep = Math.round(h2.value * t.upkeep / 12 * 100) / 100;
+      let repair = 0;
+      if (G.rng.next() < 0.04) {
+        repair = Math.round(h2.value * (4e-3 + G.rng.next() * 0.012));
+        notes.push(`a ${pick2(["roof", "HVAC", "water heater", "parking lot", "elevator"])} repair at your ${h2.name} cost ${money(repair)}`);
+      }
+      let pay = 0;
+      if (h2.loan > 0) {
+        const interest = h2.loan * RATE / 12;
+        pay = Math.min(h2.pay, h2.loan + interest);
+        h2.loan = Math.max(0, Math.round((h2.loan - (pay - interest)) * 100) / 100);
+      }
+      net += rent - upkeep - repair - pay;
+      const drift = (TREND[h2.city] ?? 0.035) / 12 + (G.rng.next() - 0.5) * 0.02;
+      h2.value = Math.round(h2.value * (1 + drift));
+      h2.rentMo = Math.round(h2.rentMo * (1 + (TREND[h2.city] ?? 0.035) / 24));
+    }
+    net = Math.round(net * 100) / 100;
+    S.personal = Math.round((personal() + net) * 100) / 100;
+    (S.plog || (S.plog = [])).push({ d: S.day, amt: net, m: `Real estate: rent less mortgage and upkeep` });
+    if (S.personal < 0) {
+      const short = -S.personal;
+      if (S.cash > short) {
+        post(S, { d: S.day, a: "owner", pl: 0, cash: -short, m: "Owner draw to cover mortgages" });
+        S.personal = 0;
+        log(`Your properties ran ${money(short)} short this month; the company covered it as an owner draw.`, "bad");
+      } else {
+        const h2 = holdings().slice().sort((a, b) => a.value - b.value)[0];
+        if (h2) {
+          h2.value = Math.round(h2.value * 0.85);
+          sellProperty(h2.id);
+          log(`Foreclosure: the bank sold your ${h2.name} at a discount.`, "bad");
+        }
+      }
+    }
+    log(`Real estate this month: ${net >= 0 ? "+" : ""}${money(net)} after mortgages and upkeep.${notes.length ? " " + notes.map((n) => n[0].toUpperCase() + n.slice(1)).join(". ") + "." : ""}`, net >= 0 ? "good" : "bad");
+  }
+  var pick2 = (a) => G.rng.pick(a);
+
   // src/config/states.ts
   var small = () => true;
   var STATES = {
@@ -3202,6 +3325,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     postCosts(day2 + 1);
     for (const r of S.reqs.filter((r2) => r2.posting === "boards")) post(S, { d: day2, a: "recruiting", pl: -BALANCE.people.reqBoardsMonthly, cash: -BALANCE.people.reqBoardsMonthly, m: "Job boards: " + r.fn });
     hubzoneCheck();
+    realEstateMonth();
     if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, "bad");
     const sum = summarize(S, month);
     S.months.push(sum);
@@ -3220,12 +3344,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
 
   // src/sim/travel.ts
-  var S_2 = () => G.S;
-  var curCity = () => S_2().city || "dc";
+  var S_3 = () => G.S;
+  var curCity = () => S_3().city || "dc";
   var away = () => curCity() !== "dc";
-  var ownsIn = (id) => !!S_2().property?.[id];
+  var ownsIn = (id) => !!S_3().property?.[id];
   function fly(to, spend2) {
-    const S = S_2(), from = curCity();
+    const S = S_3(), from = curCity();
     if (to === from) return "You are already here.";
     const a = cityOf(from), b = cityOf(to);
     const hours = Math.max(a.flightH, b.flightH) + 1, fare = to === "dc" ? a.fare : b.fare;
@@ -3242,7 +3366,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return "";
   }
   function nightAway() {
-    const S = S_2();
+    const S = S_3();
     if (!away() || ownsIn(curCity()) || S.branches?.[curCity()]) return;
     const c = cityOf(curCity());
     post(S, { d: S.day, a: "bd", pl: -c.hotel, cash: -c.hotel, m: `Hotel night in ${c.name}` });
@@ -3258,12 +3382,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   var APPRECIATION = 0.035;
   function condoValue(id) {
-    const S = S_2(), p = S.property?.[id];
+    const S = S_3(), p = S.property?.[id];
     if (!p) return cityOf(id).condo;
     return Math.round(p.price * Math.pow(1 + APPRECIATION, (S.day - p.day) / 365));
   }
   function buyCondo(id) {
-    const S = S_2(), c = cityOf(id);
+    const S = S_3(), c = cityOf(id);
     if (ownsIn(id)) return "You already own a place here.";
     if (personal() + S.cash < c.condo) return `A condo in ${c.name} is ${money(c.condo)}. You have ${money(personal())} personally and ${money(S.cash)} in the company.`;
     const fromMe = Math.min(personal(), c.condo), fromCo = c.condo - fromMe;
@@ -3277,7 +3401,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return "";
   }
   function sellCondo(id) {
-    const S = S_2();
+    const S = S_3();
     if (!ownsIn(id)) return "You do not own a place here.";
     const v = condoValue(id), fee = Math.round(v * 0.06);
     delete S.property[id];
@@ -3288,11 +3412,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return "";
   }
   function portfolio() {
-    const S = S_2();
+    const S = S_3();
     return Object.keys(S.property || {}).map((id) => ({ id, name: cityOf(id).name, paid: S.property[id].price, value: condoValue(id) }));
   }
   function casinoSettle(net) {
-    const S = S_2();
+    const S = S_3();
     S.personal = Math.round((personal() + net) * 100) / 100;
     (S.plog || (S.plog = [])).push({ d: S.day, amt: net, m: net >= 0 ? "Blackjack winnings" : "Blackjack losses" });
     S.casinoNet = (S.casinoNet || 0) + net;
@@ -4665,20 +4789,20 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     cle: { rain: [0.22, 0.2, 0.26, 0.3, 0.3, 0.26, 0.26, 0.24, 0.24, 0.26, 0.28, 0.26], snow: [0.32, 0.28, 0.16, 0.04, 0, 0, 0, 0, 0, 0, 0.1, 0.26], cloud: 0.4 }
   };
   var LABEL = { clear: "Clear", cloudy: "Overcast", rain: "Rain", storm: "Thunderstorm", snow: "Snow" };
-  function h01(n) {
+  function h012(n) {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return x - Math.floor(x);
   }
   function weatherFor(day2, city = "dc", hour = 12) {
     const c = CLIMATE[city] || CLIMATE.dc, m = gameDate(day2).getMonth();
     const seed = day2 * 31 + (city.charCodeAt(0) + city.charCodeAt(city.length - 1) * 7);
-    const r = h01(seed), half = hour < 13 ? 0 : 1, r2 = h01(seed * 3 + half);
+    const r = h012(seed), half = hour < 13 ? 0 : 1, r2 = h012(seed * 3 + half);
     const snow = c.snow[m] || 0, rain = c.rain[m] || 0;
     const wetNow = r2 < 0.7;
-    if (r < snow) return { kind: wetNow ? "snow" : "cloudy", amt: 0.4 + h01(seed + 5) * 0.6 };
+    if (r < snow) return { kind: wetNow ? "snow" : "cloudy", amt: 0.4 + h012(seed + 5) * 0.6 };
     if (r < snow + rain) {
-      const storm = c.storms && m >= 4 && m <= 8 && h01(seed + 9) < 0.4;
-      return { kind: wetNow ? storm ? "storm" : "rain" : "cloudy", amt: 0.35 + h01(seed + 5) * 0.65 };
+      const storm = c.storms && m >= 4 && m <= 8 && h012(seed + 9) < 0.4;
+      return { kind: wetNow ? storm ? "storm" : "rain" : "cloudy", amt: 0.35 + h012(seed + 5) * 0.65 };
     }
     if (r < snow + rain + c.cloud) return { kind: "cloudy", amt: 0.6 };
     return { kind: "clear", amt: 0 };
@@ -5918,7 +6042,11 @@ Where to? Fares are a company travel expense. Away from home you pay for a hotel
         if (r) toast(r, "bad");
         UI.afterAction();
       };
+      if (id === "dc") return dlg(`${p.blurb}
+
+You already live here. Rentals and small office buildings pay rent every month and grow in value; a mortgage covers 75% of the price.`, [{ label: "Look at investment properties", fn: () => investDialog(p, id) }], "Real estate");
       const ch = [own ? { label: "Sell the condo (6% fees)", fn: run(() => sellCondo(id)) } : { label: `Buy the condo for ${money(c.condo)}`, fn: run(() => buyCondo(id)) }];
+      ch.push({ label: "Look at investment properties", fn: () => investDialog(p, id) });
       if (id !== "dc") ch.push(br ? { label: "Close the branch office", fn: run(() => closeBranch(id)) } : { label: `Lease a branch office, ${money(rent)}/month`, fn: run(() => leaseBranch(id)) });
       return dlg(`${p.blurb}
 
@@ -6115,6 +6243,25 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     lastBump = t;
     sfx("bump");
     UI.toast && UI.toast("Bump. Careful out there.", "bad");
+  }
+  function investDialog(p, id) {
+    const c = cityOf(id), mine = holdings().filter((h2) => h2.city === id);
+    const run = (f) => () => {
+      const r = f();
+      if (r) toast(r, "bad");
+      UI.afterAction();
+    };
+    const L2 = listings(id);
+    const lines = L2.map((t) => `${t.name} (${t.units}): ${money(t.price)}, rents for about ${money(t.rentMo)} a month. ${t.blurb}`).join("\n");
+    const ch = [];
+    for (const t of L2) {
+      const down = Math.round(t.price * DOWN + t.price * 0.02), mort = payment(t.price * (1 - DOWN));
+      ch.push({ label: `Buy the ${t.name.toLowerCase()}: ${money(down)} down, ${money(Math.round(mort))}/mo mortgage`, fn: run(() => buyProperty(id, t.id)) });
+    }
+    for (const h2 of mine) ch.push({ label: `Sell your ${h2.name.split(",")[0].toLowerCase()} (worth ${money(h2.value)}, owe ${money(h2.loan)})`, fn: run(() => sellProperty(h2.id)) });
+    UI.showDialog({ name: `${c.name} listings`, role: "Commercial and residential real estate", text: `Mortgages are 25% down at ${(RATE * 100).toFixed(2)}% for 30 years, paid from your personal account. Rent comes in monthly; tenants come and go.
+
+${lines}`, choices: ch });
   }
   function cityInteract() {
     if (C.near && Math.abs(C.car.v) <= 4) {
@@ -6526,7 +6673,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     UI.afterAction();
     return r;
   };
-  var pick2 = (a) => a[Math.floor(Math.random() * a.length)];
+  var pick3 = (a) => a[Math.floor(Math.random() * a.length)];
   var toast2 = (t, k) => toast(t, k);
   var setMode2 = (m) => UI.setMode(m);
   var confirmSleep = () => UI.confirmSleep();
@@ -6579,7 +6726,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
         role: "Trainer",
         spot: "coach",
         look: { skin: "#5e3a24", hair: "Buzz", hairColor: "#1c1a19", outfit: "Polo", outfitColor: "#6b2d3a" },
-        talk: () => ({ text: pick2(["Energy is a muscle. Train it every day and your ceiling keeps rising. Skip two days and it starts to slip.", "Founders who skip the gym burn out by year two. Do not be that founder.", "Consistency beats intensity. Show up tomorrow."]) })
+        talk: () => ({ text: pick3(["Energy is a muscle. Train it every day and your ceiling keeps rising. Skip two days and it starts to slip.", "Founders who skip the gym burn out by year two. Do not be that founder.", "Consistency beats intensity. Show up tomorrow."]) })
       }];
       if (G3.S.day % 3 === 0) npcs.push({
         name: randomNameSeed(G3.S.day * 5),
@@ -6679,7 +6826,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
           look: randomLookSeed(sd),
           wander: true,
           vx: (hashStr(sd + 3) < 0.5 ? -1 : 1) * (0.7 + hashStr(sd + 5) * 0.6),
-          talk: () => ({ text: pick2(["Is it just me, or is every building around here a contractor?", "Did you see the new forecast? Everyone is chasing the same cyber recompete.", "I am on my way to an orals presentation. Wish me luck.", "Continuing resolution again. Nobody is awarding anything until spring."]) })
+          talk: () => ({ text: pick3(["Is it just me, or is every building around here a contractor?", "Did you see the new forecast? Everyone is chasing the same cyber recompete.", "I am on my way to an orals presentation. Wish me luck.", "Continuing resolution again. Nobody is awarding anything until spring."]) })
         });
       }
       return { acts: {}, npcs };
@@ -6694,7 +6841,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
       "about to quit": ["Can we talk? I have been getting a lot of recruiter calls.", "I am not sure this is working out."]
     };
     const asg = e.assign.startsWith("c:") ? (G3.S.contracts.find((c) => "c:" + c.id === e.assign) || {}).title : WORKSTREAMS2[e.assign]?.name;
-    return { text: `${pick2(lines[mood])}
+    return { text: `${pick3(lines[mood])}
 
 Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`, choices: [{ label: "Check in", fn: () => doAction2("talk", e.id) }] };
   }
@@ -6973,9 +7120,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     W2.weather = w;
     const pn = document.getElementById("placeName");
     if (pn) {
-      const base = pn.dataset.base || pn.textContent;
-      pn.dataset.base = base;
-      const t = w.kind === "clear" ? base : `${base}, ${weatherLabel(w).toLowerCase()}`;
+      const base2 = pn.dataset.base || pn.textContent;
+      pn.dataset.base = base2;
+      const t = w.kind === "clear" ? base2 : `${base2}, ${weatherLabel(w).toLowerCase()}`;
       if (pn.textContent !== t) pn.textContent = t;
     }
   }
@@ -8361,7 +8508,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const curve = BALANCE2.energy.curve;
       return `<header class="ph"><div><h1>${esc2(p.name)}</h1><p>Founder and CEO \xB7 ${bg.name} background \xB7 clearance ${p.clearance} \xB7 ${p.certs.map((c) => hasCert2(c) ? c : c + " (expired)").join(", ")}</p></div></header>
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi("Personal account", usd(personal()), "Yours, separate from the company")}${kpi("Company cash", usd(S.cash), "What the business can spend")}${kpi("Your ownership", Math.round((S.ownership ?? 1) * 100) + "%", S.ownership < 1 ? "Partners own the rest" : "All yours")}</div>
-      ${portfolio().length ? `<h3 class="mini">Real estate</h3>${portfolio().map((r) => `<div class="re"><span>Condo in ${esc2(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join("")}` : ""}
+      ${portfolio().length || holdings().length ? `<h3 class="mini">Real estate${holdings().length ? `, ${usd(equity())} equity in rentals` : ""}</h3>${portfolio().map((r) => `<div class="re"><span>Condo in ${esc2(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join("")}${holdings().map((h2) => `<div class="re"><span>${esc2(h2.name)}<small class="sub"> ${h2.occ >= 1 ? "fully leased" : h2.occ > 0 ? Math.round(h2.occ * 100) + "% leased" : "vacant"}, ${usd(h2.rentMo)}/mo rent</small></span><span>Owe ${usd(h2.loan)}</span><b>Worth ${usd(h2.value)}</b>${btn("Sell", "sellprop", h2.id)}</div>`).join("")}` : ""}
+        ${holdings().length ? "" : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
         <p class="sub">Pay yourself whenever you like. It is an owner distribution: no effect on profit, but the cash leaves the company. Coffee, meals, cars and club dues come out of your personal account first.</p>
         <div class="row">${[1e3, 5e3, 25e3, 1e5].map((v) => btn("Pay yourself " + moneyShort2(v), "payme", v, "", S.cash < v)).join(" ")}</div>
         ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map((t) => `<tr><td>${day(t.d)}</td><td>${esc2(t.m)}</td><td class="num ${t.amt < 0 ? "" : "good"}">${usd(t.amt)}</td></tr>`).join("")}</tbody></table>` : ""}</section>
@@ -8493,6 +8641,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "payme":
         payOwner(+id);
         break;
+      case "sellprop": {
+        const r = sellProperty(id);
+        if (r) toast(r, "bad");
+        break;
+      }
       case "bonusall":
         bonusEveryone(+id);
         break;
@@ -8599,7 +8752,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
 
   // src/ui/main.ts
   var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money4, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
-  var pick3 = (a) => a[Math.floor(Math.random() * a.length)];
+  var pick4 = (a) => a[Math.floor(Math.random() * a.length)];
   var esc3 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var $2 = (s) => document.querySelector(s);
   var MODE = "desk";
@@ -8690,7 +8843,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     return Math.max(1, Object.keys(c).length);
   }
   function heightLabel(L2) {
-    const base = L2.body[0] === "m" ? 70 : 64.5, inch = Math.round(base * L2.ht);
+    const base2 = L2.body[0] === "m" ? 70 : 64.5, inch = Math.round(base2 * L2.ht);
     return `${Math.floor(inch / 12)}\u2032${inch % 12}\u2033`;
   }
   function pickLookOpt(k, v, i) {
@@ -8758,7 +8911,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   $2("#bgNext").onclick = () => {
     showScreen("s-look");
     renderCreator();
-    if (!$2("#company").value) $2("#company").value = pick3(COMPANY_PREFIX2) + " " + pick3(COMPANY_SUFFIX2);
+    if (!$2("#company").value) $2("#company").value = pick4(COMPANY_PREFIX2) + " " + pick4(COMPANY_SUFFIX2);
     previewLoop();
   };
   $2("#lookBack").onclick = () => showScreen("s-bg");

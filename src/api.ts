@@ -6,6 +6,7 @@ export * from './sim/opps';
 export * from './sim/people';
 export * from './sim/branches';
 export * from './sim/sled';
+export * from './sim/realestate';
 export * from './config/states';
 export * from './sim/actions';
 export * from './sim/bids';

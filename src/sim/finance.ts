@@ -1,4 +1,5 @@
 import { G, log, modal, money } from './ctx';
+import { realEstateMonth } from './realestate';
 import { BALANCE as B } from '../config/balance';
 import { FUNCTIONS } from '../config/content';
 import type { Contract } from '../core/state';
@@ -137,6 +138,7 @@ export function monthClose() {
   postCosts(day + 1);
   for (const r of S.reqs.filter(r => r.posting === 'boards')) post(S, { d: day, a: 'recruiting', pl: -B.people.reqBoardsMonthly, cash: -B.people.reqBoardsMonthly, m: 'Job boards: ' + r.fn });
   hubzoneCheck();
+  realEstateMonth();
   if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, 'bad');
   const sum = summarize(S, month);
   S.months.push(sum); compact(S);

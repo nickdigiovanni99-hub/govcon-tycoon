@@ -399,7 +399,9 @@ function openPlace(p) {
     const condoTxt = own ? `You own a condo here, worth about ${A.money(A.condoValue(id))} today. You sleep here for free.` : `A two-bedroom condo lists at ${A.money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${A.money(c.hotel)} a night for hotels here, and the condo gains value over time.`;
     const branchTxt = id === 'dc' ? '' : br ? `Your ${c.name} branch has ${A.BRANCH.seats} seats at ${A.money(rent)} a month.` : `Commercial space: a ${A.BRANCH.seats}-seat branch office for ${A.money(rent)} a month, plus ${A.money(Math.round(rent * A.BRANCH.setupMonths))} up front. Local buyers score firms with an office in town higher, state agencies much higher, and you can sleep at the office instead of a hotel.`;
     const run = (f) => () => { const r = f(); if (r) A.toast(r, 'bad'); UI.afterAction(); };
+    if (id === 'dc') return dlg(`${p.blurb}\n\nYou already live here. Rentals and small office buildings pay rent every month and grow in value; a mortgage covers 75% of the price.`, [{ label: 'Look at investment properties', fn: () => investDialog(p, id) }], 'Real estate');
     const ch = [own ? { label: 'Sell the condo (6% fees)', fn: run(() => A.sellCondo(id)) } : { label: `Buy the condo for ${A.money(c.condo)}`, fn: run(() => A.buyCondo(id)) }];
+    ch.push({ label: 'Look at investment properties', fn: () => investDialog(p, id) });
     if (id !== 'dc') ch.push(br ? { label: 'Close the branch office', fn: run(() => A.closeBranch(id)) } : { label: `Lease a branch office, ${A.money(rent)}/month`, fn: run(() => A.leaseBranch(id)) });
     return dlg(`${p.blurb}\n\n${condoTxt}${branchTxt ? '\n\n' + branchTxt : ''}`, ch);
   }
@@ -501,6 +503,19 @@ export function updateCity(dt) {
 }
 let lastBump = 0;
 function bump() { const t = performance.now(); if (t - lastBump < 1500) return; lastBump = t; sfx('bump'); UI.toast && UI.toast('Bump. Careful out there.', 'bad'); }
+function investDialog(p, id) {
+  const c = A.cityOf(id), mine = A.holdings().filter(h => h.city === id);
+  const run = (f) => () => { const r = f(); if (r) A.toast(r, 'bad'); UI.afterAction(); };
+  const L = A.listings(id);
+  const lines = L.map(t => `${t.name} (${t.units}): ${A.money(t.price)}, rents for about ${A.money(t.rentMo)} a month. ${t.blurb}`).join('\n');
+  const ch = [];
+  for (const t of L) {
+    const down = Math.round(t.price * A.DOWN + t.price * 0.02), mort = A.payment(t.price * (1 - A.DOWN));
+    ch.push({ label: `Buy the ${t.name.toLowerCase()}: ${A.money(down)} down, ${A.money(Math.round(mort))}/mo mortgage`, fn: run(() => A.buyProperty(id, t.id)) });
+  }
+  for (const h of mine) ch.push({ label: `Sell your ${h.name.split(',')[0].toLowerCase()} (worth ${A.money(h.value)}, owe ${A.money(h.loan)})`, fn: run(() => A.sellProperty(h.id)) });
+  UI.showDialog({ name: `${c.name} listings`, role: 'Commercial and residential real estate', text: `Mortgages are 25% down at ${(A.RATE * 100).toFixed(2)}% for 30 years, paid from your personal account. Rent comes in monthly; tenants come and go.\n\n${lines}`, choices: ch });
+}
 export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; openPlace(C.near); } }
 export function cityTarget(id) { C.target = id ? C.places.find(p => p.id === id) : null; }
 export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
