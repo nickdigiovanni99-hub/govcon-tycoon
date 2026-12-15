@@ -8,6 +8,8 @@ export interface CityDef {
   flightH: number; fare: number; hotel: number; condo: number;
   grid: typeof GRID; map: typeof MAP; river: { x0: number; x1: number; bridges: number[] }; coast?: 'west' | 'east';
   megas: Mega[]; blocks: Block[]; places: Place[]; label: string;
+  /** Tree sprites for streets and parks (palms out west, pines up north). */
+  trees?: string[];
 }
 
 const NO_RIVER = { x0: -9999, x1: -9998, bridges: [] as number[] };
@@ -19,9 +21,35 @@ const FILL: Record<string, string[]> = {
   gov: ['civic', 'brutalist', 'gov_tower', 'office_stone', 'office_gray'],
   mid: ['office_brick', 'office_gray', 'retail', 'apartments', 'garage', 'hotel'],
   res: ['rowhouses', 'apartments', 'rowhouses', 'retail', 'apartments'],
-  base: ['brutalist', 'garage', 'office_gray', 'gov_tower', null as any],
+  base: ['hangar', 'brutalist', 'hangar', 'gov_tower_w', null as any],
   strip: ['hotel', 'tower_dark', 'hotel', 'tower_teal', 'retail'],
 };
+type Style = { down?: string[]; gov?: string[]; mid?: string[]; res?: string[]; base?: string[]; strip?: string[]; trees?: string[]; monuments?: Record<string, string>; models?: Record<string, string> };
+const PALMS = ['palm_a', 'palm_b', 'palm_a', 'tree_a'], PINES = ['pine_a', 'pine_b', 'tree_c'];
+
+// Each city's own skyline. Districts not listed fall back to FILL.
+const STYLES: Record<string, Style> = {
+  nyc: { down: ['deco_tower', 'deco_tower_b', 'tower_dark', 'tower_blue', 'deco_tower', 'office_stone'], gov: ['civic', 'gov_tower', 'deco_tower_b', 'office_stone'],
+    mid: ['brownstones', 'office_brick', 'deco_tower_b', 'apartments', 'retail'], res: ['brownstones', 'brownstones', 'apartments', 'retail', 'brownstones'],
+    models: { nyc_tower: 'deco_tower', nyc_fed: 'tower_dark' } },
+  la: { down: ['tower_blue', 'tower_teal', 'glass_mid_b', 'hotel', 'stucco_b'], mid: ['stucco', 'stucco_b', 'retail', 'glass_mid', 'stucco'],
+    res: ['stucco', 'stucco', 'retail', 'stucco_b', 'apartments'], trees: PALMS, models: { la_beach: 'pier', la_tower: 'glass_mid_b' } },
+  sd: { down: ['tower_teal', 'tower_blue', 'hotel', 'stucco_b', 'glass_mid'], mid: ['stucco', 'stucco_b', 'retail', 'glass_mid'],
+    res: ['stucco', 'stucco', 'stucco_b', 'retail'], trees: PALMS, models: { sd_marina: 'marina', sd_tower: 'glass_mid' } },
+  mia: { down: ['tower_teal', 'tower_blue', 'deco_yellow', 'hotel', 'tower_teal'], mid: ['deco_pink', 'deco_mint', 'deco_yellow', 'retail', 'stucco'],
+    res: ['deco_mint', 'deco_pink', 'stucco', 'deco_yellow', 'retail'], trees: PALMS, models: { mia_marina: 'marina', mia_beach: 'pier', mia_tower: 'tower_teal' } },
+  hsv: { down: ['glass_mid_b', 'office_gray', 'tower_teal', 'hotel'], mid: ['glass_mid', 'office_gray', 'retail', 'apartments', 'glass_mid'],
+    res: ['rowhouses', 'apartments', 'retail', 'stucco'], monuments: { '8,0': 'rocket' }, models: { hsv_park: 'glass_mid_b' } },
+  ric: { mid: ['office_brick', 'rowhouses', 'retail', 'brownstones', 'office_stone'], res: ['rowhouses', 'brownstones', 'rowhouses', 'retail', 'apartments'],
+    models: { ric_state: 'state_capitol' } },
+  las: { down: ['casino_tower', 'tower_dark', 'hotel', 'tower_teal'], strip: ['hotel', 'deco_yellow', 'tower_dark', 'hotel', 'tower_teal', 'stucco_b'],
+    mid: ['stucco', 'stucco_b', 'retail', 'garage'], res: ['stucco', 'stucco', 'stucco_b', 'retail'], trees: PALMS, models: { las_casino: 'casino_tower' } },
+  sea: { down: ['tower_dark', 'tower_blue', 'glass_mid_b', 'tower_teal', 'glass_mid_b'], mid: ['glass_mid', 'glass_mid_b', 'office_brick', 'apartments', 'retail'],
+    res: ['apartments', 'rowhouses', 'glass_mid', 'apartments'], trees: PINES, monuments: { '5,3': 'obs_tower' }, models: { sea_marina: 'marina', sea_tower: 'glass_mid_b' } },
+  cle: { down: ['deco_tower_b', 'tower_dark', 'office_stone', 'office_brick'], mid: ['office_brick', 'brownstones', 'retail', 'garage', 'apartments'],
+    res: ['rowhouses', 'brownstones', 'apartments', 'retail'], models: { cle_ohio: 'gov_tower' } },
+};
+const WIDE = new Set(['hangar', 'brutalist', 'civic', 'civic_wide', 'state_capitol']);
 
 /**
  * Build a city from rows of district letters, one character per block (row 0 is the low-y edge).
@@ -29,23 +57,37 @@ const FILL: Record<string, string[]> = {
  * P park  W water  L beach
  */
 function layout(id: string, rows: string[], places: Place[], river = NO_RIVER) {
+  const st = STYLES[id] || {}, fill = (t: string) => (st as any)[t] || FILL[t];
   const cols = rows[0].length, nrows = rows.length, blocks: Block[] = [];
   const placeAt = new Set(places.filter(p => Array.isArray(p.at)).map(p => (p.at as number[]).slice(0, 2).join(',')));
   rows.forEach((row, j) => [...row].forEach((c, i) => {
     const seed = id.length * 1000 + i * 37 + j * 101;
     const forced = placeAt.has(i + ',' + j);
     if (c === 'W') { blocks.push({ i, j, kind: 'water' }); return; }
-    if (c === 'L' && !forced) { blocks.push({ i, j, kind: 'beach' as any }); return; }
-    if (c === 'P' && !forced) { blocks.push({ i, j, kind: 'park', trees: 6 + Math.floor(h(seed) * 10) }); return; }
+    if (c === 'L') {
+      const lm = places.find(p => Array.isArray(p.at) && p.at[0] === i && p.at[1] === j && p.at[2] < 0);
+      if (!forced || lm) { blocks.push({ i, j, kind: 'beach' as any, monument: lm ? st.models?.[lm.id] : undefined } as any); return; }
+    }
+    if (c === 'P' && !forced) { const mon = st.monuments?.[i + ',' + j]; blocks.push({ i, j, kind: 'park', trees: mon ? 6 : 6 + Math.floor(h(seed) * 10), monument: mon } as any); return; }
     const type = ({ D: 'down', G: 'gov', M: 'mid', R: 'res', B: 'base', S: 'strip', P: 'mid', L: 'res' } as any)[c] || 'mid';
-    const lots = [0, 1, 2, 3].map(k => pick(FILL[type], seed + k * 7) ?? null);
-    blocks.push({ i, j, kind: 'lots', lots, trees: type === 'base' ? 6 : undefined });
+    if (type === 'base' || type === 'gov') {
+      // wide blocks: two 72 x 36 lots, room for hangars and civic halls
+      const wide = (m: string | null) => !m ? null : WIDE.has(m) ? m : m.endsWith('_w') ? m : m + '_w';
+      const src = type === 'base' ? FILL.base : ['civic', 'brutalist', 'civic_wide', ...fill('gov')];
+      blocks.push({ i, j, kind: 'lots', wide: true, lots: [0, 1].map(k => wide(pick(src, seed + k * 7) ?? null)), trees: type === 'base' ? 6 : undefined });
+      return;
+    }
+    const lots: (string | null)[] = [0, 1, 2, 3].map(k => (pick(fill(type), seed + k * 7) as string) ?? null);
+    // the casino skyline gets one casino tower per block at most
+    blocks.push({ i, j, kind: 'lots', lots: lots.map((m, k) => m === 'casino_tower' && lots.indexOf(m) !== k ? 'hotel' : m), trees: type === 'base' ? 6 : undefined });
   }));
   // a place needs a building in its quadrant
   for (const p of places) if (Array.isArray(p.at) && p.at[2] >= 0) {
     const b = blocks.find(q => q.i === (p.at as number[])[0] && q.j === (p.at as number[])[1]);
-    if (b && b.lots && !b.lots[p.at[2]]) b.lots[p.at[2]] = 'office_gray';
-    if (b && b.lots && (p.kind as string) === 'airport') b.lots[p.at[2]] = 'terminal';
+    if (!b || !b.lots) continue;
+    const k = p.at[2], want = (p.kind as string) === 'airport' ? 'terminal' : st.models?.[p.id];
+    if (want) b.lots[k] = b.wide && !WIDE.has(want) && !want.endsWith('_w') ? want + '_w' : !b.wide && want.endsWith('_w') ? want.slice(0, -2) : want;
+    else if (!b.lots[k]) b.lots[k] = b.wide ? 'office_gray_w' : 'office_gray';
   }
   return { grid: { cols, rows: nrows, pitch: 90, road: 18, block: 72 }, map: { w: 18 + cols * 90, h: 18 + nrows * 90 }, blocks, river };
 }
@@ -63,7 +105,7 @@ const common = (id: string, at: Record<string, [number, number, number]>, names:
 const CITY_LIST: CityDef[] = [];
 function add(c: Omit<CityDef, 'grid' | 'map' | 'river' | 'blocks' | 'megas'> & { rows: string[]; riverCol?: number; bridges?: number[] }) {
   const L = layout(c.id, c.rows, c.places, c.riverCol != null ? colRiver(c.riverCol, c.bridges || []) : NO_RIVER);
-  CITY_LIST.push({ ...c, ...L, megas: [] } as CityDef);
+  CITY_LIST.push({ ...c, ...L, megas: [], trees: STYLES[c.id]?.trees } as CityDef);
 }
 
 // ---------- D.C. (hand-built) ----------

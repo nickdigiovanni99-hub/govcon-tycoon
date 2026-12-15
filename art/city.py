@@ -321,6 +321,181 @@ BUILDINGS = {
     'tree_c':       (lambda: tree(8, 3, 'cone'), 4, 4),
 }
 
+# ---------- regional styles: every city gets its own skyline ----------
+
+def prism(name, w, d, h, loc, material, hip=0.0):
+    """A gable (hip=0) or hipped roof: ridge along x, eaves at z=0, peak at z=h."""
+    bm = bmesh.new(); hw, hd = w / 2, d / 2; r = hw - min(hw, hd) * hip
+    v = [bm.verts.new(c) for c in ((-hw, -hd, 0), (hw, -hd, 0), (hw, hd, 0), (-hw, hd, 0), (-r, 0, h), (r, 0, h))]
+    for f in ((0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4), (0, 3, 2, 1)): bm.faces.new([v[i] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); link(ob); ob.location = loc; me.materials.append(material)
+    return ob
+def palm(h=12, seed=1):
+    rnd = random.Random(seed)
+    bark = noisy('palmbark', '#8a7558', 0.2, 6, 0.9)
+    lean = rnd.uniform(-0.25, 0.25)
+    for i in range(8):   # a gently curved trunk out of short tapered segments
+        t = i / 8; cyl('pt', 0.32 - 0.1 * t, h / 8 + 0.05, (math.sin(t * 1.6) * lean * h * 0.3, 0, i * h / 8), bark, verts=8, r2=0.3 - 0.1 * t)
+    top = (math.sin(1.6) * lean * h * 0.3, 0, h)
+    frond = mat('frond%d' % (seed % 2), ['#4c7a33', '#5a8a3a'][seed % 2], 0.7)
+    for k in range(9):
+        a = k * 40 + rnd.uniform(-8, 8)
+        box('frond', (4.6, 0.9, 0.08), (top[0] + math.cos(R(a)) * 2.1, top[1] + math.sin(R(a)) * 2.1, top[2] - 0.5), frond, 0.0, rot=(R(rnd.uniform(-10, 10)), R(22), R(a)))
+    ellipsoid('coco', (0.6, 0.6, 0.5), top, mat('coco', '#5a4630', 0.8), subdiv=1)
+
+def pine(h=14, seed=1):
+    cyl('trunk', 0.35, h * 0.3, (0, 0, 0), mat('bark', '#4a3a2c', 0.9), verts=8)
+    leaf = noisy('pine%d' % (seed % 2), ['#2f5a3c', '#3a6646'][seed % 2], 0.25, 1.5, 0.85)
+    for i in range(5): cyl('cone', h * (0.24 - i * 0.04), h * 0.26, (0, 0, h * 0.18 + i * h * 0.15), leaf, verts=10, r2=0.15)
+
+def deco_tower(w, d, h, wall='#d8cdb4', seed=0):
+    """New York art deco: stacked setbacks to a spire."""
+    storefront(w, d, 7, '#1d1a17', awning='#2b3a4a')
+    m = facade_mat('deco' + wall, wall, '#26303a', 3.4, 1.6, 0.42, 0.12, 0.7)
+    tiers = [(1.0, 0.45), (0.8, 0.25), (0.6, 0.15), (0.42, 0.1)]
+    z = 7
+    for f, hf in tiers:
+        hh = (h - 7) * hf
+        box('tier', (w * f, d * f, hh), (0, 0, z), m, 0.05)
+        box('tcap', (w * f + 0.4, d * f + 0.4, 0.6), (0, 0, z + hh), STONE(), 0.03)
+        z += hh + 0.6
+    cyl('spire', 1.4, 18, (0, 0, z), METAL(), verts=12, r2=0.1)
+
+def brownstones(w, d, seed=0):
+    rnd = random.Random(seed); n = 5; cw = w / n
+    for i in range(n):
+        c = ['#6a4636', '#7b5240', '#5c3e31', '#8a6450'][rnd.randrange(4)]; hh = rnd.uniform(15, 19)
+        x = -w / 2 + cw * (i + 0.5)
+        box('bs', (cw - 0.1, d, hh), (x, 0, 0), facade_mat('bs' + c, c, '#222a33', 3.6, cw / 2.2, 0.5, 0.15), 0.03)
+        box('bsc', (cw + 0.2, d + 0.6, 0.8), (x, 0, hh), mat('corn' + c, shade(c, 0.6), 0.6), 0.02)
+        box('stoop', (2.0, 3.2, 1.8), (x, -d / 2 - 1.6, 0), mat('bstone', '#5a4032', 0.8), 0.02)
+        box('roofb', (cw - 0.4, d - 0.6, 0.3), (x, 0, hh), ROOF(), 0.02)
+
+def stucco(w, d, h, wall='#efe3cf', roof='#b5603f', seed=0):
+    """Southern California: stucco walls, clay tile roofs, arcades."""
+    tile = noisy('tile' + roof, roof, 0.18, 8, 0.8)
+    box('body', (w, d, h), (0, 0, 0), facade_mat('stc' + wall, wall, '#2f3a44', 3.6, 3.2, 0.38, 0.08, 0.9), 0.05)
+    # hipped tile roof out of two sloped slabs and a ridge
+    box('eave', (w + 1.4, d + 1.4, 0.4), (0, 0, h), tile, 0.03)
+    prism('tileroof', w + 1.2, d + 1.2, 5.5, (0, 0, h + 0.4), tile, hip=0.8)
+    for i in range(6): box('arch', (0.9, 1.2, 4.5), (-w / 2 + 3 + i * (w - 6) / 5, -d / 2 - 0.6, 0), mat('arc' + wall, shade(wall, 0.9), 0.9), 0.04)
+    box('arcroof', (w, 2.4, 0.4), (0, -d / 2 - 1.2, 4.5), tile, 0.02)
+
+def deco_hotel(w, d, h, wall='#f3d9d2', trim='#3fa6a0'):
+    """Miami Beach art deco: pastel, rounded corner, racing stripes, a vertical fin."""
+    storefront(w, d, 5, '#203038', awning=trim)
+    m = facade_mat('mdeco' + wall, wall, '#2c4652', 3.2, 2.6, 0.5, 0.1, 0.7)
+    box('body', (w, d, h - 5), (0, 0, 5), m, 0.4)
+    for z in range(8, int(h), 4): box('stripe', (w + 0.3, d + 0.3, 0.35), (0, 0, z), mat('trim' + trim, trim, 0.5), 0.15)
+    box('fin', (1.2, 2.0, h - 2), (-w / 2 + 6, -d / 2 - 1.0, 5), mat('finw', '#fbf6ee', 0.6), 0.1)
+    box('finc', (1.6, 2.4, 6), (-w / 2 + 6, -d / 2 - 1.0, h + 1), mat('trim' + trim, trim, 0.5), 0.1)
+    box('capm', (w + 0.6, d + 0.6, 1.0), (0, 0, h), mat('capw', '#fbf6ee', 0.6), 0.2)
+    roof_stuff(w, d, h + 1, 9, 2)
+
+def glass_mid(w, d, h, glass='#4d6b78', seed=0):
+    """Seattle / tech campus: low glass box with wood fins and a green roof."""
+    box('body', (w, d, h), (0, 0, 0), curtain_mat('gm' + glass, glass, '#5b4a3a', 3.8, 1.4), 0.05)
+    for i in range(14): box('wfin', (0.35, 0.8, h - 1), (-w / 2 + 1 + i * (w - 2) / 13, -d / 2 - 0.4, 0.5), mat('cedar', '#8a6040', 0.7), 0.02)
+    box('green', (w - 2, d - 2, 0.6), (0, 0, h), noisy('sedum', '#6e8f4a', 0.3, 4, 0.9), 0.04)
+
+def casino_tower(w=34, d=34, h=90):
+    gold = curtain_mat('goldglass', '#b08a3a', '#e0c070', 3.6, 1.6)
+    box('podium', (w + 2, d + 2, 9), (0, 0, 0), facade_mat('cpod', '#3a2a40', '#c79a3a', 4.5, 3, 0.7, 0.6, 0.3), 0.1)
+    for k, (dx, dy, hh) in enumerate(((-6, 4, h), (6, 4, h * 0.85), (0, -7, h * 0.92))):
+        cyl('wing', 7.5, hh - 9, (dx, dy, 9), gold, verts=24)
+        cyl('crown', 7.8, 1.2, (dx, dy, hh), mat('crw', '#f2d98a', 0.3, 0.8, emit=('#f2c75a', 1.5)), verts=24)
+    box('marquee', (20, 1.2, 4), (0, -d / 2 - 1.5, 6), mat('marq', '#ffcf5a', 0.3, emit=('#ffb830', 3)), 0.1)
+
+def obs_tower():
+    """An observation tower with a saucer top (Seattle's skyline marker)."""
+    w = mat('obsw', '#ece9e2', 0.4, 0.3)
+    for k in range(3):
+        a = R(k * 120)
+        cyl('leg', 0.9, 82, (math.cos(a) * 3, math.sin(a) * 3, 0), w, verts=10, r2=0.7)
+    cyl('core', 1.4, 84, (0, 0, 0), w, verts=12)
+    cyl('saucer', 12, 2.2, (0, 0, 84), mat('obsr', '#d6a43a', 0.4, 0.5), verts=40, r2=7)
+    cyl('deck', 8, 3.5, (0, 0, 86.2), curtain_mat('obsg', '#3c5a70', '#cfd6dc', 3.5, 1.2), verts=40)
+    cyl('lid', 8.6, 1, (0, 0, 89.7), w, verts=40, r2=3)
+    cyl('needle', 0.4, 14, (0, 0, 90.7), METAL(), verts=8, r2=0.05)
+
+def rocket():
+    """A moon rocket standing on its pad (Huntsville's park landmark)."""
+    wt = mat('rkw', '#f2f2ee', 0.4); bk = mat('rkb', '#1e1e22', 0.5)
+    box('pad', (20, 20, 1.5), (0, 0, 0), noisy('padc', '#a8a49a', 0.1, 3, 0.9), 0.05)
+    z = 1.5
+    for (r, hh, m, r2) in ((5.0, 21, wt, 5.0), (5.0, 3, bk, 5.0), (5.0, 3, wt, 3.3), (3.3, 14, wt, 3.3), (3.3, 2.5, bk, 3.3), (3.3, 9, wt, 2.2), (2.2, 5, wt, 1.2), (0.5, 7, METAL(), 0.1)):
+        cyl('stg', r, hh, (0, 0, z), m, verts=28, r2=r2); z += hh
+    for k in range(4):
+        a = R(45 + k * 90)
+        box('finr', (0.5, 3.4, 6), (math.cos(a) * 5.5, math.sin(a) * 5.5, 1.5), bk, 0.05, rot=(0, 0, a))
+    box('tower', (3, 3, z - 6), (9, 0, 1.5), mat('lut', '#c2412e', 0.6), 0.02)
+
+def state_capitol():
+    """A temple-front statehouse on a hill (Richmond)."""
+    s = noisy('scm', '#f1ede4', 0.06, 2, 0.5)
+    box('hill', (62, 40, 3), (0, 0, 0), noisy('lawn', '#6f8f4a', 0.25, 3, 0.9), 0.2)
+    box('body', (40, 24, 16), (0, 0, 3), facade_mat('scf', '#f1ede4', '#2c3844', 4.2, 3.2, 0.35, 0.05, 0.6), 0.05)
+    box('ped', (30, 6, 2.2), (0, -14.5, 3), s, 0.04)
+    for i in range(6): cyl('col', 0.9, 13, (-12 + i * 4.8, -15, 5.2), s, verts=20)
+    box('pedi', (30, 6, 2), (0, -14.5, 18.2), s, 0.04)
+    g = prism('gable', 6, 30, 4.5, (0, -14.5, 20.2), s); g.rotation_euler = (0, 0, R(90))
+    box('roofs', (40.6, 24.6, 1.6), (0, 0, 19), mat('copper2', '#6f8f85', 0.6), 0.05)
+
+def ship_hangar(w=70, d=32):
+    """Naval / air base hangar with a curved roof."""
+    mt = noisy('hang', '#9aa1a6', 0.1, 4, 0.6)
+    box('walls', (w, d, 8), (0, 0, 0), facade_mat('hangw', '#a7adb1', '#33404a', 4, 6, 0.2, 0.05, 0.7), 0.03)
+    for i in range(10):
+        t = i / 9
+        box('rib', (w + 0.4, d / 9 + 0.1, 0.5), (0, -d / 2 + d * t, 8 + math.sin(t * math.pi) * 7), mt, 0.02, rot=(R((0.5 - t) * 70), 0, 0))
+    box('door', (w * 0.7, 0.3, 7), (0, -d / 2 - 0.1, 0), mat('hdoor', '#5a6570', 0.5, 0.5), 0.0)
+    box('star', (4, 0.1, 4), (w / 2 - 6, -d / 2 - 0.2, 4), mat('navy', '#26406b', 0.6), 0.0)
+
+def lighthouse_pier():
+    """Pier and lifeguard tower for beach landmarks."""
+    wood = noisy('pierw', '#8d7458', 0.2, 6, 0.9)
+    box('deck', (8, 60, 0.6), (0, 0, 3), wood, 0.02)
+    for i in range(12):
+        for sx in (-3.4, 3.4): cyl('pile', 0.3, 3, (sx, -28 + i * 5.1, 0), wood, verts=6)
+    box('hut', (6, 6, 4), (0, 26, 3.6), mat('hutw', '#e8f1f2', 0.6), 0.05)
+    box('hutr', (7, 7, 0.5), (0, 26, 7.6), mat('hutr', '#2d7d8a', 0.6), 0.05)
+
+def marina_house():
+    box('dock', (34, 10, 0.6), (0, -6, 0), noisy('dockw', '#9c8466', 0.2, 6, 0.9), 0.02)
+    box('club', (20, 12, 6), (0, 8, 0), facade_mat('mcl', '#f5f2ea', '#2d4a5a', 3.4, 3.0, 0.55, 0.1, 0.6), 0.05)
+    box('clubr', (22, 14, 0.6), (0, 8, 6), mat('mclr', '#26506a', 0.6), 0.05)
+    for k, x in enumerate((-12, 0, 12)):
+        hull = mat('hull%d' % k, ['#fbfbf8', '#e7eef2', '#f4efe6'][k], 0.3)
+        box('boat', (3.4, 9, 1.6), (x, -14, -0.4), hull, 0.6)
+        box('cabin', (2.4, 4, 1.4), (x, -13.5, 1.2), mat('cabg', '#2c3c48', 0.2), 0.3)
+        if k == 1: cyl('mast', 0.15, 12, (x, -15, 1.2), METAL(), verts=6)
+
+BUILDINGS.update({
+    'palm_a':       (lambda: palm(12, 1), 4, 4),
+    'palm_b':       (lambda: palm(15, 2), 4, 4),
+    'pine_a':       (lambda: pine(14, 1), 4, 4),
+    'pine_b':       (lambda: pine(18, 2), 4, 4),
+    'deco_tower':   (lambda: deco_tower(34, 34, 96), 36, 36),
+    'deco_tower_b': (lambda: deco_tower(34, 34, 74, '#c9c1b0'), 36, 36),
+    'brownstones':  (lambda: brownstones(34, 16, 3), 36, 36),
+    'stucco':       (lambda: stucco(32, 28, 9), 36, 36),
+    'stucco_b':     (lambda: stucco(32, 28, 13, '#f2e9d8', '#a44f35'), 36, 36),
+    'deco_pink':    (lambda: deco_hotel(32, 30, 22, '#f2bfb5'), 36, 36),
+    'deco_mint':    (lambda: deco_hotel(32, 30, 18, '#bfe6d2', '#e07a5f'), 36, 36),
+    'deco_yellow':  (lambda: deco_hotel(32, 30, 26, '#f6dc8e', '#3a7ca5'), 36, 36),
+    'glass_mid':    (lambda: glass_mid(34, 32, 18), 36, 36),
+    'glass_mid_b':  (lambda: glass_mid(34, 32, 26, '#3f5d6e'), 36, 36),
+    'casino_tower': (casino_tower, 36, 36),
+    'obs_tower':    (obs_tower, 36, 36),
+    'rocket':       (rocket, 36, 36),
+    'state_capitol':(state_capitol, 72, 36),
+    'hangar':       (lambda: ship_hangar(70, 32), 72, 36),
+    'pier':         (lighthouse_pier, 36, 36),
+    'marina':       (marina_house, 36, 36),
+})
+
 def sun_dir():
     a, e = R(SUN_AZ), R(SUN_EL)
     return Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))

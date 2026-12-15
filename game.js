@@ -2389,10 +2389,78 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     gov: ["civic", "brutalist", "gov_tower", "office_stone", "office_gray"],
     mid: ["office_brick", "office_gray", "retail", "apartments", "garage", "hotel"],
     res: ["rowhouses", "apartments", "rowhouses", "retail", "apartments"],
-    base: ["brutalist", "garage", "office_gray", "gov_tower", null],
+    base: ["hangar", "brutalist", "hangar", "gov_tower_w", null],
     strip: ["hotel", "tower_dark", "hotel", "tower_teal", "retail"]
   };
+  var PALMS = ["palm_a", "palm_b", "palm_a", "tree_a"];
+  var PINES = ["pine_a", "pine_b", "tree_c"];
+  var STYLES = {
+    nyc: {
+      down: ["deco_tower", "deco_tower_b", "tower_dark", "tower_blue", "deco_tower", "office_stone"],
+      gov: ["civic", "gov_tower", "deco_tower_b", "office_stone"],
+      mid: ["brownstones", "office_brick", "deco_tower_b", "apartments", "retail"],
+      res: ["brownstones", "brownstones", "apartments", "retail", "brownstones"],
+      models: { nyc_tower: "deco_tower", nyc_fed: "tower_dark" }
+    },
+    la: {
+      down: ["tower_blue", "tower_teal", "glass_mid_b", "hotel", "stucco_b"],
+      mid: ["stucco", "stucco_b", "retail", "glass_mid", "stucco"],
+      res: ["stucco", "stucco", "retail", "stucco_b", "apartments"],
+      trees: PALMS,
+      models: { la_beach: "pier", la_tower: "glass_mid_b" }
+    },
+    sd: {
+      down: ["tower_teal", "tower_blue", "hotel", "stucco_b", "glass_mid"],
+      mid: ["stucco", "stucco_b", "retail", "glass_mid"],
+      res: ["stucco", "stucco", "stucco_b", "retail"],
+      trees: PALMS,
+      models: { sd_marina: "marina", sd_tower: "glass_mid" }
+    },
+    mia: {
+      down: ["tower_teal", "tower_blue", "deco_yellow", "hotel", "tower_teal"],
+      mid: ["deco_pink", "deco_mint", "deco_yellow", "retail", "stucco"],
+      res: ["deco_mint", "deco_pink", "stucco", "deco_yellow", "retail"],
+      trees: PALMS,
+      models: { mia_marina: "marina", mia_beach: "pier", mia_tower: "tower_teal" }
+    },
+    hsv: {
+      down: ["glass_mid_b", "office_gray", "tower_teal", "hotel"],
+      mid: ["glass_mid", "office_gray", "retail", "apartments", "glass_mid"],
+      res: ["rowhouses", "apartments", "retail", "stucco"],
+      monuments: { "8,0": "rocket" },
+      models: { hsv_park: "glass_mid_b" }
+    },
+    ric: {
+      mid: ["office_brick", "rowhouses", "retail", "brownstones", "office_stone"],
+      res: ["rowhouses", "brownstones", "rowhouses", "retail", "apartments"],
+      models: { ric_state: "state_capitol" }
+    },
+    las: {
+      down: ["casino_tower", "tower_dark", "hotel", "tower_teal"],
+      strip: ["hotel", "deco_yellow", "tower_dark", "hotel", "tower_teal", "stucco_b"],
+      mid: ["stucco", "stucco_b", "retail", "garage"],
+      res: ["stucco", "stucco", "stucco_b", "retail"],
+      trees: PALMS,
+      models: { las_casino: "casino_tower" }
+    },
+    sea: {
+      down: ["tower_dark", "tower_blue", "glass_mid_b", "tower_teal", "glass_mid_b"],
+      mid: ["glass_mid", "glass_mid_b", "office_brick", "apartments", "retail"],
+      res: ["apartments", "rowhouses", "glass_mid", "apartments"],
+      trees: PINES,
+      monuments: { "5,3": "obs_tower" },
+      models: { sea_marina: "marina", sea_tower: "glass_mid_b" }
+    },
+    cle: {
+      down: ["deco_tower_b", "tower_dark", "office_stone", "office_brick"],
+      mid: ["office_brick", "brownstones", "retail", "garage", "apartments"],
+      res: ["rowhouses", "brownstones", "apartments", "retail"],
+      models: { cle_ohio: "gov_tower" }
+    }
+  };
+  var WIDE = /* @__PURE__ */ new Set(["hangar", "brutalist", "civic", "civic_wide", "state_capitol"]);
   function layout(id, rows, places, river = NO_RIVER) {
+    const st2 = STYLES[id] || {}, fill = (t) => st2[t] || FILL[t];
     const cols = rows[0].length, nrows = rows.length, blocks = [];
     const placeAt = new Set(places.filter((p) => Array.isArray(p.at)).map((p) => p.at.slice(0, 2).join(",")));
     rows.forEach((row, j) => [...row].forEach((c, i) => {
@@ -2402,22 +2470,34 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         blocks.push({ i, j, kind: "water" });
         return;
       }
-      if (c === "L" && !forced) {
-        blocks.push({ i, j, kind: "beach" });
-        return;
+      if (c === "L") {
+        const lm = places.find((p) => Array.isArray(p.at) && p.at[0] === i && p.at[1] === j && p.at[2] < 0);
+        if (!forced || lm) {
+          blocks.push({ i, j, kind: "beach", monument: lm ? st2.models?.[lm.id] : void 0 });
+          return;
+        }
       }
       if (c === "P" && !forced) {
-        blocks.push({ i, j, kind: "park", trees: 6 + Math.floor(h(seed) * 10) });
+        const mon = st2.monuments?.[i + "," + j];
+        blocks.push({ i, j, kind: "park", trees: mon ? 6 : 6 + Math.floor(h(seed) * 10), monument: mon });
         return;
       }
       const type = { D: "down", G: "gov", M: "mid", R: "res", B: "base", S: "strip", P: "mid", L: "res" }[c] || "mid";
-      const lots = [0, 1, 2, 3].map((k) => pick(FILL[type], seed + k * 7) ?? null);
-      blocks.push({ i, j, kind: "lots", lots, trees: type === "base" ? 6 : void 0 });
+      if (type === "base" || type === "gov") {
+        const wide = (m) => !m ? null : WIDE.has(m) ? m : m.endsWith("_w") ? m : m + "_w";
+        const src = type === "base" ? FILL.base : ["civic", "brutalist", "civic_wide", ...fill("gov")];
+        blocks.push({ i, j, kind: "lots", wide: true, lots: [0, 1].map((k) => wide(pick(src, seed + k * 7) ?? null)), trees: type === "base" ? 6 : void 0 });
+        return;
+      }
+      const lots = [0, 1, 2, 3].map((k) => pick(fill(type), seed + k * 7) ?? null);
+      blocks.push({ i, j, kind: "lots", lots: lots.map((m, k) => m === "casino_tower" && lots.indexOf(m) !== k ? "hotel" : m), trees: type === "base" ? 6 : void 0 });
     }));
     for (const p of places) if (Array.isArray(p.at) && p.at[2] >= 0) {
       const b = blocks.find((q) => q.i === p.at[0] && q.j === p.at[1]);
-      if (b && b.lots && !b.lots[p.at[2]]) b.lots[p.at[2]] = "office_gray";
-      if (b && b.lots && p.kind === "airport") b.lots[p.at[2]] = "terminal";
+      if (!b || !b.lots) continue;
+      const k = p.at[2], want = p.kind === "airport" ? "terminal" : st2.models?.[p.id];
+      if (want) b.lots[k] = b.wide && !WIDE.has(want) && !want.endsWith("_w") ? want + "_w" : !b.wide && want.endsWith("_w") ? want.slice(0, -2) : want;
+      else if (!b.lots[k]) b.lots[k] = b.wide ? "office_gray_w" : "office_gray";
     }
     return { grid: { cols, rows: nrows, pitch: 90, road: 18, block: 72 }, map: { w: 18 + cols * 90, h: 18 + nrows * 90 }, blocks, river };
   }
@@ -2432,7 +2512,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var CITY_LIST = [];
   function add(c) {
     const L2 = layout(c.id, c.rows, c.places, c.riverCol != null ? colRiver(c.riverCol, c.bridges || []) : NO_RIVER);
-    CITY_LIST.push({ ...c, ...L2, megas: [] });
+    CITY_LIST.push({ ...c, ...L2, megas: [], trees: STYLES[c.id]?.trees });
   }
   CITY_LIST.push({
     id: "dc",
@@ -4004,12 +4084,24 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       sprites.push({ model, x: cx, y: cy, foot: [r[0] + inset, r[1] + inset, r[2] - inset, r[3] - inset] });
       solids.push([r[0] + inset + 1, r[1] + inset + 1, r[2] - inset - 1, r[3] - inset - 1]);
     };
-    const addTree = (x, y, n) => sprites.push({ model: ["tree_a", "tree_b", "tree_c"][n % 3], x, y, foot: [x - 1, y - 1, x + 1, y + 1], tree: true });
+    const TREES = CUR && CUR.trees || ["tree_a", "tree_b", "tree_c"];
+    const addTree = (x, y, n) => sprites.push({ model: TREES[Math.abs(n) % TREES.length], x, y, foot: [x - 1, y - 1, x + 1, y + 1], tree: true });
     for (const b of BLOCKS2) {
-      if (b.kind === "water" || b.kind === "beach") continue;
+      if (b.kind === "water") continue;
+      if (b.kind === "beach") {
+        if (b.monument) {
+          const r2 = lotRect(b, -1);
+          addB(b.monument, [r2[0] + 18, r2[1] + 4, r2[2] - 18, r2[3] - 4], 2);
+        }
+        continue;
+      }
       if (b.kind === "park") {
         const n = b.trees || 8, r2 = lotRect(b, -1);
         for (let t = 0; t < n; t++) {
+          if (b.monument) {
+            const h12 = hash(b.i * 97 + b.j * 13 + t), h22 = hash(b.i * 31 + b.j * 71 + t * 7), x2 = r2[0] + 6 + h12 * 60, y2 = r2[1] + 6 + h22 * 60;
+            if (Math.hypot(x2 - r2[0] - 36, y2 - r2[1] - 36) < 24) continue;
+          }
           const h1 = hash(b.i * 97 + b.j * 13 + t), h2 = hash(b.i * 31 + b.j * 71 + t * 7);
           const x = r2[0] + 6 + h1 * 60, y = r2[1] + 6 + h2 * 60;
           if (Math.abs(x - (r2[0] + 36)) < 5 || Math.abs(y - (r2[1] + 36)) < 5) continue;
@@ -4018,6 +4110,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
           addTree(x, y, t);
         }
         if (b.name === "The Monument") addB("obelisk", [r2[0] + 16, r2[1] + 16, r2[2] - 16, r2[3] - 16], 12);
+        if (b.monument) addB(b.monument, [r2[0] + 18, r2[1] + 18, r2[2] - 18, r2[3] - 18], 4);
         if (b.name === "Potomac Links" && b.j === 3) addB("clubhouse", [r2[0] + 18, r2[1] + 18, r2[2] - 18, r2[3] - 18], 2);
         continue;
       }

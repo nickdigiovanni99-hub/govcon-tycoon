@@ -86,13 +86,16 @@ function build() {
     sprites.push({ model, x: cx, y: cy, foot: [r[0] + inset, r[1] + inset, r[2] - inset, r[3] - inset] });
     solids.push([r[0] + inset + 1, r[1] + inset + 1, r[2] - inset - 1, r[3] - inset - 1]);
   };
-  const addTree = (x, y, n) => sprites.push({ model: ['tree_a', 'tree_b', 'tree_c'][n % 3], x, y, foot: [x - 1, y - 1, x + 1, y + 1], tree: true });
+  const TREES = (CUR && CUR.trees) || ['tree_a', 'tree_b', 'tree_c'];
+  const addTree = (x, y, n) => sprites.push({ model: TREES[Math.abs(n) % TREES.length], x, y, foot: [x - 1, y - 1, x + 1, y + 1], tree: true });
   for (const b of BLOCKS) {
-    if (b.kind === 'water' || b.kind === 'beach') continue;
+    if (b.kind === 'water') continue;
+    if (b.kind === 'beach') { if (b.monument) { const r = lotRect(b, -1); addB(b.monument, [r[0] + 18, r[1] + 4, r[2] - 18, r[3] - 4], 2); } continue; }
     if (b.kind === 'park') {
       const n = b.trees || 8, r = lotRect(b, -1);
-      for (let t = 0; t < n; t++) { const h1 = hash(b.i * 97 + b.j * 13 + t), h2 = hash(b.i * 31 + b.j * 71 + t * 7); const x = r[0] + 6 + h1 * 60, y = r[1] + 6 + h2 * 60; if (Math.abs(x - (r[0] + 36)) < 5 || Math.abs(y - (r[1] + 36)) < 5) continue; if (b.name === 'The Monument' && Math.hypot(x - r[0] - 36, y - r[1] - 36) < 24) continue; if (b.name === 'Potomac Links' && b.j === 3 && Math.hypot(x - r[0] - 36, y - r[1] - 36) < 22) continue; addTree(x, y, t); }
+      for (let t = 0; t < n; t++) { if (b.monument) { const h1 = hash(b.i * 97 + b.j * 13 + t), h2 = hash(b.i * 31 + b.j * 71 + t * 7), x = r[0] + 6 + h1 * 60, y = r[1] + 6 + h2 * 60; if (Math.hypot(x - r[0] - 36, y - r[1] - 36) < 24) continue; } const h1 = hash(b.i * 97 + b.j * 13 + t), h2 = hash(b.i * 31 + b.j * 71 + t * 7); const x = r[0] + 6 + h1 * 60, y = r[1] + 6 + h2 * 60; if (Math.abs(x - (r[0] + 36)) < 5 || Math.abs(y - (r[1] + 36)) < 5) continue; if (b.name === 'The Monument' && Math.hypot(x - r[0] - 36, y - r[1] - 36) < 24) continue; if (b.name === 'Potomac Links' && b.j === 3 && Math.hypot(x - r[0] - 36, y - r[1] - 36) < 22) continue; addTree(x, y, t); }
       if (b.name === 'The Monument') addB('obelisk', [r[0] + 16, r[1] + 16, r[2] - 16, r[3] - 16], 12);
+      if (b.monument) addB(b.monument, [r[0] + 18, r[1] + 18, r[2] - 18, r[3] - 18], 4);
       if (b.name === 'Potomac Links' && b.j === 3) addB('clubhouse', [r[0] + 18, r[1] + 18, r[2] - 18, r[3] - 18], 2);
       continue;
     }
