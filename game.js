@@ -6056,6 +6056,26 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     while (kitFrames.size > 140) kitFrames.delete(kitFrames.keys().next().value);
     return f;
   }
+  function inHull(pts, x, y, pad = 0) {
+    const P4 = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of P4) {
+      while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+      lo.push(p);
+    }
+    for (let i = P4.length - 1; i >= 0; i--) {
+      const p = P4[i];
+      while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop();
+      up.push(p);
+    }
+    const H = lo.slice(0, -1).concat(up.slice(0, -1));
+    for (let i = 0; i < H.length; i++) {
+      const a = H[i], b = H[(i + 1) % H.length], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      if (cr(a, b, [x, y]) / L2 < -pad) return false;
+    }
+    return true;
+  }
   var CAR_SCALE = 1.45;
   function drawCar(ctx, car, sx, sy, z, d = 0) {
     const m = C.meta.cars[car.model];
@@ -6142,11 +6162,19 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     C.ai = C.ai.filter((c) => !c.dead);
     for (let k = C.ai.length; k < before; k++) newAI(false);
   }
+  function crowdTarget() {
+    const h2 = G2.S.hour, wx = currentWeather();
+    let f = h2 < 6 ? 0.12 : h2 < 7.5 ? 0.45 : h2 < 9.5 ? 1.25 : h2 < 11.5 ? 0.85 : h2 < 13.5 ? 1.2 : h2 < 16.5 ? 0.85 : h2 < 18.5 ? 1.3 : h2 < 21 ? 0.75 : h2 < 23 ? 0.4 : 0.18;
+    if (wx.kind === "rain" || wx.kind === "snow") f *= 0.6;
+    else if (wx.kind === "storm") f *= 0.35;
+    return Math.round(90 * f);
+  }
   function spawnPeds(n) {
-    C.looks = C.looks || Array.from({ length: 10 }, (_, k) => makeLook(() => hash(k * 13.1 + (C.lk = (C.lk || 0) + 1))));
+    C.looks = C.looks || Array.from({ length: 28 }, (_, k) => makeLook(() => hash(k * 13.1 + (C.lk = (C.lk || 0) + 1))));
     preload(C.looks);
     C.peds = [];
-    for (let k = 0; k < n; k++) newPed(true);
+    const t = Math.min(n, crowdTarget());
+    for (let k = 0; k < t; k++) newPed(true);
   }
   function newPed(anywhere) {
     const bs = BLOCKS2.filter((b2) => b2.kind !== "water" && Math.hypot(bx0(b2.i) + 36 - C.car.x, by0(b2.j) + 36 - C.car.y) < (anywhere ? 170 : 220));
@@ -6154,11 +6182,33 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (!b) return;
     const r = lotRect(b, -1), side = Math.floor(Math.random() * 4), t = Math.random() * 72;
     const pts = [[r[0] + t, r[1] + 1.3, 1, 0], [r[2] - 1.3, r[1] + t, 0, 1], [r[0] + t, r[3] - 1.3, -1, 0], [r[0] + 1.3, r[1] + t, 0, -1]][side];
-    const sgn = Math.random() < 0.5 ? 1 : -1;
-    C.peds.push({ x: pts[0], y: pts[1], vx: pts[2] * sgn * 1.3, vy: pts[3] * sgn * 1.3, r, look: C.looks[Math.floor(Math.random() * C.looks.length)], wt: Math.random() * 3 });
+    const sgn = Math.random() < 0.5 ? 1 : -1, sp = 1 + Math.random() * 0.7;
+    const look = C.looks[Math.floor(Math.random() * C.looks.length)];
+    C.peds.push({ x: pts[0], y: pts[1], vx: pts[2] * sgn * sp, vy: pts[3] * sgn * sp, r, look, wt: Math.random() * 3, stop: 0, next: 4 + Math.random() * 20 });
+    if (Math.random() < 0.18) {
+      const q = C.peds[C.peds.length - 1];
+      C.peds.push({ ...q, x: q.x - Math.sign(q.vx) * 0.9 + Math.abs(Math.sign(q.vy)) * 0.7, y: q.y - Math.sign(q.vy) * 0.9 + Math.abs(Math.sign(q.vx)) * 0.7, look: C.looks[Math.floor(Math.random() * C.looks.length)], wt: q.wt + 0.4, buddy: true });
+    }
   }
   function updatePeds(dt) {
     for (const p of C.peds) {
+      if (p.stop > 0) {
+        p.stop -= dt;
+        continue;
+      }
+      p.next -= dt;
+      if (p.next <= 0) {
+        p.next = 8 + Math.random() * 25;
+        if (!p.buddy && Math.random() < 0.5) {
+          p.stop = 1.5 + Math.random() * 4;
+          continue;
+        }
+      }
+      const dc = Math.hypot(p.x - C.car.x, p.y - C.car.y);
+      if (dc < 4 && Math.abs(C.car.v) > 2) {
+        p.stop = 0.8;
+        continue;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.wt += dt;
@@ -6168,11 +6218,18 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         p.x = Math.max(p.r[0], Math.min(p.r[2], p.x));
         p.y = Math.max(p.r[1], Math.min(p.r[3], p.y));
       }
-      if (Math.hypot(p.x - C.car.x, p.y - C.car.y) > 240) p.dead = true;
+      if (dc > 240) p.dead = true;
     }
-    const before = C.peds.length;
     C.peds = C.peds.filter((p) => !p.dead);
-    for (let k = C.peds.length; k < before; k++) newPed(false);
+    const want = crowdTarget();
+    if (C.peds.length < want) for (let k = 0; k < Math.min(3, want - C.peds.length); k++) newPed(false);
+    else if (C.peds.length > want + 4) {
+      const far = C.peds.reduce((m, p, i) => {
+        const d = Math.hypot(p.x - C.car.x, p.y - C.car.y);
+        return d > m[0] ? [d, i] : m;
+      }, [0, -1]);
+      if (far[0] > 120) C.peds.splice(far[1], 1);
+    }
   }
   var pedDir = (p) => Math.abs(p.vx) >= Math.abs(p.vy) ? p.vx > 0 ? "se" : "nw" : p.vy > 0 ? "ne" : "sw";
   function enterCity(spot) {
@@ -6624,7 +6681,7 @@ ${lines}`, choices: ch });
           const f = it.foot, top = it.tree ? 9 : b.top || 20;
           const pts = [[f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]].flatMap(([x, y]) => [toS(x, y, 0), toS(x, y, top)]);
           const X0 = Math.min(...pts.map((q) => q[0])), X1 = Math.max(...pts.map((q) => q[0])), Y0 = Math.min(...pts.map((q) => q[1])), Y1 = Math.max(...pts.map((q) => q[1]));
-          if (csx > X0 - 6 && csx < X1 + 6 && csy - 12 > Y0 && csy - 12 < Y1) {
+          if (csx > X0 - 6 && csx < X1 + 6 && csy - 12 > Y0 && csy - 12 < Y1 && inHull(pts, csx, csy - 12, 6)) {
             want = it.tree ? 0.45 : 0.2;
             hidden = true;
           }
@@ -6660,7 +6717,7 @@ ${lines}`, choices: ch });
         }
         drawCar(ctx, it.car, sx, sy, z, dark > 0.1 ? dstep(dark) : 0);
       } else if (it.ped) {
-        const [sx, sy] = toS(it.x, it.y), fr = 1 + Math.floor(it.ped.wt * 8) % 6;
+        const [sx, sy] = toS(it.x, it.y), fr = it.ped.stop > 0 ? 0 : 1 + Math.floor(it.ped.wt * 8) % 6;
         if (dark > 0.1) {
           const d = dstep(dark), L2 = it.ped.look, dir = pedDir(it.ped);
           if (!it.ped.key) it.ped.key = JSON.stringify(L2);
