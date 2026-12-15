@@ -8507,7 +8507,7 @@ ${lines}`, choices: ch });
       });
       return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: "Squat rack", fn: () => UI.showDialog({ name: "Squat rack", role: "Free weights", text: "A full workout builds fitness. The power lift challenge is a quick timing game that builds lift mastery and can leave you pumped.", choices: [{ label: "Work out (90 min)", fn: () => doAction2("workout") }, { label: "Power lift challenge (30 min)", fn: () => UI.openMinigame("lift") }] }) }, bench: { label: "Bench press (90 min)", fn: () => doAction2("workout") } }, npcs };
     },
-    coffee: () => {
+    coffee: (d) => {
       const npcs = [
         {
           name: "Mo",
@@ -8526,10 +8526,17 @@ ${lines}`, choices: ch });
           talk: () => ({ text: "Half of this coffee shop is cleared and the other half is trying to be. Who are you with?", choices: [{ label: "Network", fn: () => doAction2("network") }] })
         }
       ];
+      const h2 = G3.S.hour, busy = h2 >= 7 && h2 < 10 || h2 >= 11.5 && h2 < 14, seats = ["c2", "c5", "c4"].map((id) => (d.props || []).find((p) => p.id === id)).filter(Boolean);
+      const LINES = ["Do not tell anyone, but the RFP slipped again.", "Third coffee today. Orals at two.", "My clearance came through last week. Finally.", "Our recompete is next spring. Nobody is sleeping.", "I hear the Navy is moving everything to the cloud. Again."];
+      seats.slice(0, h2 < 6 || h2 >= 20 ? 0 : busy ? 3 : 1).forEach((c, k) => {
+        const sd = G3.S.day * 7 + k * 3 + 11;
+        npcs.push({ name: randomNameSeed(sd), role: "Regular", at: { x: c.x, y: c.y }, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(G3.S.day + k) % LINES.length], choices: [] }) });
+      });
       if (G3.S.day % 2 === 1) npcs.push({
         name: randomNameSeed(G3.S.day + 2),
         role: "Job seeker",
         spot: "seeker",
+        sit: true,
         look: randomLookSeed(G3.S.day + 2),
         talk: () => ({ text: "I am looking for my next role. Are you hiring?", choices: [{ label: "Take their resume", fn: () => {
           if (G3.S.candidates.some((c2) => c2.name === randomNameSeed(G3.S.day + 2))) {
@@ -8636,7 +8643,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
     const npcs = logic.npcs.map((n) => {
       const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
-      return { ...n, x: at.x, y: at.y, dir: at.face || "se", moving: false, t: Math.random() * 3 };
+      let dir = n.face || at.face || "se";
+      if (n.sit && !n.face) {
+        const t = (d.props || []).filter((p) => /table/.test(p.kind || "")).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+        if (t && Math.hypot(t.x - at.x, t.y - at.y) < 1.5) dir = dirOf(t.x - at.x, t.y - at.y);
+      }
+      return { ...n, x: at.x, y: at.y, dir, moving: false, t: Math.random() * 3 };
     });
     preload([G3.S.player.look, ...npcs.map((n) => n.look)]);
     preloadScene(d);

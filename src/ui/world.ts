@@ -6,7 +6,7 @@ import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
 import { sfx, audioTick } from './audio';
 import { drawWeather, weatherLabel } from './weather';
-import { initOfficeLife, tickOfficeLife, drawActivity } from './officelife';
+import { initOfficeLife, tickOfficeLife, drawActivity, dirOf } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights } from './city';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
 const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
@@ -53,14 +53,19 @@ const LOGIC = {
       talk: () => ({ text: 'You run a small business? We always need small business partners for our subcontracting goals. Let us talk.', choices: [{ label: 'Pitch your company', fn: () => doAction('network') }] }) });
     return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: 'Squat rack', fn: () => UI.showDialog({ name: 'Squat rack', role: 'Free weights', text: 'A full workout builds fitness. The power lift challenge is a quick timing game that builds lift mastery and can leave you pumped.', choices: [{ label: 'Work out (90 min)', fn: () => doAction('workout') }, { label: 'Power lift challenge (30 min)', fn: () => UI.openMinigame('lift') }] }) }, bench: { label: 'Bench press (90 min)', fn: () => doAction('workout') } }, npcs };
   },
-  coffee: () => {
+  coffee: (d) => {
     const npcs = [
       { name: 'Mo', role: 'Barista', spot: 'barista', r: 1.9, look: { skin: '#d39b72', hair: 'Bun', hairColor: '#4a2f1d', outfit: 'Polo', outfitColor: '#2f5d50' },
         talk: () => ({ text: 'The usual? Half the Beltway runs on our cold brew.', choices: [{ label: 'Buy a coffee ($6)', fn: () => doAction('coffee') }] }) },
       { name: randomNameSeed(G.S.day + 1), role: 'Industry BD lead', spot: 'npc', sit: true, look: randomLookSeed(G.S.day + 1),
         talk: () => ({ text: 'Half of this coffee shop is cleared and the other half is trying to be. Who are you with?', choices: [{ label: 'Network', fn: () => doAction('network') }] }) },
     ];
-    if (G.S.day % 2 === 1) npcs.push({ name: randomNameSeed(G.S.day + 2), role: 'Job seeker', spot: 'seeker', look: randomLookSeed(G.S.day + 2),
+    // regulars: busy before work and at lunch, a few stragglers otherwise
+    const h = G.S.hour, busy = (h >= 7 && h < 10) || (h >= 11.5 && h < 14), seats = ['c2', 'c5', 'c4'].map(id => (d.props || []).find(p => p.id === id)).filter(Boolean);
+    const LINES = ['Do not tell anyone, but the RFP slipped again.', 'Third coffee today. Orals at two.', 'My clearance came through last week. Finally.', 'Our recompete is next spring. Nobody is sleeping.', 'I hear the Navy is moving everything to the cloud. Again.'];
+    seats.slice(0, h < 6 || h >= 20 ? 0 : busy ? 3 : 1).forEach((c, k) => { const sd = G.S.day * 7 + k * 3 + 11;
+      npcs.push({ name: randomNameSeed(sd), role: 'Regular', at: { x: c.x, y: c.y }, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(G.S.day + k) % LINES.length], choices: [] }) }); });
+    if (G.S.day % 2 === 1) npcs.push({ name: randomNameSeed(G.S.day + 2), role: 'Job seeker', spot: 'seeker', sit: true, look: randomLookSeed(G.S.day + 2),
       talk: () => ({ text: 'I am looking for my next role. Are you hiring?', choices: [{ label: 'Take their resume', fn: () => {
         if (G.S.candidates.some(c => c.name === randomNameSeed(G.S.day + 2))) { toast('You already have their resume.'); return; }
         const c = genCandidate(); c.name = randomNameSeed(G.S.day + 2); c.look = randomLookSeed(G.S.day + 2); c.met = true; c.known = true; G.S.candidates.unshift(c);
@@ -124,7 +129,12 @@ function buildScene(id) {
   const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
   const npcs = logic.npcs.map(n => {
     const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
-    return { ...n, x: at.x, y: at.y, dir: at.face || 'se', moving: false, t: Math.random() * 3 };
+    let dir = n.face || at.face || 'se';
+    if (n.sit && !n.face) { // sit facing the nearest table
+      const t = (d.props || []).filter(p => /table/.test(p.kind || '')).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+      if (t && Math.hypot(t.x - at.x, t.y - at.y) < 1.5) dir = dirOf(t.x - at.x, t.y - at.y);
+    }
+    return { ...n, x: at.x, y: at.y, dir, moving: false, t: Math.random() * 3 };
   });
   preload([G.S.player.look, ...npcs.map(n => n.look)]);
   preloadScene(d);
