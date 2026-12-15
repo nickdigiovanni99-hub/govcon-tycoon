@@ -40,6 +40,11 @@ const LOOKS: Record<string, Look> = {
   pavilion: { wall: '#b08a62', win: '#2e4458', lit: '#ffe0aa', roof: '#6a5a4a', floor: 5.0, bay: 4.0, glass: true },
   clubhouse: { wall: '#e6e0d2', win: '#3f4a55', lit: '#ffdca6', roof: '#7a4a3a', floor: 4.0, bay: 3.2 },
   stucco: { wall: '#e8d9bf', win: '#3a4652', lit: '#ffd59a', roof: '#b86a4a', floor: 3.4, bay: 3.2 },
+  deco_mint: { wall: '#bfe3d0', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
+  deco_pink: { wall: '#f2c4c9', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
+  deco_yellow: { wall: '#f3dc8e', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
+  casino_tower: { wall: '#c9a54a', win: '#5a4310', lit: '#ffe9a8', roof: '#a8873a', floor: 3.4, bay: 2.2, glass: true },
+  hangar: { wall: '#9aa3ab', win: '#3c4650', lit: '#e8e2c8', roof: '#7c858e', floor: 6.0, bay: 8.0 },
   deco_tower: { wall: '#e9e1cf', win: '#3a4652', lit: '#ffdca6', roof: '#a9a08c', floor: 3.6, bay: 2.8, band: '#c7bfa8' },
 };
 const ROW_COLORS = ['#b5694f', '#c98f5a', '#8f5d4b', '#d7c3a1', '#7b8a6a', '#a7584a', '#6f7f95', '#c7a774'];
@@ -179,10 +184,13 @@ export class City3D {
       if (b.kind === 'park') {
         curb(x0, z0, B, B, walk); const g = new THREE.Mesh(new THREE.BoxGeometry(B - 6, 0.25, B - 6), grass); g.position.set(x0 + B / 2, 0.2, z0 + B / 2); g.receiveShadow = true; add(g);
         let r = b.i * 31 + b.j * 17; const rnd = () => ((r = (r * 16807 + 11) % 2147483647) / 2147483647);
-        for (let k = 0; k < (b.trees || 8); k++) trees.push([x0 + 6 + rnd() * (B - 12), z0 + 6 + rnd() * (B - 12), 0.8 + rnd() * 0.5]);
+        const mon = (b as any).monument || ((b as any).name === 'The Monument' ? 'obelisk' : null);
+        for (let k = 0; k < (b.trees || 8); k++) { const tx = x0 + 6 + rnd() * (B - 12), tz = z0 + 6 + rnd() * (B - 12); if (mon && Math.hypot(tx - x0 - B / 2, tz - z0 - B / 2) < 18) continue; trees.push([tx, tz, 0.8 + rnd() * 0.5]); }
+        if (mon) this.landmark(mon, x0 + B / 2, z0 + B / 2);
         continue;
       }
       curb(x0, z0, B, B, b.kind === 'plaza' ? plaza : (b.kind as string) === 'beach' ? (this.sandMat ||= new THREE.MeshStandardMaterial({ color: '#e3d3a4', roughness: 1 })) : walk);
+      if ((b.kind as string) === 'beach' && (b as any).monument) this.landmark((b as any).monument, x0 + B / 2, z0 + B / 2);
       if (b.kind !== 'lots' || !b.lots) continue;
       b.lots.forEach((id, k) => {
         if (!id) return;
@@ -244,7 +252,21 @@ export class City3D {
     }
   }
   inRiver(x: number, z: number) { const w = this.water; if (!w || x < w.x0 || x > w.x1) return false; const Gd = this.map.grid; const j = Math.floor(z / Gd.pitch); return !(w.bridges.includes(j) && z - j * Gd.pitch < Gd.road); }
+  // ---------- landmarks ----------
+  landmark(id: string, cx: number, cz: number) {
+    const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, opt: any = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...opt })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; };
+    const block = (r: number) => this.colliders.push({ x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r });
+    if (id === 'obelisk') { add(new THREE.BoxGeometry(7, 2, 7), '#d8d2c4', cx, 1, cz); add(new THREE.CylinderGeometry(2.2, 3.4, 140, 4).rotateY(Math.PI / 4), '#ece6d8', cx, 71, cz); add(new THREE.ConeGeometry(2.3, 7, 4).rotateY(Math.PI / 4), '#ece6d8', cx, 144.5, cz); block(4); }
+    else if (id === 'obs_tower') { add(new THREE.CylinderGeometry(1.2, 3.2, 150, 8), '#e9e6df', cx, 75, cz); add(new THREE.CylinderGeometry(15, 7, 6, 24), '#f0eee8', cx, 150, cz); add(new THREE.CylinderGeometry(4, 15, 3, 24), '#d9a441', cx, 154.5, cz, { metalness: 0.3 }); add(new THREE.CylinderGeometry(0.3, 0.3, 18, 6), '#c9c9c9', cx, 165, cz); block(4); }
+    else if (id === 'rocket') { add(new THREE.CylinderGeometry(3, 3, 85, 16), '#f2f2ee', cx, 44, cz); add(new THREE.ConeGeometry(3, 12, 16), '#e9e6df', cx, 92.5, cz); for (const a of [0, 1, 2, 3]) add(new THREE.CylinderGeometry(1.4, 1.4, 30, 10), '#f2f2ee', cx + Math.cos(a * Math.PI / 2) * 4.6, 16, cz + Math.sin(a * Math.PI / 2) * 4.6); add(new THREE.CylinderGeometry(3.05, 3.05, 6, 16), '#1d1f23', cx, 60, cz); block(7); }
+    else if (id === 'pier' || id === 'marina') {
+      add(new THREE.BoxGeometry(id === 'pier' ? 8 : 50, 0.8, id === 'pier' ? 60 : 10), '#8b6b4a', cx, 0.6, cz);
+      if (id === 'marina') for (let k = 0; k < 6; k++) { const bx = cx - 20 + k * 8; add(new THREE.BoxGeometry(2.6, 1.2, 8), '#f4f2ec', bx, 0.9, cz + 9); add(new THREE.CylinderGeometry(0.08, 0.08, 9, 4), '#d0d0d0', bx, 5.5, cz + 9); }
+      else add(new THREE.CylinderGeometry(9, 9, 1.2, 24, 1, true), '#c0392b', cx, 14, cz - 20);
+    }
+  }
   building(id: string, x: number, z: number, w: number, d: number, seed: number) {
+    if (id === 'state_capitol') { this.capitol(x + w / 2, z + d / 2); return; }
     const L = lookFor(id), dim = this.map.dims[id] || this.map.dims[id.replace(/_w$/, '')];
     const set = 3.5; let bw = w - set * 2, bd = d - set * 2;
     if (dim && /_w$/.test(id)) bw = Math.min(bw, d - set * 2);
