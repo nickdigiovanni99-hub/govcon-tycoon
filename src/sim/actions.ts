@@ -73,10 +73,10 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S as any; if (S.cash + personal() < 35) return 'A day pass is $35.';
     charge(35, `Gym day pass, ${cityOf(curCity()).name}`, 'personal'); (S.passes ||= {})[curCity()] = S.day; return '';
   },
-  clubWorkout: () => {
+  clubWorkout: (arg) => {
     const S = G.S as any, c = curCity();
     if (!(clubUntil(c) >= S.day) && S.passes?.[c] !== S.day) return 'Members and day-pass holders only.';
-    const f0 = S.fitness, err = ACTIONS.workout('gym'); if (err) return err;
+    const f0 = S.fitness, err = ACTIONS.workout('gym' + (arg ? ':' + arg : '')); if (err) return err;
     if (c === 'dc') S.fitness = f0 + (S.fitness - f0) * 1.2; return '';
   },
   fly: (to) => fly(to!, spend),
@@ -197,11 +197,16 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S as any, E = B.energy;
     if (S.lastWorkout === S.day) return 'You already worked out today. Rest is part of training.';
     // you have to actually be at a gym: your building's gym, a club, or the autopilot's morning trip
-    if (arg !== 'gym' && S.scene !== 'gym') return 'Workouts happen at the gym. Drive to Iron District Gym next to your apartment, or a club when you travel.';
+    const parts = String(arg || '').split(':');
+    if (parts[0] !== 'gym' && S.scene !== 'gym') return 'Workouts happen at the gym. Drive to Iron District Gym next to your apartment, or a club when you travel.';
+    // q = how well you did in the gym session (0..1); a cardio + strength mix earns a little extra
+    const q = parts[1] != null && parts[1] !== '' ? Math.max(0, Math.min(1, +parts[1] || 0)) : 0.7, mix = parts[2] === '1';
+    const qMult = (0.45 + q * 0.85) * (mix ? 1.1 : 1);
     const e = spend(A.workout.e, A.workout.h); if (e) return e;
+    S.lastWorkoutQ = q;
     S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
     S.lastWorkout = S.day; S.stats.workouts++;
-    S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery('lift')) * (buffActive('pumped') ? 1.3 : 1) * (hasAmenity('gym') ? 1.1 : 1)).toFixed(2);
+    S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery('lift')) * (buffActive('pumped') ? 1.3 : 1) * qMult * (hasAmenity('gym') ? 1.1 : 1)).toFixed(2);
     const up = updateMaxEnergy(), nx = nextEnergyTier(S.fitness);
     if (up > 0) { log(`Workout streak ${S.streak}. Max energy is now ${S.maxEnergy}.`, 'good'); if (up >= 5 || S.maxEnergy % 50 === 0) toast(`Max energy ${S.maxEnergy}`); }
     else log(`Solid workout. Streak ${S.streak} day${S.streak > 1 ? 's' : ''}.${nx ? ` Keep going: ${nx.energy} max energy at fitness ${nx.at}.` : ''}`);
@@ -358,6 +363,13 @@ export function advance(mins: number) {
 function doActionQuiet(name: string, arg?: string) { const S = G.S; pendingHours = 0; const err = ACTIONS[name](arg); if (err) return err; recordTask(name, pendingHours, arg); if (pendingHours > 0) S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours }; checkAchievements(); changed(); return ''; }
 
 /** Management work done from the desk (hiring, decisions, paperwork): every task you do yourself takes time and energy. */
+// Can you start a workout right now? '' if yes, otherwise the reason (nothing is spent).
+export function workoutBlock() {
+  const S = G.S as any, A = B.actions as any;
+  if (S.lastWorkout === S.day) return 'You already worked out today. Rest is part of training.';
+  if (S.energy < A.workout.e) return `A workout takes ${A.workout.e} energy. You have ${Math.floor(S.energy)}.`;
+  return '';
+}
 export function adminTask(label: string, energy: number, hours: number) {
   const S = G.S; pendingHours = 0; const err = spend(energy, hours); if (err) return err;
   if (pendingHours > 0) { if (G.instant) S.hour += pendingHours; else S.busy = { label, from: S.hour, until: S.hour + pendingHours }; }

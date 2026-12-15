@@ -552,7 +552,7 @@ function openPlace(p) {
     const id = A.curCity(), until = A.clubUntil(id), member = until >= S.day, pass = S.passes?.[id] === S.day, price = id === 'dc' ? 180 : 95;
     const ok = member || pass;
     return dlg(member ? `Membership active until ${A.dateLabel(until, { month: 'short', day: 'numeric' })}.` : pass ? 'Day pass active.' : p.blurb,
-      ok ? [{ label: 'Work out (90 min)', fn: () => doA('clubWorkout') }, { label: 'Power lift challenge', fn: () => UI.openMinigame('lift') }]
+      ok ? [{ label: 'Work out (three exercises)', fn: () => UI.openGym('club') }, { label: 'Power lift challenge', fn: () => UI.openMinigame('lift') }]
          : [{ label: `Join for 30 days (${A.money(price)})`, fn: () => doA('clubJoin', id) }, ...(id === 'dc' ? [] : [{ label: 'Day pass ($35)', fn: () => doA('dayPass') }])]);
   }
   if (p.kind === 'local') {

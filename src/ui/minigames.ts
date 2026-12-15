@@ -8,7 +8,7 @@ import { drawChar, preload } from './sprites';
 import { sfx, mgNote, mgKick, mgHat, mgTick, mgThud } from './audio';
 
 // ---------- shared juice: particles, screen shake, pop text ----------
-function makeFx(cv) {
+export function makeFx(cv) {
   const P = [], T = []; let shake = 0;
   return {
     burst(x, y, c, n = 16, sp = 260) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * (0.35 + Math.random() * 0.65); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.5 + Math.random() * 0.5, t: 0, c, r: 2 + Math.random() * 3 }); } },
@@ -38,9 +38,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const MG = { open: false };
+export const MGHooks = { onClose: null };
 let cur = null, stopFn = null;
 
 // ---------- shell ----------
+export function mgRoot() { return root(); }
 function root() {
   let el = $('#mg');
   if (!el) {
@@ -52,6 +54,7 @@ function root() {
   return el;
 }
 export function closeMinigame() {
+  const h = MGHooks.onClose; MGHooks.onClose = null; if (h) h();
   if (stopFn) { stopFn(); stopFn = null; }
   root().hidden = true; MG.open = false; cur = null; UI.afterAction && UI.afterAction();
 }

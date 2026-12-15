@@ -1,5 +1,6 @@
 // @ts-nocheck
 // GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
+import { openGym } from './gym';
 import * as A from '../api';
 import { sfx, setSound, soundOn, unlockAudio, audioTick } from './audio';
 import { weatherFor } from './weather';
@@ -362,7 +363,7 @@ $('#btnSlots').hidden = ![1, 2, 3].some(n => A.slotInfo(n));
 showScreen('s-title'); requestAnimationFrame(titleLoop);
 
 // wire the shell into the sim and the other UI modules
-Object.assign(UI, { openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
+Object.assign(UI, { openGym, closeMinigame, openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
 let pendingRender = false, lastSoft = 0;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);
@@ -379,5 +380,5 @@ A.bus.on(e => {
 });
 // exposed for automated browser tests
 window.__game = A;
-window.__ui = { W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor };
+window.__ui = { openGym, W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor };
 loadWorldData();

@@ -40,7 +40,7 @@ function todaysOffice() { return BUYERS[(G.S.day * 7) % BUYERS.length]; }
 const agencyName = (b) => (AGENCIES.find(a => a.id === b.agency) || {}).name || b.agency;
 
 // ---------- scene logic: which props do what, and who is standing where ----------
-const workout = { label: 'Work out (90 min)', fn: () => doAction('workout', 'gym') };
+const workout = { label: 'Treadmill and workout', fn: () => UI.openGym('gym', 'tread') };
 const LOGIC = {
   apartment: () => ({
     acts: { bed: { label: 'Sleep until morning', fn: () => confirmSleep() }, desk: { label: 'Open your laptop', fn: () => setMode('desk') }, chair: { label: 'Open your laptop', fn: () => setMode('desk') }, shelf: { label: 'Change clothes', fn: () => (UI as any).openWardrobe() } },
@@ -55,7 +55,7 @@ const LOGIC = {
         npcs.push({ name: randomNameSeed(sd), role: 'Member', at: { x: t.x + 0.3, y: t.y - 0.1 }, face: 'nw', treadmill: true, look: randomLookSeed(sd), talk: () => ({ text: pick(['Can not talk, interval set.', 'Mile four. Ask me after.', 'Morning. Big pitch today?']) }) }); }); }
     if (G.S.day % 3 === 0) npcs.push({ name: randomNameSeed(G.S.day * 5), role: 'VP of Growth, ' + PRIMES[G.S.day % PRIMES.length], spot: 'npc', look: randomLookSeed(G.S.day),
       talk: () => ({ text: 'You run a small business? We always need small business partners for our subcontracting goals. Let us talk.', choices: [{ label: 'Pitch your company', fn: () => doAction('network') }] }) });
-    return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: 'Squat rack', fn: () => UI.showDialog({ name: 'Squat rack', role: 'Free weights', text: 'A full workout builds fitness. The power lift challenge is a quick timing game that builds lift mastery and can leave you pumped.', choices: [{ label: 'Work out (90 min)', fn: () => doAction('workout') }, { label: 'Power lift challenge (30 min)', fn: () => UI.openMinigame('lift') }] }) }, bench: { label: 'Bench press (90 min)', fn: () => doAction('workout') } }, npcs };
+    return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: 'Squat rack', fn: () => UI.showDialog({ name: 'Squat rack', role: 'Free weights', text: 'A workout is three exercises. Each one is a quick timing game, and your form decides how much fitness you earn.', choices: [{ label: 'Start with squats', fn: () => UI.openGym('gym', 'squat') }, { label: 'Start with deadlifts', fn: () => UI.openGym('gym', 'dead') }, { label: 'Pick exercises', fn: () => UI.openGym('gym') }, { label: 'Power lift challenge (30 min)', fn: () => UI.openMinigame('lift') }] }) }, bench: { label: 'Bench press', fn: () => UI.openGym('gym', 'bench') } }, npcs };
   },
   coffee: (d) => {
     const npcs = [
