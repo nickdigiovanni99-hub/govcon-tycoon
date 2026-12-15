@@ -260,6 +260,7 @@ const VIEWS = {
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], 'sm pri')}</p>` : ''}</div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
       ${pipelineBand()}
       ${newsCard()}
+      ${quarterCard()}
       <section class="figs">
         ${fig('Cash', moneyShort(S.cash), S.cash < 0 ? `Credit line ${moneyShort(-S.cash)} of ${moneyShort(creditLimit())}` : runway === null ? 'Cash positive' : `${runway.toFixed(1)} months runway`, S.cash < 0 ? 'neg' : '')}
         ${fig('Backlog', moneyShort(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? '' : 's'}`)}
@@ -656,6 +657,13 @@ function capPlan(o) {
   </ul>`;
 }
 
+function quarterCard() {
+  const qs = A.quarters().slice(-4); if (!qs.length) return '';
+  const yr = q => `Q${(q.q - 1) % 4 + 1} year ${Math.floor((q.q - 1) / 4) + 1}`;
+  return `<section class="card qbr"><h2>Quarterly business review</h2><div class="qtable"><div class="qr qh"><span>Quarter</span><span>Revenue</span><span>Operating margin</span><span>Bids won</span><span>Hired / left</span><span>People</span></div>
+    ${qs.map((q, i) => { const p = qs[i - 1], g = p && p.rev > 0 ? Math.round((q.rev / p.rev - 1) * 100) : null, m = q.rev ? Math.round(q.op / q.rev * 1000) / 10 : 0;
+      return `<div class="qr"><span>${yr(q)}</span><span>${moneyShort(q.rev)}${g != null ? ` <small class="${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '+' : ''}${g}%</small>` : ''}</span><span class="${m < 0 ? 'down' : ''}">${m}%</span><span>${q.bids >= 0 ? `${q.wins} of ${q.bids}` : '–'}</span><span>${q.hires >= 0 ? `${q.hires} / ${q.quits}` : '–'}</span><span>${q.heads}</span></div>`; }).reverse().join('')}</div></section>`;
+}
 function newsCard() {
   if (G.S.day < 8) return '';
   const n = A.weeklyNews(); if (!n.lead) return '';

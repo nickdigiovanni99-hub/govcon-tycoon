@@ -43,3 +43,4 @@ export { BODIES, OUTFITS, HAIRS, PALETTE, makeLook, upgradeLook, swapGender } fr
 export { WARDROBE } from './config/wardrobe';
 export * from './config/balance';
 export type * from './core/state';
+export * from './sim/quarter';

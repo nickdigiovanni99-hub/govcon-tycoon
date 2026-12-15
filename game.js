@@ -299,6 +299,8 @@
     proposalSessionPreview: () => proposalSessionPreview,
     pursue: () => pursue,
     qaReady: () => qaReady,
+    quarterClose: () => quarterClose,
+    quarters: () => quarters,
     randomLook: () => randomLook,
     randomName: () => randomName,
     rates: () => rates,
@@ -3640,6 +3642,39 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return "";
   }
 
+  // src/sim/quarter.ts
+  var qs = () => {
+    var _a;
+    return (_a = G.S).quarters || (_a.quarters = []);
+  };
+  var quarters = () => qs();
+  function quarterClose(month) {
+    if (month % 3 !== 0) return;
+    const S = G.S, ms = S.months.slice(-3), prev = qs()[qs().length - 1];
+    const tot = ms.reduce((a, m) => {
+      const p = pnl(m);
+      return { rev: a.rev + p.revenue, op: a.op + p.operating };
+    }, { rev: 0, op: 0 });
+    const st2 = S.stats, base2 = prev?.snap || {};
+    const d = (k) => prev || S.day < 100 ? (st2[k] || 0) - (base2[k] || 0) : -1;
+    const q = {
+      q: month / 3,
+      rev: Math.round(tot.rev),
+      op: Math.round(tot.op),
+      wins: d("wins"),
+      bids: d("bids"),
+      hires: d("hires"),
+      quits: d("quits"),
+      heads: S.employees.length,
+      cash: Math.round(S.cash),
+      snap: { wins: st2.wins || 0, bids: st2.bids || 0, hires: st2.hires || 0, quits: st2.quits || 0 }
+    };
+    qs().push(q);
+    if (qs().length > 16) qs().shift();
+    const g = prev && prev.rev > 0 ? Math.round((q.rev / prev.rev - 1) * 100) : null;
+    log(`Quarter ${q.q} review: revenue ${money(q.rev)}${g != null ? ` (${g >= 0 ? "+" : ""}${g}% on last quarter)` : ""}, operating ${q.rev ? Math.round(q.op / q.rev * 100) : 0}% margin${q.bids >= 0 ? `, ${q.wins} of ${q.bids} bids won` : ""}.`, q.op >= 0 ? "good" : "bad");
+  }
+
   // src/config/cities.ts
   var NO_RIVER = { x0: -9999, x1: -9998, bridges: [] };
   var h = (n) => {
@@ -4425,6 +4460,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const sum = summarize(S, month);
     S.months.push(sum);
     compact(S);
+    quarterClose(month);
     const costs = -Object.entries(sum.pl).filter(([k]) => k !== "revenue").reduce((a, [, v]) => a + (v || 0), 0);
     log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? "good" : "bad");
     if (S.cash < -creditLimit()) {
@@ -10285,6 +10321,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       })()}
       ${pipelineBand()}
       ${newsCard()}
+      ${quarterCard()}
       <section class="figs">
         ${fig("Cash", moneyShort2(S.cash), S.cash < 0 ? `Credit line ${moneyShort2(-S.cash)} of ${moneyShort2(creditLimit2())}` : runway === null ? "Cash positive" : `${runway.toFixed(1)} months runway`, S.cash < 0 ? "neg" : "")}
         ${fig("Backlog", moneyShort2(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? "" : "s"}`)}
@@ -10897,6 +10934,16 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     ${step(!!o.team, o.team ? `Teamed with ${esc2(o.team)}` : "Line up a teaming partner", teamSel)}
     ${step(!!kp, kp ? `Key personnel: ${esc2(kp.name)}` : "Name key personnel", kpSel)}
   </ul>`;
+  }
+  function quarterCard() {
+    const qs2 = quarters().slice(-4);
+    if (!qs2.length) return "";
+    const yr = (q) => `Q${(q.q - 1) % 4 + 1} year ${Math.floor((q.q - 1) / 4) + 1}`;
+    return `<section class="card qbr"><h2>Quarterly business review</h2><div class="qtable"><div class="qr qh"><span>Quarter</span><span>Revenue</span><span>Operating margin</span><span>Bids won</span><span>Hired / left</span><span>People</span></div>
+    ${qs2.map((q, i) => {
+      const p = qs2[i - 1], g = p && p.rev > 0 ? Math.round((q.rev / p.rev - 1) * 100) : null, m = q.rev ? Math.round(q.op / q.rev * 1e3) / 10 : 0;
+      return `<div class="qr"><span>${yr(q)}</span><span>${moneyShort2(q.rev)}${g != null ? ` <small class="${g >= 0 ? "up" : "down"}">${g >= 0 ? "+" : ""}${g}%</small>` : ""}</span><span class="${m < 0 ? "down" : ""}">${m}%</span><span>${q.bids >= 0 ? `${q.wins} of ${q.bids}` : "\u2013"}</span><span>${q.hires >= 0 ? `${q.hires} / ${q.quits}` : "\u2013"}</span><span>${q.heads}</span></div>`;
+    }).reverse().join("")}</div></section>`;
   }
   function newsCard() {
     if (G5.S.day < 8) return "";

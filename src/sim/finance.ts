@@ -1,4 +1,5 @@
 import { monthlyDelivery, isStopped } from './delivery';
+import { quarterClose } from './quarter';
 import { hasCap } from './capabilities';
 import { monthlyLoans } from './loans';
 import { amenityUpkeep } from './amenities';
@@ -161,7 +162,7 @@ export function monthClose() {
     (S as any).wasSmall = small; }
   if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, 'bad');
   const sum = summarize(S, month);
-  S.months.push(sum); compact(S);
+  S.months.push(sum); compact(S); quarterClose(month);
   const costs = -Object.entries(sum.pl).filter(([k]) => k !== 'revenue').reduce((a, [, v]) => a + (v || 0), 0);
   log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? 'good' : 'bad');
   if (S.cash < -creditLimit()) {
