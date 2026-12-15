@@ -76,6 +76,7 @@ function hireFor(fn: A.FnId, assign: string, maxSalary: number) {
 function manage(st: Strategy) {
   const S = G.S, burn = A.burn();
   const reserve = st.greedy ? 20000 : burn * 2;
+  for (const c of A.CREDS) if (!A.credStatus(c.id) && !A.credBlocker(c) && S.cash > reserve + c.cost * 2) A.startCred(c.id);
   const byC = A.staffByContract();
   for (const c of S.contracts) {
     const k = A.coverage(c, byC);

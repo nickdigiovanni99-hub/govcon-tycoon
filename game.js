@@ -32,6 +32,7 @@
     COMPANY_PREFIX: () => COMPANY_PREFIX,
     COMPANY_SUFFIX: () => COMPANY_SUFFIX,
     CPARS: () => CPARS,
+    CREDS: () => CREDS,
     DOWN: () => DOWN,
     EVAL_NAME: () => EVAL_NAME,
     FIRST: () => FIRST,
@@ -123,11 +124,15 @@
     condoValue: () => condoValue,
     coverage: () => coverage,
     cparsBreakdown: () => cparsBreakdown,
+    credBlocker: () => credBlocker,
+    credEffects: () => credEffects,
+    credStatus: () => credStatus,
     creditLimit: () => creditLimit,
     curCity: () => curCity,
     dailyAcq: () => dailyAcq,
     dailyBids: () => dailyBids,
     dailyCapture: () => dailyCapture,
+    dailyCreds: () => dailyCreds,
     dailyDecisions: () => dailyDecisions,
     dailyFinance: () => dailyFinance,
     dailyPartners: () => dailyPartners,
@@ -160,6 +165,7 @@
     genVehicleOpp: () => genVehicleOpp,
     hasBranch: () => hasBranch,
     hasCert: () => hasCert,
+    hasCred: () => hasCred,
     hasInvite: () => hasInvite,
     hasPerk: () => hasPerk,
     hasSave: () => hasSave,
@@ -263,6 +269,7 @@
     staffByContract: () => staffByContract,
     staffChanged: () => staffChanged,
     staffingGaps: () => staffingGaps,
+    startCred: () => startCred,
     startMinigame: () => startMinigame,
     stateActive: () => stateActive,
     stateCert: () => stateCert,
@@ -1438,6 +1445,64 @@
     const costInput = direct * (1 + fringeRate) + direct * overheadRate;
     const gaRate = costInput ? (g("ga") + g("bp") + g("bd") + g("recruiting") + g("training") + g("severance") + g("personal")) / costInput : 0;
     return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };
+  }
+
+  // src/sim/credentials.ts
+  var CREDS = [
+    { id: "iso9001", name: "ISO 9001 quality management", cost: 25e3, days: 90, minHeads: 5, minTtm: 0, blurb: "+2 win chance on every prime bid. Evaluators like a documented quality system." },
+    { id: "iso27001", name: "ISO 27001 information security", cost: 6e4, days: 120, minHeads: 10, minTtm: 1e6, blurb: "+4 win chance on cybersecurity bids, +1 on everything else." },
+    { id: "dcaa", name: "DCAA-compliant accounting system", cost: 4e4, days: 90, minHeads: 8, minTtm: 2e6, needs: "finance", blurb: "+3 win chance on bids of $10M a year or more, where cost-type contracts need an audited system. Needs a Finance team." },
+    { id: "cmmc2", name: "CMMC Level 2", cost: 9e4, days: 150, minHeads: 10, minTtm: 2e6, blurb: "Defense customers increasingly require it: without it, defense bids over $1M lose 6 points from your second year on. With it, +2." },
+    { id: "cmmi3", name: "CMMI Maturity Level 3", cost: 12e4, days: 180, minHeads: 25, minTtm: 5e6, blurb: "+4 win chance on software, data and IT bids. The mark of a mature delivery shop." }
+  ];
+  var held = () => {
+    var _a;
+    return (_a = G.S).creds || (_a.creds = {});
+  };
+  var hasCred = (id) => held()[id]?.status === "held";
+  var credStatus = (id) => held()[id];
+  function credBlocker(c) {
+    const S = G.S;
+    if (held()[c.id]) return "";
+    if (S.employees.length < c.minHeads) return `Needs ${c.minHeads} employees`;
+    if (ttm() < c.minTtm) return `Needs ${moneyShort(c.minTtm)} in yearly revenue`;
+    if (c.needs === "finance" && wsCount("finance") <= 0) return "Needs someone on the Finance team";
+    if (S.cash < c.cost) return `Needs ${moneyShort(c.cost)} cash`;
+    return "";
+  }
+  function startCred(id) {
+    const S = G.S, c = CREDS.find((x) => x.id === id);
+    if (!c) return "Unknown certification.";
+    const why = credBlocker(c);
+    if (why) return why;
+    if (held()[id]) return "Already under way.";
+    post(S, { d: S.day, a: "ga", pl: -c.cost, cash: -c.cost, m: `${c.name}: consultants and audit` });
+    held()[id] = { status: "pending", done: S.day + c.days };
+    log(`You started ${c.name}. The audit is set for ${dateLabel(S.day + c.days, { month: "short", day: "numeric", year: "numeric" })}.`, "good");
+    return "";
+  }
+  function dailyCreds() {
+    const S = G.S;
+    for (const [id, h2] of Object.entries(held())) if (h2.status === "pending" && S.day >= h2.done) {
+      const c = CREDS.find((x) => x.id === id);
+      h2.status = "held";
+      log(`Audit passed: you now hold ${c.name}.`, "big");
+      toast(`Certified: ${c.name}`);
+    }
+  }
+  function credEffects(o) {
+    const out = [];
+    if (o.tier === "vehicle" || o.tier === "micro") return out;
+    const prime = o.tier !== "sub", def = AGENCIES.find((a) => a.id === o.agency)?.defense;
+    if (hasCred("iso9001") && prime) out.push(["ISO 9001 certified", 2]);
+    if (hasCred("iso27001")) out.push(["ISO 27001 certified", o.domain === "cyber" ? 4 : 1]);
+    if (hasCred("dcaa") && o.value >= 1e7) out.push(["DCAA-compliant accounting system", 3]);
+    if (def && o.value >= 1e6) {
+      if (hasCred("cmmc2")) out.push(["CMMC Level 2", 2]);
+      else if (G.S.day > 365) out.push(["No CMMC Level 2 on a defense bid", -6]);
+    }
+    if (hasCred("cmmi3") && ["swe", "data", "itops"].includes(o.domain)) out.push(["CMMI Maturity Level 3", 4]);
+    return out;
   }
 
   // src/config/city.ts
@@ -3855,6 +3920,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       weeklyPolitics();
     }
     dailyPeople();
+    dailyCreds();
     dailyAcq();
     if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
     if (S.lastWorkout != null && S.day - S.lastWorkout > 1) S.streak = 0;
@@ -4711,6 +4777,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     } else if (price !== "balanced") b.add("Price strategy", price === "aggressive" ? W3.priceAggressive : W3.pricePremium);
     if (opp.evKnown && opp.lastSolution && opp.tier !== "vehicle") b.add("Solution written to the evaluation criteria before the RFP", 3);
     if (ev === "tech" && hasPerk("winThemes")) b.add("Win themes (founder perk)", 4);
+    for (const [l, v] of credEffects(opp)) b.add(l, v);
     if (hasPerk("rainmaker") && rel(opp.office) >= 50 && opp.tier !== "vehicle") b.add("Rainmaker (founder perk)", 3);
     if (!["F&O", "Micro", "Sub", "SB", "Open"].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + " set-aside you qualify for", W3.setAside);
     if (opp.setAside === "SB") b.add("Small business set-aside", W3.setAside);
@@ -8745,7 +8812,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   // src/ui/desk.ts
   var {
     G: G5,
-    money: money3,
+    money: money4,
     moneyShort: moneyShort2,
     valueLabel: valueLabel2,
     dateLabel: dateLabel2,
@@ -8828,6 +8895,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     { id: "offices", name: "Customers", ic: "M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01" },
     { id: "sled", name: "State and local", ic: "M4 21V10l8-6 8 6v11M9 21v-6h6v6M2 21h20" },
     { id: "vehicles", name: "Vehicles", ic: "M4 6h16v12H4zM4 10h16M8 14h3" },
+    { id: "creds", name: "Certifications", ic: "M12 2l7 3v6c0 5-3 9-7 11-4-2-7-6-7-11V5zm-3 10l2 2 4-4" },
     { id: "contracts", name: "Contracts", ic: "M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" },
     { g: "People" },
     { id: "team", name: "Team", ic: "M9 11a4 4 0 100-8 4 4 0 000 8zm8 0a3 3 0 100-6 3 3 0 000 6zM1 21c0-4 4-7 8-7s8 3 8 7zm16 0c0-2-1-4-2.5-5.5C19 15 23 17 23 21z" },
@@ -8926,7 +8994,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   function sendSel(kind, target, dis) {
     const ds = delegates();
     if (!ds.length) return "";
-    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money3(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
+    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money4(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
   }
   var btn = (label, act, id, cls, dis, extra = "") => `<button class="btn ${cls || ""}" data-act="${act}" ${id !== void 0 ? `data-id="${id}"` : ""} ${dis ? "disabled" : ""} ${extra}>${label}</button>`;
   function chanceCls(c) {
@@ -8996,14 +9064,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ${kpi("Operating income", moneyShort2(P4.operating), P4.revenue ? pctf(P4.operating / P4.revenue) + " margin" : "No revenue yet", P4.operating < 0 ? "neg" : "")}
       ${R2.direct ? kpi("Wrap rate", R2.wrap.toFixed(2) + "x", "Fringe " + pctf(R2.fringeRate) + ", overhead " + pctf(R2.overheadRate) + ", G&A " + pctf(R2.gaRate)) : kpi("Wrap rate", "\u2013", "Needs billable labor on a contract to calculate")}
     </section>
-    <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money3(p.revenue)}, net ${money3(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
+    <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money4(p.revenue)}, net ${money4(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
     <section class="card"><h2>What the wrap rate means</h2><p class="sub">For every $1 of salary on a contract you carry ${"$"}${R2.wrap.toFixed(2)} of total cost once fringe, overhead and G&A are spread over it. Corporate hires and a nicer office raise it; billable growth spreads it thinner. Phase 4 pricing will use these rates to build your bid prices.</p></section>`;
     }
     if (FIN === "pnl") {
       const prev = months.length > 1 ? pnl(months[months.length - 2]) : null;
       const rows = [["Revenue", "revenue"], ["Direct labor", "direct"], ["Fringe benefits", "fringe"], ["Overhead, rent and bench", "overhead"], ["G&A", "ga"], ["Bid, proposal and BD", "bpbd"], ["Operating income (EBITDA)", "operating"], ["Interest", "interest"], ["Net income", "net"]];
       const neg = /* @__PURE__ */ new Set(["direct", "fringe", "overhead", "ga", "bpbd", "interest"]);
-      const cell = (v, k) => `<td class="num ${["operating", "net"].includes(k) && v < 0 ? "bad" : ""}">${neg.has(k) && v ? "(" + money3(v) + ")" : money3(v)}</td>`;
+      const cell = (v, k) => `<td class="num ${["operating", "net"].includes(k) && v < 0 ? "bad" : ""}">${neg.has(k) && v ? "(" + money4(v) + ")" : money4(v)}</td>`;
       return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? "Month " + months[months.length - 2].m : "Prior"}</th><th class="num">Last 12 months</th></tr></thead><tbody>
       ${rows.map(([n, k]) => `<tr class="${["operating", "net", "revenue"].includes(k) ? "strong" : ""}"><td>${n}</td>${cell(P4[k], k)}${cell(prev ? prev[k] : 0, k)}${cell(sum(k), k)}</tr>`).join("")}
       <tr><td>Operating margin</td><td class="num">${P4.revenue ? pctf(P4.operating / P4.revenue) : "\u2013"}</td><td class="num">${prev && prev.revenue ? pctf(prev.operating / prev.revenue) : "\u2013"}</td><td class="num">${sum("revenue") ? pctf(sum("operating") / sum("revenue")) : "\u2013"}</td></tr>
@@ -9023,7 +9091,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       }));
       const list = Object.values(agg).sort((a, b) => b.rev - a.rev);
       return head + `<section class="card scroll"><p class="sub">Direct cost is the salary and fringe of the people you assigned. Overhead and G&A are not spread here yet.</p><table class="fin"><thead><tr><th>Contract</th><th class="num">Revenue, month ${last.m}</th><th class="num">Direct cost</th><th class="num">Revenue, 12 months</th><th class="num">Direct margin</th></tr></thead><tbody>
-      ${list.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money3(a.lastRev)}</td><td class="num">${money3(a.lastCost)}</td><td class="num">${money3(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
+      ${list.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money4(a.lastRev)}</td><td class="num">${money4(a.lastCost)}</td><td class="num">${money4(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
     </tbody></table></section>`;
     }
     const tx = S.ledger.slice(-80).reverse();
@@ -9084,14 +9152,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         return { m: m.m, rev: p.revenue, cost: p.revenue - p.net };
       });
       const max = Math.max(1, ...hist.map((m) => Math.max(m.rev, m.cost)));
-      const chart = hist.length ? `<div class="bars">${hist.map((m) => `<div class="bar" title="Month ${m.m}: revenue ${money3(m.rev)}, costs ${money3(m.cost)}"><i class="rev" style="height:${m.rev / max * 100}%"></i><i class="cost" style="height:${m.cost / max * 100}%"></i><em>M${m.m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Costs</p>` : `<p class="empty">Your first month closes on ${day(31)}. Revenue and costs will chart here.</p>`;
+      const chart = hist.length ? `<div class="bars">${hist.map((m) => `<div class="bar" title="Month ${m.m}: revenue ${money4(m.rev)}, costs ${money4(m.cost)}"><i class="rev" style="height:${m.rev / max * 100}%"></i><i class="cost" style="height:${m.cost / max * 100}%"></i><em>M${m.m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Costs</p>` : `<p class="empty">Your first month closes on ${day(31)}. Revenue and costs will chart here.</p>`;
       const runway = burn2() > monthlyRev() ? Math.max(0, S.cash / (burn2() - monthlyRev())) : null;
       const backlog = S.contracts.reduce((a, c) => a + c.annual / 12 * (c.months - c.monthsDone), 0);
       const wr = S.stats.bids ? Math.round(S.stats.wins / Math.max(1, S.stats.wins + S.stats.losses) * 100) : null;
       const fig = (l, v, n, cls) => `<div class="fig ${cls || ""}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
-      const held = Object.entries(S.vehicles).filter(([, v]) => v.status === "held").map(([k]) => vehicle2(k).name);
+      const held2 = Object.entries(S.vehicles).filter(([, v]) => v.status === "held").map(([k]) => vehicle2(k).name);
       return `
-      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held.length ? " \xB7 holds " + held.join(", ") : " \xB7 open market only"}</p></div>
+      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held2.length ? " \xB7 holds " + held2.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
       ${pipelineBand()}
@@ -9225,7 +9293,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const k = contractCoverage(c), staff = S.employees.filter((e) => e.assign === "c:" + c.id), cp = cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc2(c.title)}</h3><p class="sub">${esc2(buyer2(c.office || c.agency).name)}${c.prime ? ` via ${esc2(c.prime)}` : ""}${c.vehicle ? ` \xB7 ${vehicle2(c.vehicle).name} task order` : ""} \xB7 ${valueLabel2(c.annual, c.months)} \xB7 month ${c.monthsDone + 1} of ${c.months}</p></div>
           <div>${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? "good" : c.avgCpars >= 3 ? "mid" : "bad"}">CPARS ${CPARS2[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
-          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money3(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
+          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money4(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
           <p class="sub">Needs ${c.lcats.map((l) => `${l.n} ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(" and ")}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? "" : "s"} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS2[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + " of 5", "Score (rounded, 1 to 5)")}
           <div class="chips">${staff.map((e) => `<span class="chip">${esc2(e.name)} \xB7 ${esc2(titleOf3(e))}</span>`).join("") || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
@@ -9237,12 +9305,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const S = G5.S;
       const opts = (e) => Object.entries(WORKSTREAMS3).map(([k, v]) => `<option value="${k}" ${e.assign === k ? "selected" : ""}>${v.name}</option>`).join("") + S.contracts.map((c) => `<option value="c:${c.id}" ${e.assign === "c:" + c.id ? "selected" : ""}>Contract: ${esc2(c.title)}</option>`).join("");
       const counts = Object.keys(WORKSTREAMS3).map((k) => ({ k, n: S.employees.filter((e) => e.assign === k).length })).filter((x) => x.n);
-      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money3(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
+      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money4(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
       ${openIssues().map((d) => `<section class="card decision"><h2>${esc2(d.title)}</h2><p>${esc2(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? "" : "gold"}" data-act="issue" data-id="${d.id}|${i}"><b>${esc2(o.label)}</b><small>${esc2(o.note)}</small></button>`).join("")}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join("")}
       ${counts.length ? `<div class="wsum">${counts.map((x) => `<span><b>${x.n}</b> ${WORKSTREAMS3[x.k].name}</span>`).join("")}</div>` : ""}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${S.employees.map((e) => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
-        <span><b>${esc2(e.name)}</b> <i class="tag" title="${esc2(TRAITS[traitOf(e)].text)}">${TRAITS[traitOf(e)].name}</i><small>${esc2(titleOf3(e))} \xB7 ${money3(e.salary)}${e.clearance !== "None" ? " \xB7 " + e.clearance : ""}${e.hub ? " \xB7 HUBZone" : ""}</small>${(() => {
+        <span><b>${esc2(e.name)}</b> <i class="tag" title="${esc2(TRAITS[traitOf(e)].text)}">${TRAITS[traitOf(e)].name}</i><small>${esc2(titleOf3(e))} \xB7 ${money4(e.salary)}${e.clearance !== "None" ? " \xB7 " + e.clearance : ""}${e.hub ? " \xB7 HUBZone" : ""}</small>${(() => {
         const t = ties(e.id), nm = (id) => esc2((S.employees.find((x) => x.id === id) || {}).name || "");
         return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(", ")}` : ""}${t.f.length && t.r.length ? " \xB7 " : ""}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(", ")}</b>` : ""}</small>` : "";
       })()}</span>
@@ -9277,6 +9345,15 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <div class="ceo"><canvas width="72" height="72" data-look="me" class="av"></canvas><span><b>${esc2(S.player.name)}</b><small>Founder and CEO \xB7 ${S.employees.length} people</small></span></div>
       ${S.employees.length ? `<div class="orgrid">${groups.filter((g) => g.kind !== "corp" || by.get(g.id)).map(col).join("")}</div><h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter((g) => g.kind === "corp" && !by.get(g.id)).map(col).join("")}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
     },
+    creds() {
+      const S = G5.S;
+      return `<header class="ph"><div><h1>Certifications</h1><p>Quality and security credentials cost real money and months of work, and evaluators reward them on the bids where they matter. Each one shows up by name in a bid's win-chance breakdown.</p></div></header>
+      <div class="list">${CREDS.map((c) => {
+        const st2 = credStatus(c.id), why = credBlocker(c);
+        return `<article class="opp"><div><h3>${esc2(c.name)}</h3><p class="sub">${esc2(c.blurb)}</p><p class="sub">${money4(c.cost)} for consultants and the audit \xB7 about ${Math.round(c.days / 30)} months \xB7 needs ${c.minHeads}+ employees${c.minTtm ? ` and ${moneyShort2(c.minTtm)} yearly revenue` : ""}.</p>
+          <div class="acts">${st2 ? st2.status === "held" ? '<i class="tag good">Certified</i>' : `<i class="tag gold">Audit ${day(st2.done)}</i>` : why ? `<em class="why bad">${esc2(why)}</em>` : btn("Start for " + money4(c.cost), "cred", c.id, "gold sm")}</div></div></article>`;
+      }).join("")}</div>`;
+    },
     hire() {
       const S = G5.S, o = { ...office3(), seats: totalSeats() }, free2 = o.seats - seatsUsed2();
       const f = HIRE_FORM || (HIRE_FORM = { fn: S.contracts.find((c) => contractCoverage(c).cov < 1)?.lcats[0].fn || "swe", level: "mid", clearance: "None", mode: "remote", posting: "boards", salary: 0 });
@@ -9297,26 +9374,26 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         <label>Work mode${sel("mode", [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]])}</label>
         <label>Posting${sel("posting", [["free", "Company site and LinkedIn"], ["boards", "Job boards, $400/month"], ["agency", "Recruiting firm, 20% fee"]])}</label>
         <label>Salary offered<input type="number" step="1000" min="20000" value="${f.salary}" data-act="reqf" data-id="salary"></label>
-        <div class="wide"><p class="payhint">Market for this role: ${money3(mkt)}. About ${(rate * 7).toFixed(1)} applicants a week at this offer.${locked ? ` <b class="bad">${L2.name} candidates want a company with reputation ${L2.rep}+.</b>` : ""}</p></div>
+        <div class="wide"><p class="payhint">Market for this role: ${money4(mkt)}. About ${(rate * 7).toFixed(1)} applicants a week at this offer.${locked ? ` <b class="bad">${L2.name} candidates want a company with reputation ${L2.rep}+.</b>` : ""}</p></div>
         <div>${btn("Post requisition", "reqopen", "", "pri", locked)}</div></div></section>
-      ${S.reqs.map((r) => `<article class="req"><div class="req-head"><div><h3>${esc2(titleOf3(r))}</h3><p class="sub">${money3(r.salary)} \xB7 ${r.mode} \xB7 ${r.clearance === "None" ? "no clearance" : r.clearance} \xB7 ${{ free: "company site", boards: "job boards", agency: "recruiting firm" }[r.posting]} \xB7 open since ${day(r.opened)} \xB7 about ${(reqRate2(r) * 7).toFixed(1)} applicants a week</p>${wsCount && wsCount("recruit") >= 1 ? `<p class="sub">${r.auto === false ? "You are running this one yourself." : "Your recruiter screens applicants and makes offers to anyone rated 5 or better."}</p>` : '<p class="sub">Hire a full-time recruiter and they will run requisitions for you.</p>'}</div><span>${wsCount && wsCount("recruit") >= 1 ? btn(r.auto === false ? "Let recruiter run it" : "Run it myself", "reqauto", r.id, "ghost sm") : ""} ${btn("Close", "reqclose", r.id, "ghost sm")}</span></div>
+      ${S.reqs.map((r) => `<article class="req"><div class="req-head"><div><h3>${esc2(titleOf3(r))}</h3><p class="sub">${money4(r.salary)} \xB7 ${r.mode} \xB7 ${r.clearance === "None" ? "no clearance" : r.clearance} \xB7 ${{ free: "company site", boards: "job boards", agency: "recruiting firm" }[r.posting]} \xB7 open since ${day(r.opened)} \xB7 about ${(reqRate2(r) * 7).toFixed(1)} applicants a week</p>${wsCount && wsCount("recruit") >= 1 ? `<p class="sub">${r.auto === false ? "You are running this one yourself." : "Your recruiter screens applicants and makes offers to anyone rated 5 or better."}</p>` : '<p class="sub">Hire a full-time recruiter and they will run requisitions for you.</p>'}</div><span>${wsCount && wsCount("recruit") >= 1 ? btn(r.auto === false ? "Let recruiter run it" : "Run it myself", "reqauto", r.id, "ghost sm") : ""} ${btn("Close", "reqclose", r.id, "ghost sm")}</span></div>
         ${r.applicants.length ? `<div class="apps">${r.applicants.map((a) => {
         const ac = Math.round(acceptChance2(r, a) * 100);
         return `<div class="appl"><canvas width="112" height="112" data-look="${a.id}" class="av big"></canvas><div><h4>${esc2(a.name)}</h4>
-            <p>Skill ${skillGuess2(a)}${a.known ? "" : " (from resume)"} \xB7 asks ${money3(a.ask)} \xB7 wants ${a.wantsMode === "any" ? "any mode" : a.wantsMode}${a.hub ? " \xB7 lives in a HUBZone" : ""}</p>
+            <p>Skill ${skillGuess2(a)}${a.known ? "" : " (from resume)"} \xB7 asks ${money4(a.ask)} \xB7 wants ${a.wantsMode === "any" ? "any mode" : a.wantsMode}${a.hub ? " \xB7 lives in a HUBZone" : ""}</p>
             <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE2.people.applicantDays)}</p>
             <div class="acts" style="margin-top:6px">${a.known ? "" : btn("Interview " + cost("interview"), "interview", r.id + ":" + a.id, "sm", !!S.busy)} ${btn(`Offer (${ac}% yes)`, "offer", r.id + ":" + a.id, "pri sm")}</div></div></div>`;
       }).join("")}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join("")}
-      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money3(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free2 <= 0)}</div></div>`).join("")}</section>` : ""}
+      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money4(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free2 <= 0)}</div></div>`).join("")}</section>` : ""}
       <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
       <div class="bands">${LEVELS2.map((l) => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort2(l.min)}${l.max !== l.min ? "\u2013" + moneyShort2(l.max) : ""}</small></div>`).join("")}</div></section>`;
     },
     office() {
       const S = G5.S;
       return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
-      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" class="offthumb" src="assets/scenes/${o.id === "home" ? "apartment" : "office_" + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money3(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
-        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money3(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
-      <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money3(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
+      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" class="offthumb" src="assets/scenes/${o.id === "home" ? "apartment" : "office_" + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money4(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money4(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
+      <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money4(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
     },
     acq() {
       const S = G5.S;
@@ -9362,7 +9439,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <div class="tiers">${TIERS.map((t) => `<div><b>${t.at}+ ${t.name}</b><span>${t.perk}</span></div>`).join("")}</div>
       <div class="partners">${rows.map(({ p, r }) => {
         const t = tierOf(r), met = S.partners?.[p.co]?.met || 0, seen = S.partners?.[p.co]?.touch === S.day;
-        const acts = Object.entries(O).filter(([k]) => ["call", "lunch", "golf", "dinner"].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? " " + money3(o.cost) : ""}`, "partner", p.co + "|" + k, k === "call" ? "sm ghost" : "sm", r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? " Needs relationship " + o.min + "." : ""}"`)).join("");
+        const acts = Object.entries(O).filter(([k]) => ["call", "lunch", "golf", "dinner"].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? " " + money4(o.cost) : ""}`, "partner", p.co + "|" + k, k === "call" ? "sm ghost" : "sm", r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? " Needs relationship " + o.min + "." : ""}"`)).join("");
         return `<article class="partner"><canvas width="96" height="96" data-look="exec:${esc2(p.co)}" class="av big"></canvas>
           <div class="pinfo"><h3>${esc2(p.exec)}</h3><p class="sub">${esc2(p.title)}, <b>${esc2(p.co)}</b> \xB7 ${p.size}</p><p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === "golf" ? "golf" : p.likes === "dinner" ? "a long dinner" : "a working lunch with real data"}.` : met ? ". Meet once more to learn what they enjoy." : ""}</p>
           <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> \xB7 relationship ${Math.round(r)}${seen ? " \xB7 seen today" : ""}</p>
@@ -9509,6 +9586,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "fin":
         FIN = id;
         break;
+      case "cred": {
+        const r = startCred(id);
+        if (r) toast(r, "bad");
+        break;
+      }
       case "issue": {
         const [i, c] = id.split("|");
         const r = resolveIssue(i, +c);
@@ -9601,7 +9683,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   }
 
   // src/ui/main.ts
-  var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money4, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
+  var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money5, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
   var pick4 = (a) => a[Math.floor(Math.random() * a.length)];
   var esc3 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var $2 = (s) => document.querySelector(s);
@@ -9785,7 +9867,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll("#certOpts input:checked")].map((i) => i.value) });
     save();
     startGame();
-    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money4(G6.S.cash)}. Nobody in government knows ${company} exists yet.
+    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money5(G6.S.cash)}. Nobody in government knows ${company} exists yet.
 
 Time runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
   };

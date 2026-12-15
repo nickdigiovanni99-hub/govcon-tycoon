@@ -1,3 +1,4 @@
+import { credEffects } from './credentials';
 import { hasPerk } from './perks';
 import { G } from './ctx';
 import { mastery, buffActive } from './minigames';
@@ -157,6 +158,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   else if (price !== 'balanced') b.add('Price strategy', price === 'aggressive' ? W.priceAggressive : W.pricePremium);
   if (opp.evKnown && opp.lastSolution && opp.tier !== 'vehicle') b.add('Solution written to the evaluation criteria before the RFP', 3);
   if (ev === 'tech' && hasPerk('winThemes')) b.add('Win themes (founder perk)', 4);
+  for (const [l, v] of credEffects(opp)) b.add(l, v);
   if (hasPerk('rainmaker') && rel(opp.office) >= 50 && opp.tier !== 'vehicle') b.add('Rainmaker (founder perk)', 3);
   if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);
   if (opp.setAside === 'SB') b.add('Small business set-aside', W.setAside);

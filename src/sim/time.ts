@@ -1,3 +1,4 @@
+import { dailyCreds } from './credentials';
 import { weeklyPolitics } from './politics';
 import { G, syncSeed, changed, log } from './ctx';
 import { BALANCE as B } from '../config/balance';
@@ -22,7 +23,7 @@ function dailyTick() {
   dailyReqs();
   dailySled();
   if (S.day % 7 === 1) { weeklyStaffing(); weeklyPolitics(); }
-  dailyPeople();
+  dailyPeople(); dailyCreds();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
   if (S.lastWorkout != null && S.day - S.lastWorkout > 1) S.streak = 0;

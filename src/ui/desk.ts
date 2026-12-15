@@ -27,6 +27,7 @@ const APPS = [
   { id: 'offices', name: 'Customers', ic: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01' },
   { id: 'sled', name: 'State and local', ic: 'M4 21V10l8-6 8 6v11M9 21v-6h6v6M2 21h20' },
   { id: 'vehicles', name: 'Vehicles', ic: 'M4 6h16v12H4zM4 10h16M8 14h3' },
+  { id: 'creds', name: 'Certifications', ic: 'M12 2l7 3v6c0 5-3 9-7 11-4-2-7-6-7-11V5zm-3 10l2 2 4-4' },
   { id: 'contracts', name: 'Contracts', ic: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
   { g: 'People' },
   { id: 'team', name: 'Team', ic: 'M9 11a4 4 0 100-8 4 4 0 000 8zm8 0a3 3 0 100-6 3 3 0 000 6zM1 21c0-4 4-7 8-7s8 3 8 7zm16 0c0-2-1-4-2.5-5.5C19 15 23 17 23 21z' },
@@ -393,6 +394,13 @@ const VIEWS = {
       <div class="ceo"><canvas width="72" height="72" data-look="me" class="av"></canvas><span><b>${esc(S.player.name)}</b><small>Founder and CEO · ${S.employees.length} people</small></span></div>
       ${S.employees.length ? `<div class="orgrid">${groups.filter(g => g.kind !== 'corp' || by.get(g.id)).map(col).join('')}</div><h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter(g => g.kind === 'corp' && !by.get(g.id)).map(col).join('')}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
   },
+  creds() {
+    const S = G.S;
+    return `<header class="ph"><div><h1>Certifications</h1><p>Quality and security credentials cost real money and months of work, and evaluators reward them on the bids where they matter. Each one shows up by name in a bid's win-chance breakdown.</p></div></header>
+      <div class="list">${A.CREDS.map(c => { const st = A.credStatus(c.id), why = A.credBlocker(c);
+        return `<article class="opp"><div><h3>${esc(c.name)}</h3><p class="sub">${esc(c.blurb)}</p><p class="sub">${money(c.cost)} for consultants and the audit · about ${Math.round(c.days / 30)} months · needs ${c.minHeads}+ employees${c.minTtm ? ` and ${moneyShort(c.minTtm)} yearly revenue` : ''}.</p>
+          <div class="acts">${st ? (st.status === 'held' ? '<i class="tag good">Certified</i>' : `<i class="tag gold">Audit ${day(st.done)}</i>`) : why ? `<em class="why bad">${esc(why)}</em>` : btn('Start for ' + money(c.cost), 'cred', c.id, 'gold sm')}</div></div></article>`; }).join('')}</div>`;
+  },
   hire() {
     const S = G.S, o = { ...office(), seats: A.totalSeats() }, free = o.seats - seatsUsed();
     const f = HIRE_FORM || (HIRE_FORM = { fn: (S.contracts.find(c => contractCoverage(c).cov < 1)?.lcats[0].fn) || 'swe', level: 'mid', clearance: 'None', mode: 'remote', posting: 'boards', salary: 0 });
@@ -535,6 +543,7 @@ export function onDeskClick(ev) {
     case 'acquire': acquire(id); break;
     case 'course': doAction('course', id); break;
     case 'fin': FIN = id; break;
+    case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
     case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }
     case 'mg': openMinigame(id); return;
