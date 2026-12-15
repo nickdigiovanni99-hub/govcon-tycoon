@@ -2,6 +2,7 @@
 // GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
 import * as A from '../api';
 import { sfx, setSound, soundOn, unlockAudio, audioTick } from './audio';
+import { weatherFor } from './weather';
 import { UI } from './hooks';
 import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
@@ -276,5 +277,5 @@ A.bus.on(e => {
 });
 // exposed for automated browser tests
 window.__game = A;
-window.__ui = { W, enterScene, afterAction, unreachablePlaces, useCity, cityLoading };
+window.__ui = { W, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor };
 loadWorldData();

@@ -5,6 +5,7 @@ import * as A from '../api';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
 import { sfx, audioTick } from './audio';
+import { drawWeather, weatherLabel } from './weather';
 import { initOfficeLife, tickOfficeLife, drawActivity } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights } from './city';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
@@ -137,7 +138,7 @@ export function enterScene(id, sx, sy) {
   else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
   else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
   W.fade = 1;
-  const pn = document.getElementById('placeName'); if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : d.name;
+  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : d.name;
 }
 export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
 
@@ -286,6 +287,14 @@ function drawWorld(ctx, cw, ch, dpr) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   dayTint(ctx, cw, ch, d.exterior);
 }
+function cityWeather(ctx, cw, ch, dt) {
+  const vx = W.wox == null ? 0 : C.ox - W.wox, vy = W.woy == null ? 0 : C.oy - W.woy; W.wox = C.ox; W.woy = C.oy;
+  const big = Math.abs(vx) > 200 || Math.abs(vy) > 200;
+  const w = drawWeather(ctx, cw, ch, dt, big ? 0 : vx, big ? 0 : vy);
+  W.weather = w;
+  const pn = document.getElementById('placeName');
+  if (pn) { const base = pn.dataset.base || pn.textContent; pn.dataset.base = base; const t = w.kind === 'clear' ? base : `${base}, ${weatherLabel(w).toLowerCase()}`; if (pn.textContent !== t) pn.textContent = t; }
+}
 function dayTint(ctx, cw, ch, exterior) {
   const h = G.S.hour; let tint = null;
   if (exterior) {
@@ -310,7 +319,7 @@ function worldFrame(ts) {
   const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
   const kh = document.getElementById('keysHint'); if (kh) { const t = G.S && G.S.scene === 'city' ? 'W gas · S brake/reverse · A/D steer · Space handbrake · E stop at a place · G GPS' : 'WASD to walk · E to interact · Tab for desk · P to pause'; if (kh.textContent !== t) kh.textContent = t; }
-  if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); dayTint(ctx, cw, ch, 'city'); drawCityLights(ctx, cw, ch); }
+  if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); dayTint(ctx, cw, ch, 'city'); drawCityLights(ctx, cw, ch); cityWeather(ctx, cw, ch, dt); }
   else if (W.scene) { updateWorld(dt); if (W.scene) drawWorld(ctx, cw, ch, dpr); }
   else { ctx.fillStyle = '#17202b'; ctx.fillRect(0, 0, cv.width, cv.height); }
 }

@@ -1049,19 +1049,19 @@
     return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
   }
   function burn() {
-    const S = G.S, P3 = BALANCE.people;
-    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P3.fringe) + office().rent + branchRent() + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings());
+    const S = G.S, P4 = BALANCE.people;
+    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office().rent + branchRent() + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * (1 - overheadSavings());
   }
   function monthlyBilling() {
     return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
   }
   function moraleTarget(e) {
-    const S = G.S, P3 = BALANCE.people;
-    const b = new Breakdown("Morale target").add("Baseline", P3.moraleBase).add("HR team", wsCount("hr") * P3.moraleHr);
-    if (S.office === "floor" || S.office === "hq") b.add("Nice office", P3.moraleBigOffice);
-    if (S.employees.length > 25 && wsCount("ops") < S.employees.length / 40) b.add("No operations support", P3.moraleNoOps);
-    if (e.assign === "bench") b.add("Sitting on the bench", P3.moraleBench);
-    if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P3.moraleWrongMode);
+    const S = G.S, P4 = BALANCE.people;
+    const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", wsCount("hr") * P4.moraleHr);
+    if (S.office === "floor" || S.office === "hq") b.add("Nice office", P4.moraleBigOffice);
+    if (S.employees.length > 25 && wsCount("ops") < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
+    if (e.assign === "bench") b.add("Sitting on the bench", P4.moraleBench);
+    if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P4.moraleWrongMode);
     if (e.wantsMode !== "any" && e.wantsMode !== e.mode && !(e.mode === "remote" && e.wantsMode === "onsite")) b.add("Not their preferred work mode", -4);
     return b;
   }
@@ -1626,18 +1626,18 @@
 
   // src/sim/bids.ts
   function proposalSessionPreview(p) {
-    const S = G.S, P3 = BALANCE.proposal, sk = S.player.skills.prop;
-    const progress = new Breakdown("Progress per session").add("Base effort", P3.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P3.skillMult);
-    if (S.player.bg === "capture") progress.mul("Capture background", P3.capturePerk);
+    const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
+    const progress = new Breakdown("Progress per session").add("Base effort", P4.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P4.skillMult);
+    if (S.player.bg === "capture") progress.mul("Capture background", P4.capturePerk);
     if (mastery("sprint")) progress.mul(`Proposal sprint mastery ${mastery("sprint")}`, 1 + 0.02 * mastery("sprint"));
     if (buffActive("zone")) progress.mul("In the zone", 1.15);
     progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
     return { progress };
   }
   function proposalSession(p) {
-    const S = G.S, P3 = BALANCE.proposal, sk = S.player.skills.prop;
+    const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
     const { progress } = proposalSessionPreview(p);
-    const quality = new Breakdown("Session quality").add("Base", P3.qualityBase).add("Your Proposals skill", sk * P3.qualityPerSkill).add("Good day or bad day", G.rng.range(-P3.qualityNoise, P3.qualityNoise));
+    const quality = new Breakdown("Session quality").add("Base", P4.qualityBase).add("Your Proposals skill", sk * P4.qualityPerSkill).add("Good day or bad day", G.rng.range(-P4.qualityNoise, P4.qualityNoise));
     return { progress, quality };
   }
   function addPropWork(p, prog, qual) {
@@ -2150,7 +2150,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     };
   }
   function refreshCandidates() {
-    const P3 = BALANCE.people, n = Math.min(P3.candidatesMax, P3.candidatesBase + Math.floor(wsCount("recruit") * P3.candidatesPerRecruiter));
+    const P4 = BALANCE.people, n = Math.min(P4.candidatesMax, P4.candidatesBase + Math.floor(wsCount("recruit") * P4.candidatesPerRecruiter));
     const met = G.S.candidates.filter((c) => c.met);
     G.S.candidates = [...met, ...Array.from({ length: n }, genCandidate)];
   }
@@ -2212,11 +2212,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === "any" ? 0 : -8), 0, 100);
   }
   function dailyPeople() {
-    const S = G.S, P3 = BALANCE.people;
+    const S = G.S, P4 = BALANCE.people;
     for (const e of S.employees) {
       const target = moraleTarget(e).raw();
-      e.morale = clamp(e.morale + (target - e.morale) * P3.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
-      if (e.morale < P3.quitBelow && G.rng.chance(P3.quitChance)) {
+      e.morale = clamp(e.morale + (target - e.morale) * P4.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
+      if (e.morale < P4.quitBelow && G.rng.chance(P4.quitChance)) {
         e.quit = true;
         S.stats.quits++;
         log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}.`, "bad");
@@ -2229,8 +2229,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return Math.round((L2.min + L2.max) / 2 * FN_PAY_MULT[fn] * (BALANCE.people.clearancePremium[clearance] || 1) / 1e3) * 1e3;
   }
   function reqRate(r) {
-    const P3 = BALANCE.people, S = G.S;
-    return P3.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P3.reqSalaryExp) * (1 + S.rep / P3.reqRepDiv) * (1 + wsCount("recruit") * P3.reqRecruiter) * (r.posting === "boards" ? P3.reqBoards : r.posting === "agency" ? P3.reqAgency : 1) * (P3.reqClearance[r.clearance] ?? 1) * (P3.reqLevel[r.level] ?? 1);
+    const P4 = BALANCE.people, S = G.S;
+    return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
   }
   function openReq(spec) {
     const S = G.S, L2 = levelOf(spec.level);
@@ -2326,7 +2326,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (r.seats <= 0) closeReq(r.id);
   }
   function dailyReqs() {
-    const S = G.S, P3 = BALANCE.people, screen = wsCount("recruit") >= 0.5;
+    const S = G.S, P4 = BALANCE.people, screen = wsCount("recruit") >= 0.5;
     for (const r of S.reqs) {
       r.acc += reqRate(r);
       while (r.acc >= 1) {
@@ -2337,8 +2337,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         r.acc = 0;
         r.applicants.push(genApplicant(r));
       }
-      for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P3.screenDays) a.known = true;
-      const gone = r.applicants.filter((a) => S.day - (a.applied || 0) > P3.applicantDays);
+      for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P4.screenDays) a.known = true;
+      const gone = r.applicants.filter((a) => S.day - (a.applied || 0) > P4.applicantDays);
       if (gone.length) r.applicants = r.applicants.filter((a) => !gone.includes(a));
     }
     if (wsCount("recruit") >= 1) {
@@ -3122,7 +3122,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return billed;
   }
   function dailyFinance(day2) {
-    const S = G.S, P3 = BALANCE.people, F = BALANCE.finance;
+    const S = G.S, P4 = BALANCE.people, F = BALANCE.finance;
     const perDay = 1 / (12 * BALANCE.time.monthDays);
     for (const c of S.contracts) {
       const k = coverage(c);
@@ -3148,7 +3148,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const g = pay[k] || (pay[k] = { a, c, m: c ? S.contracts.find((x) => x.id === c)?.title || "Contract" : { ga: "Overhead staff", bench: "Bench (unbilled)", bp: "Proposal team", bd: "Business development", overhead: "Operations staff" }[a], sal: 0, fr: 0, n: 0 });
       const sal = e.salary * perDay;
       g.sal += sal;
-      g.fr += sal * P3.fringe;
+      g.fr += sal * P4.fringe;
       g.n++;
     }
     for (const g of Object.values(pay)) {
@@ -3173,11 +3173,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     closeDay(S, day2);
   }
   function postCosts(day2) {
-    const S = G.S, P3 = BALANCE.people;
+    const S = G.S, P4 = BALANCE.people;
     const rent = office().rent;
     if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office().name + " rent" });
     for (const b of branchList()) post(S, { d: day2, a: "facilities", pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
-    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings()));
+    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P4.otherOverheadPerHead * (1 - overheadSavings()));
     post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
   }
   function hubzoneCheck() {
@@ -4584,6 +4584,15 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       return { next: 0 };
     });
   }
+  function rainBed() {
+    return bed("rain", (out) => {
+      const s = noiseSrc(), hp = filt("highpass", 900), lp = filt("lowpass", 6e3);
+      s.connect(hp);
+      hp.connect(lp);
+      lp.connect(out);
+      return {};
+    });
+  }
   function engine() {
     return bed("engine", (out) => {
       const o = A2.ctx.createOscillator(), o2 = A2.ctx.createOscillator();
@@ -4626,6 +4635,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         for (let i = 0; i < n; i++) tone(2400 + Math.random() * 1200, t + i * 0.07, 0.025, "square", 6e-3 + Math.random() * 6e-3);
       }
     }
+    if (info.rain || A2.layers.rain) setLevel(rainBed(), inCity && info.rain ? 0.12 + info.rain * 0.22 : 0, 0.8);
     if (inCity && info.car) {
       const E = engine(), sp = Math.abs(info.car.v), top = info.top || 30;
       const r = sp / top, gear = Math.min(4, Math.floor(r * 4.2)), inGear = r * 4.2 - gear;
@@ -4639,6 +4649,129 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       setLevel(A2.layers.engine, 0, 0.2);
       A2.layers.engine.sg.gain.setTargetAtTime(0, t, 0.05);
     }
+  }
+
+  // src/ui/weather.ts
+  var CLIMATE = {
+    dc: { rain: [0.18, 0.18, 0.22, 0.24, 0.26, 0.22, 0.22, 0.2, 0.18, 0.18, 0.18, 0.18], snow: [0.16, 0.14, 0.05, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.08], cloud: 0.25 },
+    nyc: { rain: [0.2, 0.2, 0.24, 0.26, 0.26, 0.22, 0.22, 0.2, 0.2, 0.2, 0.22, 0.22], snow: [0.2, 0.18, 0.08, 0.01, 0, 0, 0, 0, 0, 0, 0.03, 0.12], cloud: 0.3 },
+    la: { rain: [0.12, 0.14, 0.1, 0.04, 0.01, 0, 0, 0, 0.01, 0.03, 0.06, 0.1], snow: [], cloud: 0.12 },
+    sd: { rain: [0.12, 0.14, 0.1, 0.05, 0.02, 0.01, 0, 0, 0.01, 0.03, 0.06, 0.1], snow: [], cloud: 0.2 },
+    mia: { rain: [0.12, 0.1, 0.12, 0.14, 0.28, 0.45, 0.45, 0.48, 0.45, 0.3, 0.15, 0.12], snow: [], cloud: 0.2, storms: true },
+    hsv: { rain: [0.25, 0.24, 0.26, 0.24, 0.24, 0.24, 0.26, 0.22, 0.18, 0.18, 0.22, 0.25], snow: [0.04, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02], cloud: 0.25, storms: true },
+    ric: { rain: [0.2, 0.2, 0.22, 0.22, 0.24, 0.24, 0.26, 0.22, 0.18, 0.18, 0.18, 0.2], snow: [0.1, 0.08, 0.03, 0, 0, 0, 0, 0, 0, 0, 0.01, 0.05], cloud: 0.25 },
+    las: { rain: [0.06, 0.06, 0.05, 0.02, 0.01, 0.01, 0.05, 0.06, 0.03, 0.02, 0.02, 0.04], snow: [], cloud: 0.08 },
+    sea: { rain: [0.55, 0.5, 0.5, 0.42, 0.32, 0.25, 0.1, 0.12, 0.22, 0.4, 0.55, 0.55], snow: [0.06, 0.04, 0.02, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.05], cloud: 0.4 },
+    cle: { rain: [0.22, 0.2, 0.26, 0.3, 0.3, 0.26, 0.26, 0.24, 0.24, 0.26, 0.28, 0.26], snow: [0.32, 0.28, 0.16, 0.04, 0, 0, 0, 0, 0, 0, 0.1, 0.26], cloud: 0.4 }
+  };
+  var LABEL = { clear: "Clear", cloudy: "Overcast", rain: "Rain", storm: "Thunderstorm", snow: "Snow" };
+  function h01(n) {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function weatherFor(day2, city = "dc", hour = 12) {
+    const c = CLIMATE[city] || CLIMATE.dc, m = gameDate(day2).getMonth();
+    const seed = day2 * 31 + (city.charCodeAt(0) + city.charCodeAt(city.length - 1) * 7);
+    const r = h01(seed), half = hour < 13 ? 0 : 1, r2 = h01(seed * 3 + half);
+    const snow = c.snow[m] || 0, rain = c.rain[m] || 0;
+    const wetNow = r2 < 0.7;
+    if (r < snow) return { kind: wetNow ? "snow" : "cloudy", amt: 0.4 + h01(seed + 5) * 0.6 };
+    if (r < snow + rain) {
+      const storm = c.storms && m >= 4 && m <= 8 && h01(seed + 9) < 0.4;
+      return { kind: wetNow ? storm ? "storm" : "rain" : "cloudy", amt: 0.35 + h01(seed + 5) * 0.65 };
+    }
+    if (r < snow + rain + c.cloud) return { kind: "cloudy", amt: 0.6 };
+    return { kind: "clear", amt: 0 };
+  }
+  function weatherLabel(w) {
+    return w.kind === "rain" && w.amt < 0.55 ? "Light rain" : w.kind === "snow" && w.amt < 0.55 ? "Light snow" : LABEL[w.kind];
+  }
+  function currentWeather() {
+    const S = G.S;
+    return S ? weatherFor(S.day, S.city || "dc", S.hour) : { kind: "clear", amt: 0 };
+  }
+  var P = { list: [], kind: "", flash: 0, nextBolt: 0 };
+  function drawWeather(ctx, cw, ch, dt, vx = 0, vy = 0) {
+    const w = currentWeather();
+    if (w.kind === "clear") {
+      P.list.length = 0;
+      return w;
+    }
+    if (w.kind === "cloudy") {
+      ctx.fillStyle = "rgba(96,108,124,0.16)";
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    if (w.kind === "rain" || w.kind === "storm") {
+      ctx.fillStyle = `rgba(40,56,80,${0.16 + w.amt * 0.14})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    if (w.kind === "snow") {
+      ctx.fillStyle = `rgba(225,232,242,${0.08 + w.amt * 0.1})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    if (w.kind === "cloudy") return w;
+    const want = Math.round((w.kind === "snow" ? 520 : 420) * w.amt * (cw * ch) / (1360 * 860));
+    if (P.kind !== w.kind) {
+      P.list.length = 0;
+      P.kind = w.kind;
+    }
+    while (P.list.length < want) P.list.push({ x: Math.random() * cw, y: Math.random() * ch, z: 0.4 + Math.random() * 0.6, ph: Math.random() * 6.28 });
+    if (P.list.length > want) P.list.length = want;
+    ctx.save();
+    if (w.kind === "snow") {
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      for (const p of P.list) {
+        p.ph += dt * 1.3;
+        p.y += (28 + 40 * p.z) * dt - vy * p.z;
+        p.x += Math.sin(p.ph) * 14 * dt - vx * p.z + 6 * dt;
+        if (p.y > ch + 4) {
+          p.y = -4;
+          p.x = Math.random() * cw;
+        }
+        if (p.y < -6) p.y = ch + 2;
+        if (p.x > cw + 4) p.x = -4;
+        if (p.x < -6) p.x = cw + 2;
+        ctx.globalAlpha = 0.5 + p.z * 0.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1 + p.z * 2.2, 0, 6.29);
+        ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = "rgba(200,215,235,0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const p of P.list) {
+        const sp = 700 + 500 * p.z;
+        p.y += sp * dt - vy * p.z;
+        p.x += -sp * 0.18 * dt - vx * p.z;
+        if (p.y > ch + 20) {
+          p.y = -20;
+          p.x = Math.random() * (cw + 100);
+        }
+        if (p.y < -30) p.y = ch;
+        if (p.x < -20) p.x = cw + 10;
+        if (p.x > cw + 30) p.x = -10;
+        const L2 = 10 + 12 * p.z;
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + L2 * 0.18, p.y - L2);
+      }
+      ctx.stroke();
+      if (w.kind === "storm") {
+        P.nextBolt -= dt;
+        if (P.nextBolt <= 0) {
+          P.nextBolt = 6 + Math.random() * 14;
+          P.flash = 1;
+        }
+        if (P.flash > 0) {
+          ctx.globalAlpha = P.flash * 0.5;
+          ctx.fillStyle = "#eef2ff";
+          ctx.fillRect(0, 0, cw, ch);
+          P.flash = Math.max(0, P.flash - dt * 4);
+        }
+      }
+    }
+    ctx.restore();
+    return w;
   }
 
   // src/ui/hooks.ts
@@ -4700,17 +4833,17 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var keyOf = (L2) => [L2.body, L2.outfit, L2.hair, L2.skin, L2.hairColor, L2.eye, L2.shoe, ...L2.oc || []].join("|");
   function lutFor(L2) {
     const skin = hex(L2.skin), hair = hex(L2.hairColor);
-    const P3 = [];
-    P3[1] = skin;
-    P3[2] = mix(hair, [20, 16, 14], 0.25);
-    P3[3] = hex(L2.eye || "#4a3a2a");
-    (L2.oc || []).forEach((c, i) => P3[5 + i] = hex(c));
-    P3[6] || (P3[6] = P3[5]);
-    P3[7] || (P3[7] = P3[6]);
-    P3[8] = hex(L2.shoe || "#1b1b1d");
-    P3[9] = hair;
-    for (let i = 0; i < 13; i++) P3[i] || (P3[i] = [128, 128, 128]);
-    return P3;
+    const P4 = [];
+    P4[1] = skin;
+    P4[2] = mix(hair, [20, 16, 14], 0.25);
+    P4[3] = hex(L2.eye || "#4a3a2a");
+    (L2.oc || []).forEach((c, i) => P4[5 + i] = hex(c));
+    P4[6] || (P4[6] = P4[5]);
+    P4[7] || (P4[7] = P4[6]);
+    P4[8] = hex(L2.shoe || "#1b1b1d");
+    P4[9] = hair;
+    for (let i = 0; i < 13; i++) P4[i] || (P4[i] = [128, 128, 128]);
+    return P4;
   }
   function compose(L2) {
     const key = keyOf(L2);
@@ -4719,13 +4852,13 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const [fb, fh] = files(L2);
     const b = load2(fb), h2 = fh ? load2(fh) : null;
     if (typeof b === "string" || h2 && typeof h2 === "string" && h2 !== "missing") return null;
-    const W3 = b.width, H = b.height, out = new ImageData(W3, H), d = out.data, P3 = lutFor(L2);
+    const W3 = b.width, H = b.height, out = new ImageData(W3, H), d = out.data, P4 = lutFor(L2);
     const paint = (src) => {
       const s = src.data;
       for (let i = 0; i < s.length; i += 4) {
         const a = s[i + 3];
         if (!a) continue;
-        const col = P3[Math.round(s[i + 1] / 20)] || P3[0], k = s[i] / REF;
+        const col = P4[Math.round(s[i + 1] / 20)] || P4[0], k = s[i] / REF;
         const r = Math.min(255, col[0] * k), g = Math.min(255, col[1] * k), bl = Math.min(255, col[2] * k);
         if (a === 255 || !d[i + 3]) {
           d[i] = r;
@@ -5164,7 +5297,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var KY = 0.35355;
   var KZ = 0.866;
   var PPM = 20;
-  var P = (x, y, z = 0) => [(x + y) * KX * PPM, (x - y) * KY * PPM - z * KZ * PPM];
+  var P2 = (x, y, z = 0) => [(x + y) * KX * PPM, (x - y) * KY * PPM - z * KZ * PPM];
   var hash = (n) => {
     const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return s - Math.floor(s);
@@ -5326,7 +5459,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function poly(ctx, pts, fill) {
     ctx.beginPath();
     pts.forEach(([x, y], i) => {
-      const [sx, sy] = P(x, y);
+      const [sx, sy] = P2(x, y);
       i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
     });
     ctx.closePath();
@@ -5336,7 +5469,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var rect = (ctx, r, fill) => poly(ctx, [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], fill);
   function paintGround(ctx, view) {
     const vis = (r) => {
-      const c = [P(r[0], r[1]), P(r[2], r[1]), P(r[2], r[3]), P(r[0], r[3])];
+      const c = [P2(r[0], r[1]), P2(r[2], r[1]), P2(r[2], r[3]), P2(r[0], r[3])];
       const xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
       return Math.max(...xs) >= view[0] && Math.min(...xs) <= view[2] && Math.max(...ys) >= view[1] && Math.min(...ys) <= view[3];
     };
@@ -5391,7 +5524,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         if (b.name === "The Monument") {
           ctx.beginPath();
           for (let a = 0; a <= 24; a++) {
-            const [sx, sy] = P(r[0] + 36 + Math.cos(a / 24 * 6.283) * 22, r[1] + 36 + Math.sin(a / 24 * 6.283) * 22);
+            const [sx, sy] = P2(r[0] + 36 + Math.cos(a / 24 * 6.283) * 22, r[1] + 36 + Math.sin(a / 24 * 6.283) * 22);
             a ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
           }
           ctx.fillStyle = COL.plaza;
@@ -5691,7 +5824,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     spawnPeds(80);
     startLoading(city.label);
     const pn = document.getElementById("placeName");
-    if (pn) pn.textContent = city.label + (away2 ? "  \xB7  taxi" : "");
+    if (pn) {
+      pn.textContent = city.label + (away2 ? ", by taxi" : "");
+      pn.dataset.base = pn.textContent;
+    }
   }
   function startLoading(label) {
     const names = /* @__PURE__ */ new Set();
@@ -5954,7 +6090,8 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     S.cx = car.x;
     S.cy = car.y;
     S.ca = car.a;
-    audioTick("city", { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[" "] || k.Shift) });
+    const wx = currentWeather();
+    audioTick("city", { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[" "] || k.Shift), rain: wx.kind === "rain" || wx.kind === "storm" ? wx.amt : 0 });
     updateAI(dt);
     updatePeds(dt);
     let best = null;
@@ -6004,9 +6141,9 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
       return;
     }
     const z = C.zoom, car = C.car;
-    const [px, py] = P(car.x, car.y);
+    const [px, py] = P2(car.x, car.y);
     const lead = Math.max(-1, Math.min(1, car.v / 18));
-    const [lx, ly] = P(car.x + Math.cos(car.a) * 40 * lead, car.y + Math.sin(car.a) * 40 * lead);
+    const [lx, ly] = P2(car.x + Math.cos(car.a) * 40 * lead, car.y + Math.sin(car.a) * 40 * lead);
     C.camX = C.camX == null ? lx : C.camX + (lx - C.camX) * 0.08;
     C.camY = C.camY == null ? ly : C.camY + (ly - C.camY) * 0.08;
     const ox = Math.round(cw / 2 - C.camX * z), oy = Math.round(ch / 2 - C.camY * z);
@@ -6023,7 +6160,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
       ctx.fillRect(0, 0, cw, ch);
     }
     const toS = (x, y, zz = 0) => {
-      const [sx, sy] = P(x, y, zz);
+      const [sx, sy] = P2(x, y, zz);
       return [ox + sx * z, oy + sy * z];
     };
     C.ox = ox;
@@ -6048,7 +6185,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     const view = [-ox / z - 1400, -oy / z - 900, (cw - ox) / z + 1400, (ch - oy) / z + 1800];
     const items = [];
     for (const s of C.sprites) {
-      const [sx, sy] = P(s.x, s.y);
+      const [sx, sy] = P2(s.x, s.y);
       if (sx < view[0] || sx > view[2] || sy < view[1] || sy > view[3]) continue;
       items.push(s);
     }
@@ -6057,7 +6194,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     for (const p of C.peds) movers.push({ ped: p, x: p.x, y: p.y });
     const list = items.slice();
     for (const mv of movers) {
-      const [sx, sy] = P(mv.x, mv.y);
+      const [sx, sy] = P2(mv.x, mv.y);
       if (sx < view[0] || sx > view[2] || sy < view[1] || sy > view[3]) continue;
       const X = mv.x + mv.y;
       let at = 0;
@@ -6349,7 +6486,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     ctx.globalCompositeOperation = "lighter";
     const lamp = poolTint("255,178,96"), head = poolTint("255,238,200");
     const pool = (spr, x, y, r, a) => {
-      const [sx, sy] = P(x, y);
+      const [sx, sy] = P2(x, y);
       const X = ox + sx * z, Y = oy + sy * z, R2 = r * PPM * z;
       if (X < -R2 || Y < -R2 || X > cw + R2 || Y > ch + R2) return;
       ctx.globalAlpha = a;
@@ -6622,6 +6759,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     }
     W2.fade = 1;
     const pn = document.getElementById("placeName");
+    if (pn) delete pn.dataset.base;
     if (pn) pn.textContent = id === "office" ? `${G3.S.player.company}, ${d.name}` : d.name;
   }
   function refreshScene() {
@@ -6727,7 +6865,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       } else pr.hidden = true;
     }
   }
-  function P2(d, x, y, z = 0) {
+  function P3(d, x, y, z = 0) {
     const m = d.proj;
     return [m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3], m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3]];
   }
@@ -6750,7 +6888,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const bg = img2(d.img);
     const fit = Math.min(cw / d.size[0], ch / d.size[1]);
     const z = clamp2(Math.max(fit, Math.min(d.exterior ? 0.72 : 1.1, ch / (d.exterior ? 1250 : 900))), 0.4, 1.4);
-    const [ppx, ppy] = P2(d, G3.S.px, G3.S.py, 1);
+    const [ppx, ppy] = P3(d, G3.S.px, G3.S.py, 1);
     const vw = cw / z, vh = ch / z;
     let cx = ppx - vw / 2, cy = ppy - vh / 2;
     if (d.size[0] > vw) cx = clamp2(cx, 0, d.size[0] - vw);
@@ -6764,13 +6902,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const pulse = 0.55 + 0.25 * Math.sin(W2.t * 2.4);
     for (const e of d.exits) {
       const r = e.rect, y0 = d.exterior ? r[1] : 0, y1 = d.exterior ? r[3] : 0.55;
-      const q = [P2(d, r[0], y0), P2(d, r[2], y0), P2(d, r[2], y1), P2(d, r[0], y1)];
+      const q = [P3(d, r[0], y0), P3(d, r[2], y0), P3(d, r[2], y1), P3(d, r[0], y1)];
       ctx.fillStyle = `rgba(201,162,58,${(d.exterior ? 0.28 : 0.38) * pulse})`;
       ctx.beginPath();
       q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
       ctx.closePath();
       ctx.fill();
-      if (Math.hypot((r[0] + r[2]) / 2 - G3.S.px, (y0 + y1) / 2 - G3.S.py) < 2.2) labels.push([P2(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
+      if (Math.hypot((r[0] + r[2]) / 2 - G3.S.px, (y0 + y1) / 2 - G3.S.py) < 2.2) labels.push([P3(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
     }
     const chars = sc.npcs.map((n) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit) }));
     chars.push({ c: true, me: true, x: G3.S.px, y: G3.S.py, look: G3.S.player.look, dir: W2.dir, fr: frameOf(W2.moving, W2.walkT, false) });
@@ -6792,7 +6930,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]);
         continue;
       }
-      const [x, y] = P2(d, it.x, it.y, 0);
+      const [x, y] = P3(d, it.x, it.y, 0);
       drawChar(ctx, it.look, it.dir, it.fr, x, y, s);
     }
     for (const [[lx, ly], label] of labels) {
@@ -6807,14 +6945,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ctx.fillText(label, lx, ly + 23);
     }
     for (const n of sc.npcs) {
-      const [x, y] = P2(d, n.x, n.y, n.sit ? 1.45 : 1.85);
+      const [x, y] = P3(d, n.x, n.y, n.sit ? 1.45 : 1.85);
       drawActivity(ctx, n, x, y, W2.t);
     }
     ctx.font = '600 13px "Public Sans", sans-serif';
     ctx.textAlign = "center";
     sc.npcs.forEach((n) => {
       if (Math.hypot(n.x - G3.S.px, n.y - G3.S.py) > 2.6) return;
-      const [x, y] = P2(d, n.x, n.y, 1.95);
+      const [x, y] = P3(d, n.x, n.y, 1.95);
       const t = n.name, tw = ctx.measureText(t).width + 14;
       ctx.fillStyle = "rgba(19,40,74,0.86)";
       ctx.beginPath();
@@ -6825,6 +6963,21 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dayTint(ctx, cw, ch, d.exterior);
+  }
+  function cityWeather(ctx, cw, ch, dt) {
+    const vx = W2.wox == null ? 0 : CITY.ox - W2.wox, vy = W2.woy == null ? 0 : CITY.oy - W2.woy;
+    W2.wox = CITY.ox;
+    W2.woy = CITY.oy;
+    const big = Math.abs(vx) > 200 || Math.abs(vy) > 200;
+    const w = drawWeather(ctx, cw, ch, dt, big ? 0 : vx, big ? 0 : vy);
+    W2.weather = w;
+    const pn = document.getElementById("placeName");
+    if (pn) {
+      const base = pn.dataset.base || pn.textContent;
+      pn.dataset.base = base;
+      const t = w.kind === "clear" ? base : `${base}, ${weatherLabel(w).toLowerCase()}`;
+      if (pn.textContent !== t) pn.textContent = t;
+    }
   }
   function dayTint(ctx, cw, ch, exterior) {
     const h2 = G3.S.hour;
@@ -6877,6 +7030,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       drawCity(ctx, cw, ch, dpr);
       dayTint(ctx, cw, ch, "city");
       drawCityLights(ctx, cw, ch);
+      cityWeather(ctx, cw, ch, dt);
     } else if (W2.scene) {
       updateWorld(dt);
       if (W2.scene) drawWorld(ctx, cw, ch, dpr);
@@ -7896,7 +8050,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     </tbody></table><p class="sub">Click a day to see every transaction.${S.days && S.days.length > 30 ? " Older days roll into the monthly statements." : ""}</p></section>`;
     }
     if (!last) return head + `<p class="empty big">Your first month closes on ${dateLabel2(31, { month: "short", day: "numeric" })}. Financial statements start then.</p>`;
-    const P3 = pnl(last), R2 = rates(last);
+    const P4 = pnl(last), R2 = rates(last);
     const t12 = months.slice(-12).map(pnl);
     const sum = (k) => t12.reduce((a, p) => a + p[k], 0);
     const pctf = (v) => (v * 100).toFixed(1) + "%";
@@ -7906,8 +8060,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ${kpi("Cash", moneyShort2(S.cash), S.cash < 0 ? "Drawing on the credit line" : "In the bank", S.cash < 0 ? "neg" : "")}
       ${kpi("Invoices outstanding", moneyShort2(S.ar), "Paid at next month end")}
       ${kpi("Credit line available", moneyShort2(Math.max(0, creditLimit2() + Math.min(0, S.cash))), "Limit " + moneyShort2(creditLimit2()) + ", grows with receivables")}
-      ${kpi("Revenue, month " + last.m, moneyShort2(P3.revenue), "Trailing 12 months " + moneyShort2(sum("revenue")))}
-      ${kpi("Operating income", moneyShort2(P3.operating), P3.revenue ? pctf(P3.operating / P3.revenue) + " margin" : "No revenue yet", P3.operating < 0 ? "neg" : "")}
+      ${kpi("Revenue, month " + last.m, moneyShort2(P4.revenue), "Trailing 12 months " + moneyShort2(sum("revenue")))}
+      ${kpi("Operating income", moneyShort2(P4.operating), P4.revenue ? pctf(P4.operating / P4.revenue) + " margin" : "No revenue yet", P4.operating < 0 ? "neg" : "")}
       ${R2.direct ? kpi("Wrap rate", R2.wrap.toFixed(2) + "x", "Fringe " + pctf(R2.fringeRate) + ", overhead " + pctf(R2.overheadRate) + ", G&A " + pctf(R2.gaRate)) : kpi("Wrap rate", "\u2013", "Needs billable labor on a contract to calculate")}
     </section>
     <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money3(p.revenue)}, net ${money3(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
@@ -7919,8 +8073,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const neg = /* @__PURE__ */ new Set(["direct", "fringe", "overhead", "ga", "bpbd", "interest"]);
       const cell = (v, k) => `<td class="num ${["operating", "net"].includes(k) && v < 0 ? "bad" : ""}">${neg.has(k) && v ? "(" + money3(v) + ")" : money3(v)}</td>`;
       return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? "Month " + months[months.length - 2].m : "Prior"}</th><th class="num">Last 12 months</th></tr></thead><tbody>
-      ${rows.map(([n, k]) => `<tr class="${["operating", "net", "revenue"].includes(k) ? "strong" : ""}"><td>${n}</td>${cell(P3[k], k)}${cell(prev ? prev[k] : 0, k)}${cell(sum(k), k)}</tr>`).join("")}
-      <tr><td>Operating margin</td><td class="num">${P3.revenue ? pctf(P3.operating / P3.revenue) : "\u2013"}</td><td class="num">${prev && prev.revenue ? pctf(prev.operating / prev.revenue) : "\u2013"}</td><td class="num">${sum("revenue") ? pctf(sum("operating") / sum("revenue")) : "\u2013"}</td></tr>
+      ${rows.map(([n, k]) => `<tr class="${["operating", "net", "revenue"].includes(k) ? "strong" : ""}"><td>${n}</td>${cell(P4[k], k)}${cell(prev ? prev[k] : 0, k)}${cell(sum(k), k)}</tr>`).join("")}
+      <tr><td>Operating margin</td><td class="num">${P4.revenue ? pctf(P4.operating / P4.revenue) : "\u2013"}</td><td class="num">${prev && prev.revenue ? pctf(prev.operating / prev.revenue) : "\u2013"}</td><td class="num">${sum("revenue") ? pctf(sum("operating") / sum("revenue")) : "\u2013"}</td></tr>
     </tbody></table></section>`;
     }
     if (FIN === "contracts") {
@@ -8944,6 +9098,6 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     }
   });
   window.__game = api_exports;
-  window.__ui = { W: W2, enterScene, afterAction: afterAction2, unreachablePlaces, useCity, cityLoading };
+  window.__ui = { W: W2, enterScene, afterAction: afterAction2, unreachablePlaces, useCity, cityLoading, weatherFor };
   loadWorldData();
 })();

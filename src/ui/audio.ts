@@ -72,6 +72,9 @@ function officeBed() {
     return { next: 0 };
   });
 }
+function rainBed() {
+  return bed('rain', (out) => { const s = noiseSrc(), hp = filt('highpass', 900), lp = filt('lowpass', 6000); s.connect(hp); hp.connect(lp); lp.connect(out); return {}; });
+}
 function engine() {
   return bed('engine', (out) => {
     const o = A.ctx.createOscillator(), o2 = A.ctx.createOscillator(); o.type = 'sawtooth'; o2.type = 'square';
@@ -100,6 +103,7 @@ export function audioTick(where, info) {
     const L = A.layers.office;
     if (t > L.next) { L.next = t + 0.08 + Math.random() * 0.25; const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(2400 + Math.random() * 1200, t + i * 0.07, 0.025, 'square', 0.006 + Math.random() * 0.006); }
   }
+  if (info.rain || A.layers.rain) setLevel(rainBed(), inCity && info.rain ? 0.12 + info.rain * 0.22 : 0, 0.8);
   // the engine follows the car's speed; the handbrake squeals
   if (inCity && info.car) {
     const E = engine(), sp = Math.abs(info.car.v), top = info.top || 30;

@@ -3,6 +3,7 @@
 // in cached chunks; buildings, landmarks, trees and cars are Blender sprites from assets/city.
 import * as A from '../api';
 import { sfx, audioTick } from './audio';
+import { currentWeather } from './weather';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
@@ -346,7 +347,7 @@ export function enterCity(spot) {
   S.scene = 'city';
   spawnTraffic(70); spawnPeds(80);
   startLoading(city.label);
-  const pn = document.getElementById('placeName'); if (pn) pn.textContent = city.label + (away ? '  ·  taxi' : '');
+  const pn = document.getElementById('placeName'); if (pn) { pn.textContent = city.label + (away ? ', by taxi' : ''); pn.dataset.base = pn.textContent; }
 }
 export function placeNear() { return C.near; }
 
@@ -488,7 +489,8 @@ export function updateCity(dt) {
   else { if (Math.abs(car.v) > 12) bump(); car.v *= -0.15; }
   for (const c of C.ai) { const p = c.p; if (!p) continue; const d = Math.hypot(p.x - car.x, p.y - car.y); if (d < 3.6) { const ux = (car.x - p.x) / (d || 1), uy = (car.y - p.y) / (d || 1); car.x += ux * (3.6 - d); car.y += uy * (3.6 - d); if (Math.abs(car.v) > 7) bump(); car.v *= 0.4; } }
   S.cx = car.x; S.cy = car.y; S.ca = car.a;
-  audioTick('city', { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[' '] || k.Shift) });
+  const wx = currentWeather();
+  audioTick('city', { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[' '] || k.Shift), rain: wx.kind === 'rain' || wx.kind === 'storm' ? wx.amt : 0 });
   updateAI(dt); updatePeds(dt);
   // nearby place
   let best = null;
