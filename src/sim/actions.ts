@@ -226,9 +226,9 @@ export const ACTIONS: Record<string, ActionFn> = {
     S.coffees = (S.coffees || 0) + 1; if (!bar) payPersonal(arg === 'home' ? 1 : E.coffeeCost, 'Coffee');
     S.energy = Math.min(S.maxEnergy, S.energy + E.coffee + (bar ? 4 : 0)); return '';
   },
-  // ---- at home (build mode furniture) ----
+  // ---- at home or the office (build mode furniture) ----
   cook: () => {
-    const S = G.S as any; if (!hasFurniture('apartment', 'cook')) return 'You need a kitchen or a fridge at home.';
+    const S = G.S as any; if (!haveHere('cook')) return 'You need a kitchen or a fridge here. Buy one in build mode (B).';
     if (S.cookDay === S.day && (S.cooks || 0) >= 2) return 'Two home-cooked meals is plenty for one day.';
     const e = spend(0, 0.75); if (e) return e;
     if (S.cookDay !== S.day) { S.cookDay = S.day; S.cooks = 0; } S.cooks++;
@@ -237,7 +237,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   },
   unwind: (arg) => {
     const S = G.S as any, what = arg === 'tv' ? 'tv' : 'play';
-    if (!hasFurniture('apartment', what)) return what === 'tv' ? 'Buy a TV in build mode first.' : 'Buy something fun in build mode first: a gaming setup, an arcade cabinet or a pool table.';
+    if (!haveHere(what)) return what === 'tv' ? 'There is no TV here. Buy one in build mode (B).' : 'Nothing fun here yet. Buy a gaming setup, an arcade cabinet or a pool table in build mode (B).';
     if (S.unwindDay !== S.day) { S.unwindDay = S.day; S.unwinds = 0; }
     const e = spend(0, 1); if (e) return e;
     if (S.unwinds < 2 && S.wb) S.wb.burn = Math.max(0, S.wb.burn - 1.5);
@@ -359,7 +359,12 @@ export const ACTIONS: Record<string, ActionFn> = {
     em.morale = clamp(em.morale + 6 + S.player.skills.lead, 0, 100); gainXP('lead', 3); return '';
   },
 };
-export const ACTION_LABELS: Record<string, string> = {
+export /** Furniture that does this, in the room you are standing in (or at home when you are at your desk). */
+function haveHere(act: string) {
+  const S = G.S as any, sc = S.scene === 'office' || S.scene === 'apartment' ? roomKey(S.scene) : null;
+  return (sc && hasFurniture(sc, act)) || hasFurniture('apartment', act) || (S.office !== 'home' && hasFurniture('office_' + S.office, act));
+}
+const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
   cook: 'Cooking', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
