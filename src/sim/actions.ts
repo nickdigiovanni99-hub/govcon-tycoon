@@ -1,4 +1,5 @@
 import { hasPerk, PERKS } from './perks';
+import { learnIntel } from './intel';
 import { G, log, toast, changed, clockLabel, dateLabel, money } from './ctx';
 import { mastery, buffActive, MINIGAMES } from './minigames';
 import { BALANCE as B } from '../config/balance';
@@ -137,7 +138,8 @@ export const ACTIONS: Record<string, ActionFn> = {
     const b = buyer(office!); addRel(b.id, (C.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C.researchCap));
     let found = '';
     if (G.rng.chance(C.researchForecast)) { const o = genOpp({ office: b.id, stage: 'forecast', seen: 'forecast' }); S.opps.push(o); found = ` Their forecast lists ${o.title}, RFP expected around ${dateLabel(o.rfpDay, { month: 'short', day: 'numeric' })}.`; }
-    gainXP('bd', 4); log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}`, found ? 'good' : ''); return '';
+    const intel = G.rng.chance(0.5) ? learnIntel(b.id) : '';
+    gainXP('bd', 4); log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}${intel}`, found || intel ? 'good' : ''); return '';
   },
   writeProp: (pid) => {
     const S = G.S, p = S.props.find(x => x.id === pid); if (!p) return 'No proposal.';
@@ -209,7 +211,8 @@ export const ACTIONS: Record<string, ActionFn> = {
     const b = BUYERS.find(x => x.id === arg) || G.rng.pick(officesOf(arg!));
     addRel(b.id, (C.industryRel + S.player.skills.bd * 0.5) * Math.max(0.1, 1 - rel(b.id) / C.industryCap));
     const o = genOpp({ office: b.id, stage: 'sources', seen: 'forecast' }); o.capture = C.industryCapture; o.tracked = true; S.opps.push(o);
-    gainXP('bd', 8); log(`At the ${b.short} industry day you met the program team behind ${o.title}. It is in your pipeline with a head start.`, 'good'); return '';
+    const intel = G.rng.chance(0.3) ? learnIntel(b.id) : '';
+    gainXP('bd', 8); log(`At the ${b.short} industry day you met the program team behind ${o.title}. It is in your pipeline with a head start.${intel}`, 'good'); return '';
   },
   meet: (oid) => {
     const S = G.S, C = B.capture, o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
@@ -221,6 +224,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     let learned = '';
     if (!o.evKnown && o.stage !== 'rfp') { o.evKnown = true; const ev = evalOf(o); learned = ev === 'lpta' ? ' They plan to buy on lowest price technically acceptable, so sharpen your rates.' : ev === 'tech' ? ' They care most about the technical approach and the team, more than price.' : ' They will trade off price against technical quality.'; }
     else if (o.meets === 2) learned = ' You now know their pain points.';
+    learned += learnIntel(o.office);
     gainXP('bd', 6); log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.${learned}`, 'good'); return '';
   },
   compIntel: (oid) => {

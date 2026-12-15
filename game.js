@@ -45,6 +45,7 @@
     GOALS: () => GOALS,
     GRID: () => GRID,
     HAIRS: () => HAIRS,
+    INTEL_FACTS: () => INTEL_FACTS,
     LAST: () => LAST,
     LEVELS: () => LEVELS,
     LOOK: () => LOOK,
@@ -57,6 +58,7 @@
     OUTFITS: () => OUTFITS,
     PALETTE: () => PALETTE,
     PARTNER_OUTINGS: () => PARTNER_OUTINGS,
+    PEEVES: () => PEEVES,
     PERKS: () => PERKS,
     PLACES: () => PLACES,
     PRIMES: () => PRIMES,
@@ -187,6 +189,9 @@
     hiringBandwidth: () => hiringBandwidth,
     hiringLoad: () => hiringLoad,
     holdings: () => holdings,
+    intelEffects: () => intelEffects,
+    intelKnown: () => intelKnown,
+    intelLines: () => intelLines,
     interview: () => interview,
     invite: () => invite,
     isBlueBird: () => isBlueBird,
@@ -194,7 +199,9 @@
     isStopped: () => isStopped,
     isWeekend: () => isWeekend,
     issues: () => issues,
+    knows: () => knows,
     largestReference: () => largestReference,
+    learnIntel: () => learnIntel,
     leaseBranch: () => leaseBranch,
     leaseOffice: () => leaseOffice,
     levelNeed: () => levelNeed,
@@ -224,6 +231,7 @@
     nightAway: () => nightAway,
     offer: () => offer,
     office: () => office,
+    officeProfile: () => officeProfile,
     officesOf: () => officesOf,
     openCEvents: () => openCEvents,
     openDecisions: () => openDecisions,
@@ -1565,6 +1573,72 @@
       else if (G.S.day > 365) out.push(["No CMMC Level 2 on a defense bid", -6]);
     }
     if (hasCred("cmmi3") && ["swe", "data", "itops"].includes(o.domain)) out.push(["CMMI Maturity Level 3", 4]);
+    return out;
+  }
+
+  // src/sim/intel.ts
+  var PEEVES = {
+    turnover: { name: "staff turnover", text: "They were burned when an incumbent swapped out its key people. A retention plan in your proposal lands well." },
+    price: { name: "cost overruns", text: "Their budget office reviews every dollar. A clear, defensible price build earns trust." },
+    late: { name: "late deliverables", text: "They track schedule above all. A realistic transition plan with milestones scores points." },
+    risk: { name: "unproven approaches", text: "They want things that worked somewhere else. Lead with past performance and low-risk methods." },
+    buzzwords: { name: "buzzword proposals", text: "Evaluators roll their eyes at hype. Plain, specific writing stands out." }
+  };
+  var LEAN_NAME = { lpta: "lowest price technically acceptable", tradeoff: "best-value tradeoffs", tech: "technical merit over price" };
+  var FACTS = ["lean", "peeve", "vehicle", "sb"];
+  var INTEL_FACTS = FACTS.length;
+  function hash(s, seed) {
+    let h2 = seed;
+    for (const c of s) h2 = h2 * 33 + c.charCodeAt(0) >>> 0;
+    return h2;
+  }
+  var cache = {};
+  function officeProfile(office4) {
+    if (cache[office4]) return cache[office4];
+    const b = BUYERS.find((x) => x.id === office4), ag = b?.agency || office4, h2 = hash(office4, 5381), h22 = hash(office4, 977);
+    const vs = VEHICLES.filter((v) => v.agencies === "all" || v.agencies.includes(ag));
+    const own = vs.filter((v) => v.agencies !== "all");
+    const pool = own.length && h22 % 3 ? own : vs;
+    const leans = ["lpta", "tradeoff", "tradeoff", "tech"];
+    return cache[office4] = {
+      lean: ag === "sled" ? h2 % 2 ? "lpta" : "tradeoff" : leans[h2 % leans.length],
+      peeve: Object.keys(PEEVES)[(h2 >>> 4) % 5],
+      vehicle: pool.length ? pool[(h22 >>> 3) % pool.length].id : "mas",
+      sb: ["high", "mid", "mid", "low"][(h2 >>> 9) % 4]
+    };
+  }
+  var store = () => {
+    var _a;
+    return (_a = G.S).officeIntel || (_a.officeIntel = {});
+  };
+  var intelKnown = (office4) => store()[office4] || 0;
+  var knows = (office4, fact) => intelKnown(office4) > FACTS.indexOf(fact);
+  function learnIntel(office4) {
+    const n = intelKnown(office4);
+    if (n >= FACTS.length) return "";
+    store()[office4] = n + 1;
+    const p = officeProfile(office4), f = FACTS[n];
+    if (f === "lean") return ` You learned they usually buy on ${LEAN_NAME[p.lean]}.`;
+    if (f === "peeve") return ` You learned what they hate most: ${PEEVES[p.peeve].name}. ${PEEVES[p.peeve].text}`;
+    if (f === "vehicle") return ` You learned their favorite contract vehicle is ${VEHICLES.find((v) => v.id === p.vehicle)?.name}.`;
+    return ` You learned they are ${p.sb === "high" ? "very friendly to small businesses" : p.sb === "low" ? "cool toward small businesses" : "neutral on small businesses"}.`;
+  }
+  function intelLines(office4) {
+    const p = officeProfile(office4), v = VEHICLES.find((x) => x.id === p.vehicle);
+    return [
+      ["Usually buys on", knows(office4, "lean") ? LEAN_NAME[p.lean] : null],
+      ["Hates", knows(office4, "peeve") ? PEEVES[p.peeve].name : null],
+      ["Favorite vehicle", knows(office4, "vehicle") ? v?.name || "" : null],
+      ["Small business", knows(office4, "sb") ? p.sb === "high" ? "very friendly" : p.sb === "low" ? "cool" : "neutral" : null]
+    ];
+  }
+  function intelEffects(o) {
+    const out = [], S = G.S, p = officeProfile(o.office);
+    if (o.tier === "micro" || o.tier === "vehicle" || o.tier === "sub") return out;
+    if (knows(o.office, "peeve") && (o.capture || 0) >= 30) out.push([`Proposal addresses what ${BUYERS.find((b) => b.id === o.office)?.short || "they"} hate: ${PEEVES[p.peeve].name}`, 4]);
+    if (knows(o.office, "vehicle") && S.vehicles[p.vehicle]?.status === "held" && o.tier !== "to") out.push([`You hold their favorite vehicle (${VEHICLES.find((v) => v.id === p.vehicle)?.name})`, 2]);
+    if (p.sb === "high" && o.setAside !== "F&O") out.push(["Small-business-friendly office", 2]);
+    if (p.sb === "low" && o.setAside === "F&O") out.push(["Office favors large, proven firms", -3]);
     return out;
   }
 
@@ -4441,8 +4515,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         S.opps.push(o);
         found = ` Their forecast lists ${o.title}, RFP expected around ${dateLabel(o.rfpDay, { month: "short", day: "numeric" })}.`;
       }
+      const intel = G.rng.chance(0.5) ? learnIntel(b.id) : "";
       gainXP("bd", 4);
-      log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}`, found ? "good" : "");
+      log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}${intel}`, found || intel ? "good" : "");
       return "";
     },
     writeProp: (pid) => {
@@ -4558,8 +4633,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       o.capture = C2.industryCapture;
       o.tracked = true;
       S.opps.push(o);
+      const intel = G.rng.chance(0.3) ? learnIntel(b.id) : "";
       gainXP("bd", 8);
-      log(`At the ${b.short} industry day you met the program team behind ${o.title}. It is in your pipeline with a head start.`, "good");
+      log(`At the ${b.short} industry day you met the program team behind ${o.title}. It is in your pipeline with a head start.${intel}`, "good");
       return "";
     },
     meet: (oid) => {
@@ -4581,6 +4657,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         const ev = evalOf(o);
         learned = ev === "lpta" ? " They plan to buy on lowest price technically acceptable, so sharpen your rates." : ev === "tech" ? " They care most about the technical approach and the team, more than price." : " They will trade off price against technical quality.";
       } else if (o.meets === 2) learned = " You now know their pain points.";
+      learned += learnIntel(o.office);
       gainXP("bd", 6);
       log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain2)}.${learned}`, "good");
       return "";
@@ -4987,6 +5064,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     let h2 = 0;
     for (const ch of o.id) h2 = h2 * 31 + ch.charCodeAt(0) >>> 0;
     const r = h2 % 1e3 / 1e3, big = o.value >= 5e6;
+    if (o.office && (h2 >>> 12) % 100 < 45) return officeProfile(o.office).lean;
     return r < (big ? 0.18 : 0.32) ? "lpta" : r < (big ? 0.72 : 0.86) ? "tradeoff" : "tech";
   }
   function evalVisible(o) {
@@ -5054,6 +5132,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (opp.evKnown && opp.lastSolution && opp.tier !== "vehicle") b.add("Solution written to the evaluation criteria before the RFP", 3);
     if (ev === "tech" && hasPerk("winThemes")) b.add("Win themes (founder perk)", 4);
     for (const [l, v] of credEffects(opp)) b.add(l, v);
+    for (const [l, v] of intelEffects(opp)) b.add(l, v);
     if (hasPerk("rainmaker") && rel(opp.office) >= 50 && opp.tier !== "vehicle") b.add("Rainmaker (founder perk)", 3);
     if (!["F&O", "Micro", "Sub", "SB", "Open"].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + " set-aside you qualify for", W3.setAside);
     if (opp.setAside === "SB") b.add("Small business set-aside", W3.setAside);
@@ -6289,7 +6368,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var KZ = 0.866;
   var PPM = 20;
   var P2 = (x, y, z = 0) => [(x + y) * KX * PPM, (x - y) * KY * PPM - z * KZ * PPM];
-  var hash = (n) => {
+  var hash2 = (n) => {
     const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return s - Math.floor(s);
   };
@@ -6383,10 +6462,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         const n = b.trees || 8, r2 = lotRect(b, -1);
         for (let t = 0; t < n; t++) {
           if (b.monument) {
-            const h12 = hash(b.i * 97 + b.j * 13 + t), h22 = hash(b.i * 31 + b.j * 71 + t * 7), x2 = r2[0] + 6 + h12 * 60, y2 = r2[1] + 6 + h22 * 60;
+            const h12 = hash2(b.i * 97 + b.j * 13 + t), h22 = hash2(b.i * 31 + b.j * 71 + t * 7), x2 = r2[0] + 6 + h12 * 60, y2 = r2[1] + 6 + h22 * 60;
             if (Math.hypot(x2 - r2[0] - 36, y2 - r2[1] - 36) < 24) continue;
           }
-          const h1 = hash(b.i * 97 + b.j * 13 + t), h2 = hash(b.i * 31 + b.j * 71 + t * 7);
+          const h1 = hash2(b.i * 97 + b.j * 13 + t), h2 = hash2(b.i * 31 + b.j * 71 + t * 7);
           const x = r2[0] + 6 + h1 * 60, y = r2[1] + 6 + h2 * 60;
           if (Math.abs(x - (r2[0] + 36)) < 5 || Math.abs(y - (r2[1] + 36)) < 5) continue;
           if (b.name === "The Monument" && Math.hypot(x - r2[0] - 36, y - r2[1] - 36) < 24) continue;
@@ -6401,7 +6480,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       (b.lots || []).forEach((m, k) => {
         const r2 = lotRect(b, k);
         if (!m) {
-          for (let t = 0; t < 3; t++) addTree(r2[0] + 8 + hash(b.i + k * 5 + t) * 20, r2[1] + 8 + hash(b.j + k * 3 + t * 9) * 20, t + k);
+          for (let t = 0; t < 3; t++) addTree(r2[0] + 8 + hash2(b.i + k * 5 + t) * 20, r2[1] + 8 + hash2(b.j + k * 3 + t * 9) * 20, t + k);
           return;
         }
         if (m.endsWith("_w")) {
@@ -6418,7 +6497,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     for (const m of MEGAS2) {
       const r = megaRect(m), cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, bd = C.meta.buildings[m.model] || { fw: 120, fd: 80 };
       addB(m.model, [cx - bd.fw / 2, cy - bd.fd / 2, cx + bd.fw / 2, cy + bd.fd / 2], m.id === "pentagon" ? 22 : 12);
-      if (m.id === "capitol") for (let t = 0; t < 14; t++) addTree(r[0] + 4 + hash(t) * 154, r[1] + (t % 2 ? 4 : 158), t);
+      if (m.id === "capitol") for (let t = 0; t < 14; t++) addTree(r[0] + 4 + hash2(t) * 154, r[1] + (t % 2 ? 4 : 158), t);
     }
     C.solids = solids;
     C.sprites = sprites.sort((a, b) => a.x - a.y - (b.x - b.y));
@@ -6471,7 +6550,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       rect(ctx, rv, COL.water);
       ctx.globalAlpha = 0.16;
       for (let k = 0; k < 40; k++) {
-        const y = k * 37 % (MAP2.h + 100) - 50, x = RIVER2.x0 + 8 + hash(k) * 56;
+        const y = k * 37 % (MAP2.h + 100) - 50, x = RIVER2.x0 + 8 + hash2(k) * 56;
         rect(ctx, [x, y, x + 9, y + 1.2], "#d6e6f0");
       }
       ctx.globalAlpha = 1;
@@ -6480,7 +6559,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     for (const r of C.water) if (vis(r)) rect(ctx, r, COL.water);
     ctx.globalAlpha = 0.14;
     for (const r of C.water) if (vis(r) && r[2] - r[0] > 40) for (let k = 0; k < 6; k++) {
-      const x = r[0] + 6 + hash(r[0] + k) * (r[2] - r[0] - 20), y = r[1] + 6 + hash(r[1] + k * 3) * (r[3] - r[1] - 12);
+      const x = r[0] + 6 + hash2(r[0] + k) * (r[2] - r[0] - 20), y = r[1] + 6 + hash2(r[1] + k * 3) * (r[3] - r[1] - 12);
       rect(ctx, [x, y, x + 9, y + 1.2], "#d6e6f0");
     }
     ctx.globalAlpha = 1;
@@ -6492,7 +6571,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         rect(ctx, [r2[0] - 9, r2[1] - 9, r2[2] + 9, r2[3] + 9], "#e6d6a8");
         ctx.globalAlpha = 0.25;
         for (let k = 0; k < 8; k++) {
-          const x = r2[0] + hash(b.i * 7 + k) * 66, y = r2[1] + hash(b.j * 11 + k) * 66;
+          const x = r2[0] + hash2(b.i * 7 + k) * 66, y = r2[1] + hash2(b.j * 11 + k) * 66;
           rect(ctx, [x, y, x + 2.5, y + 2.5], k % 2 ? "#d9583d" : "#3f7fb5");
         }
         ctx.globalAlpha = 1;
@@ -6784,7 +6863,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return Math.round(90 * f);
   }
   function spawnPeds(n) {
-    C.looks = C.looks || Array.from({ length: 28 }, (_, k) => makeLook(() => hash(k * 13.1 + (C.lk = (C.lk || 0) + 1))));
+    C.looks = C.looks || Array.from({ length: 28 }, (_, k) => makeLook(() => hash2(k * 13.1 + (C.lk = (C.lk || 0) + 1))));
     preload(C.looks);
     C.peds = [];
     const t = Math.min(n, crowdTarget());
@@ -7354,9 +7433,9 @@ ${lines}`, choices: ch });
       ctx.save();
       ctx.globalCompositeOperation = "multiply";
       for (let k = 0; k < 5; k++) {
-        const wx = (hash(k * 7.3) * 2200 + C.t * 6 * (1 + hash(k) * 0.6)) % 2400 - 300, wy = hash(k * 3.1) * 1600 - 200;
+        const wx = (hash2(k * 7.3) * 2200 + C.t * 6 * (1 + hash2(k) * 0.6)) % 2400 - 300, wy = hash2(k * 3.1) * 1600 - 200;
         const [sx, sy] = [ox + (wx - 900) * z + (C.camX || 0) * z * 0, oy + wy * z];
-        const R2 = (380 + hash(k * 5.7) * 420) * z, g = ctx.createRadialGradient(sx, sy, R2 * 0.15, sx, sy, R2);
+        const R2 = (380 + hash2(k * 5.7) * 420) * z, g = ctx.createRadialGradient(sx, sy, R2 * 0.15, sx, sy, R2);
         g.addColorStop(0, "rgba(120,130,150,0.22)");
         g.addColorStop(1, "rgba(120,130,150,0)");
         ctx.fillStyle = g;
@@ -9586,10 +9665,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     },
     offices() {
       const S = G5.S, C2 = BALANCE2.capture;
-      return `<header class="ph"><div><h1>Customers</h1><p>Relationships are with buying offices, not whole departments. At ${C2.meetMinRel} they take meetings. At ${C2.warmOfficeRel} they start telling you about work before it is public. At ${C2.soleSourceMinRel} an 8(a) firm can ask for a sole-source award.</p></div></header>
+      return `<header class="ph"><div><h1>Customers</h1><p>Relationships are with buying offices, not whole departments. At ${C2.meetMinRel} they take meetings. At ${C2.warmOfficeRel} they start telling you about work before it is public. At ${C2.soleSourceMinRel} an 8(a) firm can ask for a sole-source award. Each office also has habits worth learning: how it likes to evaluate, what it hates, its favorite vehicle and how it treats small firms.</p></div></header>
       <div class="agencies">${AGENCIES4.map((a) => `<article class="agency" style="--c:${a.color}"><h3>${a.name}</h3>${BUYERS4.filter((b) => b.agency === a.id).map((b) => {
         const r = Math.round(rel2(b.id)), n = S.opps.filter((o) => o.office === b.id && o.tracked).length;
-        return `<div class="office"><div><b>${esc2(b.short)} <span class="relnum">${r}</span></b><small>${esc2(b.name)}${b.city ? ` \xB7 in ${cityOf(b.city).name}` : ""}${n ? ` \xB7 ${n} pursuit${n > 1 ? "s" : ""}` : ""}</small><div class="meter" style="width:100%;margin-top:5px"><i style="width:${r}%;background:${r >= C2.warmOfficeRel ? "var(--teal)" : "var(--blue)"}"></i></div></div>
+        return `<div class="office"><div><b>${esc2(b.short)} <span class="relnum">${r}</span></b><small>${esc2(b.name)}${b.city ? ` \xB7 in ${cityOf(b.city).name}` : ""}${n ? ` \xB7 ${n} pursuit${n > 1 ? "s" : ""}` : ""}</small><div class="meter" style="width:100%;margin-top:5px"><i style="width:${r}%;background:${r >= C2.warmOfficeRel ? "var(--teal)" : "var(--blue)"}"></i></div>${(() => {
+          const ls = intelLines(b.id), k = ls.filter((l) => l[1] != null);
+          return `<ul class="intel">${k.map(([l, v]) => `<li><span>${l}</span> ${esc2(v)}</li>`).join("")}${k.length < ls.length ? `<li class="unk">${ls.length - k.length} of ${ls.length} habits unknown</li>` : ""}</ul>`;
+        })()}</div>
           <div class="acts" style="margin:0">${btn("Research", "research", b.id, "sm", !!S.busy, `title="${ACT.research.e} energy, ${ACT.research.h}h: read their forecast and org chart"`)}${btn("Industry day", "industry", b.id, "sm", !!S.busy || isWeekend(S.day) || S.hour < 8 || S.hour > 15, `title="${ACT.industryDay.e} energy, ${ACT.industryDay.h}h, weekdays 8 AM to 3 PM"`)}${sendSel("visit", b.id, !badgeFor(b.agency).ok)}${rel2(b.id) >= 15 ? sendSel("lunch", b.id) : ""}</div></div>`;
       }).join("")}</article>`).join("")}</div>`;
     },

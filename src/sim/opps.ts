@@ -1,4 +1,5 @@
 import { credEffects } from './credentials';
+import { officeProfile, intelEffects } from './intel';
 import { hasPerk } from './perks';
 import { G, moneyShort } from './ctx';
 import { mastery, buffActive } from './minigames';
@@ -98,6 +99,7 @@ export function evalOf(o: Opp): EvalMethod {
   if (o.tier === 'micro') return 'lpta';
   let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const r = (h % 1000) / 1000, big = o.value >= 5e6;
+  if (o.office && ((h >>> 12) % 100) < 45) return officeProfile(o.office).lean;
   return r < (big ? 0.18 : 0.32) ? 'lpta' : r < (big ? 0.72 : 0.86) ? 'tradeoff' : 'tech';
 }
 export function evalVisible(o: Opp) { return o.stage === 'rfp' || !!o.evKnown || o.tier === 'micro'; }
@@ -159,6 +161,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.evKnown && opp.lastSolution && opp.tier !== 'vehicle') b.add('Solution written to the evaluation criteria before the RFP', 3);
   if (ev === 'tech' && hasPerk('winThemes')) b.add('Win themes (founder perk)', 4);
   for (const [l, v] of credEffects(opp)) b.add(l, v);
+  for (const [l, v] of intelEffects(opp)) b.add(l, v);
   if (hasPerk('rainmaker') && rel(opp.office) >= 50 && opp.tier !== 'vehicle') b.add('Rainmaker (founder perk)', 3);
   if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);
   if (opp.setAside === 'SB') b.add('Small business set-aside', W.setAside);
