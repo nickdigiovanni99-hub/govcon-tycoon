@@ -6,6 +6,11 @@ import { Breakdown } from '../core/modifiers';
 
 export const levelOf = (id: string) => LEVELS.find(l => l.id === id)!;
 export const office = () => OFFICES.find(o => o.id === G.S.office)!;
+/** Branch offices in other cities: city id -> lease. */
+export const branchList = (): { city: string; seats: number; rent: number; opened: number }[] => Object.entries((G.S as any).branches || {}).map(([city, b]: any) => ({ city, ...b }));
+export const branchSeats = () => branchList().reduce((a, b) => a + b.seats, 0);
+export const branchRent = () => branchList().reduce((a, b) => a + b.rent, 0);
+export const totalSeats = () => office().seats + branchSeats();
 export function ttm() { return G.S.months.slice(-12).reduce((a, m) => a + (m.pl.revenue || 0), 0); }
 export function pastPerfCount() { const S = G.S; return S.pastPerf.filter(p => !p.bad).length + S.contracts.filter(c => c.monthsDone >= 3 && c.avgCpars >= 3).length; }
 export function hasCert(c: string) {
@@ -60,7 +65,7 @@ export function coverage(c: Contract) {
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * (1 - overheadSavings());
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * (1 - overheadSavings());
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person) {

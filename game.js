@@ -21,6 +21,7 @@
     BALANCE: () => BALANCE,
     BLOCKS: () => BLOCKS,
     BODIES: () => BODIES,
+    BRANCH: () => BRANCH,
     BUYERS: () => BUYERS,
     Breakdown: () => Breakdown,
     CAR_COLORS: () => CAR_COLORS,
@@ -79,6 +80,10 @@
     baseEnergy: () => baseEnergy,
     bonus: () => bonus,
     bonusEveryone: () => bonusEveryone,
+    branchCost: () => branchCost,
+    branchList: () => branchList,
+    branchRent: () => branchRent,
+    branchSeats: () => branchSeats,
     buffActive: () => buffActive,
     burn: () => burn,
     bus: () => bus,
@@ -95,6 +100,7 @@
     cityOf: () => cityOf,
     clamp: () => clamp,
     clockLabel: () => clockLabel,
+    closeBranch: () => closeBranch,
     closeDay: () => closeDay,
     closeReq: () => closeReq,
     clubUntil: () => clubUntil,
@@ -130,6 +136,7 @@
     genCandidate: () => genCandidate,
     genOpp: () => genOpp,
     genVehicleOpp: () => genVehicleOpp,
+    hasBranch: () => hasBranch,
     hasCert: () => hasCert,
     hasInvite: () => hasInvite,
     hasSave: () => hasSave,
@@ -140,6 +147,7 @@
     invite: () => invite,
     isBlueBird: () => isBlueBird,
     isWeekend: () => isWeekend,
+    leaseBranch: () => leaseBranch,
     leaseOffice: () => leaseOffice,
     levelNeed: () => levelNeed,
     levelOf: () => levelOf,
@@ -188,6 +196,7 @@
     rates: () => rates,
     refreshCandidates: () => refreshCandidates,
     rel: () => rel,
+    reqCapacity: () => reqCapacity,
     reqRate: () => reqRate,
     salaryFor: () => salaryFor,
     save: () => save,
@@ -196,6 +205,7 @@
     sellCondo: () => sellCondo,
     sendDelegate: () => sendDelegate,
     setAssign: () => setAssign,
+    setAutoStaff: () => setAutoStaff,
     setMode: () => setMode,
     setPrice: () => setPrice,
     setReqAuto: () => setReqAuto,
@@ -203,6 +213,7 @@
     skillGuess: () => skillGuess,
     sleep: () => sleep,
     spend: () => spend,
+    staffingGaps: () => staffingGaps,
     startMinigame: () => startMinigame,
     submitProp: () => submitProp,
     summarize: () => summarize,
@@ -211,12 +222,14 @@
     tierOf: () => tierOf,
     titleOf: () => titleOf,
     toast: () => toast,
+    totalSeats: () => totalSeats,
     ttm: () => ttm,
     updateMaxEnergy: () => updateMaxEnergy,
     upgradeLook: () => upgradeLook,
     valuation: () => valuation,
     valueLabel: () => valueLabel,
     vehicle: () => vehicle,
+    weeklyStaffing: () => weeklyStaffing,
     winBreakdown: () => winBreakdown,
     winChance: () => winChance,
     wsCount: () => wsCount
@@ -716,6 +729,8 @@
       vehicle: { name: "Contract vehicle", effort: 200, bonus: 0, reqPP: 0, months: [0, 0], val: [0, 0], dueDays: [30, 60] }
     },
     win: {
+      localOffice: 6,
+      noLocalSled: -6,
       repPivot: 20,
       repWeight: 0.2,
       ppEach: 4,
@@ -811,6 +826,7 @@
       reqAgency: 3,
       reqBoardsMonthly: 400,
       reqAgencyFee: 0.2,
+      reqsPerRecruiter: 6,
       reqClearance: { None: 1, Secret: 0.35, "TS/SCI": 0.15 },
       applicantDays: 14,
       screenDays: 2,
@@ -904,6 +920,10 @@
   // src/sim/derived.ts
   var levelOf = (id) => LEVELS.find((l) => l.id === id);
   var office = () => OFFICES.find((o) => o.id === G.S.office);
+  var branchList = () => Object.entries(G.S.branches || {}).map(([city, b]) => ({ city, ...b }));
+  var branchSeats = () => branchList().reduce((a, b) => a + b.seats, 0);
+  var branchRent = () => branchList().reduce((a, b) => a + b.rent, 0);
+  var totalSeats = () => office().seats + branchSeats();
   function ttm() {
     return G.S.months.slice(-12).reduce((a, m) => a + (m.pl.revenue || 0), 0);
   }
@@ -994,7 +1014,7 @@
   }
   function burn() {
     const S = G.S, P3 = BALANCE.people;
-    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P3.fringe) + office().rent + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings());
+    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P3.fringe) + office().rent + branchRent() + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings());
   }
   function monthlyBilling() {
     return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
@@ -1857,7 +1877,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       toast(`${c.name} wants a company with reputation ${L2.rep}+`, "bad");
       return;
     }
-    if (mode !== "remote" && seatsUsed() >= office().seats) {
+    if (mode !== "remote" && seatsUsed() >= totalSeats()) {
       toast("No free seats. Lease a bigger office or hire remote.", "bad");
       return;
     }
@@ -1896,7 +1916,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function setMode(eid, m) {
     const e = G.S.employees.find((x) => x.id === eid);
     if (!e) return;
-    if (m !== "remote" && e.mode === "remote" && seatsUsed() >= office().seats) {
+    if (m !== "remote" && e.mode === "remote" && seatsUsed() >= totalSeats()) {
       toast("No free seats.", "bad");
       return;
     }
@@ -1988,7 +2008,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function offer(rid, aid) {
     const S = G.S, r = S.reqs.find((x) => x.id === rid), a = r?.applicants.find((x) => x.id === aid);
     if (!r || !a) return;
-    if (r.mode !== "remote" && seatsUsed() >= office().seats) {
+    if (r.mode !== "remote" && seatsUsed() >= totalSeats()) {
       toast("No free seats. Lease a bigger office or make it remote.", "bad");
       return;
     }
@@ -2009,6 +2029,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     a.hiredDay = S.day;
     a.morale = a.wantsMode === r.mode || a.wantsMode === "any" ? 78 : 64;
     a.known = true;
+    if (r.forC && S.contracts.some((c) => c.id === r.forC && !c.terminated)) a.assign = "c:" + r.forC;
     S.employees.push(a);
     S.stats.hires++;
     log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ""}.`, "good");
@@ -2047,6 +2068,55 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function setReqAuto(rid, on) {
     const r = G.S.reqs.find((x) => x.id === rid);
     if (r) r.auto = on;
+  }
+  function staffingGaps() {
+    const S = G.S, out = [];
+    for (const c of S.contracts) {
+      if (c.terminated) continue;
+      const staff = S.employees.filter((e) => e.assign === "c:" + c.id);
+      for (const l of c.lcats) {
+        const have = staff.filter((e) => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / BALANCE.delivery.fteDays) : 0);
+        if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
+      }
+    }
+    return out;
+  }
+  var reqCapacity = () => Math.floor(wsCount("recruit") * BALANCE.people.reqsPerRecruiter);
+  function weeklyStaffing() {
+    const S = G.S;
+    if (S.autoStaff === false || wsCount("recruit") < 1) return;
+    for (const g of staffingGaps()) {
+      let short = g.short;
+      for (const e of S.employees) {
+        if (short <= 0) break;
+        if (e.assign === "bench" && e.fn === g.fn) {
+          e.assign = "c:" + g.c.id;
+          short--;
+          log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`);
+        }
+      }
+      if (short <= 0) continue;
+      const open = S.reqs.filter((r2) => r2.forC === g.c.id && r2.fn === g.fn).reduce((a, r2) => a + r2.seats, 0);
+      const need = short - open;
+      if (need <= 0) continue;
+      if (S.reqs.length >= reqCapacity()) {
+        if (!S._capWarned || S.day - S._capWarned > 30) {
+          S._capWarned = S.day;
+          log("Your recruiters are at capacity. Hire another recruiter to open more requisitions.", "bad");
+        }
+        return;
+      }
+      const clearance = agency(g.c.agency)?.defense && g.c.tier !== "micro" ? "Secret" : "None";
+      const level = "mid", salary = Math.round(marketPay(g.fn, level, clearance) * 1.03 / 1e3) * 1e3;
+      const L2 = levelOf(level);
+      if (S.rep < L2.rep) continue;
+      const r = { id: G.rng.id(), fn: g.fn, level, clearance, mode: "hybrid", salary, seats: need, posting: "boards", opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true };
+      S.reqs.push(r);
+      log(`Your recruiter opened a requisition for ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? "s" : ""} on ${g.c.title}.`);
+    }
+  }
+  function setAutoStaff(on) {
+    G.S.autoStaff = on;
   }
 
   // src/sim/capture.ts
@@ -2113,14 +2183,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const hold = S.vehicles[v.id];
       if (hold?.status === "held" && rng.chance(v.toPerMonth / 30)) {
         const warm = v.agencies === "all" ? BUYERS.filter((b) => rel(b.id) >= 15) : BUYERS.filter((b) => v.agencies.includes(b.agency) && rel(b.id) >= 15);
-        const office3 = warm.length && rng.chance(0.6) ? rng.pick(warm).id : void 0;
-        const o = genOpp({ vehicle: v.id, office: office3, stage: office3 ? "forecast" : "rfp", seen: "vehicle" });
-        if (office3) {
+        const office4 = warm.length && rng.chance(0.6) ? rng.pick(warm).id : void 0;
+        const o = genOpp({ vehicle: v.id, office: office4, stage: office4 ? "forecast" : "rfp", seen: "vehicle" });
+        if (office4) {
           o.rfpDay = S.day + rng.int(20, 50);
           o.due = o.rfpDay + rng.int(10, 25);
         }
         S.opps.push(o);
-        log(`${v.name} task order ${office3 ? "coming" : "released"}: ${o.title} for ${buyer(o.office).short}.`, "good");
+        log(`${v.name} task order ${office4 ? "coming" : "released"}: ${o.title} for ${buyer(o.office).short}.`, "good");
       }
     }
     const p = S.player;
@@ -2136,7 +2206,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   // src/sim/office.ts
   function leaseOffice(id) {
     const S = G.S, o = OFFICES.find((x) => x.id === id);
-    if (seatsUsed() > o.seats) {
+    if (seatsUsed() > o.seats + branchSeats()) {
       toast("Too many people in seats for that office.", "bad");
       return;
     }
@@ -2212,169 +2282,6 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     S.rep = clamp(S.rep + 6, 0, 100);
     log(`You acquired ${t.name}: ${t.size} people and ${money(t.rev)} in revenue.`, "big");
     checkAchievements();
-  }
-
-  // src/sim/finance.ts
-  var CPARS = ["", "Unsatisfactory", "Marginal", "Satisfactory", "Very Good", "Exceptional"];
-  function cparsBreakdown(c) {
-    const k = coverage(c), C2 = BALANCE.cpars;
-    const b = new Breakdown("CPARS score").add("Floor", C2.base).add(`Staffing ${Math.round(k.cov * 100)}%`, k.cov * C2.coverage);
-    if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C2.skillPivot}`, (k.skill - C2.skillPivot) * C2.skillWeight);
-    b.add("Contracts and compliance team", wsCount("contracts") * C2.contractsWeight);
-    if (k.staff.some((e) => e.fn === "pm")) b.add("Program manager on the contract", C2.pmBonus);
-    return b;
-  }
-  function processContracts(day2) {
-    const S = G.S, C2 = BALANCE.cpars;
-    let billed = 0;
-    for (const c of S.contracts) {
-      const k = coverage(c);
-      const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
-      if (adj > 5e-3) {
-        post(S, { d: day2, a: "revenue", pl: adj, cash: 0, c: c.id, m: "Month-end billing adjustment: " + c.title });
-        (S.arq || (S.arq = [])).push({ due: day2 + BALANCE.finance.paymentDays, amt: adj, c: c.id, m: c.title });
-        S.ar = cents(S.ar + adj);
-      }
-      billed += Math.max(owed, c.billedMonth || 0);
-      c.billedMonth = 0;
-      if (c.monthsDone === 0 && c.months > 2) {
-        c.monthsDone++;
-        c.selfDays = 0;
-        continue;
-      }
-      const score = Math.round(cparsBreakdown(c).clamped(1, 5));
-      c.cpars.push(score);
-      c.monthsDone++;
-      c.selfDays = 0;
-      c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
-      if (score === 5) S.stats.exceptional++;
-      if (score >= 4) S.rep = clamp(S.rep + C2.goodRep, 0, 100);
-      if (score <= 2) {
-        S.rep = clamp(S.rep + C2.badRep, 0, 100);
-        log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, "bad");
-      }
-      if (score <= 1) {
-        c.badMonths++;
-        if (c.badMonths >= 2) {
-          const excess = Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths);
-          post(S, { d: day2, a: "overhead", pl: -excess, cash: -excess, c: c.id, m: "Excess reprocurement costs: " + c.title });
-          c.terminated = true;
-          S.stats.terminations++;
-          S.rep = clamp(S.rep + C2.terminationRep, 0, 100);
-          S.pastPerf.push({ title: c.title + " (terminated)", agency: c.agency, rating: 1, bad: true });
-          addRel(c.office || c.agency, C2.terminationRel);
-          log(`${agency(c.agency).name} terminated ${c.title} for default. That will follow you.`, "bad");
-          modal("Contract terminated", `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
-        } else modal("Cure notice", `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
-      } else c.badMonths = 0;
-    }
-    for (const c of S.contracts.filter((c2) => !c2.terminated && c2.monthsDone >= c2.months)) {
-      S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
-      log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, "good");
-      if (c.tier !== "micro" && c.avgCpars >= 3) {
-        const o = genOpp({ tier: c.tier === "to" ? "sb" : c.tier, office: c.office || buyer(c.agency).id, stage: "sources", seen: "recompete" });
-        Object.assign(o, { title: c.title + " (recompete)", value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40 });
-        S.opps.push(o);
-      }
-      c.ended = true;
-    }
-    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.filter((e) => e.assign === "c:" + c.id).forEach((e) => e.assign = "bench");
-    S.contracts = S.contracts.filter((c) => !c.terminated && !c.ended);
-    return billed;
-  }
-  function dailyFinance(day2) {
-    const S = G.S, P3 = BALANCE.people, F = BALANCE.finance;
-    const perDay = 1 / (12 * BALANCE.time.monthDays);
-    for (const c of S.contracts) {
-      const k = coverage(c);
-      const rev = cents(c.annual * perDay * k.cov);
-      if (!rev) continue;
-      post(S, { d: day2, a: "revenue", pl: rev, cash: 0, c: c.id, m: c.title });
-      c.billedMonth = cents((c.billedMonth || 0) + rev);
-      (S.arq || (S.arq = [])).push({ due: day2 + F.paymentDays, amt: rev, c: c.id, m: c.title });
-    }
-    const pay = {};
-    for (const e of S.employees) {
-      let a = "ga", c;
-      if (e.assign.startsWith("c:")) {
-        a = "directLabor";
-        c = e.assign.slice(2);
-      } else if (e.assign === "bench") a = "bench";
-      else if (e.assign === "prop") a = "bp";
-      else if (e.assign === "bd") a = "bd";
-      else if (FUNCTIONS[e.fn].pool === "overhead" || e.assign === "ops") a = "overhead";
-      const k = a + "|" + (c || "");
-      const g = pay[k] || (pay[k] = { a, c, m: c ? S.contracts.find((x) => x.id === c)?.title || "Contract" : { ga: "Overhead staff", bench: "Bench (unbilled)", bp: "Proposal team", bd: "Business development", overhead: "Operations staff" }[a], sal: 0, fr: 0, n: 0 });
-      const sal = e.salary * perDay;
-      g.sal += sal;
-      g.fr += sal * P3.fringe;
-      g.n++;
-    }
-    for (const g of Object.values(pay)) {
-      post(S, { d: day2, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
-      post(S, { d: day2, a: "fringe", pl: -g.fr, cash: -g.fr, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
-    }
-    const due = (S.arq || []).filter((x) => x.due <= day2);
-    if (due.length) {
-      S.arq = (S.arq || []).filter((x) => x.due > day2);
-      const by = {};
-      for (const x of due) {
-        const k = x.c || "x";
-        (by[k] || (by[k] = { amt: 0, m: x.m || "Invoice" })).amt += x.amt;
-      }
-      for (const [k, v] of Object.entries(by)) post(S, { d: day2, a: "collections", pl: 0, cash: v.amt, c: k === "x" ? void 0 : k, m: "Payment received: " + v.m });
-    }
-    S.ar = cents((S.arq || []).reduce((a, x) => a + x.amt, 0));
-    if (S.cash < 0) {
-      const interest = cents(-S.cash * F.creditInterestMonthly / BALANCE.time.monthDays);
-      post(S, { d: day2, a: "interest", pl: -interest, cash: -interest, m: "Line of credit interest" });
-    }
-    closeDay(S, day2);
-  }
-  function postCosts(day2) {
-    const S = G.S, P3 = BALANCE.people;
-    const rent = office().rent;
-    if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office().name + " rent" });
-    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings()));
-    post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
-  }
-  function hubzoneCheck() {
-    const S = G.S, p = S.player;
-    if (!p.certs.includes("HUBZone") || S.employees.length < 4) return;
-    const share = S.employees.filter((e) => e.hub).length / S.employees.length;
-    if (share >= 0.35) {
-      p.hubMonths = 0;
-      return;
-    }
-    p.hubMonths = (p.hubMonths || 0) + 1;
-    if (p.hubMonths >= 3) {
-      p.certs = p.certs.filter((c) => c !== "HUBZone");
-      log("SBA decertified you from HUBZone: under 35% of staff have lived in a HUBZone for three months.", "bad");
-      modal("HUBZone lost", "Only " + Math.round(share * 100) + "% of your staff live in a HUBZone. SBA removed your certification.");
-    } else log(`HUBZone warning: only ${Math.round(share * 100)}% of staff live in a HUBZone (35% required). ${3 - p.hubMonths} month(s) to fix it.`, "bad");
-  }
-  function monthClose() {
-    const S = G.S, day2 = S.day - 1, month = monthIndex(day2);
-    const collected = S.ledger.filter((t) => monthIndex(t.d) === month && t.a === "collections").reduce((a, t) => a + t.cash, 0);
-    const billed = processContracts(day2);
-    postCosts(day2 + 1);
-    for (const r of S.reqs.filter((r2) => r2.posting === "boards")) post(S, { d: day2, a: "recruiting", pl: -BALANCE.people.reqBoardsMonthly, cash: -BALANCE.people.reqBoardsMonthly, m: "Job boards: " + r.fn });
-    hubzoneCheck();
-    if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, "bad");
-    const sum = summarize(S, month);
-    S.months.push(sum);
-    compact(S);
-    const costs = -Object.entries(sum.pl).filter(([k]) => k !== "revenue").reduce((a, [, v]) => a + (v || 0), 0);
-    log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? "good" : "bad");
-    if (S.cash < -creditLimit()) {
-      S.debtMonths++;
-      if (S.debtMonths >= BALANCE.finance.monthsOverLimitToFail) {
-        S.gameOver = true;
-        modal("Out of business", `After ${month} months, ${S.player.company} stayed over its credit line for three months in a row and the bank called the loan. Start a new game from the menu.`);
-        return;
-      }
-      modal("Credit line maxed", `You owe ${money(-S.cash)}, over your ${money(creditLimit())} limit. Three months over the limit and the bank calls the loan. Cut payroll, move to a cheaper office, or win work.`);
-    } else S.debtMonths = 0;
   }
 
   // src/config/cities.ts
@@ -2709,6 +2616,170 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var CITY_IDS = CITY_LIST.map((c) => c.id);
   var cityOf = (id) => CITIES[id || "dc"] || CITIES.dc;
 
+  // src/sim/finance.ts
+  var CPARS = ["", "Unsatisfactory", "Marginal", "Satisfactory", "Very Good", "Exceptional"];
+  function cparsBreakdown(c) {
+    const k = coverage(c), C2 = BALANCE.cpars;
+    const b = new Breakdown("CPARS score").add("Floor", C2.base).add(`Staffing ${Math.round(k.cov * 100)}%`, k.cov * C2.coverage);
+    if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C2.skillPivot}`, (k.skill - C2.skillPivot) * C2.skillWeight);
+    b.add("Contracts and compliance team", wsCount("contracts") * C2.contractsWeight);
+    if (k.staff.some((e) => e.fn === "pm")) b.add("Program manager on the contract", C2.pmBonus);
+    return b;
+  }
+  function processContracts(day2) {
+    const S = G.S, C2 = BALANCE.cpars;
+    let billed = 0;
+    for (const c of S.contracts) {
+      const k = coverage(c);
+      const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
+      if (adj > 5e-3) {
+        post(S, { d: day2, a: "revenue", pl: adj, cash: 0, c: c.id, m: "Month-end billing adjustment: " + c.title });
+        (S.arq || (S.arq = [])).push({ due: day2 + BALANCE.finance.paymentDays, amt: adj, c: c.id, m: c.title });
+        S.ar = cents(S.ar + adj);
+      }
+      billed += Math.max(owed, c.billedMonth || 0);
+      c.billedMonth = 0;
+      if (c.monthsDone === 0 && c.months > 2) {
+        c.monthsDone++;
+        c.selfDays = 0;
+        continue;
+      }
+      const score = Math.round(cparsBreakdown(c).clamped(1, 5));
+      c.cpars.push(score);
+      c.monthsDone++;
+      c.selfDays = 0;
+      c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
+      if (score === 5) S.stats.exceptional++;
+      if (score >= 4) S.rep = clamp(S.rep + C2.goodRep, 0, 100);
+      if (score <= 2) {
+        S.rep = clamp(S.rep + C2.badRep, 0, 100);
+        log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, "bad");
+      }
+      if (score <= 1) {
+        c.badMonths++;
+        if (c.badMonths >= 2) {
+          const excess = Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths);
+          post(S, { d: day2, a: "overhead", pl: -excess, cash: -excess, c: c.id, m: "Excess reprocurement costs: " + c.title });
+          c.terminated = true;
+          S.stats.terminations++;
+          S.rep = clamp(S.rep + C2.terminationRep, 0, 100);
+          S.pastPerf.push({ title: c.title + " (terminated)", agency: c.agency, rating: 1, bad: true });
+          addRel(c.office || c.agency, C2.terminationRel);
+          log(`${agency(c.agency).name} terminated ${c.title} for default. That will follow you.`, "bad");
+          modal("Contract terminated", `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
+        } else modal("Cure notice", `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
+      } else c.badMonths = 0;
+    }
+    for (const c of S.contracts.filter((c2) => !c2.terminated && c2.monthsDone >= c2.months)) {
+      S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
+      log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, "good");
+      if (c.tier !== "micro" && c.avgCpars >= 3) {
+        const o = genOpp({ tier: c.tier === "to" ? "sb" : c.tier, office: c.office || buyer(c.agency).id, stage: "sources", seen: "recompete" });
+        Object.assign(o, { title: c.title + " (recompete)", value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40 });
+        S.opps.push(o);
+      }
+      c.ended = true;
+    }
+    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.filter((e) => e.assign === "c:" + c.id).forEach((e) => e.assign = "bench");
+    S.contracts = S.contracts.filter((c) => !c.terminated && !c.ended);
+    return billed;
+  }
+  function dailyFinance(day2) {
+    const S = G.S, P3 = BALANCE.people, F = BALANCE.finance;
+    const perDay = 1 / (12 * BALANCE.time.monthDays);
+    for (const c of S.contracts) {
+      const k = coverage(c);
+      const rev = cents(c.annual * perDay * k.cov);
+      if (!rev) continue;
+      post(S, { d: day2, a: "revenue", pl: rev, cash: 0, c: c.id, m: c.title });
+      c.billedMonth = cents((c.billedMonth || 0) + rev);
+      (S.arq || (S.arq = [])).push({ due: day2 + F.paymentDays, amt: rev, c: c.id, m: c.title });
+    }
+    const pay = {};
+    for (const e of S.employees) {
+      let a = "ga", c;
+      if (e.assign.startsWith("c:")) {
+        a = "directLabor";
+        c = e.assign.slice(2);
+      } else if (e.assign === "bench") a = "bench";
+      else if (e.assign === "prop") a = "bp";
+      else if (e.assign === "bd") a = "bd";
+      else if (FUNCTIONS[e.fn].pool === "overhead" || e.assign === "ops") a = "overhead";
+      const k = a + "|" + (c || "");
+      const g = pay[k] || (pay[k] = { a, c, m: c ? S.contracts.find((x) => x.id === c)?.title || "Contract" : { ga: "Overhead staff", bench: "Bench (unbilled)", bp: "Proposal team", bd: "Business development", overhead: "Operations staff" }[a], sal: 0, fr: 0, n: 0 });
+      const sal = e.salary * perDay;
+      g.sal += sal;
+      g.fr += sal * P3.fringe;
+      g.n++;
+    }
+    for (const g of Object.values(pay)) {
+      post(S, { d: day2, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
+      post(S, { d: day2, a: "fringe", pl: -g.fr, cash: -g.fr, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
+    }
+    const due = (S.arq || []).filter((x) => x.due <= day2);
+    if (due.length) {
+      S.arq = (S.arq || []).filter((x) => x.due > day2);
+      const by = {};
+      for (const x of due) {
+        const k = x.c || "x";
+        (by[k] || (by[k] = { amt: 0, m: x.m || "Invoice" })).amt += x.amt;
+      }
+      for (const [k, v] of Object.entries(by)) post(S, { d: day2, a: "collections", pl: 0, cash: v.amt, c: k === "x" ? void 0 : k, m: "Payment received: " + v.m });
+    }
+    S.ar = cents((S.arq || []).reduce((a, x) => a + x.amt, 0));
+    if (S.cash < 0) {
+      const interest = cents(-S.cash * F.creditInterestMonthly / BALANCE.time.monthDays);
+      post(S, { d: day2, a: "interest", pl: -interest, cash: -interest, m: "Line of credit interest" });
+    }
+    closeDay(S, day2);
+  }
+  function postCosts(day2) {
+    const S = G.S, P3 = BALANCE.people;
+    const rent = office().rent;
+    if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office().name + " rent" });
+    for (const b of branchList()) post(S, { d: day2, a: "facilities", pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
+    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings()));
+    post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
+  }
+  function hubzoneCheck() {
+    const S = G.S, p = S.player;
+    if (!p.certs.includes("HUBZone") || S.employees.length < 4) return;
+    const share = S.employees.filter((e) => e.hub).length / S.employees.length;
+    if (share >= 0.35) {
+      p.hubMonths = 0;
+      return;
+    }
+    p.hubMonths = (p.hubMonths || 0) + 1;
+    if (p.hubMonths >= 3) {
+      p.certs = p.certs.filter((c) => c !== "HUBZone");
+      log("SBA decertified you from HUBZone: under 35% of staff have lived in a HUBZone for three months.", "bad");
+      modal("HUBZone lost", "Only " + Math.round(share * 100) + "% of your staff live in a HUBZone. SBA removed your certification.");
+    } else log(`HUBZone warning: only ${Math.round(share * 100)}% of staff live in a HUBZone (35% required). ${3 - p.hubMonths} month(s) to fix it.`, "bad");
+  }
+  function monthClose() {
+    const S = G.S, day2 = S.day - 1, month = monthIndex(day2);
+    const collected = S.ledger.filter((t) => monthIndex(t.d) === month && t.a === "collections").reduce((a, t) => a + t.cash, 0);
+    const billed = processContracts(day2);
+    postCosts(day2 + 1);
+    for (const r of S.reqs.filter((r2) => r2.posting === "boards")) post(S, { d: day2, a: "recruiting", pl: -BALANCE.people.reqBoardsMonthly, cash: -BALANCE.people.reqBoardsMonthly, m: "Job boards: " + r.fn });
+    hubzoneCheck();
+    if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, "bad");
+    const sum = summarize(S, month);
+    S.months.push(sum);
+    compact(S);
+    const costs = -Object.entries(sum.pl).filter(([k]) => k !== "revenue").reduce((a, [, v]) => a + (v || 0), 0);
+    log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? "good" : "bad");
+    if (S.cash < -creditLimit()) {
+      S.debtMonths++;
+      if (S.debtMonths >= BALANCE.finance.monthsOverLimitToFail) {
+        S.gameOver = true;
+        modal("Out of business", `After ${month} months, ${S.player.company} stayed over its credit line for three months in a row and the bank called the loan. Start a new game from the menu.`);
+        return;
+      }
+      modal("Credit line maxed", `You owe ${money(-S.cash)}, over your ${money(creditLimit())} limit. Three months over the limit and the bank calls the loan. Cut payroll, move to a cheaper office, or win work.`);
+    } else S.debtMonths = 0;
+  }
+
   // src/sim/travel.ts
   var S_2 = () => G.S;
   var curCity = () => S_2().city || "dc";
@@ -2733,7 +2804,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   function nightAway() {
     const S = S_2();
-    if (!away() || ownsIn(curCity())) return;
+    if (!away() || ownsIn(curCity()) || S.branches?.[curCity()]) return;
     const c = cityOf(curCity());
     post(S, { d: S.day, a: "bd", pl: -c.hotel, cash: -c.hotel, m: `Hotel night in ${c.name}` });
   }
@@ -2799,6 +2870,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyPartners();
     dailyDecisions();
     dailyReqs();
+    if (S.day % 7 === 1) weeklyStaffing();
     dailyPeople();
     dailyAcq();
     if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
@@ -2916,8 +2988,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`You drove a new ${m.name} off the lot at Beltway Motors.`, "good");
       return "";
     },
-    visit: (office3) => {
-      const S = G.S, b = buyer(office3);
+    visit: (office4) => {
+      const S = G.S, b = buyer(office4);
       const bd = badgeFor(b.agency);
       if (!bd.ok) return bd.why;
       const e = spend(A.visit.e, A.visit.h);
@@ -2934,8 +3006,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`You walked the halls at ${b.short} and met the program staff in person.${found}`, "good");
       return "";
     },
-    lunch: (office3) => {
-      const S = G.S, b = buyer(office3), cost2 = 92.4;
+    lunch: (office4) => {
+      const S = G.S, b = buyer(office4), cost2 = 92.4;
       if (rel(b.id) < 15) return `Nobody at ${b.short} knows you well enough for lunch yet (relationship 15 needed).`;
       if (S.cash < cost2) return "Not enough cash for lunch.";
       const e = spend(A.lunch.e, A.lunch.h);
@@ -3028,10 +3100,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`You scanned SAM and found ${n} new opportunit${n > 1 ? "ies" : "y"}.`);
       return "";
     },
-    research: (office3) => {
+    research: (office4) => {
       const S = G.S, C2 = BALANCE.capture, e = spend(A.research.e, A.research.h);
       if (e) return e;
-      const b = buyer(office3);
+      const b = buyer(office4);
       addRel(b.id, (C2.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C2.researchCap));
       let found = "";
       if (G.rng.chance(C2.researchForecast)) {
@@ -3415,10 +3487,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var buyer = (id) => BUYERS.find((b) => b.id === id) || BUYERS.find((b) => b.agency === id);
   var vehicle = (id) => VEHICLES.find((v) => v.id === id);
   var officesOf = (ag) => BUYERS.filter((b) => b.agency === ag);
-  var rel = (office3) => G.S.relations[office3] || 0;
-  function addRel(office3, d) {
+  var rel = (office4) => G.S.relations[office4] || 0;
+  function addRel(office4, d) {
     if (d > 0) d *= (1 + 0.03 * mastery("golf")) * (buffActive("rapport") ? 1.25 : 1);
-    G.S.relations[office3] = clamp(rel(office3) + d, 0, 100);
+    G.S.relations[office4] = clamp(rel(office4) + d, 0, 100);
   }
   var agencyRel = (ag) => Math.max(0, ...officesOf(ag).map((b) => rel(b.id)));
   function chooseTier() {
@@ -3435,7 +3507,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const T = BALANCE.tiers[tier];
     const domain = rng.pick(Object.keys(SERVICES));
     const agId = opts.office ? buyer(opts.office).agency : opts.agency || (veh && veh.agencies !== "all" ? rng.pick(veh.agencies) : rng.pick(AGENCIES).id);
-    const office3 = opts.office || rng.pick(officesOf(agId)).id;
+    const office4 = opts.office || rng.pick(officesOf(agId)).id;
     let value = veh ? Math.round(Math.exp(rng.range(Math.log(veh.toValue[0]), Math.log(veh.toValue[1]))) / 1e3) * 1e3 : Math.round(rng.range(T.val[0], T.val[1]) / 1e3) * 1e3;
     if (tier === "fo" && S.rep > 60) value *= 3;
     const months = rng.int(T.months[0], T.months[1]);
@@ -3454,7 +3526,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       tier,
       title,
       agency: agId,
-      office: office3,
+      office: office4,
       domain,
       value: annual,
       months,
@@ -3525,6 +3597,11 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (isBlueBird(opp)) b.add("Blue bird: you never met this customer", W3.blueBird);
     else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W3.captureWeight);
     b.add("Relationship with " + buyer(opp.office).short, rel(opp.office) * W3.relWeight);
+    const bc = buyer(opp.office)?.city;
+    if (bc && bc !== "dc") {
+      if (S.branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W3.localOffice);
+      else if (opp.agency === "sled") b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W3.noLocalSled);
+    }
     b.add("Company reputation", (S.rep - W3.repPivot) * W3.repWeight);
     b.add("Relevant past performance", Math.min(W3.ppMax, pp) * W3.ppEach);
     if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W3.ppMissing);
@@ -3568,6 +3645,33 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (opp.tier === "to" && !(S.vehicles[opp.vehicle]?.status === "held")) return `Only ${vehicle(opp.vehicle).name} holders can bid.`;
     if (opp.tier !== "sub" && opp.tier !== "micro" && !S.registered) return "Register in SAM first";
     if (!opp.sole && !eligibleSetAside(opp.setAside)) return `Not eligible for ${opp.setAside}`;
+    return "";
+  }
+
+  // src/sim/branches.ts
+  var BRANCH = { seats: 12, baseRent: 4e3, rentPerCondoDollar: 6e-3, setupMonths: 1.5 };
+  var branchCost = (city) => Math.round((BRANCH.baseRent + cityOf(city).condo * BRANCH.rentPerCondoDollar) / 100) * 100;
+  var hasBranch = (city) => !!city && !!G.S.branches?.[city];
+  function leaseBranch(city) {
+    const S = G.S;
+    if (city === "dc") return "Your headquarters is in D.C.";
+    if (hasBranch(city)) return "You already have a branch here.";
+    const rent = branchCost(city), setup2 = Math.round(rent * BRANCH.setupMonths);
+    if (S.cash < setup2) return `Furniture, IT and the deposit come to ${money(setup2)}. Not enough cash.`;
+    post(S, { d: S.day, a: "facilities", pl: -setup2, cash: -setup2, m: `${cityOf(city).name} branch setup and deposit` });
+    (S.branches || (S.branches = {}))[city] = { seats: BRANCH.seats, rent, opened: S.day };
+    log(`You opened a ${cityOf(city).name} branch: ${BRANCH.seats} seats at ${money(rent)} a month. Local buyers take you more seriously now.`, "good");
+    toast(`${cityOf(city).name} branch open`);
+    changed();
+    return "";
+  }
+  function closeBranch(city) {
+    const S = G.S;
+    if (!hasBranch(city)) return "No branch there.";
+    if (seatsUsed() > office().seats + branchSeats() - S.branches[city].seats) return "Move people to remote work first: there would not be enough seats.";
+    delete S.branches[city];
+    log(`You closed the ${cityOf(city).name} branch.`);
+    changed();
     return "";
   }
 
@@ -4509,21 +4613,19 @@ Where to? Fares are a company travel expense. Away from home you pay for a hotel
       );
     }
     if (p.kind === "realty") {
-      const id = curCity(), c = cityOf(id), own = ownsIn(id);
-      return dlg(
-        own ? `You own a condo here, worth about ${money(condoValue(id))} today. You sleep here for free.` : `${p.blurb}
+      const id = curCity(), c = cityOf(id), own = ownsIn(id), br = hasBranch(id), rent = branchCost(id);
+      const condoTxt = own ? `You own a condo here, worth about ${money(condoValue(id))} today. You sleep here for free.` : `A two-bedroom condo lists at ${money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${money(c.hotel)} a night for hotels here, and the condo gains value over time.`;
+      const branchTxt = id === "dc" ? "" : br ? `Your ${c.name} branch has ${BRANCH.seats} seats at ${money(rent)} a month.` : `Commercial space: a ${BRANCH.seats}-seat branch office for ${money(rent)} a month, plus ${money(Math.round(rent * BRANCH.setupMonths))} up front. Local buyers score firms with an office in town higher, state agencies much higher, and you can sleep at the office instead of a hotel.`;
+      const run = (f) => () => {
+        const r = f();
+        if (r) toast(r, "bad");
+        UI.afterAction();
+      };
+      const ch = [own ? { label: "Sell the condo (6% fees)", fn: run(() => sellCondo(id)) } : { label: `Buy the condo for ${money(c.condo)}`, fn: run(() => buyCondo(id)) }];
+      if (id !== "dc") ch.push(br ? { label: "Close the branch office", fn: run(() => closeBranch(id)) } : { label: `Lease a branch office, ${money(rent)}/month`, fn: run(() => leaseBranch(id)) });
+      return dlg(`${p.blurb}
 
-A two-bedroom condo in ${c.name} lists at ${money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${money(c.hotel)} a night for hotels here, and the condo gains value over time.`,
-        own ? [{ label: `Sell it (6% fees)`, fn: () => {
-          const r = sellCondo(id);
-          if (r) toast(r, "bad");
-          UI.afterAction();
-        } }] : [{ label: `Buy it for ${money(c.condo)}`, fn: () => {
-          const r = buyCondo(id);
-          if (r) toast(r, "bad");
-          UI.afterAction();
-        } }]
-      );
+${condoTxt}${branchTxt ? "\n\n" + branchTxt : ""}`, ch);
     }
     if (p.kind === "casino") {
       return dlg(
@@ -6252,7 +6354,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     eligibleSetAside: eligibleSetAside2,
     pastPerfCount: pastPerfCount2,
     seatsUsed: seatsUsed2,
-    office: office2,
+    office: office3,
     levelOf: levelOf2,
     titleOf: titleOf3,
     coverage: contractCoverage,
@@ -6541,7 +6643,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const fig = (l, v, n, cls) => `<div class="fig ${cls || ""}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
       const held = Object.entries(S.vehicles).filter(([, v]) => v.status === "held").map(([k]) => vehicle2(k).name);
       return `
-      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office2().name} \xB7 ${S.player.certs.filter((c) => hasCert2(c)).join(", ")}${held.length ? " \xB7 holds " + held.join(", ") : " \xB7 open market only"}</p></div>
+      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${S.player.certs.filter((c) => hasCert2(c)).join(", ")}${held.length ? " \xB7 holds " + held.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
       ${pipelineBand()}
@@ -6676,7 +6778,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS3).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join("")}</div></section>`;
     },
     hire() {
-      const S = G5.S, o = office2(), free = o.seats - seatsUsed2();
+      const S = G5.S, o = { ...office3(), seats: totalSeats() }, free = o.seats - seatsUsed2();
       const f = HIRE_FORM || (HIRE_FORM = { fn: S.contracts.find((c) => contractCoverage(c).cov < 1)?.lcats[0].fn || "swe", level: "mid", clearance: "None", mode: "remote", posting: "boards", salary: 0 });
       const mkt = marketPay2(f.fn, f.level, f.clearance);
       if (!f.salary || f._k !== f.fn + f.level + f.clearance) {
@@ -6687,6 +6789,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const sel = (k, opts) => `<select data-act="reqf" data-id="${k}">${opts.map(([v, l]) => `<option value="${v}" ${f[k] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
       const L2 = levelOf2(f.level), locked = S.rep < L2.rep;
       return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free} of ${o.seats}${o.seats === 0 ? " (home office, remote only)" : ""}.</p></div></header>
+      ${staffPlan()}
       <section class="card"><h2>New requisition</h2><div class="reqform">
         <label>Function${sel("fn", FN_IDS2.map((k) => [k, FUNCTIONS2[k].name]))}</label>
         <label>Level${sel("level", LEVELS2.map((l) => [l.id, l.name]))}</label>
@@ -6711,8 +6814,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     office() {
       const S = G5.S;
       return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
-      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.style.visibility='hidden'"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money2(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
-        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money2(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>`;
+      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money2(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money2(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
+      <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money2(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
     },
     acq() {
       const S = G5.S;
@@ -6889,6 +6993,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "reqclose":
         closeReq2(id);
         break;
+      case "autostaff":
+        setAutoStaff(S.autoStaff === false);
+        break;
       case "reqauto": {
         const r = S.reqs.find((x) => x.id === id);
         if (r) setReqAuto(id, r.auto === false);
@@ -6919,6 +7026,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       HIRE_FORM[s.dataset.id] = s.dataset.id === "salary" ? +s.value : s.value;
     }
     afterAction();
+  }
+  function staffPlan() {
+    const S = G5.S, gaps = staffingGaps(), rec = wsCount("recruit"), cap = reqCapacity(), on = S.autoStaff !== false;
+    const rows = gaps.map((g) => `<li><b>${esc2(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS2[g.fn].noun.toLowerCase()}${g.short > 1 ? "s" : ""}${S.reqs.some((r) => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ""}</li>`).join("");
+    const lead = rec < 1 ? "Hire a full-time recruiter and they will keep your contracts staffed: they move people off the bench, open requisitions for the gaps, screen applicants and make offers." : on ? `Your recruiting team checks every Monday. They fill gaps from the bench first, then open requisitions. They can run ${cap} requisitions at once (${S.reqs.length} open).` : "The staffing plan is off. Your recruiters only work requisitions you open.";
+    return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p></div>${rec >= 1 ? `<span>${btn(on ? "Turn off" : "Turn on", "autostaff", "", "ghost sm")}</span>` : ""}</div>
+    ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
   }
 
   // src/ui/main.ts

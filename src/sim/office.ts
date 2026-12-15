@@ -4,13 +4,13 @@ import { BALANCE as B, LEVELS } from '../config/balance';
 import { AGENCIES, COMPANY_PREFIX, COMPANY_SUFFIX, FUNCTIONS, SERVICES, type ServiceDomain } from '../config/content';
 import { clamp } from '../core/modifiers';
 import { post } from '../core/ledger';
-import { seatsUsed, ttm } from './derived';
+import { branchSeats, seatsUsed, ttm } from './derived';
 import { genCandidate, salaryFor } from './people';
 import { checkAchievements } from './achievements';
 
 export function leaseOffice(id: string) {
   const S = G.S, o = OFFICES.find(x => x.id === id)!;
-  if (seatsUsed() > o.seats) { toast('Too many people in seats for that office.', 'bad'); return; }
+  if (seatsUsed() > o.seats + branchSeats()) { toast('Too many people in seats for that office.', 'bad'); return; }
   const deposit = o.rent * 2;
   if (S.cash < deposit) { toast(`You need ${money(deposit)} for the deposit.`, 'bad'); return; }
   if (deposit) post(S, { d: S.day, a: 'facilities', pl: -deposit, cash: -deposit, m: 'Deposit: ' + o.name });

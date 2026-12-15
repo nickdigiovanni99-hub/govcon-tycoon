@@ -24,6 +24,7 @@ export const BALANCE = {
     vehicle: { name: 'Contract vehicle', effort: 200, bonus: 0, reqPP: 0, months: [0, 0], val: [0, 0], dueDays: [30, 60] },
   } as Record<string, { name: string; effort: number; bonus: number; reqPP: number; months: [number, number]; val: [number, number]; dueDays: [number, number] }>,
   win: {
+    localOffice: 6, noLocalSled: -6,
     repPivot: 20, repWeight: 0.2, ppEach: 4, ppMax: 3, ppMissing: -15, relWeight: 0.12,
     blueBird: -8, captureWeight: 0.3, toPerLogAwardee: 3, soleSource: 60, hubzonePref: 5,
     qualityPivot: 50, qualityWeight: 0.3, priceAggressive: 6, pricePremium: -6, setAside: 5, noContacts: -10, contactEach: 1.5, contactMax: 8, noClearance: -25,
@@ -47,7 +48,7 @@ export const BALANCE = {
     fringe: 0.30, otherOverheadPerHead: 180, placementFee: 0.2, placementFeeWithRecruiter: 0.05,
     clearancePremium: { None: 1, Secret: 1.1, 'TS/SCI': 1.25 } as Record<string, number>,
     moraleBase: 68, moraleHr: 3, moraleBigOffice: 4, moraleNoOps: -12, moraleBench: -6, moraleWrongMode: -6, moraleDrift: 0.04,
-    reqBaseRate: 0.35, reqSalaryExp: 4, reqRepDiv: 40, reqRecruiter: 0.6, reqBoards: 1.8, reqAgency: 3, reqBoardsMonthly: 400, reqAgencyFee: 0.2,
+    reqBaseRate: 0.35, reqSalaryExp: 4, reqRepDiv: 40, reqRecruiter: 0.6, reqBoards: 1.8, reqAgency: 3, reqBoardsMonthly: 400, reqAgencyFee: 0.2, reqsPerRecruiter: 6,
     reqClearance: { None: 1, Secret: 0.35, 'TS/SCI': 0.15 } as Record<string, number>, applicantDays: 14, screenDays: 2, hubShare: 0.3,
     reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, svp: 0.2, c: 0.12 } as Record<string, number>,
     quitBelow: 30, quitChance: 0.03, severanceWeeks: 2, candidatesBase: 8, candidatesPerRecruiter: 3, candidatesMax: 16,

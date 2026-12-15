@@ -328,9 +328,13 @@ function openPlace(p) {
       A.ALL_CITIES().filter(c => c.id !== here).map(c => ({ label: `${c.name}: ${c.id === 'ric' || here === 'ric' && c.id === 'dc' ? 'drive' : A.money(c.id === 'dc' ? A.cityOf(here).fare : c.fare)}, ${Math.max(A.cityOf(here).flightH, c.flightH) + 1}h${A.ownsIn(c.id) ? ', you own a condo' : ''}  ·  ${c.perks}`, fn: () => { if (!doA('fly', c.id)) { UI.enterScene('city', c.id + '_airport'); } } })), 'Departures');
   }
   if (p.kind === 'realty') {
-    const id = A.curCity(), c = A.cityOf(id), own = A.ownsIn(id);
-    return dlg(own ? `You own a condo here, worth about ${A.money(A.condoValue(id))} today. You sleep here for free.` : `${p.blurb}\n\nA two-bedroom condo in ${c.name} lists at ${A.money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${A.money(c.hotel)} a night for hotels here, and the condo gains value over time.`,
-      own ? [{ label: `Sell it (6% fees)`, fn: () => { const r = A.sellCondo(id); if (r) A.toast(r, 'bad'); UI.afterAction(); } }] : [{ label: `Buy it for ${A.money(c.condo)}`, fn: () => { const r = A.buyCondo(id); if (r) A.toast(r, 'bad'); UI.afterAction(); } }]);
+    const id = A.curCity(), c = A.cityOf(id), own = A.ownsIn(id), br = A.hasBranch(id), rent = A.branchCost(id);
+    const condoTxt = own ? `You own a condo here, worth about ${A.money(A.condoValue(id))} today. You sleep here for free.` : `A two-bedroom condo lists at ${A.money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${A.money(c.hotel)} a night for hotels here, and the condo gains value over time.`;
+    const branchTxt = id === 'dc' ? '' : br ? `Your ${c.name} branch has ${A.BRANCH.seats} seats at ${A.money(rent)} a month.` : `Commercial space: a ${A.BRANCH.seats}-seat branch office for ${A.money(rent)} a month, plus ${A.money(Math.round(rent * A.BRANCH.setupMonths))} up front. Local buyers score firms with an office in town higher, state agencies much higher, and you can sleep at the office instead of a hotel.`;
+    const run = (f) => () => { const r = f(); if (r) A.toast(r, 'bad'); UI.afterAction(); };
+    const ch = [own ? { label: 'Sell the condo (6% fees)', fn: run(() => A.sellCondo(id)) } : { label: `Buy the condo for ${A.money(c.condo)}`, fn: run(() => A.buyCondo(id)) }];
+    if (id !== 'dc') ch.push(br ? { label: 'Close the branch office', fn: run(() => A.closeBranch(id)) } : { label: `Lease a branch office, ${A.money(rent)}/month`, fn: run(() => A.leaseBranch(id)) });
+    return dlg(`${p.blurb}\n\n${condoTxt}${branchTxt ? '\n\n' + branchTxt : ''}`, ch);
   }
   if (p.kind === 'casino') {
     return dlg(`${p.blurb}\n\nYou have ${A.money(A.personal())} in your personal account. The company's money stays out of this.`,

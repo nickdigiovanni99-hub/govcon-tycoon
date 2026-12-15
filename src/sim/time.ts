@@ -1,7 +1,7 @@
 import { G, syncSeed, changed, log } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { dailyBids } from './bids';
-import { dailyPeople, dailyReqs } from './people';
+import { dailyPeople, dailyReqs, weeklyStaffing } from './people';
 import { dailyCapture } from './capture';
 import { updateMaxEnergy } from './actions';
 import { dailyAcq } from './office';
@@ -18,6 +18,7 @@ function dailyTick() {
   dailyPartners();
   dailyDecisions();
   dailyReqs();
+  if (S.day % 7 === 1) weeklyStaffing();
   dailyPeople();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));

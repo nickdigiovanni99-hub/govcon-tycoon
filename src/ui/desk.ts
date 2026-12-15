@@ -346,13 +346,14 @@ const VIEWS = {
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
   },
   hire() {
-    const S = G.S, o = office(), free = o.seats - seatsUsed();
+    const S = G.S, o = { ...office(), seats: A.totalSeats() }, free = o.seats - seatsUsed();
     const f = HIRE_FORM || (HIRE_FORM = { fn: (S.contracts.find(c => contractCoverage(c).cov < 1)?.lcats[0].fn) || 'swe', level: 'mid', clearance: 'None', mode: 'remote', posting: 'boards', salary: 0 });
     const mkt = marketPay(f.fn, f.level, f.clearance); if (!f.salary || f._k !== f.fn + f.level + f.clearance) { f.salary = mkt; f._k = f.fn + f.level + f.clearance; }
     const rate = reqRate({ ...f, applicants: [] });
     const sel = (k, opts) => `<select data-act="reqf" data-id="${k}">${opts.map(([v, l]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const L = levelOf(f.level), locked = S.rep < L.rep;
     return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free} of ${o.seats}${o.seats === 0 ? ' (home office, remote only)' : ''}.</p></div></header>
+      ${staffPlan()}
       <section class="card"><h2>New requisition</h2><div class="reqform">
         <label>Function${sel('fn', FN_IDS.map(k => [k, FUNCTIONS[k].name]))}</label>
         <label>Level${sel('level', LEVELS.map(l => [l.id, l.name]))}</label>
@@ -377,8 +378,9 @@ const VIEWS = {
   office() {
     const S = G.S;
     return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
-      <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.style.visibility='hidden'"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
-        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>`;
+      <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
+      <section class="card"><h2>Branch offices</h2>${A.branchList().length ? `<ul class="gaps">${A.branchList().map(b => `<li><b>${esc(A.cityOf(b.city).name)}</b>: ${b.seats} seats, ${money(b.rent)} a month, open since ${day(b.opened)}</li>`).join('')}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
   },
   acq() {
     const S = G.S;
@@ -470,6 +472,7 @@ export function onDeskClick(ev) {
     case 'applyveh': applyForVehicle(id); APP = 'pipe'; break;
     case 'reqopen': if (HIRE_FORM) openReq({ ...HIRE_FORM, salary: Math.max(20000, +HIRE_FORM.salary || 0) }); break;
     case 'reqclose': closeReq(id); break;
+    case 'autostaff': A.setAutoStaff((S as any).autoStaff === false); break;
     case 'reqauto': { const r = S.reqs.find(x => x.id === id); if (r) A.setReqAuto(id, r.auto === false); break; }
     case 'interview': doAction('interview', id); break;
     case 'offer': { const [rid, aid] = id.split(':'); offer(rid, aid); break; }
@@ -484,3 +487,14 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
   afterAction();
 }
+function staffPlan() {
+  const S: any = G.S, gaps = A.staffingGaps(), rec = A.wsCount('recruit'), cap = A.reqCapacity(), on = S.autoStaff !== false;
+  const rows = gaps.map(g => `<li><b>${esc(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS[g.fn].noun.toLowerCase()}${g.short > 1 ? 's' : ''}${S.reqs.some(r => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ''}</li>`).join('');
+  const lead = rec < 1
+    ? 'Hire a full-time recruiter and they will keep your contracts staffed: they move people off the bench, open requisitions for the gaps, screen applicants and make offers.'
+    : on ? `Your recruiting team checks every Monday. They fill gaps from the bench first, then open requisitions. They can run ${cap} requisitions at once (${S.reqs.length} open).`
+    : 'The staffing plan is off. Your recruiters only work requisitions you open.';
+  return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p></div>${rec >= 1 ? `<span>${btn(on ? 'Turn off' : 'Turn on', 'autostaff', '', 'ghost sm')}</span>` : ''}</div>
+    ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
+}
+

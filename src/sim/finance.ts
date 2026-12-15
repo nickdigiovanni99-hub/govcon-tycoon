@@ -4,7 +4,8 @@ import { FUNCTIONS } from '../config/content';
 import type { Contract } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
-import { coverage, creditLimit, office, overheadSavings, wsCount } from './derived';
+import { branchList, coverage, creditLimit, office, overheadSavings, wsCount } from './derived';
+import { cityOf } from '../config/cities';
 import { agency, buyer, addRel, genOpp } from './opps';
 
 export const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Good', 'Exceptional'];
@@ -112,6 +113,7 @@ function postCosts(day: number) {
   const S = G.S, P = B.people;
   const rent = office().rent;
   if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + ' rent' });
+  for (const b of branchList()) post(S, { d: day, a: 'facilities', pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
   const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * (1 - overheadSavings()));
   post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
 }

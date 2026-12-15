@@ -23,7 +23,7 @@ export function fly(to: string, spend: (e: number, h: number) => string): string
 }
 /** Called when you sleep: away from home without a condo, you pay for the hotel. */
 export function nightAway() {
-  const S = S_(); if (!away() || ownsIn(curCity())) return;
+  const S = S_(); if (!away() || ownsIn(curCity()) || S.branches?.[curCity()]) return;
   const c = cityOf(curCity()); post(S, { d: S.day, a: 'bd', pl: -c.hotel, cash: -c.hotel, m: `Hotel night in ${c.name}` });
 }
 /** A taxi ride, charged on arrival: flag drop plus distance. */

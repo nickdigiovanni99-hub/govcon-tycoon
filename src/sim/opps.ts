@@ -6,6 +6,7 @@ import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, SERVICES, VEHICLES, type 
 import type { Opp, Proposal } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert } from './derived';
+import { cityOf } from '../config/cities';
 
 export const agency = (id: string) => AGENCIES.find(a => a.id === id)!;
 export const buyer = (id: string) => BUYERS.find(b => b.id === id) || BUYERS.find(b => b.agency === id)!;
@@ -95,6 +96,11 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (isBlueBird(opp)) b.add('Blue bird: you never met this customer', W.blueBird);
   else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W.captureWeight);
   b.add('Relationship with ' + buyer(opp.office).short, rel(opp.office) * W.relWeight);
+  const bc = buyer(opp.office)?.city;
+  if (bc && bc !== 'dc') {
+    if ((S as any).branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W.localOffice);
+    else if (opp.agency === 'sled') b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W.noLocalSled);
+  }
   b.add('Company reputation', (S.rep - W.repPivot) * W.repWeight);
   b.add('Relevant past performance', Math.min(W.ppMax, pp) * W.ppEach);
   if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W.ppMissing);

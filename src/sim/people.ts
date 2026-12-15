@@ -2,10 +2,11 @@ import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
 import { FIRST, LAST, FUNCTIONS, FN_IDS } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
-import type { Person, Req } from '../core/state';
+import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, wsCount } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount } from './derived';
 import { post } from '../core/ledger';
+import { agency } from './opps';
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
 export const randomName = () => G.rng.pick(FIRST) + ' ' + G.rng.pick(LAST);
@@ -39,7 +40,7 @@ export function hire(cid: string, mode: Person['mode']) {
   const S = G.S, c = S.candidates.find(x => x.id === cid); if (!c) return;
   const L = levelOf(c.level);
   if (S.rep < L.rep) { toast(`${c.name} wants a company with reputation ${L.rep}+`, 'bad'); return; }
-  if (mode !== 'remote' && seatsUsed() >= office().seats) { toast('No free seats. Lease a bigger office or hire remote.', 'bad'); return; }
+  if (mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or hire remote.', 'bad'); return; }
   if (c.wantsMode !== 'any' && c.wantsMode !== mode && G.rng.chance(0.5)) { toast(`${c.name} turned it down. They wanted ${c.wantsMode}.`, 'bad'); S.candidates = S.candidates.filter(x => x.id !== cid); return; }
   const fee = hireFee(c);
   if (S.cash < fee) { toast(`The placement fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
@@ -60,7 +61,7 @@ export function fire(eid: string) {
 export function setAssign(eid: string, a: string) { const e = G.S.employees.find(x => x.id === eid); if (e) e.assign = a; }
 export function setMode(eid: string, m: Person['mode']) {
   const e = G.S.employees.find(x => x.id === eid); if (!e) return;
-  if (m !== 'remote' && e.mode === 'remote' && seatsUsed() >= office().seats) { toast('No free seats.', 'bad'); return; }
+  if (m !== 'remote' && e.mode === 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats.', 'bad'); return; }
   e.mode = m; e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === 'any' ? 0 : -8), 0, 100);
 }
 export function dailyPeople() {
@@ -113,13 +114,14 @@ export function acceptChance(r: Req, a: Person) {
 }
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;
-  if (r.mode !== 'remote' && seatsUsed() >= office().seats) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
+  if (r.mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
   const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee) : 0;
   if (S.cash < fee) { toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
   if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name });
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
+  if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) a.assign = 'c:' + (r as any).forC;
   S.employees.push(a); S.stats.hires++;
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
@@ -146,3 +148,47 @@ export function dailyReqs() {
   }
 }
 export function setReqAuto(rid: string, on: boolean) { const r: any = G.S.reqs.find(x => x.id === rid); if (r) r.auto = on; }
+
+// ---------- Staffing plan: recruiters keep your contracts staffed ----------
+/** Open seats on each active contract, by labor category. */
+export function staffingGaps() {
+  const S = G.S, out: { c: Contract; fn: Person['fn']; short: number }[] = [];
+  for (const c of S.contracts) {
+    if (c.terminated) continue;
+    const staff = S.employees.filter(e => e.assign === 'c:' + c.id);
+    for (const l of c.lcats) {
+      const have = staff.filter(e => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / B.delivery.fteDays) : 0);
+      if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
+    }
+  }
+  return out;
+}
+/** Requisitions a recruiting team can run at once. */
+export const reqCapacity = () => Math.floor(wsCount('recruit') * B.people.reqsPerRecruiter);
+
+/**
+ * Weekly: with recruiters on staff and the staffing plan on, fill contract gaps from the bench first,
+ * then open requisitions for what is left, up to what the team can run.
+ */
+export function weeklyStaffing() {
+  const S: any = G.S;
+  if (S.autoStaff === false || wsCount('recruit') < 1) return;
+  for (const g of staffingGaps()) {
+    let short = g.short;
+    for (const e of S.employees as Person[]) {
+      if (short <= 0) break;
+      if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`); }
+    }
+    if (short <= 0) continue;
+    const open = S.reqs.filter((r: any) => r.forC === g.c.id && r.fn === g.fn).reduce((a: number, r: Req) => a + r.seats, 0);
+    const need = short - open; if (need <= 0) continue;
+    if (S.reqs.length >= reqCapacity()) { if (!S._capWarned || S.day - S._capWarned > 30) { S._capWarned = S.day; log('Your recruiters are at capacity. Hire another recruiter to open more requisitions.', 'bad'); } return; }
+    const clearance = agency(g.c.agency)?.defense && g.c.tier !== 'micro' ? 'Secret' : 'None';
+    const level = 'mid', salary = Math.round(marketPay(g.fn, level, clearance) * 1.03 / 1000) * 1000;
+    const L = levelOf(level); if (S.rep < L.rep) continue;
+    const r: any = { id: G.rng.id(), fn: g.fn, level, clearance, mode: 'hybrid', salary, seats: need, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true };
+    S.reqs.push(r);
+    log(`Your recruiter opened a requisition for ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? 's' : ''} on ${g.c.title}.`);
+  }
+}
+export function setAutoStaff(on: boolean) { (G.S as any).autoStaff = on; }
