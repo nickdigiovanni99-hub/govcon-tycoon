@@ -252,6 +252,19 @@ export class City3D {
     }
   }
   inRiver(x: number, z: number) { const w = this.water; if (!w || x < w.x0 || x > w.x1) return false; const Gd = this.map.grid; const j = Math.floor(z / Gd.pitch); return !(w.bridges.includes(j) && z - j * Gd.pitch < Gd.road); }
+  // ---------- tire marks: a ring buffer of dark quads behind the rear wheels ----------
+  skids: THREE.InstancedMesh | null = null; skidN = 0; skidLast = { x: 0, z: 0 };
+  skid(x: number, z: number, h: number) {
+    if (Math.hypot(x - this.skidLast.x, z - this.skidLast.z) < 0.45) return; this.skidLast = { x, z };
+    if (!this.skids) { this.skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.6, 0.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#111214', transparent: true, opacity: 0.55, depthWrite: false }), 600); this.skids.count = 0; this.skids.renderOrder = 1; this.scene.add(this.skids); }
+    const fx = Math.cos(h), fz = Math.sin(h), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -h);
+    for (const side of [-0.8, 0.8]) {
+      const px = x - fx * 1.5 - fz * side, pz = z - fz * 1.5 + fx * side;
+      m.compose(new THREE.Vector3(px, 0.07, pz), q, new THREE.Vector3(1, 1, 1));
+      this.skids.setMatrixAt(this.skidN % 600, m); this.skidN++;
+    }
+    this.skids.count = Math.min(600, this.skidN); this.skids.instanceMatrix.needsUpdate = true;
+  }
   // ---------- landmarks ----------
   landmark(id: string, cx: number, cz: number) {
     const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, opt: any = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...opt })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; };
@@ -391,6 +404,7 @@ export class City3D {
     if (k.brake && Math.abs(vl) > 6) vs += vl * Math.tan(s.steer) * 0.25 * dt * 10;
     const nfx = Math.cos(s.h), nfz = Math.sin(s.h);
     s.vx = nfx * vl - nfz * vs; s.vz = nfz * vl + nfx * vs;
+    if (Math.abs(vs) > 2.2 || (k.brake && Math.abs(vl) > 5) || (k.down && vl > 8)) this.skid(s.x, s.z, s.h);
     let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
     // collisions: push out of buildings, the river and other cars
     const R = 1.7;
