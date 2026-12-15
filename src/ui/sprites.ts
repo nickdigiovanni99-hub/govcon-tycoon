@@ -76,7 +76,7 @@ function compose(L) {
 }
 
 // dir: 'se' | 'ne' | 'sw' | 'nw'. frame: 0 idle, 1-6 walk, 7 sit. (x, y) = feet on screen.
-export function drawChar(ctx, look, dir, frame, x, y, scale) {
+export function drawChar(ctx, look, dir, frame, x, y, scale, breathe = 0) {
   const L = normLook(look), sheet = compose(L);
   const s = scale, w = META.w, h = META.h, ht = L.ht || 1, wide = L.body.endsWith('large') ? 1.08 : L.body.endsWith('heavy') ? 1.04 : 1;
   ctx.save(); ctx.fillStyle = 'rgba(20,24,32,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 26 * s * wide, 11 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -84,7 +84,7 @@ export function drawChar(ctx, look, dir, frame, x, y, scale) {
   const flip = dir === 'sw' || dir === 'nw', row = dir === 'ne' || dir === 'nw' ? 1 : 0;
   const sx = (row * META.perDir + Math.min(7, frame)) * w;
   ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1);
-  const sxs = s * (1 + (ht - 1) * 0.35), sys = s * ht;
+  const sxs = s * (1 + (ht - 1) * 0.35), sys = s * ht * (1 + breathe * 0.011); // idle breathing: a slight rise from the feet
   ctx.drawImage(sheet, sx, 0, w, h, -w / 2 * sxs, -META.anchor * sys, w * sxs, h * sys);
   ctx.restore();
   return true;

@@ -311,8 +311,8 @@ function drawWorld(ctx, cw, ch, dpr) {
     if (Math.hypot((r[0] + r[2]) / 2 - G.S.px, (y0 + y1) / 2 - G.S.py) < 2.2) labels.push([P(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
   }
   // depth-sorted props and people
-  const chars = sc.npcs.map(n => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit) }));
-  chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false) });
+  const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
+  chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
   const props = d.props.slice().sort((a, b) => ((a.foot[0] + a.foot[2]) - (a.foot[1] + a.foot[3])) - ((b.foot[0] + b.foot[2]) - (b.foot[1] + b.foot[3])));
   chars.sort((a, b) => (a.x - a.y) - (b.x - b.y));
   const list = props.map(p => ({ p }));
@@ -326,7 +326,7 @@ function drawWorld(ctx, cw, ch, dpr) {
   for (const it of list) {
     if (it.p) { const im = img(d.atlas), a = it.p.a; if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]); continue; }
     const [x, y] = P(d, it.x, it.y, 0);
-    drawChar(ctx, it.look, it.dir, it.fr, x, y, s);
+    drawChar(ctx, it.look, it.dir, it.fr, x, y, s, it.br || 0);
   }
   for (const [[lx, ly], label] of labels) {
     ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
@@ -355,6 +355,29 @@ function cityWeather(ctx, cw, ch, dt) {
   const pn = document.getElementById('placeName');
   if (pn) { const base = pn.dataset.base || pn.textContent; pn.dataset.base = base; const t = w.kind === 'clear' ? base : `${base}, ${weatherLabel(w).toLowerCase()}`; if (pn.textContent !== t) pn.textContent = t; }
 }
+// Interior light: window light that warms through the afternoon and a soft vignette that frames the room.
+// Painted once per size and half hour into a small canvas, then stretched, so it costs one drawImage a frame.
+let RL: { k: string, cv: HTMLCanvasElement } | null = null;
+function roomLight(cw: number, ch: number, h: number) {
+  const w = Math.max(64, Math.round(cw / 4)), hh = Math.max(64, Math.round(ch / 4)), k = `${w}x${hh}@${Math.round(h * 2)}`;
+  if (RL && RL.k === k) return RL.cv;
+  const cv = RL?.cv || document.createElement('canvas'); cv.width = w; cv.height = hh;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, w, hh);
+  // daylight from the back windows (top of the screen); amber late in the day, gone at night
+  const day = h >= 7 && h < 19, eve = h >= 16 && h < 20;
+  if (day || eve) {
+    const a = eve ? 0.16 * (1 - Math.max(0, h - 19)) : 0.09;
+    const lg = g.createLinearGradient(0, 0, w * 0.35, hh * 0.9);
+    lg.addColorStop(0, eve ? `rgba(255,170,90,${a})` : `rgba(255,246,225,${a})`); lg.addColorStop(1, 'rgba(255,240,220,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, w, hh);
+  }
+  const rg = g.createRadialGradient(w / 2, hh * 0.55, Math.min(w, hh) * 0.35, w / 2, hh * 0.55, Math.hypot(w, hh) * 0.62);
+  const night = h >= 20 || h < 6;
+  rg.addColorStop(0, 'rgba(8,12,28,0)'); rg.addColorStop(1, `rgba(8,12,28,${night ? 0.5 : 0.32})`);
+  g.fillStyle = rg; g.fillRect(0, 0, w, hh);
+  RL = { k, cv }; return cv;
+}
 function dayTint(ctx, cw, ch, exterior) {
   const h = G.S.hour; let tint = null;
   if (exterior) {
@@ -364,6 +387,7 @@ function dayTint(ctx, cw, ch, exterior) {
     else if (h < 6) tint = 'rgba(12,20,58,0.55)'; else if (h < 8) tint = 'rgba(255,190,140,0.10)';
   } else if (h >= 21) tint = `rgba(16,26,70,${Math.min(0.25, (h - 21) * 0.06)})`;
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, cw, ch); }
+  if (!exterior) ctx.drawImage(roomLight(cw, ch, h), 0, 0, cw, ch);
   if (W.fade > 0) { ctx.fillStyle = `rgba(14,20,30,${W.fade})`; ctx.fillRect(0, 0, cw, ch); }
 }
 

@@ -7660,7 +7660,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     comp.set(key, c);
     return c;
   }
-  function drawChar(ctx, look, dir, frame, x, y, scale) {
+  function drawChar(ctx, look, dir, frame, x, y, scale, breathe = 0) {
     const L2 = normLook(look), sheet = compose(L2);
     const s = scale, w = META.w, h2 = META.h, ht = L2.ht || 1, wide = L2.body.endsWith("large") ? 1.08 : L2.body.endsWith("heavy") ? 1.04 : 1;
     ctx.save();
@@ -7675,7 +7675,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(flip ? -1 : 1, 1);
-    const sxs = s * (1 + (ht - 1) * 0.35), sys = s * ht;
+    const sxs = s * (1 + (ht - 1) * 0.35), sys = s * ht * (1 + breathe * 0.011);
     ctx.drawImage(sheet, sx, 0, w, h2, -w / 2 * sxs, -META.anchor * sys, w * sxs, h2 * sys);
     ctx.restore();
     return true;
@@ -9972,8 +9972,8 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       ctx.fill();
       if (Math.hypot((r[0] + r[2]) / 2 - G3.S.px, (y0 + y1) / 2 - G3.S.py) < 2.2) labels.push([P3(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
     }
-    const chars = sc.npcs.map((n) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit) }));
-    chars.push({ c: true, me: true, x: G3.S.px, y: G3.S.py, look: G3.S.player.look, dir: W2.dir, fr: frameOf(W2.moving, W2.walkT, false) });
+    const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit), br: n.moving ? 0 : Math.sin(W2.t * 1.7 + i * 2.39) }));
+    chars.push({ c: true, me: true, x: G3.S.px, y: G3.S.py, look: G3.S.player.look, dir: W2.dir, fr: frameOf(W2.moving, W2.walkT, false), br: W2.moving ? 0 : Math.sin(W2.t * 1.6) });
     const props = d.props.slice().sort((a, b) => a.foot[0] + a.foot[2] - (a.foot[1] + a.foot[3]) - (b.foot[0] + b.foot[2] - (b.foot[1] + b.foot[3])));
     chars.sort((a, b) => a.x - a.y - (b.x - b.y));
     const list2 = props.map((p) => ({ p }));
@@ -9993,7 +9993,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
         continue;
       }
       const [x, y] = P3(d, it.x, it.y, 0);
-      drawChar(ctx, it.look, it.dir, it.fr, x, y, s);
+      drawChar(ctx, it.look, it.dir, it.fr, x, y, s, it.br || 0);
     }
     for (const [[lx, ly], label] of labels) {
       ctx.font = '600 13px "Public Sans", sans-serif';
@@ -10041,6 +10041,33 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       if (pn.textContent !== t) pn.textContent = t;
     }
   }
+  var RL = null;
+  function roomLight(cw, ch, h2) {
+    const w = Math.max(64, Math.round(cw / 4)), hh = Math.max(64, Math.round(ch / 4)), k = `${w}x${hh}@${Math.round(h2 * 2)}`;
+    if (RL && RL.k === k) return RL.cv;
+    const cv = RL?.cv || document.createElement("canvas");
+    cv.width = w;
+    cv.height = hh;
+    const g = cv.getContext("2d");
+    g.clearRect(0, 0, w, hh);
+    const day2 = h2 >= 7 && h2 < 19, eve = h2 >= 16 && h2 < 20;
+    if (day2 || eve) {
+      const a = eve ? 0.16 * (1 - Math.max(0, h2 - 19)) : 0.09;
+      const lg = g.createLinearGradient(0, 0, w * 0.35, hh * 0.9);
+      lg.addColorStop(0, eve ? `rgba(255,170,90,${a})` : `rgba(255,246,225,${a})`);
+      lg.addColorStop(1, "rgba(255,240,220,0)");
+      g.fillStyle = lg;
+      g.fillRect(0, 0, w, hh);
+    }
+    const rg = g.createRadialGradient(w / 2, hh * 0.55, Math.min(w, hh) * 0.35, w / 2, hh * 0.55, Math.hypot(w, hh) * 0.62);
+    const night = h2 >= 20 || h2 < 6;
+    rg.addColorStop(0, "rgba(8,12,28,0)");
+    rg.addColorStop(1, `rgba(8,12,28,${night ? 0.5 : 0.32})`);
+    g.fillStyle = rg;
+    g.fillRect(0, 0, w, hh);
+    RL = { k, cv };
+    return cv;
+  }
   function dayTint(ctx, cw, ch, exterior) {
     const h2 = G3.S.hour;
     let tint = null;
@@ -10056,6 +10083,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       ctx.fillStyle = tint;
       ctx.fillRect(0, 0, cw, ch);
     }
+    if (!exterior) ctx.drawImage(roomLight(cw, ch, h2), 0, 0, cw, ch);
     if (W2.fade > 0) {
       ctx.fillStyle = `rgba(14,20,30,${W2.fade})`;
       ctx.fillRect(0, 0, cw, ch);
@@ -12172,7 +12200,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
         <span>${e.skill}/10${(() => {
           const a = altOf(e), x = e.xtrain, adj = (ADJACENT[e.fn] || []).filter((f) => f !== a);
           return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE2.delivery.altFunctionCredit * 100)}% of a full ${esc2(FUNCTIONS2[a].noun.toLowerCase())}">Also ${esc2(FUNCTIONS2[a].name.toLowerCase())}</small>` : "") + (x ? `<small class="alt">Training in ${esc2(FUNCTIONS2[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money4(BALANCE2.delivery.crossTrainCost)} and takes ${BALANCE2.delivery.crossTrainDays} days"><option value="">Train\u2026</option>${adj.map((f) => `<option value="${f}">${esc2(FUNCTIONS2[f].name)}</option>`).join("")}</select>` : "");
-        })()}</span><span title="${esc2(mt.parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>\u2192 ${Math.round(mt.raw())}</small></span>
+        })()}</span><span title="${esc2(mt.parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} ${Math.round(mt.clamped(0, 100)) !== Math.round(e.morale) ? `<small>\u2192 ${Math.round(mt.clamped(0, 100))}</small>` : ""}</span>
         <span><select data-act="mode" data-id="${e.id}">${["remote", "hybrid", "onsite"].map((m) => `<option ${e.mode === m ? "selected" : ""} value="${m}">${m === "onsite" ? "On-site" : m[0].toUpperCase() + m.slice(1)}</option>`).join("")}</select></span>
         <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${e.assign.startsWith("c:") ? (() => {
           const others = S.contracts.filter((c) => !c.terminated && "c:" + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
