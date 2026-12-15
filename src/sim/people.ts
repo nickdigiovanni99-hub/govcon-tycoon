@@ -81,11 +81,23 @@ export function dailyPeople() {
   for (const e of S.employees) {
     const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
-    if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) { (e as any).quit = true; S.stats.quits++; log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}.`, 'bad'); }
+    if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) {
+      (e as any).quit = true; S.stats.quits++;
+      const worst = moraleTarget(e, ctx).parts.filter(p => p.kind === 'add' && p.value < 0).sort((a, b) => a.value - b.value)[0];
+      const why = worst ? worst.label : 'Pay and growth elsewhere';
+      const ex: any[] = ((S as any).exits ||= []); ex.push({ d: S.day, why, fn: e.fn }); if (ex.length > 60) ex.shift();
+      log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}. Exit interview: ${why.toLowerCase()}.`, 'bad');
+    }
   }
   S.employees = S.employees.filter(e => !(e as any).quit);
 }
 
+/** Exit interview reasons over the last year, most common first. */
+export function exitReasons() {
+  const S: any = G.S, m = new Map<string, number>();
+  for (const x of S.exits || []) if (S.day - x.d <= 365) m.set(x.why, (m.get(x.why) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
 // ---------- Requisitions: post a job, applicants trickle in, interview, offer ----------
 export function marketPay(fn: Person['fn'], level: string, clearance: string) {
   const L = levelOf(level); return Math.round((L.min + L.max) / 2 * FN_PAY_MULT[fn] * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;

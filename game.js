@@ -182,6 +182,7 @@
     evalOf: () => evalOf,
     evalVisible: () => evalVisible,
     execLookSeed: () => execLookSeed,
+    exitReasons: () => exitReasons,
     factorInvoices: () => factorInvoices,
     factorQuote: () => factorQuote,
     field: () => field,
@@ -2181,10 +2182,20 @@
       if (e.morale < P4.quitBelow && G.rng.chance(P4.quitChance)) {
         e.quit = true;
         S.stats.quits++;
-        log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}.`, "bad");
+        const worst = moraleTarget(e, ctx).parts.filter((p) => p.kind === "add" && p.value < 0).sort((a, b) => a.value - b.value)[0];
+        const why = worst ? worst.label : "Pay and growth elsewhere";
+        const ex = S.exits || (S.exits = []);
+        ex.push({ d: S.day, why, fn: e.fn });
+        if (ex.length > 60) ex.shift();
+        log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}. Exit interview: ${why.toLowerCase()}.`, "bad");
       }
     }
     S.employees = S.employees.filter((e) => !e.quit);
+  }
+  function exitReasons() {
+    const S = G.S, m = /* @__PURE__ */ new Map();
+    for (const x of S.exits || []) if (S.day - x.d <= 365) m.set(x.why, (m.get(x.why) || 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }
   function marketPay(fn, level, clearance) {
     const L2 = levelOf(level);
@@ -10361,6 +10372,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const chip = (k, label, n) => `<button class="${TEAM_F === k ? "on" : ""}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
       const pager = pages > 1 ? `<div class="pager">${btn("Previous", "teamp", String(TEAM_P - 1), "sm ghost", TEAM_P === 0)}<span>Page ${TEAM_P + 1} of ${pages}</span>${btn("Next", "teamp", String(TEAM_P + 1), "sm ghost", TEAM_P >= pages - 1)}</div>` : "";
       return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money4(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
+      ${(() => {
+        const r = exitReasons(), n = r.reduce((a, x) => a + x[1], 0);
+        return n >= 2 ? `<section class="card exits"><h2>Why people left</h2><p class="sub">${n} resignation${n > 1 ? "s" : ""} in the last 12 months. From exit interviews:</p><ul>${r.slice(0, 4).map(([w, k]) => `<li><b>${k}</b> ${esc2(w)}</li>`).join("")}</ul></section>` : "";
+      })()}
       ${openIssues().map((d) => `<section class="card decision"><h2>${esc2(d.title)}</h2><p>${esc2(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? "" : "gold"}" data-act="issue" data-id="${d.id}|${i}"><b>${esc2(o.label)}</b><small>${esc2(o.note)}</small></button>`).join("")}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join("")}
       ${S.employees.length ? `<div class="wsum teamf">${chip("all", "Everyone", S.employees.length)}${nC ? chip("contracts", "On contracts", nC) : ""}${counts.map((x) => chip(x.k, WORKSTREAMS3[x.k].name, x.n)).join("")}</div>` : ""}${pager}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
