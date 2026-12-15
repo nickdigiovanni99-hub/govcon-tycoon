@@ -79,7 +79,9 @@ let staffVer = 0, staffKey = '', staffMap: Map<string, Person[]> | null = null, 
 export function staffChanged() { staffVer++; }
 function staffIndex() { const S = G.S, k = `${S.day}|${S.employees.length}|${staffVer}`; if (k !== staffKey || !staffMap || staffArr !== S.employees) { staffMap = staffByContract(); staffKey = k; staffArr = S.employees; } return staffMap; }
 /** Staff grouped by contract, for callers that check many contracts in one go. */
-export function staffByContract() { const m = new Map<string, Person[]>(); for (const e of G.S.employees) if (e.assign.startsWith('c:')) { const k = e.assign.slice(2); let a = m.get(k); if (!a) m.set(k, a = []); a.push(e); } return m; }
+export function staffByContract() { const m = new Map<string, Person[]>(); const put = (k: string, e: Person) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(e); }; for (const e of G.S.employees) if (e.assign.startsWith('c:')) { put(e.assign.slice(2), e); const sp = (e as any).split; if (sp) put(sp, e); } return m; }
+/** Share of a person's time on a contract: half each when split across two. */
+export const timeShare = (e: Person) => (e as any).split && e.assign.startsWith('c:') ? 0.5 : 1;
 export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   const S = G.S, D = B.delivery;
   const req = c.lcats.reduce((a, l) => a + l.n, 0);
@@ -88,7 +90,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
   const staff = (byC || staffIndex()).get(c.id) || [];
   const pods = hasAmenity('pods');
-  for (const e of staff) { const f = (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))); have += f; skill += e.skill * f; w += f; }
+  for (const e of staff) { const f = timeShare(e) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))); have += f; skill += e.skill * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {

@@ -7,7 +7,7 @@ import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
 
@@ -61,7 +61,16 @@ export function fire(eid: string) {
   S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
   log(`You let ${e.name} go with ${B.people.severanceWeeks} weeks severance.`, 'bad');
 }
-export function setAssign(eid: string, a: string) { staffChanged(); const e = G.S.employees.find(x => x.id === eid); if (e) e.assign = a; }
+export function setAssign(eid: string, a: string) { staffChanged(); const e = G.S.employees.find(x => x.id === eid); if (e) { e.assign = a; if ((e as any).split === a.slice(2) || !a.startsWith('c:')) delete (e as any).split; } }
+/** Put someone half-time on a second contract (or '' to undo). Only for people already on a contract. */
+export function setSplit(eid: string, cid: string) {
+  const S = G.S, e = S.employees.find(x => x.id === eid) as any; if (!e) return 'Gone.';
+  if (!cid) { delete e.split; staffChanged(); return ''; }
+  if (!e.assign.startsWith('c:')) return 'Put them on a contract first.';
+  if (e.assign === 'c:' + cid) return 'That is already their contract.';
+  if (!S.contracts.some(c => c.id === cid && !c.terminated)) return 'No such contract.';
+  e.split = cid; staffChanged(); return '';
+}
 export function setMode(eid: string, m: Person['mode']) {
   const e = G.S.employees.find(x => x.id === eid); if (!e) return;
   if (m !== 'remote' && e.mode === 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats.', 'bad'); return; }
@@ -163,13 +172,13 @@ export function staffingGaps() {
   const S = G.S, out: { c: Contract; fn: Person['fn']; short: number }[] = [];
   for (const c of S.contracts) {
     if (c.terminated) continue;
-    const staff = S.employees.filter(e => e.assign === 'c:' + c.id);
+    const staff = S.employees.filter(e => e.assign === 'c:' + c.id || (e as any).split === c.id), sh = (e: Person) => timeShare(e);
     const used = new Set<string>();
     for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
     for (const l of c.lcats) {
-      let have = staff.filter(e => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / B.delivery.fteDays) : 0);
-      for (const e of staff) if (have < l.n && !used.has(e.id) && altOf(e) === l.fn) { used.add(e.id); have++; }
-      if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
+      let have = staff.filter(e => e.fn === l.fn).reduce((a, e) => a + sh(e), 0) + (l === c.lcats[0] ? Math.floor(c.selfDays / B.delivery.fteDays) : 0);
+      for (const e of staff) if (have < l.n && !used.has(e.id) && altOf(e) === l.fn) { used.add(e.id); have += sh(e); }
+      if (have < l.n - 0.01) out.push({ c, fn: l.fn, short: Math.ceil(l.n - have) });
     }
   }
   return out.sort((x, y) => (y.c.badMonths || 0) - (x.c.badMonths || 0));
@@ -217,6 +226,11 @@ export function weeklyStaffing() {
   if (S.autoStaff === false || wsCount('recruit') < 1) return;
   for (const g of staffingGaps()) {
     let short = g.short;
+    const half = (c: Contract, fn: Person['fn']) => c.lcats.filter(l => l.fn === fn).reduce((a, l) => a + l.n, 0) <= 0.5;
+    if (half(g.c, g.fn)) {
+      const e = (S.employees as Person[]).find(x => x.fn === g.fn && !(x as any).split && x.assign.startsWith('c:') && (() => { const c = S.contracts.find((c: Contract) => 'c:' + c.id === x.assign); return c && half(c, g.fn); })());
+      if (e) { (e as any).split = g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} now splits their time with ${g.c.title}.`); }
+    }
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
       if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`); }

@@ -70,7 +70,7 @@ function processContracts(day: number) {
     }
     (c as any).ended = true;
   }
-  for (const c of S.contracts.filter(c => c.terminated || (c as any).ended)) S.employees.filter(e => e.assign === 'c:' + c.id).forEach(e => { e.assign = 'bench'; staffChanged(); });
+  for (const c of S.contracts.filter(c => c.terminated || (c as any).ended)) S.employees.forEach(e => { const x = e as any; if (x.split === c.id) { delete x.split; staffChanged(); } if (e.assign === 'c:' + c.id) { e.assign = x.split ? 'c:' + x.split : 'bench'; delete x.split; staffChanged(); } });
   S.contracts = S.contracts.filter(c => !c.terminated && !(c as any).ended);
   return billed;
 }
@@ -93,16 +93,16 @@ export function dailyFinance(day: number) {
   }
   // payroll, grouped per account and contract so the day reads like a bank statement
   const pay: Record<string, { a: any; c?: string; m: string; sal: number; fr: number; n: number }> = {};
-  for (const e of S.employees) {
+  for (const e of S.employees) for (const [ci, share] of ((e as any).split && e.assign.startsWith('c:') ? [[e.assign.slice(2), 0.5], [(e as any).split, 0.5]] : [[null, 1]]) as [string | null, number][]) {
     let a: any = 'ga', c: string | undefined;
-    if (e.assign.startsWith('c:')) { a = 'directLabor'; c = e.assign.slice(2); }
+    if (e.assign.startsWith('c:')) { a = 'directLabor'; c = ci || e.assign.slice(2); }
     else if (e.assign === 'bench') a = 'bench';
     else if (e.assign === 'prop') a = 'bp';
     else if (e.assign === 'bd') a = 'bd';
     else if (FUNCTIONS[e.fn].pool === 'overhead' || e.assign === 'ops') a = 'overhead';
     const k = a + '|' + (c || '');
     const g = (pay[k] ||= { a, c, m: c ? (S.contracts.find(x => x.id === c)?.title || 'Contract') : ({ ga: 'Overhead staff', bench: 'Bench (unbilled)', bp: 'Proposal team', bd: 'Business development', overhead: 'Operations staff' } as any)[a], sal: 0, fr: 0, n: 0 });
-    const sal = e.salary * perDay; g.sal += sal; g.fr += sal * P.fringe; g.n++;
+    const sal = e.salary * perDay * share; g.sal += sal; g.fr += sal * P.fringe; g.n += share;
   }
   for (const g of Object.values(pay)) {
     post(S, { d: day, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });

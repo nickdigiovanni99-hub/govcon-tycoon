@@ -315,6 +315,7 @@
     setMode: () => setMode,
     setPrice: () => setPrice,
     setReqAuto: () => setReqAuto,
+    setSplit: () => setSplit,
     setState: () => setState,
     sizeReceipts: () => sizeReceipts2,
     skillGuess: () => skillGuess,
@@ -339,6 +340,7 @@
     taxiFare: () => taxiFare,
     tierOf: () => tierOf,
     ties: () => ties,
+    timeShare: () => timeShare,
     titleOf: () => titleOf,
     toast: () => toast,
     totalSeats: () => totalSeats,
@@ -2356,7 +2358,25 @@
   function setAssign(eid, a) {
     staffChanged();
     const e = G.S.employees.find((x) => x.id === eid);
-    if (e) e.assign = a;
+    if (e) {
+      e.assign = a;
+      if (e.split === a.slice(2) || !a.startsWith("c:")) delete e.split;
+    }
+  }
+  function setSplit(eid, cid) {
+    const S = G.S, e = S.employees.find((x) => x.id === eid);
+    if (!e) return "Gone.";
+    if (!cid) {
+      delete e.split;
+      staffChanged();
+      return "";
+    }
+    if (!e.assign.startsWith("c:")) return "Put them on a contract first.";
+    if (e.assign === "c:" + cid) return "That is already their contract.";
+    if (!S.contracts.some((c) => c.id === cid && !c.terminated)) return "No such contract.";
+    e.split = cid;
+    staffChanged();
+    return "";
   }
   function setMode(eid, m) {
     const e = G.S.employees.find((x) => x.id === eid);
@@ -2529,16 +2549,16 @@
     const S = G.S, out = [];
     for (const c of S.contracts) {
       if (c.terminated) continue;
-      const staff = S.employees.filter((e) => e.assign === "c:" + c.id);
+      const staff = S.employees.filter((e) => e.assign === "c:" + c.id || e.split === c.id), sh = (e) => timeShare(e);
       const used = /* @__PURE__ */ new Set();
       for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
       for (const l of c.lcats) {
-        let have = staff.filter((e) => e.fn === l.fn).length + (l === c.lcats[0] ? Math.floor(c.selfDays / BALANCE.delivery.fteDays) : 0);
+        let have = staff.filter((e) => e.fn === l.fn).reduce((a, e) => a + sh(e), 0) + (l === c.lcats[0] ? Math.floor(c.selfDays / BALANCE.delivery.fteDays) : 0);
         for (const e of staff) if (have < l.n && !used.has(e.id) && altOf(e) === l.fn) {
           used.add(e.id);
-          have++;
+          have += sh(e);
         }
-        if (have < l.n) out.push({ c, fn: l.fn, short: l.n - have });
+        if (have < l.n - 0.01) out.push({ c, fn: l.fn, short: Math.ceil(l.n - have) });
       }
     }
     return out.sort((x, y) => (y.c.badMonths || 0) - (x.c.badMonths || 0));
@@ -2589,6 +2609,19 @@
     if (S.autoStaff === false || wsCount("recruit") < 1) return;
     for (const g of staffingGaps()) {
       let short = g.short;
+      const half = (c, fn) => c.lcats.filter((l) => l.fn === fn).reduce((a, l) => a + l.n, 0) <= 0.5;
+      if (half(g.c, g.fn)) {
+        const e = S.employees.find((x) => x.fn === g.fn && !x.split && x.assign.startsWith("c:") && (() => {
+          const c = S.contracts.find((c2) => "c:" + c2.id === x.assign);
+          return c && half(c, g.fn);
+        })());
+        if (e) {
+          e.split = g.c.id;
+          staffChanged();
+          short--;
+          log(`Staffing: ${e.name} now splits their time with ${g.c.title}.`);
+        }
+      }
       for (const e of S.employees) {
         if (short <= 0) break;
         if (e.assign === "bench" && e.fn === g.fn) {
@@ -3985,9 +4018,17 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       }
       c.ended = true;
     }
-    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.filter((e) => e.assign === "c:" + c.id).forEach((e) => {
-      e.assign = "bench";
-      staffChanged();
+    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.forEach((e) => {
+      const x = e;
+      if (x.split === c.id) {
+        delete x.split;
+        staffChanged();
+      }
+      if (e.assign === "c:" + c.id) {
+        e.assign = x.split ? "c:" + x.split : "bench";
+        delete x.split;
+        staffChanged();
+      }
     });
     S.contracts = S.contracts.filter((c) => !c.terminated && !c.ended);
     return billed;
@@ -4010,21 +4051,21 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (fee) post(S, { d: day2, a: "fees", pl: -fee, cash: -fee, c: c.id, m: "State e-procurement fee, " + c.title });
     }
     const pay = {};
-    for (const e of S.employees) {
+    for (const e of S.employees) for (const [ci, share] of e.split && e.assign.startsWith("c:") ? [[e.assign.slice(2), 0.5], [e.split, 0.5]] : [[null, 1]]) {
       let a = "ga", c;
       if (e.assign.startsWith("c:")) {
         a = "directLabor";
-        c = e.assign.slice(2);
+        c = ci || e.assign.slice(2);
       } else if (e.assign === "bench") a = "bench";
       else if (e.assign === "prop") a = "bp";
       else if (e.assign === "bd") a = "bd";
       else if (FUNCTIONS[e.fn].pool === "overhead" || e.assign === "ops") a = "overhead";
       const k = a + "|" + (c || "");
       const g = pay[k] || (pay[k] = { a, c, m: c ? S.contracts.find((x) => x.id === c)?.title || "Contract" : { ga: "Overhead staff", bench: "Bench (unbilled)", bp: "Proposal team", bd: "Business development", overhead: "Operations staff" }[a], sal: 0, fr: 0, n: 0 });
-      const sal = e.salary * perDay;
+      const sal = e.salary * perDay * share;
       g.sal += sal;
       g.fr += sal * P4.fringe;
-      g.n++;
+      g.n += share;
     }
     for (const g of Object.values(pay)) {
       post(S, { d: day2, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
@@ -5377,14 +5418,19 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   function staffByContract() {
     const m = /* @__PURE__ */ new Map();
-    for (const e of G.S.employees) if (e.assign.startsWith("c:")) {
-      const k = e.assign.slice(2);
+    const put = (k, e) => {
       let a = m.get(k);
       if (!a) m.set(k, a = []);
       a.push(e);
+    };
+    for (const e of G.S.employees) if (e.assign.startsWith("c:")) {
+      put(e.assign.slice(2), e);
+      const sp = e.split;
+      if (sp) put(sp, e);
     }
     return m;
   }
+  var timeShare = (e) => e.split && e.assign.startsWith("c:") ? 0.5 : 1;
   function coverage(c, byC) {
     const S = G.S, D = BALANCE.delivery;
     const req = c.lcats.reduce((a, l) => a + l.n, 0);
@@ -5394,7 +5440,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const staff = (byC || staffIndex()).get(c.id) || [];
     const pods = hasAmenity("pods");
     for (const e of staff) {
-      const f = (pods && e.mode !== "remote" ? 1.05 : 1) * (e.level === "intern" ? D.internCredit : 1) * Math.max(...fns.map((fn) => fnCredit(e, fn)));
+      const f = timeShare(e) * (pods && e.mode !== "remote" ? 1.05 : 1) * (e.level === "intern" ? D.internCredit : 1) * Math.max(...fns.map((fn) => fnCredit(e, fn)));
       have += f;
       skill += e.skill * f;
       w += f;
@@ -9958,13 +10004,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating. Contracts of two years or more are a base year plus option years: strong CPARS keep the options coming.</p></div></header>
       ${openCEvents().map((d) => `<section class="card decision"><h2>${esc2(d.title)}</h2><p>${esc2(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? "" : "gold"}" data-act="cevent" data-id="${d.id}|${i}"><b>${esc2(o.label)}</b><small>${esc2(o.note)}</small></button>`).join("")}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join("")}
       ${S.contracts.length ? `<div class="list">${S.contracts.map((c) => {
-        const k = contractCoverage(c), staff = S.employees.filter((e) => e.assign === "c:" + c.id), cp = cparsBreakdown(c);
+        const k = contractCoverage(c), staff = k.staff, cp = cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc2(c.title)}</h3><p class="sub">${esc2(buyer2(c.office || c.agency).name)}${c.prime ? ` via ${esc2(c.prime)}` : ""}${c.vehicle ? ` \xB7 ${vehicle2(c.vehicle).name} task order` : ""} \xB7 ${valueLabel2(c.annual, c.months)} \xB7 month ${c.monthsDone + 1} of ${c.months}</p></div>
           <div>${isStopped(c) ? `<span class="pill bad">Stop-work until ${day(c.stopUntil)}</span> ` : ""}${c.months >= 24 ? `<span class="pill">${c.monthsDone < 12 ? `Base year, ${Math.ceil(c.months / 12) - 1} option years` : `Option year ${Math.floor(c.monthsDone / 12)} of ${Math.ceil(c.months / 12) - 1}`}</span> ` : ""}${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? "good" : c.avgCpars >= 3 ? "mid" : "bad"}">CPARS ${CPARS2[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
           <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money4(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
           <p class="sub">Needs ${c.lcats.map((l) => `${l.n} ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(" and ")}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? "" : "s"} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS2[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + " of 5", "Score (rounded, 1 to 5)")}
-          <div class="chips">${staff.map((e) => `<span class="chip">${esc2(e.name)} \xB7 ${esc2(titleOf3(e))}</span>`).join("") || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
+          <div class="chips">${staff.map((e) => `<span class="chip">${esc2(e.name)} \xB7 ${esc2(titleOf3(e))}${e.split ? " \xB7 half-time" : ""}</span>`).join("") || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
           <div class="acts">${btn("Deliver work yourself " + cost("deliver"), "deliver", c.id, "pri", !!S.busy)}</div></article>`;
       }).join("")}</div>` : `<p class="empty big">No contracts yet.</p>`}
       ${S.pastPerf.length ? `<section class="card"><h2>Past performance</h2>${S.pastPerf.map((p) => `<div class="row"><div><b>${esc2(p.title)}</b><small>${agency2(p.agency).name}</small></div><span class="pill ${p.bad ? "bad" : ""}">${CPARS2[p.rating]}</span></div>`).join("")}</section>` : ""}`;
@@ -9987,7 +10033,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE2.delivery.altFunctionCredit * 100)}% of a full ${esc2(FUNCTIONS2[a].noun.toLowerCase())}">Also ${esc2(FUNCTIONS2[a].name.toLowerCase())}</small>` : "") + (x ? `<small class="alt">Training in ${esc2(FUNCTIONS2[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money4(BALANCE2.delivery.crossTrainCost)} and takes ${BALANCE2.delivery.crossTrainDays} days"><option value="">Train\u2026</option>${adj.map((f) => `<option value="${f}">${esc2(FUNCTIONS2[f].name)}</option>`).join("")}</select>` : "");
       })()}</span><span title="${esc2(moraleTarget(e).parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>\u2192 ${Math.round(moraleTarget(e).raw())}</small></span>
         <span><select data-act="mode" data-id="${e.id}">${["remote", "hybrid", "onsite"].map((m) => `<option ${e.mode === m ? "selected" : ""} value="${m}">${m === "onsite" ? "On-site" : m[0].toUpperCase() + m.slice(1)}</option>`).join("")}</select></span>
-        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
+        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${e.assign.startsWith("c:") ? (() => {
+        const others = S.contracts.filter((c) => !c.terminated && "c:" + c.id !== e.assign && (e.split === c.id || contractCoverage(c).cov < 1));
+        return others.length || e.split ? `<select class="xtrain" data-act="split" data-id="${e.id}" title="Split their time 50/50 with a second contract. Good for small jobs that need half a person."><option value="">${e.split ? "Stop splitting" : "Also half-time on\u2026"}</option>${others.map((c) => `<option value="${c.id}" ${e.split === c.id ? "selected" : ""}>${esc2(c.title)}</option>`).join("")}</select>` : "";
+      })() : ""}</span>
         <span>${btn("Bonus $2,500", "bonus", e.id + "|2500", "sm")} ${btn("Let go", "fire", e.id, "ghost sm")}</span></div>`).join("")}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS3).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join("")}</div></section>`;
     },
@@ -10358,6 +10407,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     if (s.dataset.act === "send" && s.value) {
       const [k, t] = s.dataset.id.split("|");
       const err = sendDelegate(s.value, k, t);
+      if (err) toast(err, "bad");
+    }
+    if (s.dataset.act === "split") {
+      const err = setSplit(s.dataset.id, s.value);
       if (err) toast(err, "bad");
     }
     if (s.dataset.act === "xtrain" && s.value) {
