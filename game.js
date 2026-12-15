@@ -1434,8 +1434,8 @@
     }
     if (o.cost) post(S, { d: S.day, a: "bd", pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
     const likes = p.likes === "golf" && kind === "golf" || p.likes === "dinner" && (kind === "dinner" || kind === "casino") || p.likes === "data" && kind === "lunch";
-    const gain = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
-    addPrel(co, gain);
+    const gain2 = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
+    addPrel(co, gain2);
     S.partners[co].touch = S.day;
     S.partners[co].met = (S.partners[co].met || 0) + 1;
     let extra = "";
@@ -1443,7 +1443,7 @@
       invite(co, 21);
       extra = ` ${p.exec.split(" ")[0]} asked you to come by their office to talk about a bid.`;
     }
-    log(`${delegateName ? delegateName + " had" : "You had"} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain)}${likes ? " (they love this)" : ""}.${extra}`, "good");
+    log(`${delegateName ? delegateName + " had" : "You had"} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain2)}${likes ? " (they love this)" : ""}.${extra}`, "good");
     changed();
     return "";
   }
@@ -2509,9 +2509,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     checkAchievements();
   }
   function genAcqTarget() {
-    const S = G.S, A2 = BALANCE.acquisitions, rng = G.rng;
+    const S = G.S, A3 = BALANCE.acquisitions, rng = G.rng;
     const size = rng.int(4, 40), rev = size * rng.range(16e4, 23e4);
-    const mult = rng.range(A2.multMin, A2.multMax) * (S.player.bg === "finance" ? A2.financePerk : 1) * (S.employees.some((e) => e.fn === "fin" && e.level === "c") ? A2.cfoPerk : 1);
+    const mult = rng.range(A3.multMin, A3.multMax) * (S.player.bg === "finance" ? A3.financePerk : 1) * (S.employees.some((e) => e.fn === "fin" && e.level === "c") ? A3.cfoPerk : 1);
     return {
       id: rng.id(),
       name: rng.pick(COMPANY_PREFIX) + " " + rng.pick(COMPANY_SUFFIX),
@@ -2524,8 +2524,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     };
   }
   function dailyAcq() {
-    const S = G.S, A2 = BALANCE.acquisitions;
-    if (ttm() >= A2.unlockTtm && S.acqTargets.length < A2.maxTargets && G.rng.chance(A2.spawnChance)) S.acqTargets.push(genAcqTarget());
+    const S = G.S, A3 = BALANCE.acquisitions;
+    if (ttm() >= A3.unlockTtm && S.acqTargets.length < A3.maxTargets && G.rng.chance(A3.spawnChance)) S.acqTargets.push(genAcqTarget());
   }
   function acquire(tid) {
     const S = G.S, t = S.acqTargets.find((x) => x.id === tid);
@@ -3679,14 +3679,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
       const e = spend(A.meet.e, A.meet.h);
       if (e) return e;
-      const gain = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120);
-      o.capture = Math.min(100, o.capture + gain);
+      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120);
+      o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
       o.meets = (o.meets || 0) + 1;
       addRel(o.office, C2.meetRel);
       gainXP("bd", 6);
-      log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.`, "good");
+      log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain2)}.`, "good");
       return "";
     },
     compIntel: (oid) => {
@@ -3738,14 +3738,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You talked ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
       const e = spend(A.zoom.e, A.zoom.h);
       if (e) return e;
-      const gain = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * 0.5;
-      o.capture = Math.min(100, o.capture + gain);
+      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * 0.5;
+      o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
       o.meets = (o.meets || 0) + 0.5;
       addRel(o.office, C2.meetRel * 0.4);
       gainXP("bd", 3);
-      log(`Video call with ${buyer(o.office).short} about ${o.title}. Capture +${Math.round(gain)}. In person would have landed better.`);
+      log(`Video call with ${buyer(o.office).short} about ${o.title}. Capture +${Math.round(gain2)}. In person would have landed better.`);
       return "";
     },
     rfi: (oid) => {
@@ -3775,13 +3775,13 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastSolution && S.day - o.lastSolution < C2.solutionCooldown) return "You workshopped this solution recently. Let it breathe.";
       const e = spend(A.solution.e, A.solution.h);
       if (e) return e;
-      const gain = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120);
-      o.capture = Math.min(100, o.capture + gain);
+      const gain2 = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120);
+      o.capture = Math.min(100, o.capture + gain2);
       o.lastSolution = S.day;
       o.tracked = true;
       o.qualityBoost = (o.qualityBoost || 0) + C2.solutionQuality;
       gainXP("prop", 5);
-      log(`You built win themes and a price-to-win for ${o.title}. Capture +${Math.round(gain)}, proposal head start.`);
+      log(`You built win themes and a price-to-win for ${o.title}. Capture +${Math.round(gain2)}, proposal head start.`);
       return "";
     },
     soleSource: (oid) => {
@@ -3943,8 +3943,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     s.today++;
     s.plays++;
     const fresh = s.today <= 3 ? 1 : 0.3;
-    const gain = Math.round((20 + 80 * score) * fresh);
-    s.xp += gain;
+    const gain2 = Math.round((20 + 80 * score) * fresh);
+    s.xp += gain2;
     s.best = Math.max(s.best, raw2);
     let up = false;
     while (s.level < 10 && s.xp >= levelNeed(s.level)) {
@@ -3952,7 +3952,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       s.level++;
       up = true;
     }
-    gainXP(d.skill, Math.round(gain / 4));
+    gainXP(d.skill, Math.round(gain2 / 4));
     let buff = false;
     if (score >= 0.7) {
       S.buffs = (S.buffs || []).filter((b) => b.id !== d.buff.id && b.until >= S.day);
@@ -3965,7 +3965,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       toast(`${d.name} mastery ${s.level}`);
     }
     changed();
-    return { gain, up, level: s.level, buff, fresh: fresh === 1 };
+    return { gain: gain2, up, level: s.level, buff, fresh: fresh === 1 };
   }
 
   // src/sim/opps.ts
@@ -4222,12 +4222,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!o) return "That pursuit is gone.";
       if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet.`;
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return "Someone met them recently. Give it a few days.";
-      const gain = (C2.meetBase + sk * C2.meetPerBd) * (1 - o.capture / 120) * 0.9;
-      o.capture = Math.min(100, o.capture + gain);
+      const gain2 = (C2.meetBase + sk * C2.meetPerBd) * (1 - o.capture / 120) * 0.9;
+      o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
       addRel(o.office, C2.meetRel * 0.8);
-      msg = `${e.name} met the ${buyer(o.office).short} team about ${o.title}. Capture +${Math.round(gain)}.`;
+      msg = `${e.name} met the ${buyer(o.office).short} team about ${o.title}. Capture +${Math.round(gain2)}.`;
     } else if (kind === "visit") {
       const b = buyer(target);
       const bd = badgeFor(b.agency);
@@ -4420,6 +4420,227 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
   }
 
+  // src/ui/audio.ts
+  var KEY = "govcon-sound";
+  var A2 = { ctx: null, master: null, on: localStorage.getItem(KEY) !== "off", vol: 0.55, scene: "", layers: {}, noise: null };
+  function ensure() {
+    if (A2.ctx || !A2.on) return A2.ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    A2.ctx = new AC();
+    A2.master = A2.ctx.createGain();
+    A2.master.gain.value = A2.vol;
+    const comp2 = A2.ctx.createDynamicsCompressor();
+    A2.master.connect(comp2);
+    comp2.connect(A2.ctx.destination);
+    const len = A2.ctx.sampleRate * 3, buf = A2.ctx.createBuffer(1, len, A2.ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.02 * w) / 1.02;
+      d[i] = last * 3.5;
+    }
+    A2.noise = buf;
+    return A2.ctx;
+  }
+  function soundOn() {
+    return A2.on;
+  }
+  function setSound(on) {
+    A2.on = on;
+    localStorage.setItem(KEY, on ? "on" : "off");
+    if (!on && A2.ctx) {
+      A2.master.gain.setTargetAtTime(0, A2.ctx.currentTime, 0.05);
+    }
+    if (on) {
+      ensure();
+      if (A2.ctx) {
+        A2.ctx.resume();
+        A2.master.gain.setTargetAtTime(A2.vol, A2.ctx.currentTime, 0.05);
+      }
+    }
+  }
+  function unlockAudio() {
+    if (!A2.on) return;
+    ensure();
+    if (A2.ctx && A2.ctx.state === "suspended") A2.ctx.resume();
+  }
+  function noiseSrc() {
+    const s = A2.ctx.createBufferSource();
+    s.buffer = A2.noise;
+    s.loop = true;
+    s.loopStart = Math.random();
+    s.start(0, Math.random() * 2);
+    return s;
+  }
+  function gain(v, to) {
+    const g = A2.ctx.createGain();
+    g.gain.value = v;
+    g.connect(to || A2.master);
+    return g;
+  }
+  function filt(type, f, q = 0.7) {
+    const b = A2.ctx.createBiquadFilter();
+    b.type = type;
+    b.frequency.value = f;
+    b.Q.value = q;
+    return b;
+  }
+  function tone(freq, t0, dur, type = "sine", vol = 0.15, to) {
+    const o = A2.ctx.createOscillator(), g = gain(0, to);
+    o.type = type;
+    o.frequency.value = freq;
+    o.connect(g);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(8e-4, t0 + dur);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+  function sfx(name) {
+    if (!A2.on || !ensure() || A2.ctx.state !== "running") return;
+    const t = A2.ctx.currentTime;
+    if (name === "click") {
+      tone(1800, t, 0.035, "triangle", 0.035);
+    } else if (name === "good") {
+      tone(784, t, 0.35, "sine", 0.09);
+      tone(1175, t + 0.09, 0.45, "sine", 0.08);
+    } else if (name === "win") {
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.6, "triangle", 0.08));
+    } else if (name === "bad") {
+      tone(330, t, 0.25, "sine", 0.09);
+      tone(262, t + 0.12, 0.35, "sine", 0.08);
+    } else if (name === "door") {
+      const s = noiseSrc(), f = filt("lowpass", 500), g = gain(0);
+      s.connect(f);
+      f.connect(g);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.35, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(1e-3, t + 0.4);
+      s.stop(t + 0.5);
+      tone(140, t + 0.02, 0.18, "sine", 0.12);
+    } else if (name === "bump") {
+      tone(70, t, 0.3, "sine", 0.3);
+      const s = noiseSrc(), f = filt("lowpass", 900), g = gain(0);
+      s.connect(f);
+      f.connect(g);
+      g.gain.setValueAtTime(0.4, t);
+      g.gain.exponentialRampToValueAtTime(1e-3, t + 0.25);
+      s.stop(t + 0.3);
+    } else if (name === "cash") {
+      tone(2093, t, 0.12, "square", 0.025);
+      tone(2637, t + 0.06, 0.25, "square", 0.022);
+    } else if (name === "horn") {
+      const o1 = A2.ctx.createOscillator(), o2 = A2.ctx.createOscillator(), f = filt("lowpass", 1400), g = gain(0);
+      o1.type = o2.type = "sawtooth";
+      o1.frequency.value = 392;
+      o2.frequency.value = 494;
+      o1.connect(f);
+      o2.connect(f);
+      f.connect(g);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 0.02);
+      g.gain.setValueAtTime(0.05, t + 0.32);
+      g.gain.linearRampToValueAtTime(0, t + 0.38);
+      o1.start(t);
+      o2.start(t);
+      o1.stop(t + 0.4);
+      o2.stop(t + 0.4);
+    }
+  }
+  function bed(name, build2) {
+    if (A2.layers[name]) return A2.layers[name];
+    const out = gain(0);
+    const L2 = { out, ...build2(out) };
+    A2.layers[name] = L2;
+    return L2;
+  }
+  function cityBed() {
+    return bed("city", (out) => {
+      const s = noiseSrc(), lp = filt("lowpass", 420);
+      s.connect(lp);
+      lp.connect(out);
+      const s2 = noiseSrc(), bp = filt("bandpass", 1400, 0.4), g2 = gain(0.12, out);
+      s2.connect(bp);
+      bp.connect(g2);
+      return { next: 0 };
+    });
+  }
+  function officeBed() {
+    return bed("office", (out) => {
+      const s = noiseSrc(), lp = filt("lowpass", 220);
+      s.connect(lp);
+      lp.connect(gain(0.5, out));
+      const v = noiseSrc(), bp = filt("bandpass", 520, 1.8), vg = gain(0, out);
+      v.connect(bp);
+      bp.connect(vg);
+      const lfo = A2.ctx.createOscillator(), lg = A2.ctx.createGain();
+      lfo.frequency.value = 0.37;
+      lg.gain.value = 0.16;
+      lfo.connect(lg);
+      lg.connect(vg.gain);
+      lfo.start();
+      vg.gain.value = 0.22;
+      return { next: 0 };
+    });
+  }
+  function engine() {
+    return bed("engine", (out) => {
+      const o = A2.ctx.createOscillator(), o2 = A2.ctx.createOscillator();
+      o.type = "sawtooth";
+      o2.type = "square";
+      const lp = filt("lowpass", 380, 1.2), g = gain(0.5, out), g2 = gain(0.18, out);
+      o.connect(lp);
+      lp.connect(g);
+      o2.connect(g2);
+      o.start();
+      o2.start();
+      const sq = noiseSrc(), sbp = filt("bandpass", 2600, 6), sg = gain(0, A2.master);
+      sq.connect(sbp);
+      sbp.connect(sg);
+      return { o, o2, lp, sg };
+    });
+  }
+  function setLevel(L2, v, tc = 0.4) {
+    if (L2) L2.out.gain.setTargetAtTime(v, A2.ctx.currentTime, tc);
+  }
+  function audioTick(where, info) {
+    if (!A2.on || !A2.ctx || A2.ctx.state !== "running") return;
+    const t = A2.ctx.currentTime, hour = info.hour ?? 12;
+    const inCity = where === "city", inOffice = where === "office" || where === "agency" || where === "coffee";
+    const cityVol = inCity ? hour >= 7 && hour < 20 ? 0.22 : 0.1 : where === "street" ? 0.16 : 0;
+    if (cityVol || A2.layers.city) setLevel(cityBed(), cityVol);
+    if (inOffice || A2.layers.office) setLevel(officeBed(), inOffice ? info.people ? Math.min(0.34, 0.08 + info.people * 0.02) : 0.06 : 0);
+    if (inCity && A2.layers.city) {
+      const L2 = A2.layers.city;
+      if (t > L2.next) {
+        L2.next = t + 6 + Math.random() * 14;
+        if (hour >= 7 && hour < 22 && Math.random() < 0.45) setTimeout(() => sfx("horn"), Math.random() * 400);
+      }
+    }
+    if (inOffice && A2.layers.office && info.people) {
+      const L2 = A2.layers.office;
+      if (t > L2.next) {
+        L2.next = t + 0.08 + Math.random() * 0.25;
+        const n = 1 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) tone(2400 + Math.random() * 1200, t + i * 0.07, 0.025, "square", 6e-3 + Math.random() * 6e-3);
+      }
+    }
+    if (inCity && info.car) {
+      const E = engine(), sp = Math.abs(info.car.v), top = info.top || 30;
+      const r = sp / top, gear = Math.min(4, Math.floor(r * 4.2)), inGear = r * 4.2 - gear;
+      const f = 38 + 30 * gear * 0.35 + inGear * 55 + (info.gas ? 12 : 0);
+      E.o.frequency.setTargetAtTime(f, t, 0.08);
+      E.o2.frequency.setTargetAtTime(f / 2, t, 0.08);
+      E.lp.frequency.setTargetAtTime(260 + r * 900 + (info.gas ? 300 : 0), t, 0.1);
+      setLevel(E, 0.07 + r * 0.09 + (info.gas ? 0.04 : 0), 0.15);
+      E.sg.gain.setTargetAtTime(info.skid && sp > 5 ? 0.05 : 0, t, 0.05);
+    } else if (A2.layers.engine) {
+      setLevel(A2.layers.engine, 0, 0.2);
+      A2.layers.engine.sg.gain.setTargetAtTime(0, t, 0.05);
+    }
+  }
+
   // src/ui/hooks.ts
   var UI = { afterAction() {
   }, setMode() {
@@ -4595,6 +4816,324 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const L2 = normLook(l);
       files(L2).forEach((f) => f && load2(f));
     });
+  }
+
+  // src/ui/officelife.ts
+  var CELL = 0.25;
+  var LOUNGE_KINDS = { coffee_bar: 1, sofa: 0.8, water_cooler: 0.6, printer: 0.5, conf_table: 0.4, whiteboard: 0.3 };
+  function inRect(x, y, r, pad = 0) {
+    return x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad;
+  }
+  function buildGrid(d) {
+    const gw = Math.ceil(d.w / CELL), gh = Math.ceil(d.d / CELL);
+    const g = new Uint8Array(gw * gh);
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
+      let bad = x < 0.3 || y < 0.3 || x > d.w - 0.3 || y > d.d - 0.3;
+      if (!bad) {
+        for (const b of d.blocks) if (inRect(x, y, b, 0.15)) {
+          bad = true;
+          break;
+        }
+      }
+      if (!bad) {
+        for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.15)) {
+          bad = true;
+          break;
+        }
+      }
+      g[j * gw + i] = bad ? 1 : 0;
+    }
+    return { g, gw, gh };
+  }
+  var cellOf = (v) => Math.floor(v / CELL);
+  var free = (G7, i, j) => i >= 0 && j >= 0 && i < G7.gw && j < G7.gh && !G7.g[j * G7.gw + i];
+  function nearestFree(G7, x, y) {
+    const ci = cellOf(x), cj = cellOf(y);
+    if (free(G7, ci, cj)) return [ci, cj];
+    for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+      if (free(G7, ci + di, cj + dj)) return [ci + di, cj + dj];
+    }
+    return null;
+  }
+  function los(G7, a, b) {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (CELL / 2));
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      if (!free(G7, cellOf(a.x + (b.x - a.x) * t), cellOf(a.y + (b.y - a.y) * t))) return false;
+    }
+    return true;
+  }
+  function findPath(G7, sx, sy, tx, ty) {
+    const s = nearestFree(G7, sx, sy), t = nearestFree(G7, tx, ty);
+    if (!s || !t) return null;
+    const N = G7.gw * G7.gh, si = s[1] * G7.gw + s[0], ti = t[1] * G7.gw + t[0];
+    const gs = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+    const open = [si];
+    gs[si] = 0;
+    const h2 = (k) => Math.hypot(k % G7.gw - t[0], Math.floor(k / G7.gw) - t[1]);
+    let found = false, guard = 0;
+    while (open.length && guard++ < 6e3) {
+      let bi = 0, bf = Infinity;
+      for (let q = 0; q < open.length; q++) {
+        const f = gs[open[q]] + h2(open[q]);
+        if (f < bf) {
+          bf = f;
+          bi = q;
+        }
+      }
+      const cur2 = open.splice(bi, 1)[0];
+      if (cur2 === ti) {
+        found = true;
+        break;
+      }
+      done[cur2] = 1;
+      const ci = cur2 % G7.gw, cj = Math.floor(cur2 / G7.gw);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = ci + di, nj = cj + dj;
+        if (!free(G7, ni, nj)) continue;
+        if (di && dj && (!free(G7, ci + di, cj) || !free(G7, ci, cj + dj))) continue;
+        const nk = nj * G7.gw + ni;
+        if (done[nk]) continue;
+        const ng = gs[cur2] + (di && dj ? 1.414 : 1);
+        if (ng < gs[nk]) {
+          gs[nk] = ng;
+          from[nk] = cur2;
+          if (!open.includes(nk)) open.push(nk);
+        }
+      }
+    }
+    if (!found) return null;
+    const cells = [];
+    for (let k = ti; k !== -1; k = from[k]) cells.push({ x: (k % G7.gw + 0.5) * CELL, y: (Math.floor(k / G7.gw) + 0.5) * CELL });
+    cells.reverse();
+    const pts = [{ x: sx, y: sy }, ...cells, { x: tx, y: ty }];
+    const out = [pts[0]];
+    let a = 0;
+    while (a < pts.length - 1) {
+      let b = pts.length - 1;
+      while (b > a + 1 && !los(G7, pts[a], pts[b])) b--;
+      out.push(pts[b]);
+      a = b;
+    }
+    return out;
+  }
+  function loungeSpots(d, G7) {
+    const spots = [];
+    for (const p of d.props) {
+      const w = LOUNGE_KINDS[p.kind];
+      if (!w) continue;
+      const f = p.foot, cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
+      const cands = [[cx, f[1] - 0.45], [cx, f[3] + 0.45], [f[0] - 0.45, cy], [f[2] + 0.45, cy], [cx - 0.6, f[1] - 0.45], [cx + 0.6, f[1] - 0.45]];
+      for (const [x, y] of cands) if (free(G7, cellOf(x), cellOf(y))) spots.push({ x, y, kind: p.kind, fx: cx, fy: cy, w });
+    }
+    return spots.sort((a, b) => b.w - a.w);
+  }
+  function dirOf(vx, vy) {
+    return Math.abs(vx) >= Math.abs(vy) ? vx > 0 ? "se" : "nw" : vy > 0 ? "ne" : "sw";
+  }
+  var ACTIVITIES = {
+    typing: { w: 5 },
+    call: { w: 2 },
+    think: { w: 1.5 },
+    coffee: { w: 1 },
+    idea: { w: 0.6 }
+  };
+  function pickActivity(seed) {
+    let tot = 0;
+    for (const k in ACTIVITIES) tot += ACTIVITIES[k].w;
+    let r = seed * tot;
+    for (const k in ACTIVITIES) {
+      r -= ACTIVITIES[k].w;
+      if (r <= 0) return k;
+    }
+    return "typing";
+  }
+  function initOfficeLife(sc) {
+    const d = sc.d;
+    if (!d.spots || !d.spots.seats) return;
+    sc.grid = buildGrid(d);
+    sc.lounge = loungeSpots(d, sc.grid);
+    sc.loungeUsed = /* @__PURE__ */ new Set();
+    for (const n of sc.npcs) {
+      if (!n.office) continue;
+      n.state = n.sit ? "seat" : "lounge";
+      n.timer = 6 + Math.random() * 40;
+      n.act = pickActivity(Math.random());
+      n.actT = 4 + Math.random() * 10;
+      if (!n.sit) claimLounge(sc, n, true);
+    }
+  }
+  function claimLounge(sc, n, place) {
+    const opts = sc.lounge.filter((s2, i) => !sc.loungeUsed.has(i));
+    if (!opts.length) return false;
+    const pickI = sc.lounge.indexOf(opts[Math.floor(Math.random() * Math.min(opts.length, 4))]);
+    sc.loungeUsed.add(pickI);
+    n.loungeI = pickI;
+    const s = sc.lounge[pickI];
+    if (place) {
+      n.x = s.x;
+      n.y = s.y;
+      n.dir = dirOf(s.fx - s.x, s.fy - s.y);
+    }
+    return s;
+  }
+  function releaseLounge(sc, n) {
+    if (n.loungeI != null) sc.loungeUsed.delete(n.loungeI);
+    n.loungeI = null;
+  }
+  function tickOfficeLife(sc, dt, hour) {
+    if (!sc.grid) return;
+    for (const n of sc.npcs) {
+      if (!n.office) continue;
+      n.t += dt;
+      if (n.state === "seat") {
+        n.actT -= dt;
+        if (n.actT <= 0) {
+          n.act = pickActivity(Math.random());
+          n.actT = 5 + Math.random() * 12;
+        }
+        n.timer -= dt;
+        const lunch = hour >= 12 && hour < 13;
+        if (n.timer <= 0) {
+          n.timer = 25 + Math.random() * 60;
+          if (Math.random() < (lunch ? 0.5 : 0.22)) {
+            const s = claimLounge(sc, n, false);
+            const path = s && findPath(sc.grid, n.x, n.y, s.x, s.y);
+            if (path) {
+              n.path = path;
+              n.pi = 1;
+              n.state = "walk";
+              n.sit = false;
+              n.next = "lounge";
+              n.walking = true;
+            } else releaseLounge(sc, n);
+          }
+        }
+      } else if (n.state === "walk") {
+        const p = n.path[n.pi];
+        const dx = p.x - n.x, dy = p.y - n.y, dist = Math.hypot(dx, dy), sp = 1.25 * dt;
+        if (dist <= sp) {
+          n.x = p.x;
+          n.y = p.y;
+          n.pi++;
+          if (n.pi >= n.path.length) arrive(sc, n);
+        } else {
+          n.x += dx / dist * sp;
+          n.y += dy / dist * sp;
+          n.dir = dirOf(dx, dy);
+        }
+        n.moving = n.state === "walk";
+      } else if (n.state === "lounge") {
+        n.moving = false;
+        n.timer -= dt;
+        if (n.timer <= 0 && n.seat) {
+          releaseLounge(sc, n);
+          const path = findPath(sc.grid, n.x, n.y, n.seat.x, n.seat.y);
+          if (path) {
+            n.path = path;
+            n.pi = 1;
+            n.state = "walk";
+            n.next = "seat";
+            n.walking = true;
+          } else {
+            n.x = n.seat.x;
+            n.y = n.seat.y;
+            n.state = "seat";
+            n.sit = true;
+            n.dir = n.seat.face || "se";
+          }
+        } else if (n.timer <= 0) n.timer = 20 + Math.random() * 30;
+      }
+    }
+  }
+  function arrive(sc, n) {
+    n.walking = false;
+    n.moving = false;
+    n.path = null;
+    if (n.next === "lounge") {
+      const s = sc.lounge[n.loungeI];
+      n.state = "lounge";
+      n.timer = 10 + Math.random() * 18;
+      if (s) n.dir = dirOf(s.fx - s.x, s.fy - s.y);
+      n.act = Math.random() < 0.6 ? "coffee" : "chat";
+    } else {
+      n.state = "seat";
+      n.sit = true;
+      n.dir = n.seat.face || "se";
+      n.timer = 30 + Math.random() * 60;
+      n.act = pickActivity(Math.random());
+      n.actT = 6 + Math.random() * 10;
+    }
+  }
+  function drawActivity(ctx, n, x, y, t) {
+    if (!n.office || n.walking) return;
+    const vis = n.state === "lounge" || (Math.sin(n.t * 0.5 + (n.x * 7 + n.y * 3)) + 1) / 2 > 0.62;
+    if (!vis) return;
+    const a = n.act || "typing";
+    ctx.save();
+    const bx = x + 16, by = y - 10, w = 34, h2 = 20;
+    ctx.fillStyle = "rgba(255,255,255,0.94)";
+    ctx.strokeStyle = "rgba(19,40,74,0.25)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx - w / 2, by - h2 / 2, w, h2, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx - 8, by + h2 / 2 - 1);
+    ctx.lineTo(bx - 13, by + h2 / 2 + 6);
+    ctx.lineTo(bx - 2, by + h2 / 2 - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#1d3557";
+    ctx.strokeStyle = "#1d3557";
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
+    if (a === "typing" || a === "chat") {
+      for (let k = 0; k < 3; k++) {
+        const ph = (t * 3 - k * 0.35) % 1.2;
+        const up = ph < 0.4 ? Math.sin(ph / 0.4 * Math.PI) * 3 : 0;
+        ctx.beginPath();
+        ctx.arc(bx - 8 + k * 8, by - up, 2.3, 0, 7);
+        ctx.fill();
+      }
+    } else if (a === "call") {
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, by - 4);
+      ctx.quadraticCurveTo(bx - 7, by + 5, bx + 2, by + 6);
+      ctx.stroke();
+      const r = 4 + t * 2 % 1 * 4;
+      ctx.globalAlpha = 1 - t * 2 % 1;
+      ctx.beginPath();
+      ctx.arc(bx + 2, by - 2, r, -1.2, 0.2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (a === "think") {
+      ctx.font = '700 13px "Public Sans", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("?", bx, by + 5);
+    } else if (a === "idea") {
+      ctx.fillStyle = "#e0a526";
+      ctx.beginPath();
+      ctx.arc(bx, by - 2, 5, 0, 7);
+      ctx.fill();
+      ctx.fillRect(bx - 2.5, by + 3, 5, 3);
+    } else if (a === "coffee") {
+      ctx.strokeRect(bx - 6, by - 4, 9, 9);
+      ctx.beginPath();
+      ctx.arc(bx + 4, by + 0.5, 3, -1.4, 1.4);
+      ctx.stroke();
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(bx - 3, by - 6);
+      ctx.quadraticCurveTo(bx - 1 + Math.sin(t * 3) * 2, by - 9, bx - 2, by - 12);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
 
   // src/ui/city.ts
@@ -5415,6 +5954,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     S.cx = car.x;
     S.cy = car.y;
     S.ca = car.a;
+    audioTick("city", { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[" "] || k.Shift) });
     updateAI(dt);
     updatePeds(dt);
     let best = null;
@@ -5436,6 +5976,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     const t = performance.now();
     if (t - lastBump < 1500) return;
     lastBump = t;
+    sfx("bump");
     UI.toast && UI.toast("Bump. Careful out there.", "bad");
   }
   function cityInteract() {
@@ -5987,7 +6528,7 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
       const seats = d.spots.seats || [];
       const day2 = gameDate2(G3.S.day).getDay();
       const present = weekend() ? [] : G3.S.employees.filter((e) => e.mode === "onsite" || e.mode === "hybrid" && [2, 3, 4].includes(day2));
-      const npcs = present.slice(0, seats.length).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf2(e), at: seats[i], sit: true, look: e.look, talk: () => empDialog(e) }));
+      const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf2(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
       return { acts: { mydesk: { label: "Sit at your desk", fn: () => setMode2("desk") }, mychair: { label: "Sit at your desk", fn: () => setMode2("desk") }, bar: { label: "Grab a coffee ($6)", fn: () => doAction2("coffee") } }, npcs };
     },
     street: () => {
@@ -6032,9 +6573,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     });
     preload([G3.S.player.look, ...npcs.map((n) => n.look)]);
     preloadScene(d);
-    return { id, d, acts: logic.acts, npcs };
+    const sc = { id, d, acts: logic.acts, npcs };
+    if (id === "office") initOfficeLife(sc);
+    return sc;
   }
   function enterScene(id, sx, sy) {
+    sfx("door");
     if (id === "street" || id === "city") {
       if (!CITY.meta) {
         if (!W2.cityLoading) {
@@ -6090,18 +6634,18 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     }
   }
   var R = 0.2;
-  function inRect(x, y, r, pad = 0) {
+  function inRect2(x, y, r, pad = 0) {
     return x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad;
   }
   function solidAt2(x, y) {
     const sc = W2.scene, d = sc.d;
-    const inExit = d.exits.some((e) => inRect(x, y, e.rect));
+    const inExit = d.exits.some((e) => inRect2(x, y, e.rect));
     if (!d.exterior) {
       if (!inExit && (x < 0.25 || y < 0.25 || x > d.w - 0.25 || y > d.d - 0.25)) return true;
     } else if (x < 0.2 || y < 0.2 || x > d.w - 0.2 || y > d.d - 0.05) return true;
-    for (const b of d.blocks) if (!inExit && inRect(x, y, b)) return true;
-    for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.02)) return true;
-    for (const n of sc.npcs) if (!n.wander && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
+    for (const b of d.blocks) if (!inExit && inRect2(x, y, b)) return true;
+    for (const p of d.props) if (p.solid && inRect2(x, y, p.foot, 0.02)) return true;
+    for (const n of sc.npcs) if (!n.wander && !n.walking && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
     return false;
   }
   function canStand(x, y) {
@@ -6149,7 +6693,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       if (canStand(G3.S.px + vx, G3.S.py)) G3.S.px += vx;
       if (canStand(G3.S.px, G3.S.py + vy)) G3.S.py += vy;
       W2.walkT += dt;
-      const ex = W2.scene.d.exits.find((e) => inRect(G3.S.px, G3.S.py, e.rect));
+      const ex = W2.scene.d.exits.find((e) => inRect2(G3.S.px, G3.S.py, e.rect));
       if (ex) {
         if (W2.scene.d.exterior) {
           enterScene(ex.to, "spawn");
@@ -6159,6 +6703,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         return;
       }
     }
+    tickOfficeLife(W2.scene, dt, G3.S.hour);
+    audioTick(W2.scene.id, { hour: G3.S.hour, people: W2.scene.npcs.filter((n) => n.office).length });
     for (const n of W2.scene.npcs) {
       if (!n.wander) continue;
       const nx = n.x + n.vx * dt;
@@ -6259,6 +6805,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.fillText(label, lx, ly + 23);
+    }
+    for (const n of sc.npcs) {
+      const [x, y] = P2(d, n.x, n.y, n.sit ? 1.45 : 1.85);
+      drawActivity(ctx, n, x, y, W2.t);
     }
     ctx.font = '600 13px "Public Sans", sans-serif';
     ctx.textAlign = "center";
@@ -7605,7 +8155,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS3).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join("")}</div></section>`;
     },
     hire() {
-      const S = G5.S, o = { ...office3(), seats: totalSeats() }, free = o.seats - seatsUsed2();
+      const S = G5.S, o = { ...office3(), seats: totalSeats() }, free2 = o.seats - seatsUsed2();
       const f = HIRE_FORM || (HIRE_FORM = { fn: S.contracts.find((c) => contractCoverage(c).cov < 1)?.lcats[0].fn || "swe", level: "mid", clearance: "None", mode: "remote", posting: "boards", salary: 0 });
       const mkt = marketPay2(f.fn, f.level, f.clearance);
       if (!f.salary || f._k !== f.fn + f.level + f.clearance) {
@@ -7615,7 +8165,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const rate = reqRate2({ ...f, applicants: [] });
       const sel = (k, opts) => `<select data-act="reqf" data-id="${k}">${opts.map(([v, l]) => `<option value="${v}" ${f[k] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
       const L2 = levelOf2(f.level), locked = S.rep < L2.rep;
-      return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free} of ${o.seats}${o.seats === 0 ? " (home office, remote only)" : ""}.</p></div></header>
+      return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free2} of ${o.seats}${o.seats === 0 ? " (home office, remote only)" : ""}.</p></div></header>
       ${staffPlan()}
       <section class="card"><h2>New requisition</h2><div class="reqform">
         <label>Function${sel("fn", FN_IDS2.map((k) => [k, FUNCTIONS2[k].name]))}</label>
@@ -7634,7 +8184,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
             <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE2.people.applicantDays)}</p>
             <div class="acts" style="margin-top:6px">${a.known ? "" : btn("Interview " + cost("interview"), "interview", r.id + ":" + a.id, "sm", !!S.busy)} ${btn(`Offer (${ac}% yes)`, "offer", r.id + ":" + a.id, "pri sm")}</div></div></div>`;
       }).join("")}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join("")}
-      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money3(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free <= 0)}</div></div>`).join("")}</section>` : ""}
+      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money3(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free2 <= 0)}</div></div>`).join("")}</section>` : ""}
       <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
       <div class="bands">${LEVELS2.map((l) => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort2(l.min)}${l.max !== l.min ? "\u2013" + moneyShort2(l.max) : ""}</small></div>`).join("")}</div></section>`;
     },
@@ -8152,6 +8702,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
       $2("#world").focus();
     } else {
       W2.running = false;
+      audioTick("desk", {});
       renderDesk();
     }
   }
@@ -8194,6 +8745,8 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     t.className = "toast " + (kind || "");
     t.textContent = text;
     t.dataset.text = text;
+    if (kind === "good") sfx("good");
+    else if (kind === "bad") sfx("bad");
     box.appendChild(t);
     while (box.children.length > 4) box.firstElementChild.remove();
     setTimeout(() => t.classList.add("out"), 2600);
@@ -8203,6 +8756,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   function showEvent(title, text, celebrate) {
     $2("#evTitle").textContent = title;
     $2("#evText").textContent = text;
+    if (celebrate) sfx("win");
     $2("#event").classList.toggle("win", !!celebrate);
     $2("#event").hidden = false;
     $2("#evOk").focus();
@@ -8263,6 +8817,19 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   $2("#btnMenu").onclick = () => {
     $2("#menu").hidden = !$2("#menu").hidden;
   };
+  var soundLabel = () => {
+    $2("#mSound").textContent = soundOn() ? "Sound: on" : "Sound: off";
+  };
+  soundLabel();
+  $2("#mSound").onclick = () => {
+    setSound(!soundOn());
+    soundLabel();
+  };
+  addEventListener("pointerdown", unlockAudio, true);
+  addEventListener("keydown", unlockAudio, true);
+  addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("button")) sfx("click");
+  }, true);
   $2("#mSave").onclick = () => {
     {
       const ok = save();
