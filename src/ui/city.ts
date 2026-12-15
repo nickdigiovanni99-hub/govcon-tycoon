@@ -571,7 +571,7 @@ export function drawCity(ctx, cw, ch, dpr) {
   }
   const pscale = z * PPM / 144;
   const [csx, csy] = toS(car.x, car.y);
-  let passed = false;
+  let passed = false, hidden = false;
   for (const it of list) {
     if (it.me) passed = true;
     if (it.model) {
@@ -585,7 +585,7 @@ export function drawCity(ctx, cw, ch, dpr) {
         const f = it.foot, top = it.tree ? 9 : (b.top || 20);
         const pts = [[f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]].flatMap(([x, y]) => [toS(x, y, 0), toS(x, y, top)]);
         const X0 = Math.min(...pts.map(q => q[0])), X1 = Math.max(...pts.map(q => q[0])), Y0 = Math.min(...pts.map(q => q[1])), Y1 = Math.max(...pts.map(q => q[1]));
-        if (csx > X0 - 6 && csx < X1 + 6 && csy - 12 > Y0 && csy - 12 < Y1) want = it.tree ? 0.45 : 0.2;
+        if (csx > X0 - 6 && csx < X1 + 6 && csy - 12 > Y0 && csy - 12 < Y1) { want = it.tree ? 0.45 : 0.2; hidden = true; }
       }
       it.fa = it.fa == null ? want : it.fa + (want - it.fa) * Math.min(1, C.dt * 10 || 0.2);
       const fade = it.fa;
@@ -614,6 +614,8 @@ export function drawCity(ctx, cw, ch, dpr) {
       } else drawChar(ctx, it.ped.look, pedDir(it.ped), fr, sx, sy, pscale);
     }
   }
+  // if anything still covers your car, draw a faint ghost of it on top so you never lose it
+  if (hidden) { ctx.globalAlpha = 0.5; drawCar(ctx, car, csx, csy, z, dark > 0.1 ? dstep(dark) : 0); ctx.globalAlpha = 1; }
   // drifting cloud shadows give the streets a little weather
   if (G.S.hour > 7 && G.S.hour < 18.5) {
     ctx.save(); ctx.globalCompositeOperation = 'multiply';
