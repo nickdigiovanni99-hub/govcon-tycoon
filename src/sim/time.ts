@@ -10,12 +10,14 @@ import { updateMaxEnergy } from './actions';
 import { dailyAcq } from './office';
 import { monthClose, dailyFinance } from './finance';
 import { checkAchievements } from './achievements';
+import { closeWellbeingDay } from './wellbeing';
 import { dailyPartners, dailyDecisions } from './partners';
 import { nightAway } from './travel';
 import { dailyQuirks } from './quirks';
 import { dailySled } from './sled';
 
 function dailyTick() {
+  if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
   const S = G.S, E = B.energy;
   dailyFinance(S.day - 1);
   dailyBids();
@@ -33,12 +35,12 @@ function dailyTick() {
 }
 export function sleep(passedOut = false) {
   const S = G.S, T = B.time; if (S.gameOver) return;
-  const late = S.hour > T.lateHour;
+  const late = S.hour > T.lateHour, burnHit = closeWellbeingDay(S.hour, passedOut);
   S.busy = undefined;
   nightAway();
   S.day++; S.hour = T.dayStart;
   dailyTick();
-  S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0));
+  S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0) - burnHit);
   if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');
   if ((S.day - 1) % T.monthDays === 0) monthClose();
   checkAchievements(); syncSeed(); changed();

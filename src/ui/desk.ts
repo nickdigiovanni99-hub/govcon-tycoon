@@ -150,7 +150,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
   people: { name: 'People', intro: 'Every person bills against a seat. Benched staff cost salary and earn nothing.', steps: [
     ['Hiring', 'Open a requisition, wait for applicants, interview, offer. Founders can onboard 5 people a month; recruiters and HR raise that cap.'],
     ['Morale', 'Pay, workload, bonds with coworkers and the office drive morale. Skilled unhappy people bring you a rival offer: counter it or wish them well.'],
-    ['Delegation', 'Send staff to meetings, let the proposal team run reviews, and turn on the founder autopilot to handle routine work.'],
+    ['Delegation', 'Send staff to meetings, let the proposal team run reviews, and hire a corporate team so you are not doing every task yourself.'],
     ['Exit interviews', 'The Team app lists why people left. Fix the top reason first.'],
   ] },
   calendar: { name: 'The federal calendar', intro: 'The government buys on a fiscal year that starts October 1.', steps: [
@@ -401,7 +401,7 @@ const VIEWS = {
         <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
       ${todayStrip()}
       ${(() => { const q = A.quirkView(); return q ? `<section class="card quirkc"><div><h2>${esc(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn('See what happened', 'quirk', '', 'sm pri')}</section>` : ''; })()}
-      ${autoCard()}
+      ${wellCard()}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], 'sm pri')}</p>` : ''}</div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
@@ -728,9 +728,20 @@ const VIEWS = {
 };
 function logRow(l) { return `<div class="log ${l.kind}"><time>${day(l.day)}</time><p>${esc(l.text)}</p></div>`; }
 
+// Management work you do yourself from the desk: [energy, hours, what you are doing]
+const ADMIN = {
+  track: [2, 0.25, 'Reading the opportunity'], pursue: [4, 0.5, 'Bid/no-bid decision'], submit: [5, 0.5, 'Submitting the proposal'], price: [2, 0.25, 'Pricing'],
+  decide: [5, 0.5, 'Partner call'], hire: [6, 1, 'Onboarding a new hire'], fire: [8, 1, 'Letting someone go'], offer: [5, 0.5, 'Making an offer'],
+  reqopen: [4, 0.5, 'Writing a job posting'], hiredept: [4, 0.5, 'Writing a job posting'], bonus: [2, 0.25, 'Bonus paperwork'], bonusall: [3, 0.5, 'Bonus paperwork'],
+  payme: [2, 0.25, 'Moving money'], rebalance: [6, 1, 'Reshuffling staff'], lease: [8, 1.5, 'Signing a lease'], stReg: [6, 1, 'State registration paperwork'],
+  stCert: [8, 1.5, 'Certification paperwork'], acquire: [10, 2, 'Acquisition talks'], cred: [8, 1.5, 'Certification paperwork'], amen: [4, 0.5, 'Office build-out'],
+  loan: [6, 1, 'Loan paperwork'], payoff: [2, 0.25, 'Paying off a loan'], issue: [6, 1, 'Sorting out a people issue'], factor: [3, 0.5, 'Invoice financing'],
+  applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
+};
 export function onDeskClick(ev) {
   const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
   const id = b.dataset.id, a = b.dataset.act, S = G.S;
+  const adm = ADMIN[a]; if (adm) { const r = A.adminTask(adm[2], adm[0], adm[1]); if (r) { A.toast(r, 'bad'); renderDesk(); return; } }
   switch (a) {
     case 'app': APP = id; document.getElementById('pane').scrollTop = 0; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; break;
     case 'jump': openJump(); return;
@@ -844,6 +855,18 @@ function newsCard() {
   return `<section class="card paper"><header><b>The Beltway Ledger</b><small>Week ${n.week} · ${dateLabel(G.S.day, { month: 'long', day: 'numeric', year: 'numeric' })}</small></header>
     <article class="lead ${n.lead.kind}"><h2>${esc(n.lead.head)}</h2><p>${esc(n.lead.body)}</p></article>
     ${n.briefs.length ? `<div class="briefs">${n.briefs.map(s => `<article class="${s.kind}"><h3>${esc(s.head)}</h3><p>${esc(s.body)}</p></article>`).join('')}</div>` : ''}</section>`;
+}
+function wellCard() {
+  const b = A.burnout(), d = A.wellbeingNotes(), S = G.S;
+  const state = b >= 85 ? 'Burned out' : b >= 60 ? 'Running on fumes' : b >= 30 ? 'Stretched' : 'Fresh';
+  const tips = [];
+  if (!d.lunch && S.hour < 15) tips.push('take a lunch break (11 AM to 3 PM)');
+  if (!d.rec) tips.push('do something for yourself: coffee, the gym, golf, a night out');
+  if (S.lastWorkout !== S.day) tips.push('get to the gym');
+  if (S.hour > 21) tips.push('get to bed before 11 PM');
+  return `<section class="card well"><h2>You: ${state}</h2><p class="sub">Burnout <b>${b}</b> of 100. Today: ${d.work.toFixed(1)} hours of work${d.lunch ? ', lunch taken' : ''}${d.rec ? ', some time for yourself' : ''}. Every task you do yourself costs energy and time${b > 20 ? `, and right now ${Math.round((A.burnoutCostMult() - 1) * 100)}% more energy than usual` : ''}. Long days, late nights, skipped lunches and no gym build burnout; hire people to take work off your plate.</p>
+    <div class="bar"><i style="width:${b}%;background:${b >= 60 ? 'var(--red)' : b >= 30 ? '#d9a441' : 'var(--green)'}"></i></div>
+    ${tips.length ? `<p class="sub">To recover: ${tips.join('; ')}.</p>` : ''}</section>`;
 }
 function autoCard() {
   const a = A.autopilot(), nx = A.nextAutoAction();

@@ -1,6 +1,7 @@
 // Everything the UI and the harness may call. One import surface for the whole simulation.
 export * from './core/rng';
 export * from './sim/ctx';
+export * from './sim/wellbeing';
 export * from './sim/derived';
 export * from './sim/opps';
 export * from './sim/people';

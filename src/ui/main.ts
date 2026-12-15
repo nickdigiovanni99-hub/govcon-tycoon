@@ -161,7 +161,7 @@ function clockLoop(ts) {
   if (G.S && !paused()) {
     const rate = G.S.busy ? Math.max(A.BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED];
     if (rate) {
-      const before = G.S.day; A.advance(dt * rate);
+      const before = G.S.day; A.advance(dt * rate * (A.BALANCE.time.minPerSec || 1));
       if (G.S.day !== before) { if (MODE === 'world' && G.S.scene !== 'apartment') enterScene('apartment', 'sleep'); W.fade = 1; toast(`Good morning. ${dateLabel(G.S.day)}`); A.save(); afterAction(); }
       hudAcc += dt; if (hudAcc > 0.1 || G.S.busy) { hudAcc = 0; renderHUD(); }
     }

@@ -2,7 +2,7 @@
 import type { FnId } from './content';
 
 export const BALANCE = {
-  time: { dayStart: 7, dayEnd: 26, lateHour: 23, latePenalty: 15, passOutPenalty: 35, monthDays: 30, speeds: [0, 1, 5, 20], busyRate: 90 },
+  time: { dayStart: 7, dayEnd: 26, lateHour: 23, latePenalty: 15, passOutPenalty: 35, monthDays: 30, speeds: [0, 1, 5, 20], busyRate: 90, minPerSec: 0.5 },
   energy: { base: 100, grad: 120, endorphins: 6, coffee: 10, coffeeCost: 6, coffeeMax: 2,
     // fitness points -> extra max energy. One workout is about 1 point, more on a streak; skipping days decays it.
     curve: [[0, 0], [30, 50], [90, 150], [180, 250], [300, 350], [450, 500]] as [number, number][],

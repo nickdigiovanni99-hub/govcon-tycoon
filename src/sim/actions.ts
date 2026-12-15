@@ -1,6 +1,6 @@
 import { hasPerk, PERKS } from './perks';
 import { dressMeetMult } from './culture';
-import { autopilotTick } from './autopilot';
+import { recordTask, burnoutCostMult } from './wellbeing';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { learnIntel } from './intel';
@@ -29,7 +29,8 @@ let pendingHours = 0;
 export function spend(energy: number, hours: number) {
   const S = G.S;
   if (S.busy) return `You are busy (${S.busy.label}) until ${clockLabel(S.busy.until)}.`;
-  if (S.energy < energy) return `Not enough energy (need ${energy}). Hit the gym, grab a coffee, or sleep.`;
+  energy = Math.round(energy * burnoutCostMult());
+  if (S.energy < energy) return `Not enough energy (need ${energy}). Hit the gym, grab a coffee, take a break, or sleep.`;
   if (S.hour + hours > B.time.dayEnd + 0.01) return 'Not enough hours left tonight. Time to sleep.';
   S.energy -= energy; pendingHours += hours; return '';
 }
@@ -338,6 +339,7 @@ export function doAction(name: string, arg?: string) {
   pendingHours = 0;
   const err = ACTIONS[name](arg);
   if (err) { toast(err, 'bad'); return err; }
+  recordTask(name, pendingHours, arg);
   if (pendingHours > 0) {
     if (G.instant) S.hour += pendingHours;
     else S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours };
@@ -350,7 +352,14 @@ export function advance(mins: number) {
   S.hour += mins / 60;
   if (S.busy && S.hour >= S.busy.until) { S.hour = Math.max(S.hour, S.busy.until); S.busy = undefined; changed(); }
   if (S.hour >= B.time.dayEnd) sleep(true);
-  else if (!S.busy && (G as any).deskMode) { if ((S as any).auto?.on && S.hour >= 22.5) sleep(); else autopilotTick((n, a) => doActionQuiet(n, a)); }
+
 }
 /** doAction without the error toast, for automation. */
-function doActionQuiet(name: string, arg?: string) { const S = G.S; pendingHours = 0; const err = ACTIONS[name](arg); if (err) return err; if (pendingHours > 0) S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours }; checkAchievements(); changed(); return ''; }
+function doActionQuiet(name: string, arg?: string) { const S = G.S; pendingHours = 0; const err = ACTIONS[name](arg); if (err) return err; recordTask(name, pendingHours, arg); if (pendingHours > 0) S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours }; checkAchievements(); changed(); return ''; }
+
+/** Management work done from the desk (hiring, decisions, paperwork): every task you do yourself takes time and energy. */
+export function adminTask(label: string, energy: number, hours: number) {
+  const S = G.S; pendingHours = 0; const err = spend(energy, hours); if (err) return err;
+  if (pendingHours > 0) { if (G.instant) S.hour += pendingHours; else S.busy = { label, from: S.hour, until: S.hour + pendingHours }; }
+  recordTask('admin', pendingHours); changed(); return '';
+}
