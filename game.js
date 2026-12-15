@@ -10155,6 +10155,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     { id: "me", name: "Founder", ic: "M12 12a5 5 0 100-10 5 5 0 000 10zm-9 10c0-5 4-8 9-8s9 3 9 8z" },
     { id: "breaks", name: "Breaks", ic: "M12 2a10 10 0 100 20 10 10 0 000-20zm-1 5h2v6h-2zm0 8h2v2h-2z" },
     { id: "ach", name: "Achievements", ic: "M7 2h10v3h4c0 4-2 7-5 7.5A5 5 0 0113 15v3h4v3H7v-3h4v-3a5 5 0 01-3-2.5C5 12 3 9 3 5h4z" },
+    { id: "guide", name: "Guide", ic: "M4 4h7a3 3 0 013 3v14a2 2 0 00-2-2H4zm16 0h-7a3 3 0 00-3 3v14a2 2 0 012-2h8z" },
     { id: "log", name: "Activity log", ic: "M4 4h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm0 5h16v2H4z" }
   ];
   var APP = "dash";
@@ -10265,6 +10266,43 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     cvs.forEach((cv) => PORTRAIT_OBS.observe(cv));
   }
   var PORTRAIT_OBS = null;
+  var GUIDE_T = "win";
+  var GUIDE = {
+    win: { name: "How a win happens", intro: "Most awards are decided before the RFP comes out. Each step below adds to your win chance, and every number shows up in the win breakdown when you hover a chance badge.", steps: [
+      ["Forecast", "An agency posts what it plans to buy. Track it in Pipeline, research the office, and book a customer meeting. The first meeting reveals how the buy will be evaluated (LPTA, tradeoff or technical)."],
+      ["Sources sought (RFI)", "Answer the RFI. It raises capture, tells the CO you exist, and can push a small business set-aside. A solution workshop written to the evaluation criteria adds +3 later."],
+      ["RFP released", "Pursue it to open a proposal. Ask the CO questions during Q&A (+1, and it reveals the evaluation method if you missed it). Bids need a proposal team or your own hours."],
+      ["Write and review", "Writing sessions raise quality. Pink team at 30% checks compliance (+2, and big set-aside bids without one risk being thrown out unscored). Red team at 70% fixes what evaluators would mark down (+3, +4 on technical buys). Gold team at 100% is final polish (+1)."],
+      ["Price", "Aggressive wins LPTA buys and squeezes margin. Premium buys a stronger team on technical buys and loses LPTA ones outright. Balanced is safe on tradeoff buys."],
+      ["Orals", "Set-aside and full-and-open bids of $3M or more call you in the day after the due date. Play the pitch game to present yourself, or your team presents at award."],
+      ["Award", "Win and the contract starts billing once you staff it. Lose and the debrief names the weakest line in your breakdown so you know what to fix next time."],
+      ["Deliver and recompete", "Staff every seat. Coverage and skill drive your monthly CPARS; three bad months bring a letter of concern, a cure notice, then termination. Good CPARS earns option years and a strong position when the recompete comes."]
+    ] },
+    money: { name: "Money", intro: "Revenue arrives 30 to 60 days after you bill, but payroll is every two weeks. Watch the daily cash card in Finance.", steps: [
+      ["Line of credit", "Negative cash draws on your line. Interest is charged monthly and the limit grows with your backlog."],
+      ["Factoring", "Sell unpaid invoices for cash now, at a fee. Good for a payroll crunch, expensive as a habit."],
+      ["Term loans", "SBA 7(a) is cheaper and longer; a bank loan is faster to qualify for. Both add a fixed monthly payment."],
+      ["Size standard", "Set-asides close when your three-year average revenue passes $34M. Plan to win full-and-open and vehicle work before you graduate."]
+    ] },
+    people: { name: "People", intro: "Every person bills against a seat. Benched staff cost salary and earn nothing.", steps: [
+      ["Hiring", "Open a requisition, wait for applicants, interview, offer. Founders can onboard 5 people a month; recruiters and HR raise that cap."],
+      ["Morale", "Pay, workload, bonds with coworkers and the office drive morale. Skilled unhappy people bring you a rival offer: counter it or wish them well."],
+      ["Delegation", "Send staff to meetings, let the proposal team run reviews, and turn on the founder autopilot to handle routine work."],
+      ["Exit interviews", "The Team app lists why people left. Fix the top reason first."]
+    ] },
+    calendar: { name: "The federal calendar", intro: "The government buys on a fiscal year that starts October 1.", steps: [
+      ["September surge", "Offices you are warm with (relationship 15+) rush out small, quick awards to spend their budget. Watch for year-end tags."],
+      ["Continuing resolution", "On October 1 Congress usually passes a CR, and about half of upcoming new starts slip two to six weeks."],
+      ["CO turnover", "Contracting officers rotate. A close office can lose a third of its relationship when a new CO arrives."],
+      ["Quarterly review", "Every three months the Dashboard closes the quarter so you can compare revenue, wins and headcount."]
+    ] }
+  };
+  function guideLive(t) {
+    const S = G5.S;
+    if (t !== "win") return [];
+    const tr = S.opps.filter((o) => o.tracked), open = S.props.filter((p) => !p.submitted), sub = S.props.filter((p) => p.submitted);
+    return [tr.filter((o) => o.stage === "forecast").length, tr.filter((o) => o.stage === "sources").length, tr.filter((o) => o.stage === "rfp").length, open.length, 0, sub.filter((p) => p.orals).length, sub.length, S.contracts.length];
+  }
   var kpi = (label, val, note, cls) => `<div class="fig ${cls || ""}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ""}</div>`;
   var tag = (t, cls, attr = "") => `<i class="tag ${cls || ""}" ${attr}>${esc2(t)}</i>`;
   function sendSel(kind, target, dis) {
@@ -10814,6 +10852,13 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <section class="card"><table class="fin rivals"><thead><tr><th>Firm</th><th>Main customer</th><th>Revenue</th><th>Strength</th><th>Awards</th><th>You vs. them</th></tr></thead><tbody>
       <tr class="you"><td><b>${esc2(S.player.company)}</b> (you)</td><td>\u2013</td><td>${moneyShort2(mine)}</td><td></td><td>${S.stats.wins}</td><td></td></tr>${rows}</tbody></table></section>`;
     },
+    guide() {
+      const g = GUIDE[GUIDE_T] || GUIDE.win, live = guideLive(GUIDE_T);
+      const tabs = Object.entries(GUIDE).map(([k, v]) => `<button class="tab ${k === GUIDE_T ? "on" : ""}" data-act="guidetab" data-id="${k}">${v.name}</button>`).join("");
+      const ordered = GUIDE_T === "win";
+      const steps = g.steps.map(([h2, p], i) => `<li class="gstep">${ordered ? `<span class="gn">${i + 1}</span>` : ""}<div><h3>${h2}${live[i] ? ` <i class="tag">${live[i]} now</i>` : ""}</h3><p>${p}</p></div></li>`).join("");
+      return `<header class="ph"><div><h1>Guide</h1><p>${g.intro}</p></div></header><div class="tabs">${tabs}</div><section class="card"><${ordered ? "ol" : "ul"} class="guide ${ordered ? "seq" : ""}">${steps}</${ordered ? "ol" : "ul"}></section>`;
+    },
     log() {
       return `<header class="ph"><div><h1>Activity log</h1></div></header><section class="card">${G5.S.log.map(logRow).join("")}</section>`;
     }
@@ -10849,6 +10894,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       }
       case "pipetab":
         PIPE = id;
+        break;
+      case "guidetab":
+        GUIDE_T = id;
+        document.getElementById("pane").scrollTop = 0;
         break;
       case "meet":
         doAction3("meet", id);

@@ -196,6 +196,13 @@ input[type=text],input[type=number],select{border:1px solid var(--line);backgrou
 .tabs{display:flex;gap:4px;margin:0 0 14px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .tabs button{border:0;background:none;padding:8px 12px;font-weight:600;font-size:13.5px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button.on{color:var(--ink);border-color:var(--ink)}
+.guide{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.guide .gstep{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.guide .gstep:first-child{border-top:0}
+.guide h3{margin:0 0 3px;font-size:15px}
+.guide p{margin:0;color:var(--mut);line-height:1.5;max-width:68ch}
+.guide.seq .gstep{position:relative}
+.guide .gn{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
 .tabs button b{font-weight:700;margin-left:4px;color:var(--mut)}
 .list{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .opp{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 18px;display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px}
