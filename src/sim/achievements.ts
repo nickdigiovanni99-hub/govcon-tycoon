@@ -22,6 +22,6 @@ export function checkAchievements() {
   const S = G.S;
   for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
     S.achievements[a.id] = S.day; S.rep = clamp(S.rep + 1, 0, 100);
-    log(`Achievement unlocked: ${a.name}.`, 'big'); toast(`Achievement: ${a.name}`, 'ach');
+    log(`Achievement unlocked: ${a.name}.`, 'big'); toast(`Achievement: ${a.name}`, 'trophy');
   }
 }

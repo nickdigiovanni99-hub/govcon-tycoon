@@ -4,7 +4,7 @@ import { weeklyPolitics } from './politics';
 import { G, syncSeed, changed, log } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { dailyBids } from './bids';
-import { dailyPeople, dailyReqs, weeklyStaffing, dailyCrossTrain, dailyBench } from './people';
+import { dailyPeople, dailyReqs, weeklyStaffing, dailyCrossTrain, dailyBench, founderHiring } from './people';
 import { dailyCapture } from './capture';
 import { updateMaxEnergy } from './actions';
 import { dailyAcq } from './office';
@@ -21,7 +21,7 @@ function dailyTick() {
   dailyCapture(); dailyBidRules();
   dailyPartners();
   dailyDecisions();
-  dailyReqs(); dailyCrossTrain(); dailyBench();
+  dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled();
   if (S.day % 7 === 1) { weeklyStaffing(); weeklyPolitics(); }
   dailyPeople(); dailyCreds();

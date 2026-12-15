@@ -106,10 +106,15 @@ function stageLine(o) {
   if (o.stage === 'sources') return `Sources sought · RFP around ${day(o.rfpDay)}`;
   return `RFP open · due ${day(o.due)} (${o.due - G.S.day} days)`;
 }
+function staffTag(o) {
+  if (o.tier === 'vehicle' || !o.lcats || !o.lcats.length) return '';
+  const need = o.lcats.reduce((a, l) => a + l.n, 0), can = A.fieldableFor(o.lcats.map(l => l.fn));
+  return need > can + 0.01 ? tag(`Needs ${need} FTE, you can field ${Math.round(can * 10) / 10}`, 'warn', `title="If you win, you must staff it within about a month or get a cure notice. Hire first, or plan requisitions now."`) : '';
+}
 function oppTags(o) {
   const sa = o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
   const tn = o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name;
-  return `${tag(tn)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'Technical first' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
+  return `${tag(tn)} ${staffTag(o)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'Technical first' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
 }
 // Generic explainer: any Breakdown renders as an expandable list of named parts.
 function bdHTML(b, summary, total, totalLabel) {
@@ -657,7 +662,7 @@ function autoCard() {
   const a = A.autopilot(), nx = A.nextAutoAction();
   const box = (k, l) => `<label><input type="checkbox" data-act="auto" data-id="${k}" ${a[k] ? 'checked' : ''}> ${l}</label>`;
   return `<section class="card autop ${a.on ? 'on' : ''}"><div><h2>Autopilot ${a.on ? 'is on' : 'is off'}</h2><p class="sub">${a.on ? `While you sit at your desk on weekdays from 7:30 AM to 6 PM, your day runs itself and stops at ${a.keep} energy. You go to bed at 10:30 PM. ${G.S.busy ? '' : nx ? `Next: ${esc(nx[2])}.` : 'Nothing to do right now.'} Deciding which RFPs to bid stays with you, or with your bid rules in Pipeline.` : 'Let the founder work through the day without clicking: deliver short contracts, write proposals, answer RFIs, meet customers and scan SAM. Pause any time.'}</p>
-    ${a.on ? `<div class="autobox">${box('deliver', 'Deliver contract work')}${box('write', 'Write proposals')}${box('capture', 'Capture work')}${box('gym', 'Morning workout')}${box('scan', 'Scan SAM')}<label>Stop at <select data-act="auto" data-id="keep">${[10, 25, 40, 60].map(v => `<option ${a.keep === v ? 'selected' : ''}>${v}</option>`).join('')}</select> energy</label></div>` : ''}</div>
+    ${a.on ? `<div class="autobox">${box('deliver', 'Deliver contract work')}${box('write', 'Write proposals')}${box('capture', 'Capture work')}${box('gym', 'Morning workout')}${box('scan', 'Scan SAM')}<label><input type="checkbox" data-act="auto" data-id="hire" ${a.hire !== false ? 'checked' : ''}> Hire for unstaffed contracts</label><label>Stop at <select data-act="auto" data-id="keep">${[10, 25, 40, 60].map(v => `<option ${a.keep === v ? 'selected' : ''}>${v}</option>`).join('')}</select> energy</label></div>` : ''}</div>
     ${btn(a.on ? 'Turn off' : 'Turn on autopilot', 'autoon', '', a.on ? 'ghost' : 'pri')}</section>`;
 }
 function staffPlan() {

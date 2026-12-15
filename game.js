@@ -184,11 +184,13 @@
     factorQuote: () => factorQuote,
     field: () => field,
     fieldSkill: () => fieldSkill,
+    fieldableFor: () => fieldableFor,
     finishMinigame: () => finishMinigame,
     fire: () => fire,
     fitnessBonus: () => fitnessBonus,
     fly: () => fly,
     fnCredit: () => fnCredit,
+    founderHiring: () => founderHiring,
     gainXP: () => gainXP,
     gameDate: () => gameDate,
     genAcqTarget: () => genAcqTarget,
@@ -1597,7 +1599,7 @@
   ];
 
   // src/sim/autopilot.ts
-  var AUTO_DEFAULT = { on: false, keep: 25, deliver: true, write: true, capture: true, gym: true, scan: true };
+  var AUTO_DEFAULT = { on: false, keep: 25, deliver: true, write: true, capture: true, gym: true, scan: true, hire: true };
   var autopilot = () => {
     var _a;
     return (_a = G.S).auto || (_a.auto = { ...AUTO_DEFAULT });
@@ -2641,6 +2643,12 @@
     log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
     return "";
   }
+  function fieldableFor(fns) {
+    const S = G.S, D = BALANCE.delivery;
+    const bench = S.employees.filter((e) => e.assign === "bench" && (fns.includes(e.fn) || fns.includes(altOf(e)))).length;
+    const used = S.contracts.reduce((a, c) => a + c.selfDays, 0);
+    return bench + Math.max(0, D.founderMaxDays - used) / D.fteDays;
+  }
   function dailyBench() {
     const S = G.S;
     for (const e of S.employees) {
@@ -2653,12 +2661,76 @@
     for (const c of S.contracts) {
       if (c.terminated) continue;
       const k = coverage(c);
-      if (c.badMonths >= 1) out.push({ kind: "bad", text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: "contracts" });
+      if (c.badMonths >= 2) out.push({ kind: "bad", text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: "contracts" });
+      else if (c.badMonths === 1) out.push({ kind: "bad", text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: "contracts" });
       else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: "warn", text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: "contracts" });
     }
     const idle = S.employees.filter((e) => e.assign === "bench" && e.benchSince != null && S.day - e.benchSince >= 30);
     if (idle.length) out.push({ kind: "warn", text: `${idle.length} ${idle.length === 1 ? "person has" : "people have"} sat on the bench 30+ days, costing ${money(Math.round(idle.reduce((a, e) => a + e.salary / 12, 0) * (1 + BALANCE.people.fringe)))} a month. Put them on a contract, cross-train them, or let them go.`, app: "team" });
     return out;
+  }
+  function fillFromBench(c, fn, short, who) {
+    const S = G.S;
+    let n = 0;
+    for (const pass of [0, 1]) for (const e of S.employees) {
+      if (n >= short) return n;
+      if (e.assign === "bench" && (pass ? altOf(e) === fn : e.fn === fn)) {
+        e.assign = "c:" + c.id;
+        staffChanged();
+        n++;
+        log(`${who}: ${e.name} moved from the bench onto ${c.title}${pass ? ", using their second skill" : ""}.`);
+      }
+    }
+    return n;
+  }
+  function founderHiring() {
+    const S = G.S;
+    if (!S.auto?.on || S.auto.hire === false || wsCount("recruit") >= 1) return;
+    const headroom = () => S.cash + creditLimit() - burn() * 2;
+    for (const g of staffingGaps()) {
+      const filled = fillFromBench(g.c, g.fn, g.short, "Autopilot");
+      const short = g.short - filled;
+      if (short <= 0) continue;
+      const seat = g.c.lcats.filter((l) => l.fn === g.fn).reduce((a, l) => a + l.n, 0);
+      if (seat < 0.75 || g.c.months - g.c.monthsDone < 3) continue;
+      if (S.reqs.some((r) => r.forC === g.c.id && r.fn === g.fn)) continue;
+      if (S.reqs.length >= 4) break;
+      const clearance = agency(g.c.agency)?.defense && g.c.tier !== "micro" ? "Secret" : "None";
+      const salary = Math.round(marketPay(g.fn, "mid", clearance) * 1.05 / 1e3) * 1e3;
+      if (headroom() < salary / 4) {
+        if (!S._autoCashWarn || S.day - S._autoCashWarn > 30) {
+          S._autoCashWarn = S.day;
+          log("Autopilot held off hiring: not enough cash or credit to carry another salary.", "bad");
+        }
+        break;
+      }
+      S.reqs.push({ id: G.rng.id(), fn: g.fn, level: "mid", clearance, mode: "remote", salary, seats: short, posting: "boards", opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
+      log(`Autopilot: you posted a job for a ${FUNCTIONS[g.fn].noun.toLowerCase()} to staff ${g.c.title}.`);
+    }
+    for (const r of [...S.reqs]) {
+      if (!r.founder) continue;
+      if (!S.contracts.some((c) => c.id === r.forC && !c.terminated)) {
+        closeReq(r.id);
+        continue;
+      }
+      if (!staffingGaps().some((g) => g.c.id === r.forC && g.fn === r.fn)) {
+        closeReq(r.id);
+        continue;
+      }
+      const ready = r.applicants.filter((a) => S.day - (a.applied || 0) >= 3);
+      if (ready.length < Math.min(3, r.applicants.length) && S.day - r.opened < 10) continue;
+      const best = [...ready].sort((a, b) => b.skill - a.skill)[0];
+      if (best && hiringLoad() < hiringBandwidth()) {
+        log(`Autopilot: you made an offer to ${best.name} for ${S.contracts.find((c) => c.id === r.forC)?.title}.`);
+        offer(r.id, best.id);
+      }
+    }
+    if (S.day % 7 === 0) for (const e of [...S.employees]) {
+      if (e.assign === "bench" && e.benchSince != null && S.day - e.benchSince >= 45 && FUNCTIONS[e.fn].bill) {
+        log(`Autopilot: no contract work for ${e.name} in 45 days.`);
+        fire(e.id);
+      }
+    }
   }
   function dailyCrossTrain() {
     const S = G.S;
@@ -4060,7 +4132,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       }
       if (score <= 1) {
         c.badMonths++;
-        if (c.badMonths >= 2) {
+        if (c.badMonths >= 3) {
           const excess = Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths);
           post(S, { d: day2, a: "overhead", pl: -excess, cash: -excess, c: c.id, m: "Excess reprocurement costs: " + c.title });
           c.terminated = true;
@@ -4069,8 +4141,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
           S.pastPerf.push({ title: c.title + " (terminated)", agency: c.agency, rating: 1, bad: true });
           addRel(c.office || c.agency, C2.terminationRel);
           log(`${agency(c.agency).name} terminated ${c.title} for default. That will follow you.`, "bad");
-          modal("Contract terminated", `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
-        } else modal("Cure notice", `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
+          modal("Contract terminated", `${agency(c.agency).name} terminated ${c.title} after three months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
+        } else if (c.badMonths === 2) modal("Cure notice", `${agency(c.agency).name} sent a cure notice on ${c.title}: it is still badly understaffed. Fix staffing this month or the contract will be terminated for default.`);
+        else {
+          log(`${agency(c.agency).name} sent a letter of concern about staffing on ${c.title}.`, "bad");
+          modal("Letter of concern", `The contracting officer on ${c.title} wrote to say the work is badly understaffed. It is a warning, not yet a cure notice. Staff it from Team or Hiring, or deliver some of it yourself from Contracts.`);
+        }
       } else c.badMonths = 0;
       if (!c.terminated) monthlyDelivery(c);
     }
@@ -4308,6 +4384,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyReqs();
     dailyCrossTrain();
     dailyBench();
+    founderHiring();
     dailySled();
     if (S.day % 7 === 1) {
       weeklyStaffing();
@@ -5321,7 +5398,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       S.achievements[a.id] = S.day;
       S.rep = clamp(S.rep + 1, 0, 100);
       log(`Achievement unlocked: ${a.name}.`, "big");
-      toast(`Achievement: ${a.name}`, "ach");
+      toast(`Achievement: ${a.name}`, "trophy");
     }
   }
 
@@ -9823,10 +9900,15 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     if (o.stage === "sources") return `Sources sought \xB7 RFP around ${day(o.rfpDay)}`;
     return `RFP open \xB7 due ${day(o.due)} (${o.due - G5.S.day} days)`;
   }
+  function staffTag(o) {
+    if (o.tier === "vehicle" || !o.lcats || !o.lcats.length) return "";
+    const need = o.lcats.reduce((a, l) => a + l.n, 0), can = fieldableFor(o.lcats.map((l) => l.fn));
+    return need > can + 0.01 ? tag(`Needs ${need} FTE, you can field ${Math.round(can * 10) / 10}`, "warn", `title="If you win, you must staff it within about a month or get a cure notice. Hire first, or plan requisitions now."`) : "";
+  }
   function oppTags(o) {
     const sa = o.sole ? "8(a) sole source" : o.setAside === "F&O" ? "Full and open" : o.setAside;
     const tn = o.vehicle && o.tier === "to" ? vehicle2(o.vehicle).name + " task order" : TIERS2[o.tier].name;
-    return `${tag(tn)} ${o.tier !== "vehicle" && sa !== tn ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${o.tier !== "vehicle" && evalVisible2(o) ? tag(evalOf2(o) === "lpta" ? "LPTA" : evalOf2(o) === "tech" ? "Technical first" : "Best value", evalOf2(o) === "lpta" ? "warn" : "", `title="${EVAL_NAME2[evalOf2(o)]}"`) : o.tier !== "vehicle" ? tag("Eval method unknown: meet them", "ghost") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
+    return `${tag(tn)} ${staffTag(o)} ${o.tier !== "vehicle" && sa !== tn ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${o.tier !== "vehicle" && evalVisible2(o) ? tag(evalOf2(o) === "lpta" ? "LPTA" : evalOf2(o) === "tech" ? "Technical first" : "Best value", evalOf2(o) === "lpta" ? "warn" : "", `title="${EVAL_NAME2[evalOf2(o)]}"`) : o.tier !== "vehicle" ? tag("Eval method unknown: meet them", "ghost") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
   }
   function bdHTML(b, summary, total2, totalLabel) {
     const fmt = (p) => p.kind === "mul" ? "\xD7" + p.value.toFixed(2) : (p.value > 0 ? "+" : "") + (Math.abs(p.value) < 10 ? p.value.toFixed(1).replace(/\.0$/, "") : Math.round(p.value));
@@ -10610,7 +10692,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const a = autopilot(), nx = nextAutoAction();
     const box = (k, l) => `<label><input type="checkbox" data-act="auto" data-id="${k}" ${a[k] ? "checked" : ""}> ${l}</label>`;
     return `<section class="card autop ${a.on ? "on" : ""}"><div><h2>Autopilot ${a.on ? "is on" : "is off"}</h2><p class="sub">${a.on ? `While you sit at your desk on weekdays from 7:30 AM to 6 PM, your day runs itself and stops at ${a.keep} energy. You go to bed at 10:30 PM. ${G5.S.busy ? "" : nx ? `Next: ${esc2(nx[2])}.` : "Nothing to do right now."} Deciding which RFPs to bid stays with you, or with your bid rules in Pipeline.` : "Let the founder work through the day without clicking: deliver short contracts, write proposals, answer RFIs, meet customers and scan SAM. Pause any time."}</p>
-    ${a.on ? `<div class="autobox">${box("deliver", "Deliver contract work")}${box("write", "Write proposals")}${box("capture", "Capture work")}${box("gym", "Morning workout")}${box("scan", "Scan SAM")}<label>Stop at <select data-act="auto" data-id="keep">${[10, 25, 40, 60].map((v) => `<option ${a.keep === v ? "selected" : ""}>${v}</option>`).join("")}</select> energy</label></div>` : ""}</div>
+    ${a.on ? `<div class="autobox">${box("deliver", "Deliver contract work")}${box("write", "Write proposals")}${box("capture", "Capture work")}${box("gym", "Morning workout")}${box("scan", "Scan SAM")}<label><input type="checkbox" data-act="auto" data-id="hire" ${a.hire !== false ? "checked" : ""}> Hire for unstaffed contracts</label><label>Stop at <select data-act="auto" data-id="keep">${[10, 25, 40, 60].map((v) => `<option ${a.keep === v ? "selected" : ""}>${v}</option>`).join("")}</select> energy</label></div>` : ""}</div>
     ${btn(a.on ? "Turn off" : "Turn on autopilot", "autoon", "", a.on ? "ghost" : "pri")}</section>`;
   }
   function staffPlan() {

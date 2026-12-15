@@ -7,7 +7,7 @@ import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, creditLimit, burn } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
 
@@ -195,6 +195,13 @@ export function crossTrain(eid: string, fn: Person['fn']) {
   log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
   return '';
 }
+/** People you could put on a new job quickly: bench staff in the right skill plus the founder's spare delivery days. */
+export function fieldableFor(fns: Person['fn'][]) {
+  const S = G.S, D = B.delivery;
+  const bench = S.employees.filter(e => e.assign === 'bench' && (fns.includes(e.fn) || fns.includes(altOf(e) as any))).length;
+  const used = S.contracts.reduce((a, c) => a + c.selfDays, 0);
+  return bench + Math.max(0, D.founderMaxDays - used) / D.fteDays;
+}
 /** Tracks how long each person has sat on the bench, for the Dashboard's attention list. */
 export function dailyBench() { const S = G.S; for (const e of S.employees as any[]) { if (e.assign === 'bench') e.benchSince ??= S.day; else delete e.benchSince; } }
 /** Things the player should act on now: cure notices, understaffed contracts, idle bench, thin runway. */
@@ -203,12 +210,61 @@ export function attention() {
   for (const c of S.contracts) {
     if (c.terminated) continue;
     const k = coverage(c);
-    if (c.badMonths >= 1) out.push({ kind: 'bad', text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: 'contracts' });
+    if (c.badMonths >= 2) out.push({ kind: 'bad', text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: 'contracts' });
+    else if (c.badMonths === 1) out.push({ kind: 'bad', text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: 'contracts' });
     else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: 'warn', text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: 'contracts' });
   }
   const idle = S.employees.filter((e: any) => e.assign === 'bench' && e.benchSince != null && S.day - e.benchSince >= 30);
   if (idle.length) out.push({ kind: 'warn', text: `${idle.length} ${idle.length === 1 ? 'person has' : 'people have'} sat on the bench 30+ days, costing ${money(Math.round(idle.reduce((a, e) => a + e.salary / 12, 0) * (1 + B.people.fringe)))} a month. Put them on a contract, cross-train them, or let them go.`, app: 'team' });
   return out;
+}
+/**
+ * Founder autopilot hiring, for when you have no recruiter yet: opens a requisition for each unstaffed
+ * contract seat and makes an offer to the strongest applicant once a few have applied.
+ */
+/** Move bench people (main skill first, then second skill) onto a contract gap. Returns how many seats were filled. */
+function fillFromBench(c: Contract, fn: Person['fn'], short: number, who: string) {
+  const S = G.S; let n = 0;
+  for (const pass of [0, 1]) for (const e of S.employees as Person[]) {
+    if (n >= short) return n;
+    if (e.assign === 'bench' && (pass ? altOf(e) === fn : e.fn === fn)) { e.assign = 'c:' + c.id; staffChanged(); n++; log(`${who}: ${e.name} moved from the bench onto ${c.title}${pass ? ', using their second skill' : ''}.`); }
+  }
+  return n;
+}
+/**
+ * Autopilot hiring for a founder with no recruiter: use the bench first, then post jobs for real gaps
+ * (at least most of a full-time seat, and only when the company can carry the salary), and let go of
+ * delivery staff who have sat on the bench for 45 days.
+ */
+export function founderHiring() {
+  const S: any = G.S;
+  if (!S.auto?.on || S.auto.hire === false || wsCount('recruit') >= 1) return;
+  const headroom = () => S.cash + creditLimit() - burn() * 2;
+  for (const g of staffingGaps()) {
+    const filled = fillFromBench(g.c, g.fn, g.short, 'Autopilot');
+    const short = g.short - filled; if (short <= 0) continue;
+    const seat = g.c.lcats.filter(l => l.fn === g.fn).reduce((a, l) => a + l.n, 0);
+    if (seat < 0.75 || g.c.months - g.c.monthsDone < 3) continue; // part-time or ending soon: the founder covers it
+    if (S.reqs.some((r: any) => r.forC === g.c.id && r.fn === g.fn)) continue;
+    if (S.reqs.length >= 4) break;
+    const clearance = agency(g.c.agency)?.defense && g.c.tier !== 'micro' ? 'Secret' : 'None';
+    const salary = Math.round(marketPay(g.fn, 'mid', clearance) * 1.05 / 1000) * 1000;
+    if (headroom() < salary / 4) { if (!S._autoCashWarn || S.day - S._autoCashWarn > 30) { S._autoCashWarn = S.day; log('Autopilot held off hiring: not enough cash or credit to carry another salary.', 'bad'); } break; }
+    S.reqs.push({ id: G.rng.id(), fn: g.fn, level: 'mid', clearance, mode: 'remote', salary, seats: short, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
+    log(`Autopilot: you posted a job for a ${FUNCTIONS[g.fn].noun.toLowerCase()} to staff ${g.c.title}.`);
+  }
+  for (const r of [...S.reqs] as any[]) {
+    if (!r.founder) continue;
+    if (!S.contracts.some((c: Contract) => c.id === r.forC && !c.terminated)) { closeReq(r.id); continue; }
+    if (!staffingGaps().some(g => g.c.id === r.forC && g.fn === r.fn)) { closeReq(r.id); continue; }
+    const ready = r.applicants.filter((a: Person) => S.day - (a.applied || 0) >= 3);
+    if (ready.length < Math.min(3, r.applicants.length) && S.day - r.opened < 10) continue;
+    const best = [...ready].sort((a: Person, b: Person) => b.skill - a.skill)[0];
+    if (best && hiringLoad() < hiringBandwidth()) { log(`Autopilot: you made an offer to ${best.name} for ${S.contracts.find((c: Contract) => c.id === r.forC)?.title}.`); offer(r.id, best.id); }
+  }
+  if (S.day % 7 === 0) for (const e of [...S.employees] as any[]) {
+    if (e.assign === 'bench' && e.benchSince != null && S.day - e.benchSince >= 45 && FUNCTIONS[e.fn as Person['fn']].bill) { log(`Autopilot: no contract work for ${e.name} in 45 days.`); fire(e.id); }
+  }
 }
 export function dailyCrossTrain() {
   const S = G.S;

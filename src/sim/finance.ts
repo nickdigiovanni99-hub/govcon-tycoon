@@ -49,15 +49,16 @@ function processContracts(day: number) {
     if (score <= 2) { S.rep = clamp(S.rep + C.badRep, 0, 100); log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, 'bad'); }
     if (score <= 1) {
       c.badMonths++;
-      if (c.badMonths >= 2) {
+      if (c.badMonths >= 3) {
         const excess = Math.round(c.annual / 12 * B.cpars.reprocurementMonths);
         post(S, { d: day, a: 'overhead', pl: -excess, cash: -excess, c: c.id, m: 'Excess reprocurement costs: ' + c.title });
         c.terminated = true; S.stats.terminations++; S.rep = clamp(S.rep + C.terminationRep, 0, 100);
         S.pastPerf.push({ title: c.title + ' (terminated)', agency: c.agency, rating: 1, bad: true });
         addRel(c.office || c.agency, C.terminationRel);
         log(`${agency(c.agency).name} terminated ${c.title} for default. That will follow you.`, 'bad');
-        modal('Contract terminated', `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * B.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
-      } else modal('Cure notice', `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
+        modal('Contract terminated', `${agency(c.agency).name} terminated ${c.title} after three months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * B.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
+      } else if (c.badMonths === 2) modal('Cure notice', `${agency(c.agency).name} sent a cure notice on ${c.title}: it is still badly understaffed. Fix staffing this month or the contract will be terminated for default.`);
+      else { log(`${agency(c.agency).name} sent a letter of concern about staffing on ${c.title}.`, 'bad'); modal('Letter of concern', `The contracting officer on ${c.title} wrote to say the work is badly understaffed. It is a warning, not yet a cure notice. Staff it from Team or Hiring, or deliver some of it yourself from Contracts.`); }
     } else c.badMonths = 0;
     if (!c.terminated) monthlyDelivery(c);
   }

@@ -8,8 +8,8 @@ import { rel, buyer } from './opps';
 import { BUYERS } from '../config/content';
 import { isWeekend } from './ctx';
 
-export interface Autopilot { on: boolean; keep: number; deliver: boolean; write: boolean; capture: boolean; gym: boolean; scan: boolean }
-export const AUTO_DEFAULT: Autopilot = { on: false, keep: 25, deliver: true, write: true, capture: true, gym: true, scan: true };
+export interface Autopilot { on: boolean; keep: number; deliver: boolean; write: boolean; capture: boolean; gym: boolean; scan: boolean; hire?: boolean }
+export const AUTO_DEFAULT: Autopilot = { on: false, keep: 25, deliver: true, write: true, capture: true, gym: true, scan: true, hire: true };
 export const autopilot = (): Autopilot => ((G.S as any).auto ||= { ...AUTO_DEFAULT });
 export function setAutopilot(k: keyof Autopilot, v: any) { (autopilot() as any)[k] = v; }
 

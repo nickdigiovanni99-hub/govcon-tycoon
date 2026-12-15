@@ -12,7 +12,7 @@ export function log(text: string, kind: '' | 'good' | 'bad' | 'big' = '') {
   G.S.log.unshift({ day: G.S.day, text, kind }); if (G.S.log.length > 250) G.S.log.pop();
   bus.emit({ type: 'log', text, kind });
 }
-export const toast = (text: string, kind: '' | 'bad' | 'ach' = '') => bus.emit({ type: 'toast', text, kind });
+export const toast = (text: string, kind: '' | 'bad' | 'trophy' = '') => bus.emit({ type: 'toast', text, kind });
 export const modal = (title: string, text: string, celebrate = false) => bus.emit({ type: 'modal', title, text, celebrate });
 export const changed = () => bus.emit({ type: 'changed' });
 
