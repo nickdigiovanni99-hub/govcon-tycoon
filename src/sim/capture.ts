@@ -1,6 +1,6 @@
 // The business-development engine: forecasts mature into RFPs, warm offices tip you off,
 // your BD staff work the pipeline, and contract vehicles open on-ramps and issue task orders.
-import { G, log, toast, dateLabel } from './ctx';
+import { G, log, toast, dateLabel, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { BUYERS, VEHICLES } from '../config/content';
 import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle } from './opps';
@@ -71,4 +71,19 @@ export function dailyCapture() {
   S.opps = S.opps.filter(o => o.due > S.day);
   const untracked = S.opps.filter(o => !o.tracked);
   if (untracked.length > 40) { const drop = new Set(untracked.slice(0, untracked.length - 40).map(o => o.id)); S.opps = S.opps.filter(o => !drop.has(o.id)); }
+}
+
+/**
+ * Fiscal year-end (September): offices spend what is left before it expires. Warm offices drop quick
+ * micro-purchases and small set-asides with short deadlines; October starts slow under a continuing resolution.
+ */
+export function dailyFiscal() {
+  const S = G.S, d = gameDate(S.day), m = d.getMonth();
+  if (m === 8 && d.getDate() === 1 && S.registered) { log('Fiscal year-end: agencies are spending what is left of their budgets. Expect quick awards with short deadlines from offices that know you, all through September.', 'big'); toast('Fiscal year-end spending is on'); }
+  if (m === 9 && d.getDate() === 1 && S.registered) log('New fiscal year under a continuing resolution: new starts slow down for a few weeks.');
+  if (m !== 8 || !S.registered || !G.rng.chance(0.22)) return;
+  const warm = BUYERS.filter(b => rel(b.id) >= 15 && b.agency !== 'sled'); if (!warm.length) return;
+  const b = G.rng.pick(warm), o = genOpp({ office: b.id, tier: G.rng.chance(0.65) ? 'micro' : 'sb', stage: 'rfp', seen: 'forecast' });
+  o.due = S.day + (o.tier === 'micro' ? G.rng.int(5, 9) : G.rng.int(10, 14)); if (o.tier !== 'micro') { o.value = Math.min(o.value, 1.5e6); o.months = Math.min(o.months, 12); } o.capture = Math.max(o.capture, 25); o.tracked = true; (o as any).yearEnd = true; o.title += ' (year-end)';
+  S.opps.push(o); log(`${b.short} has year-end money for ${o.title}. Proposals due ${dateLabel(o.due, { month: 'short', day: 'numeric' })}.`, 'good');
 }

@@ -169,6 +169,7 @@
     dailyCrossTrain: () => dailyCrossTrain,
     dailyDecisions: () => dailyDecisions,
     dailyFinance: () => dailyFinance,
+    dailyFiscal: () => dailyFiscal,
     dailyPartners: () => dailyPartners,
     dailyPeople: () => dailyPeople,
     dailyReqs: () => dailyReqs,
@@ -3485,6 +3486,29 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       S.opps = S.opps.filter((o) => !drop.has(o.id));
     }
   }
+  function dailyFiscal() {
+    const S = G.S, d = gameDate(S.day), m = d.getMonth();
+    if (m === 8 && d.getDate() === 1 && S.registered) {
+      log("Fiscal year-end: agencies are spending what is left of their budgets. Expect quick awards with short deadlines from offices that know you, all through September.", "big");
+      toast("Fiscal year-end spending is on");
+    }
+    if (m === 9 && d.getDate() === 1 && S.registered) log("New fiscal year under a continuing resolution: new starts slow down for a few weeks.");
+    if (m !== 8 || !S.registered || !G.rng.chance(0.22)) return;
+    const warm = BUYERS.filter((b2) => rel(b2.id) >= 15 && b2.agency !== "sled");
+    if (!warm.length) return;
+    const b = G.rng.pick(warm), o = genOpp({ office: b.id, tier: G.rng.chance(0.65) ? "micro" : "sb", stage: "rfp", seen: "forecast" });
+    o.due = S.day + (o.tier === "micro" ? G.rng.int(5, 9) : G.rng.int(10, 14));
+    if (o.tier !== "micro") {
+      o.value = Math.min(o.value, 15e5);
+      o.months = Math.min(o.months, 12);
+    }
+    o.capture = Math.max(o.capture, 25);
+    o.tracked = true;
+    o.yearEnd = true;
+    o.title += " (year-end)";
+    S.opps.push(o);
+    log(`${b.short} has year-end money for ${o.title}. Proposals due ${dateLabel(o.due, { month: "short", day: "numeric" })}.`, "good");
+  }
 
   // src/sim/office.ts
   function leaseOffice(id) {
@@ -4587,6 +4611,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyFinance(S.day - 1);
     dailyBids();
     dailyCapture();
+    dailyFiscal();
     dailyBidRules();
     dailyPartners();
     dailyDecisions();

@@ -5,7 +5,7 @@ import { G, syncSeed, changed, log } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { dailyBids } from './bids';
 import { dailyPeople, dailyReqs, weeklyStaffing, dailyCrossTrain, dailyBench, founderHiring } from './people';
-import { dailyCapture } from './capture';
+import { dailyCapture, dailyFiscal } from './capture';
 import { updateMaxEnergy } from './actions';
 import { dailyAcq } from './office';
 import { monthClose, dailyFinance } from './finance';
@@ -18,7 +18,7 @@ function dailyTick() {
   const S = G.S, E = B.energy;
   dailyFinance(S.day - 1);
   dailyBids();
-  dailyCapture(); dailyBidRules();
+  dailyCapture(); dailyFiscal(); dailyBidRules();
   dailyPartners();
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
