@@ -181,7 +181,11 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.reqClear && hasAmenity('scif')) b.add('Your accredited SCIF', 5);
   if (opp.reqClear && S.player.clearance === 'None' && !S.employees.some(e => e.clearance !== 'None')) b.add('No cleared staff', W.noClearance);
   if (S.player.bg === 'co') b.add('You know the FAR (background)', W.coPerk);
-  if (opp.recompete) b.add('Incumbent advantage', W.incumbent);
+  if (opp.recompete) {
+    b.add('Incumbent advantage', W.incumbent);
+    const cp = (opp as any).incCpars; if (cp) b.add(`Your CPARS as the incumbent (${cp.toFixed(1)})`, Math.round((cp - 3) * 5));
+    const st = (opp as any).incStaff; if (st != null && st >= 3) b.add(`${st} people ready to stay on the work`, Math.min(4, Math.floor(st / 3)));
+  }
   if (S.intel[opp.agency]) b.add('Lessons from past debriefs', Math.min(W.intelMax, S.intel[opp.agency] || 0));
   const bad = S.pastPerf.filter(p => p.bad).length;
   if (bad) b.add(`Terminations for default on record (${bad})`, -Math.min(W.terminationMax, bad * W.terminationEach));

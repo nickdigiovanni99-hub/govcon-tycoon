@@ -250,7 +250,7 @@ export function founderHiring() {
     const clearance = agency(g.c.agency)?.defense && g.c.tier !== 'micro' ? 'Secret' : 'None';
     const salary = Math.round(marketPay(g.fn, 'mid', clearance) * 1.05 / 1000) * 1000;
     if (headroom() < salary / 4) { if (!S._autoCashWarn || S.day - S._autoCashWarn > 30) { S._autoCashWarn = S.day; log('Autopilot held off hiring: not enough cash or credit to carry another salary.', 'bad'); } break; }
-    S.reqs.push({ id: G.rng.id(), fn: g.fn, level: 'mid', clearance, mode: 'remote', salary, seats: short, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
+    S.reqs.push({ id: G.rng.id(), fn: g.fn, level: 'mid', clearance, mode: seatsUsed() < totalSeats() ? 'hybrid' : 'remote', salary, seats: short, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
     log(`Autopilot: you posted a job for a ${FUNCTIONS[g.fn].noun.toLowerCase()} to staff ${g.c.title}.`);
   }
   for (const r of [...S.reqs] as any[]) {
@@ -260,6 +260,7 @@ export function founderHiring() {
     const ready = r.applicants.filter((a: Person) => S.day - (a.applied || 0) >= 3);
     if (ready.length < Math.min(3, r.applicants.length) && S.day - r.opened < 10) continue;
     const best = [...ready].sort((a: Person, b: Person) => b.skill - a.skill)[0];
+    if (r.mode !== 'remote' && seatsUsed() >= totalSeats()) r.mode = 'remote';
     if (best && hiringLoad() < hiringBandwidth()) { log(`Autopilot: you made an offer to ${best.name} for ${S.contracts.find((c: Contract) => c.id === r.forC)?.title}.`); offer(r.id, best.id); }
   }
   if (S.day % 7 === 0) for (const e of [...S.employees] as any[]) {

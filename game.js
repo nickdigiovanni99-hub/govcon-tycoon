@@ -2421,7 +2421,7 @@
         }
         break;
       }
-      S.reqs.push({ id: G.rng.id(), fn: g.fn, level: "mid", clearance, mode: "remote", salary, seats: short, posting: "boards", opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
+      S.reqs.push({ id: G.rng.id(), fn: g.fn, level: "mid", clearance, mode: seatsUsed() < totalSeats() ? "hybrid" : "remote", salary, seats: short, posting: "boards", opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
       log(`Autopilot: you posted a job for a ${FUNCTIONS[g.fn].noun.toLowerCase()} to staff ${g.c.title}.`);
     }
     for (const r of [...S.reqs]) {
@@ -2437,6 +2437,7 @@
       const ready = r.applicants.filter((a) => S.day - (a.applied || 0) >= 3);
       if (ready.length < Math.min(3, r.applicants.length) && S.day - r.opened < 10) continue;
       const best = [...ready].sort((a, b) => b.skill - a.skill)[0];
+      if (r.mode !== "remote" && seatsUsed() >= totalSeats()) r.mode = "remote";
       if (best && hiringLoad() < hiringBandwidth()) {
         log(`Autopilot: you made an offer to ${best.name} for ${S.contracts.find((c) => c.id === r.forC)?.title}.`);
         offer(r.id, best.id);
@@ -4231,7 +4232,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, "good");
       if (c.tier !== "micro" && c.avgCpars >= 3) {
         const o = genOpp({ tier: c.tier === "to" ? "sb" : c.tier, office: c.office || buyer(c.agency).id, stage: "sources", seen: "recompete" });
-        Object.assign(o, { title: c.title + " (recompete)", value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40 });
+        Object.assign(o, { title: c.title + " (recompete)", value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter((e) => e.assign === "c:" + c.id).length });
         S.opps.push(o);
       }
       c.ended = true;
@@ -5400,7 +5401,13 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (opp.reqClear && hasAmenity("scif")) b.add("Your accredited SCIF", 5);
     if (opp.reqClear && S.player.clearance === "None" && !S.employees.some((e) => e.clearance !== "None")) b.add("No cleared staff", W3.noClearance);
     if (S.player.bg === "co") b.add("You know the FAR (background)", W3.coPerk);
-    if (opp.recompete) b.add("Incumbent advantage", W3.incumbent);
+    if (opp.recompete) {
+      b.add("Incumbent advantage", W3.incumbent);
+      const cp = opp.incCpars;
+      if (cp) b.add(`Your CPARS as the incumbent (${cp.toFixed(1)})`, Math.round((cp - 3) * 5));
+      const st3 = opp.incStaff;
+      if (st3 != null && st3 >= 3) b.add(`${st3} people ready to stay on the work`, Math.min(4, Math.floor(st3 / 3)));
+    }
     if (S.intel[opp.agency]) b.add("Lessons from past debriefs", Math.min(W3.intelMax, S.intel[opp.agency] || 0));
     const bad = S.pastPerf.filter((p) => p.bad).length;
     if (bad) b.add(`Terminations for default on record (${bad})`, -Math.min(W3.terminationMax, bad * W3.terminationEach));
