@@ -44,7 +44,7 @@ const APPS = [
   { id: 'log', name: 'Activity log', ic: 'M4 4h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm0 5h16v2H4z' },
 ];
 export let APP = 'dash';
-let TEAM_F = 'all', TEAM_P = 0; const TEAM_PAGE_SIZE = 40;
+let TEAM_F = 'all', TEAM_P = 0; let JUMP_FOCUS = ''; const TEAM_PAGE_SIZE = 40;
 export function setApp(a) { APP = a; }
 const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -64,7 +64,7 @@ export function renderDock() {
     if (a.id === 'team') { const n = A.openIssues().length; badge = n || ''; hot = n > 0; }
     if (a.id === 'acq' && ttm() < BALANCE.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
     return `<button class="app${APP === a.id ? ' on' : ''}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? 'hot' : ''}">${badge}</b>` : ''}</button>`;
-  }).join('');
+  }).join('').replace('', `<button class="app jumpbtn" data-act="jump" title="Quick jump (Ctrl+K or /)">${svgIc('M10 4a6 6 0 104.5 10l5 5 1.5-1.5-5-5A6 6 0 0010 4zm0 2a4 4 0 110 8 4 4 0 010-8z')}<span>Jump to…</span><kbd>/</kbd></button>`);
 }
 let LAST_HTML = '', LAST_APP = '';
 // Big companies put thousands of <option>s on a page (every row has staff/contract pickers), and parsing them
@@ -100,6 +100,12 @@ export function renderDesk(soft = false) {
   LAST_HTML = html; LAST_APP = APP;
   el.innerHTML = lazySelects(html);
   el.scrollTop = y;
+  if (JUMP_FOCUS) {
+    const f = JUMP_FOCUS; JUMP_FOCUS = '';
+    const hit = [...el.querySelectorAll('[data-id]')].find(n => (n as HTMLElement).dataset.id === f || (n as HTMLElement).dataset.id.split('|')[0] === f) as HTMLElement;
+    const box = hit && (hit.closest('tr, .card, .opp, .ctr, li') as HTMLElement || hit);
+    if (box) { box.scrollIntoView({ block: 'center' }); box.classList.add('jumpflash'); setTimeout(() => box.classList.remove('jumpflash'), 1600); }
+  }
   if (!el.dataset.dnd) {
     el.dataset.dnd = '1';
     for (const k of ['pointerdown', 'mousedown', 'focusin', 'keydown', 'touchstart']) el.addEventListener(k, fillLazy, true);
@@ -481,7 +487,7 @@ const VIEWS = {
     const counts = Object.keys(WORKSTREAMS).map(k => ({ k, n: S.employees.filter(e => e.assign === k).length })).filter(x => x.n);
     const nC = S.employees.filter(e => e.assign.startsWith('c:')).length;
     const covOk = new Map(S.contracts.map(c => [c.id, contractCoverage(c).cov < 1]));
-    const pool = TEAM_F === 'all' ? S.employees : TEAM_F === 'contracts' ? S.employees.filter(e => e.assign.startsWith('c:')) : S.employees.filter(e => e.assign === TEAM_F);
+    const pool = TEAM_F.startsWith('one:') ? S.employees.filter(e => e.id === TEAM_F.slice(4)) : TEAM_F === 'all' ? S.employees : TEAM_F === 'contracts' ? S.employees.filter(e => e.assign.startsWith('c:')) : S.employees.filter(e => e.assign === TEAM_F);
     const pages = Math.max(1, Math.ceil(pool.length / TEAM_PAGE_SIZE)); if (TEAM_P >= pages) TEAM_P = pages - 1;
     const shown = pool.slice(TEAM_P * TEAM_PAGE_SIZE, (TEAM_P + 1) * TEAM_PAGE_SIZE);
     const chip = (k, label, n) => `<button class="${TEAM_F === k ? 'on' : ''}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
@@ -489,7 +495,7 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
       ${(() => { const r = A.exitReasons(), n = r.reduce((a, x) => a + x[1], 0); return n >= 2 ? `<section class="card exits"><h2>Why people left</h2><p class="sub">${n} resignation${n > 1 ? 's' : ''} in the last 12 months. From exit interviews:</p><ul>${r.slice(0, 4).map(([w, k]) => `<li><b>${k}</b> ${esc(w)}</li>`).join('')}</ul></section>` : ''; })()}
       ${A.openIssues().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="issue" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
-      ${S.employees.length ? `<div class="wsum teamf">${chip('all', 'Everyone', S.employees.length)}${nC ? chip('contracts', 'On contracts', nC) : ''}${counts.map(x => chip(x.k, WORKSTREAMS[x.k].name, x.n)).join('')}</div>` : ''}${pager}
+      ${TEAM_F.startsWith('one:') ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>` : ''}${S.employees.length ? `<div class="wsum teamf">${chip('all', 'Everyone', S.employees.length)}${nC ? chip('contracts', 'On contracts', nC) : ''}${counts.map(x => chip(x.k, WORKSTREAMS[x.k].name, x.n)).join('')}</div>` : ''}${pager}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${shown.map(e => { const mt = A.moraleTarget(e); return `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
         <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
@@ -659,7 +665,8 @@ export function onDeskClick(ev) {
   const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
   const id = b.dataset.id, a = b.dataset.act, S = G.S;
   switch (a) {
-    case 'app': APP = id; document.getElementById('pane').scrollTop = 0; break;
+    case 'app': APP = id; document.getElementById('pane').scrollTop = 0; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; break;
+    case 'jump': openJump(); return;
     case 'do': doAction(id); break;
     case 'research': doAction('research', id); break;
     case 'industry': doAction('industryDay', id); break;
@@ -787,3 +794,54 @@ function staffPlan() {
     ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
 }
 
+
+
+// Quick jump (Ctrl+K or /): type a few letters to open any app, person, contract, bid or partner.
+type JumpItem = { k: string; label: string; sub: string; go: () => void };
+function jumpItems(): JumpItem[] {
+  const S = G.S, out: JumpItem[] = [];
+  const open = (app: string, focus = '') => () => { APP = app; JUMP_FOCUS = focus; document.getElementById('pane').scrollTop = 0; renderDesk(); };
+  for (const a of APPS) if (a.id) out.push({ k: 'App', label: a.name, sub: '', go: open(a.id) });
+  for (const e of S.employees) out.push({ k: 'Person', label: e.name, sub: titleOf(e), go: () => { TEAM_F = 'one:' + e.id; TEAM_P = 0; open('team')(); } });
+  for (const c of S.contracts) if (!c.terminated) out.push({ k: 'Contract', label: c.title, sub: agency(c.agency)?.name || '', go: open('contracts', c.id) });
+  for (const o of S.opps) if (o.tracked) out.push({ k: 'Bid', label: o.title, sub: o.stage === 'rfp' ? 'RFP out' : o.stage, go: open('pipe', o.id) });
+  for (const p of S.props) if (!p.submitted) out.push({ k: 'Proposal', label: p.opp.title, sub: 'writing', go: open('props', p.id) });
+  for (const co of Object.keys(S.partners || {})) out.push({ k: 'Partner', label: co, sub: '', go: open('partners') });
+  return out;
+}
+function score(q: string, t: string) {
+  t = t.toLowerCase(); const i = t.indexOf(q);
+  if (i === 0) return 3; if (i > 0) return t[i - 1] === ' ' ? 2 : 1;
+  let j = 0; for (const ch of t) if (ch === q[j]) j++; return j === q.length ? 0.5 : 0;
+}
+export function openJump() {
+  let box = document.getElementById('jump');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'jump';
+    box.innerHTML = `<div class="jbox" role="dialog" aria-label="Quick jump"><input id="jumpq" placeholder="Jump to an app, person, contract or bid" autocomplete="off" spellcheck="false"><ul id="jumpl"></ul><p class="jhint"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</p></div>`;
+    document.body.appendChild(box);
+    box.addEventListener('mousedown', ev => { if (ev.target === box) closeJump(); });
+  }
+  const items = jumpItems(), q = box.querySelector('#jumpq') as HTMLInputElement, ul = box.querySelector('#jumpl') as HTMLElement;
+  let sel = 0, hits: JumpItem[] = [];
+  const draw = () => {
+    const t = q.value.trim().toLowerCase();
+    hits = !t ? items.filter(i => i.k === 'App') : items.map(i => [i, score(t, i.label) + score(t, i.sub) * 0.3] as [JumpItem, number]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]);
+    sel = Math.min(sel, Math.max(0, hits.length - 1));
+    ul.innerHTML = hits.length ? hits.map((h, i) => `<li class="${i === sel ? 'on' : ''}" data-i="${i}"><i>${h.k}</i><b>${esc(h.label)}</b>${h.sub ? `<small>${esc(h.sub)}</small>` : ''}</li>`).join('') : '<li class="none">Nothing matches. Try part of a name or a contract title.</li>';
+    const on = ul.querySelector('li.on') as HTMLElement; if (on) on.scrollIntoView({ block: 'nearest' });
+  };
+  const go = (i: number) => { const h = hits[i]; if (!h) return; closeJump(); h.go(); };
+  q.oninput = () => { sel = 0; draw(); };
+  q.onkeydown = ev => {
+    if (ev.key === 'ArrowDown') { sel = Math.min(hits.length - 1, sel + 1); draw(); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); ev.preventDefault(); }
+    else if (ev.key === 'Enter') { go(sel); ev.preventDefault(); }
+    else if (ev.key === 'Escape' || ((ev.key === 'k' || ev.key === 'K') && (ev.ctrlKey || ev.metaKey))) { closeJump(); ev.preventDefault(); }
+    ev.stopPropagation();
+  };
+  ul.onclick = ev => { const li = (ev.target as HTMLElement).closest('li[data-i]') as HTMLElement; if (li) go(+li.dataset.i); };
+  box.hidden = false; q.value = ''; draw(); q.focus();
+}
+export function closeJump() { const b = document.getElementById('jump'); if (b) { b.hidden = true; (b.querySelector('#jumpq') as HTMLElement).blur(); } }
+export function jumpOpen() { const b = document.getElementById('jump'); return !!b && !b.hidden; }

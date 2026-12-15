@@ -3219,10 +3219,10 @@
   function oralsPending() {
     return G.S.props.filter(oralsOpen);
   }
-  function presentOrals(p, score, who = "You") {
-    const o = p.orals, delta = Math.round((score - 0.5) * 16);
+  function presentOrals(p, score2, who = "You") {
+    const o = p.orals, delta = Math.round((score2 - 0.5) * 16);
     o.done = true;
-    o.score = Math.round(score * 100);
+    o.score = Math.round(score2 * 100);
     o.delta = delta;
     p.chance = Math.round(clamp((p.chance || 0) + delta, 1, 90));
     log(`${who} presented orals on ${p.opp.title}. The panel ${delta >= 4 ? "was impressed" : delta >= 0 ? "nodded along" : "looked unconvinced"} (${delta >= 0 ? "+" : ""}${delta} win chance, now ${p.chance}%).`, delta >= 0 ? "good" : "bad");
@@ -4644,18 +4644,18 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         c.selfDays = 0;
         continue;
       }
-      const score = Math.round(cparsBreakdown(c).clamped(1, 5));
-      c.cpars.push(score);
+      const score2 = Math.round(cparsBreakdown(c).clamped(1, 5));
+      c.cpars.push(score2);
       c.monthsDone++;
       c.selfDays = 0;
       c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
-      if (score === 5) S.stats.exceptional++;
-      if (score >= 4) S.rep = clamp(S.rep + C2.goodRep, 0, 100);
-      if (score <= 2) {
+      if (score2 === 5) S.stats.exceptional++;
+      if (score2 >= 4) S.rep = clamp(S.rep + C2.goodRep, 0, 100);
+      if (score2 <= 2) {
         S.rep = clamp(S.rep + C2.badRep, 0, 100);
-        log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, "bad");
+        log(`${c.title} rated ${CPARS[score2]}. The CO is unhappy with staffing.`, "bad");
       }
-      if (score <= 1) {
+      if (score2 <= 1) {
         c.badMonths++;
         if (c.badMonths >= 3) {
           const excess = Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths);
@@ -6173,7 +6173,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function startMinigame(id) {
     return doAction("minigame", id);
   }
-  function finishMinigame(id, score, raw2) {
+  function finishMinigame(id, score2, raw2) {
     const S = G.S, d = MINIGAMES[id], s = st(id);
     if (s.day !== S.day) {
       s.day = S.day;
@@ -6182,7 +6182,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     s.today++;
     s.plays++;
     const fresh = s.today <= 3 ? 1 : 0.3;
-    const gain2 = Math.round((20 + 80 * score) * fresh);
+    const gain2 = Math.round((20 + 80 * score2) * fresh);
     s.xp += gain2;
     s.best = Math.max(s.best, raw2);
     let up = false;
@@ -6193,7 +6193,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     gainXP(d.skill, Math.round(gain2 / 4));
     let buff = false;
-    if (score >= 0.7) {
+    if (score2 >= 0.7) {
       S.buffs = (S.buffs || []).filter((b) => b.id !== d.buff.id && b.until >= S.day);
       S.buffs.push({ id: d.buff.id, label: d.buff.label, until: S.day + d.buff.days - 1, text: d.buff.text });
       buff = true;
@@ -6201,7 +6201,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     if (id === "pitch") {
       const pr = oralsPending()[0];
-      if (pr) presentOrals(pr, score);
+      if (pr) presentOrals(pr, score2);
     }
     if (up) {
       log(`${d.name} mastery ${s.level}. ${d.perk}`, "good");
@@ -10244,15 +10244,15 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     const body = $("#mgBody");
     body.innerHTML = "";
     const run = { sprint, golf, lift, pitch, quiz }[id];
-    stopFn = run(body, (score, raw2, lines) => {
+    stopFn = run(body, (score2, raw2, lines) => {
       stopFn = null;
-      results(id, score, raw2, lines);
+      results(id, score2, raw2, lines);
     });
   }
-  function results(id, score, raw2, lines) {
+  function results(id, score2, raw2, lines) {
     const prevBest = mgState(id).bestRun || 0;
-    const r = finishMinigame(id, clamp3(score, 0, 1), raw2), d = MINIGAMES2[id];
-    const pct = Math.round(clamp3(score, 0, 1) * 100), pb = pct > prevBest && mgState(id).plays > 1;
+    const r = finishMinigame(id, clamp3(score2, 0, 1), raw2), d = MINIGAMES2[id];
+    const pct = Math.round(clamp3(score2, 0, 1) * 100), pb = pct > prevBest && mgState(id).plays > 1;
     mgState(id).bestRun = Math.max(prevBest, pct);
     sfx(pct >= 70 ? "win" : pct >= 40 ? "good" : "bad");
     $("#mgBody").innerHTML = `<div class="mgres">
@@ -10375,8 +10375,8 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       over = true;
       cancelAnimationFrame(raf);
       removeEventListener("keydown", onKey);
-      const score = clamp3(right / 10 * 0.8 + Math.min(1, points / 3600) * 0.2, 0, 1);
-      done(score, right, [`${right} of 10 right, ${points.toLocaleString()} points, best streak ${best}.`, right >= 9 ? "The CO asked if you wanted to write the next RFP." : right >= 6 ? "Solid. You know your Section L from your Section M." : "Some of those answers were technically creative."]);
+      const score2 = clamp3(right / 10 * 0.8 + Math.min(1, points / 3600) * 0.2, 0, 1);
+      done(score2, right, [`${right} of 10 right, ${points.toLocaleString()} points, best streak ${best}.`, right >= 9 ? "The CO asked if you wanted to write the next RFP." : right >= 6 ? "Solid. You know your Section L from your Section M." : "Some of those answers were technically creative."]);
     }
     show();
     raf = requestAnimationFrame(tick);
@@ -10533,9 +10533,9 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       cancelAnimationFrame(raf);
       const w = Math.round(wpm()), acc = keys ? (keys - errs) / keys : 0, prog = pos / text.length;
       const beat = prog >= 1 && rivalAt < 1;
-      const score = clamp3(prog * (0.35 + 0.5 * clamp3(w / (rivalWpm * 1.1), 0, 1.2)) * (acc * acc) + (beat ? 0.15 : 0), 0, 1);
+      const score2 = clamp3(prog * (0.35 + 0.5 * clamp3(w / (rivalWpm * 1.1), 0, 1.2)) * (acc * acc) + (beat ? 0.15 : 0), 0, 1);
       if (beat) sfx("win");
-      setTimeout(() => done(score, w, [
+      setTimeout(() => done(score2, w, [
         beat ? `You hit submit before ${esc(rival)}.` : prog >= 1 ? `${esc(rival)} submitted first.` : "Time ran out before you finished.",
         `${w} words per minute, ${Math.round(acc * 100)}% accuracy, longest clean run ${bestClean} keys.`
       ]), 500);
@@ -10856,8 +10856,8 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       over = true;
       cancelAnimationFrame(raf);
       const par = HOLES.reduce((a, x) => a + x.par, 0), d = total2 - par;
-      const score = clamp3((5 - d) / 6, 0, 1);
-      done(score, 30 - total2, [`${total2} strokes on a par ${par} (${d === 0 ? "even" : d > 0 ? "+" + d : d}).`, `Holes: ${perHole.map((s, i) => `${s}/${HOLES[i].par}`).join(", ")}.`, score >= 0.7 ? "Your guest is still talking about that round." : "Good conversation, at least."]);
+      const score2 = clamp3((5 - d) / 6, 0, 1);
+      done(score2, 30 - total2, [`${total2} strokes on a par ${par} (${d === 0 ? "even" : d > 0 ? "+" + d : d}).`, `Holes: ${perHole.map((s, i) => `${s}/${HOLES[i].par}`).join(", ")}.`, score2 >= 0.7 ? "Your guest is still talking about that round." : "Good conversation, at least."]);
     }
     function draw2(ts) {
       const dt = lastTs2 ? Math.min(0.1, (ts - lastTs2) / 1e3) : 1 / 60;
@@ -11023,8 +11023,8 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     function finish() {
       cancelAnimationFrame(raf);
       removeEventListener("keydown", onKey);
-      const clean = Math.min(8, hits), score = clamp3(clean / 8 * 0.85 + Math.min(8, perfect) / 8 * 0.15 - miss * 0.04 + (pr === 2 ? 0.06 : 0), 0, 1);
-      done(score, hits, [`${clean} clean reps at ${weight} lb${perfect ? `, ${perfect} perfect` : ""}.`, ...pr === 2 ? [`Then you hit a personal record at ${weight + 25} lb.`] : pr === 3 ? [`The PR attempt at ${weight + 25} lb did not go up. Next time.`] : [], miss >= 3 ? "You racked it after three misses." : miss ? `${miss} missed timing.` : "Not a single missed rep."]);
+      const clean = Math.min(8, hits), score2 = clamp3(clean / 8 * 0.85 + Math.min(8, perfect) / 8 * 0.15 - miss * 0.04 + (pr === 2 ? 0.06 : 0), 0, 1);
+      done(score2, hits, [`${clean} clean reps at ${weight} lb${perfect ? `, ${perfect} perfect` : ""}.`, ...pr === 2 ? [`Then you hit a personal record at ${weight + 25} lb.`] : pr === 3 ? [`The PR attempt at ${weight + 25} lb did not go up. Next time.`] : [], miss >= 3 ? "You racked it after three misses." : miss ? `${miss} missed timing.` : "Not a single missed rep."]);
     }
     function draw2(ts) {
       const dt = lastTs2 ? Math.min(0.05, (ts - lastTs2) / 1e3) : 0;
@@ -11197,8 +11197,8 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       cancelAnimationFrame(raf);
       removeEventListener("keydown", onKey);
       const acc = (perfect + good * 0.6) / total2;
-      const score = clamp3(acc * 0.8 + best / total2 * 0.2, 0, 1);
-      done(score, best, [`${points.toLocaleString()} points. ${perfect} perfect, ${good} good, ${miss} missed out of ${total2} beats.`, `Longest streak ${best}. The panel ended ${Math.round(panel * 100)}% engaged.`, panel > 0.8 ? "Two evaluators were nodding along by the end." : panel < 0.35 ? "Someone on the panel checked their phone." : "Polite interest from the panel."]);
+      const score2 = clamp3(acc * 0.8 + best / total2 * 0.2, 0, 1);
+      done(score2, best, [`${points.toLocaleString()} points. ${perfect} perfect, ${good} good, ${miss} missed out of ${total2} beats.`, `Longest streak ${best}. The panel ended ${Math.round(panel * 100)}% engaged.`, panel > 0.8 ? "Two evaluators were nodding along by the end." : panel < 0.35 ? "Someone on the panel checked their phone." : "Polite interest from the panel."]);
     }
     function draw2(ts) {
       const dt = lastTs2 ? Math.min(0.05, (ts - lastTs2) / 1e3) : 0;
@@ -11357,7 +11357,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     $("#mgBody").innerHTML = `<div class="bj">
     <div class="felt">
       <div class="bjrow"><span class="bjlab">Dealer${BJ.dealer.length ? ` \xB7 ${dTot}${hideHole ? "+" : ""}` : ""}</span><div class="hand">${BJ.dealer.map((c, i) => cardHTML(c, hideHole && i === 1, i - seenD, i >= seenD, flipHole && i === 1)).join("")}</div></div>
-      ${BJ.net ? `<div class="chips ${BJ.net > 0 ? "in" : "out"}" aria-hidden="true">${"<i></i>".repeat(Math.min(8, 2 + Math.round(Math.log10(Math.abs(BJ.net)))))}</div>` : ""}
+      ${BJ.net ? `<div class="bjchips ${BJ.net > 0 ? "in" : "out"}" aria-hidden="true">${"<i></i>".repeat(Math.min(8, 2 + Math.round(Math.log10(Math.abs(BJ.net)))))}</div>` : ""}
       <div class="bjmsg ${BJ.msg.startsWith("You win") || BJ.msg.startsWith("Blackjack") ? "win" : BJ.msg.startsWith("Dealer wins") || BJ.msg.startsWith("Bust") ? "lose" : ""}">${esc(BJ.msg || "Blackjack pays 3 to 2. Dealer stands on 17.")}</div>
       <div class="bjrow"><span class="bjlab">You${BJ.player.length ? ` \xB7 ${pTot}` : ""}${BJ.bet ? ` \xB7 bet ${money(BJ.bet)}` : ""}</span><div class="hand">${BJ.player.map((c, i) => cardHTML(c, false, i - seenP, i >= seenP)).join("")}</div></div>
     </div>
@@ -11589,6 +11589,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
   var APP = "dash";
   var TEAM_F = "all";
   var TEAM_P = 0;
+  var JUMP_FOCUS = "";
   var TEAM_PAGE_SIZE = 40;
   var svgIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   function renderDock() {
@@ -11629,7 +11630,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       }
       if (a.id === "acq" && ttm2() < BALANCE2.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
       return `<button class="app${APP === a.id ? " on" : ""}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? "hot" : ""}">${badge}</b>` : ""}</button>`;
-    }).join("");
+    }).join("").replace("", `<button class="app jumpbtn" data-act="jump" title="Quick jump (Ctrl+K or /)">${svgIc("M10 4a6 6 0 104.5 10l5 5 1.5-1.5-5-5A6 6 0 0010 4zm0 2a4 4 0 110 8 4 4 0 010-8z")}<span>Jump to\u2026</span><kbd>/</kbd></button>`);
   }
   var LAST_HTML = "";
   var LAST_APP = "";
@@ -11671,6 +11672,17 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     LAST_APP = APP;
     el.innerHTML = lazySelects(html);
     el.scrollTop = y;
+    if (JUMP_FOCUS) {
+      const f = JUMP_FOCUS;
+      JUMP_FOCUS = "";
+      const hit = [...el.querySelectorAll("[data-id]")].find((n) => n.dataset.id === f || n.dataset.id.split("|")[0] === f);
+      const box = hit && (hit.closest("tr, .card, .opp, .ctr, li") || hit);
+      if (box) {
+        box.scrollIntoView({ block: "center" });
+        box.classList.add("jumpflash");
+        setTimeout(() => box.classList.remove("jumpflash"), 1600);
+      }
+    }
     if (!el.dataset.dnd) {
       el.dataset.dnd = "1";
       for (const k of ["pointerdown", "mousedown", "focusin", "keydown", "touchstart"]) el.addEventListener(k, fillLazy, true);
@@ -12136,7 +12148,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       const counts = Object.keys(WORKSTREAMS3).map((k) => ({ k, n: S.employees.filter((e) => e.assign === k).length })).filter((x) => x.n);
       const nC = S.employees.filter((e) => e.assign.startsWith("c:")).length;
       const covOk = new Map(S.contracts.map((c) => [c.id, contractCoverage(c).cov < 1]));
-      const pool = TEAM_F === "all" ? S.employees : TEAM_F === "contracts" ? S.employees.filter((e) => e.assign.startsWith("c:")) : S.employees.filter((e) => e.assign === TEAM_F);
+      const pool = TEAM_F.startsWith("one:") ? S.employees.filter((e) => e.id === TEAM_F.slice(4)) : TEAM_F === "all" ? S.employees : TEAM_F === "contracts" ? S.employees.filter((e) => e.assign.startsWith("c:")) : S.employees.filter((e) => e.assign === TEAM_F);
       const pages = Math.max(1, Math.ceil(pool.length / TEAM_PAGE_SIZE));
       if (TEAM_P >= pages) TEAM_P = pages - 1;
       const shown = pool.slice(TEAM_P * TEAM_PAGE_SIZE, (TEAM_P + 1) * TEAM_PAGE_SIZE);
@@ -12148,7 +12160,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
         return n >= 2 ? `<section class="card exits"><h2>Why people left</h2><p class="sub">${n} resignation${n > 1 ? "s" : ""} in the last 12 months. From exit interviews:</p><ul>${r.slice(0, 4).map(([w, k]) => `<li><b>${k}</b> ${esc2(w)}</li>`).join("")}</ul></section>` : "";
       })()}
       ${openIssues().map((d) => `<section class="card decision"><h2>${esc2(d.title)}</h2><p>${esc2(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? "" : "gold"}" data-act="issue" data-id="${d.id}|${i}"><b>${esc2(o.label)}</b><small>${esc2(o.note)}</small></button>`).join("")}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join("")}
-      ${S.employees.length ? `<div class="wsum teamf">${chip("all", "Everyone", S.employees.length)}${nC ? chip("contracts", "On contracts", nC) : ""}${counts.map((x) => chip(x.k, WORKSTREAMS3[x.k].name, x.n)).join("")}</div>` : ""}${pager}
+      ${TEAM_F.startsWith("one:") ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>` : ""}${S.employees.length ? `<div class="wsum teamf">${chip("all", "Everyone", S.employees.length)}${nC ? chip("contracts", "On contracts", nC) : ""}${counts.map((x) => chip(x.k, WORKSTREAMS3[x.k].name, x.n)).join("")}</div>` : ""}${pager}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${shown.map((e) => {
         const mt = moraleTarget(e);
@@ -12356,7 +12368,11 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       case "app":
         APP = id;
         document.getElementById("pane").scrollTop = 0;
+        if (id === "team" && TEAM_F.startsWith("one:")) TEAM_F = "all";
         break;
+      case "jump":
+        openJump();
+        return;
       case "do":
         doAction3(id);
         break;
@@ -12657,6 +12673,104 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     const bwLine = `<p class="sub ${load3 >= bw ? "warnline" : ""}">Onboarding: ${load3} of ${bw} new hires in the last 30 days (you 5, each recruiter about 8 and each HR person about 3, more for senior people).${load3 >= bw ? " Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency." : ""}</p>`;
     return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p>${bwLine}</div>${rec >= 1 ? `<span>${btn(on ? "Turn off" : "Turn on", "autostaff", "", "ghost sm")}</span>` : ""}</div>
     ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
+  }
+  function jumpItems() {
+    const S = G5.S, out = [];
+    const open = (app, focus = "") => () => {
+      APP = app;
+      JUMP_FOCUS = focus;
+      document.getElementById("pane").scrollTop = 0;
+      renderDesk();
+    };
+    for (const a of APPS) if (a.id) out.push({ k: "App", label: a.name, sub: "", go: open(a.id) });
+    for (const e of S.employees) out.push({ k: "Person", label: e.name, sub: titleOf3(e), go: () => {
+      TEAM_F = "one:" + e.id;
+      TEAM_P = 0;
+      open("team")();
+    } });
+    for (const c of S.contracts) if (!c.terminated) out.push({ k: "Contract", label: c.title, sub: agency2(c.agency)?.name || "", go: open("contracts", c.id) });
+    for (const o of S.opps) if (o.tracked) out.push({ k: "Bid", label: o.title, sub: o.stage === "rfp" ? "RFP out" : o.stage, go: open("pipe", o.id) });
+    for (const p of S.props) if (!p.submitted) out.push({ k: "Proposal", label: p.opp.title, sub: "writing", go: open("props", p.id) });
+    for (const co of Object.keys(S.partners || {})) out.push({ k: "Partner", label: co, sub: "", go: open("partners") });
+    return out;
+  }
+  function score(q, t) {
+    t = t.toLowerCase();
+    const i = t.indexOf(q);
+    if (i === 0) return 3;
+    if (i > 0) return t[i - 1] === " " ? 2 : 1;
+    let j = 0;
+    for (const ch of t) if (ch === q[j]) j++;
+    return j === q.length ? 0.5 : 0;
+  }
+  function openJump() {
+    let box = document.getElementById("jump");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "jump";
+      box.innerHTML = `<div class="jbox" role="dialog" aria-label="Quick jump"><input id="jumpq" placeholder="Jump to an app, person, contract or bid" autocomplete="off" spellcheck="false"><ul id="jumpl"></ul><p class="jhint"><kbd>\u2191</kbd><kbd>\u2193</kbd> move \xB7 <kbd>Enter</kbd> open \xB7 <kbd>Esc</kbd> close</p></div>`;
+      document.body.appendChild(box);
+      box.addEventListener("mousedown", (ev) => {
+        if (ev.target === box) closeJump();
+      });
+    }
+    const items = jumpItems(), q = box.querySelector("#jumpq"), ul = box.querySelector("#jumpl");
+    let sel = 0, hits = [];
+    const draw2 = () => {
+      const t = q.value.trim().toLowerCase();
+      hits = !t ? items.filter((i) => i.k === "App") : items.map((i) => [i, score(t, i.label) + score(t, i.sub) * 0.3]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 12).map((x) => x[0]);
+      sel = Math.min(sel, Math.max(0, hits.length - 1));
+      ul.innerHTML = hits.length ? hits.map((h2, i) => `<li class="${i === sel ? "on" : ""}" data-i="${i}"><i>${h2.k}</i><b>${esc2(h2.label)}</b>${h2.sub ? `<small>${esc2(h2.sub)}</small>` : ""}</li>`).join("") : '<li class="none">Nothing matches. Try part of a name or a contract title.</li>';
+      const on = ul.querySelector("li.on");
+      if (on) on.scrollIntoView({ block: "nearest" });
+    };
+    const go = (i) => {
+      const h2 = hits[i];
+      if (!h2) return;
+      closeJump();
+      h2.go();
+    };
+    q.oninput = () => {
+      sel = 0;
+      draw2();
+    };
+    q.onkeydown = (ev) => {
+      if (ev.key === "ArrowDown") {
+        sel = Math.min(hits.length - 1, sel + 1);
+        draw2();
+        ev.preventDefault();
+      } else if (ev.key === "ArrowUp") {
+        sel = Math.max(0, sel - 1);
+        draw2();
+        ev.preventDefault();
+      } else if (ev.key === "Enter") {
+        go(sel);
+        ev.preventDefault();
+      } else if (ev.key === "Escape" || (ev.key === "k" || ev.key === "K") && (ev.ctrlKey || ev.metaKey)) {
+        closeJump();
+        ev.preventDefault();
+      }
+      ev.stopPropagation();
+    };
+    ul.onclick = (ev) => {
+      const li = ev.target.closest("li[data-i]");
+      if (li) go(+li.dataset.i);
+    };
+    box.hidden = false;
+    q.value = "";
+    draw2();
+    q.focus();
+  }
+  function closeJump() {
+    const b = document.getElementById("jump");
+    if (b) {
+      b.hidden = true;
+      b.querySelector("#jumpq").blur();
+    }
+  }
+  function jumpOpen() {
+    const b = document.getElementById("jump");
+    return !!b && !b.hidden;
   }
 
   // src/ui/hudtips.ts
@@ -13227,7 +13341,21 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   var keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, " ": 1, Shift: 1 };
   addEventListener("keydown", (e) => {
     if ($2("#s-game").hidden) return;
+    if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey) && !MG.open) {
+      e.preventDefault();
+      if (jumpOpen()) closeJump();
+      else {
+        if (MODE !== "desk") setMode4("desk");
+        openJump();
+      }
+      return;
+    }
     if (e.target.matches("input,select,textarea")) return;
+    if (e.key === "/" && !MG.open && !W2.dialogOpen && MODE === "desk") {
+      e.preventDefault();
+      openJump();
+      return;
+    }
     if (MG.open) {
       if (e.key === "Escape") closeMinigame();
       return;

@@ -611,7 +611,7 @@ function bjRender() {
   $('#mgBody').innerHTML = `<div class="bj">
     <div class="felt">
       <div class="bjrow"><span class="bjlab">Dealer${BJ.dealer.length ? ` · ${dTot}${hideHole ? '+' : ''}` : ''}</span><div class="hand">${BJ.dealer.map((c, i) => cardHTML(c, hideHole && i === 1, i - seenD, i >= seenD, flipHole && i === 1)).join('')}</div></div>
-      ${BJ.net ? `<div class="chips ${BJ.net > 0 ? 'in' : 'out'}" aria-hidden="true">${'<i></i>'.repeat(Math.min(8, 2 + Math.round(Math.log10(Math.abs(BJ.net)))))}</div>` : ''}
+      ${BJ.net ? `<div class="bjchips ${BJ.net > 0 ? 'in' : 'out'}" aria-hidden="true">${'<i></i>'.repeat(Math.min(8, 2 + Math.round(Math.log10(Math.abs(BJ.net)))))}</div>` : ''}
       <div class="bjmsg ${BJ.msg.startsWith('You win') || BJ.msg.startsWith('Blackjack') ? 'win' : BJ.msg.startsWith('Dealer wins') || BJ.msg.startsWith('Bust') ? 'lose' : ''}">${esc(BJ.msg || 'Blackjack pays 3 to 2. Dealer stands on 17.')}</div>
       <div class="bjrow"><span class="bjlab">You${BJ.player.length ? ` · ${pTot}` : ''}${BJ.bet ? ` · bet ${A.money(BJ.bet)}` : ''}</span><div class="hand">${BJ.player.map((c, i) => cardHTML(c, false, i - seenP, i >= seenP)).join('')}</div></div>
     </div>

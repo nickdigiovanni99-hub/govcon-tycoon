@@ -7,7 +7,7 @@ import { UI } from './hooks';
 import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
-import { renderDesk, onDeskClick, onDeskChange } from './desk';
+import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading } from './city';
 import { initHudTips } from './hudtips';
@@ -264,7 +264,9 @@ $('#pane').addEventListener('change', onDeskChange);
 const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, ' ': 1, Shift: 1 };
 addEventListener('keydown', e => {
   if ($('#s-game').hidden) return;
+  if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
   if (e.target.matches('input,select,textarea')) return;
+  if (e.key === '/' && !MG.open && !W.dialogOpen && MODE === 'desk') { e.preventDefault(); openJump(); return; }
   if (MG.open) { if (e.key === 'Escape') closeMinigame(); return; }
   if (e.key === 'Tab') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode(MODE === 'desk' ? 'world' : 'desk'); return; }
   if (e.key === 'p' || e.key === 'P') { setSpeed(SPEED ? 0 : 1); return; }
