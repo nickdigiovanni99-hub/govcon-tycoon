@@ -419,6 +419,14 @@ table.fin td.bad{color:var(--red)}
 @keyframes chipin{from{transform:translate(-50%,-160px);opacity:1}70%{opacity:1}to{transform:translate(-50%,110px);opacity:0}}
 @keyframes chipout{from{transform:translate(-50%,110px);opacity:1}70%{opacity:1}to{transform:translate(-50%,-160px);opacity:0}}
 .quirkc{display:flex;justify-content:space-between;align-items:center;gap:16px;border-left:4px solid var(--gold)}.quirkc h2{margin:0 0 2px}
+.quiz{display:grid;gap:14px;max-width:760px;margin:0 auto}
+.qztimer{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.qztimer i{display:block;height:100%;background:var(--gold);transition:background .2s}.qztimer i.low{background:#d9534f}
+.qzq{font:700 26px/1.25 var(--serif);margin:6px 0 2px;min-height:66px}
+.qzopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qzo{display:flex;gap:12px;align-items:center;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.qzo b{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:13px}
+.qzo:hover{border-color:var(--ink)}.qzo.right{background:#2f8a5b;border-color:#2f8a5b;color:#fff}.qzo.wrong{background:#c0392b;border-color:#c0392b;color:#fff;animation:spshake .28s}
+@media (max-width:640px){.qzopts{grid-template-columns:1fr}.qzq{font-size:21px}}
 .bjhot{margin:0;color:var(--gold);font-weight:700}
 @media (prefers-reduced-motion:reduce){.pcard,.chips{animation:none}.chips{display:none}}
 .bjmsg{text-align:center;color:#e9f3ec;font-weight:600;font-size:15px;padding:6px}.bjmsg.win{color:#f6d36b}.bjmsg.lose{color:#f3b0a8}

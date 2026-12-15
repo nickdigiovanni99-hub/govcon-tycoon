@@ -5474,6 +5474,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
 
   // src/sim/actions.ts
+  var quizMult = () => (1 + 0.02 * mastery("quiz")) * (buffActive("sharp") ? 1.2 : 1);
   var pendingHours = 0;
   function spend2(energy, hours) {
     const S = G.S;
@@ -5846,7 +5847,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
       const e = spend2(A.meet.e, A.meet.h);
       if (e) return e;
-      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1);
+      const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1) * quizMult();
       o.capture = Math.min(100, o.capture + gain2);
       o.lastMeet = S.day;
       o.tracked = true;
@@ -5931,7 +5932,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (e) return e;
       o.rfiDone = true;
       o.tracked = true;
-      o.capture = Math.min(100, o.capture + C2.rfiBase + S.player.skills.prop);
+      o.capture = Math.min(100, o.capture + (C2.rfiBase + S.player.skills.prop) * quizMult());
       let shaped = "";
       const mine = S.player.certs.filter((c) => c !== "SB" && hasCert(c));
       if ((o.setAside === "F&O" || o.setAside === "SB") && o.tier !== "micro" && o.tier !== "sub" && mine.length && rel(o.office) >= C2.rfiShapeMinRel && (hasPerk("shaper") || G.rng.chance(rel(o.office) / 100))) {
@@ -6104,6 +6105,16 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       h: 0.5,
       perk: "Each mastery level adds 4% to fitness gained per workout (up to 40%).",
       buff: { id: "pumped", label: "Pumped", days: 1, text: "+20 energy now, workouts count 30% more today" }
+    },
+    quiz: {
+      id: "quiz",
+      name: "Q&A lightning round",
+      where: "At your desk",
+      skill: "bd",
+      e: 5,
+      h: 0.5,
+      perk: "Each mastery level adds 2% to capture from customer meetings and RFI answers (up to 20%).",
+      buff: { id: "sharp", label: "Sharp", days: 2, text: "Customer meetings and RFI answers build 20% more capture" }
     },
     pitch: {
       id: "pitch",
@@ -10165,7 +10176,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     $("#mgTitle").textContent = d.name;
     $("#mgSub").textContent = `${d.where} \xB7 ${d.e} energy \xB7 ${d.h < 1 ? d.h * 60 + " min" : d.h + " h"}`;
     const s = mgState(id), played = s.day === G4.S.day ? s.today : 0;
-    const best = s.plays ? id === "sprint" ? `${s.best} WPM` : id === "golf" ? `${30 - s.best} strokes` : id === "pitch" ? `${s.best} best streak` : `${s.best} clean reps` : "Not played yet";
+    const best = s.plays ? id === "sprint" ? `${s.best} WPM` : id === "golf" ? `${30 - s.best} strokes` : id === "pitch" ? `${s.best} best streak` : id === "quiz" ? `${s.best} of 10 right` : `${s.best} clean reps` : "Not played yet";
     $("#mgBody").innerHTML = `<div class="mgintro">
     <div class="mghero" data-g="${id}">${HERO[id]}</div>
     <div class="mgtext">
@@ -10185,7 +10196,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     UI.afterAction && UI.afterAction();
     const body = $("#mgBody");
     body.innerHTML = "";
-    const run = { sprint, golf, lift, pitch }[id];
+    const run = { sprint, golf, lift, pitch, quiz }[id];
     stopFn = run(body, (score, raw2, lines) => {
       stopFn = null;
       results(id, score, raw2, lines);
@@ -10213,13 +10224,130 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     $("#mgDone").onclick = closeMinigame;
     $("#mgDone").focus();
   }
+  var QUIZ = [
+    ["What does LPTA stand for?", "Lowest Price Technically Acceptable", "Least Pain, Then Award", "Lowest Price, Totally Awesome", "Long Proposal, Tiny Award"],
+    ["Which part of an RFP tells you how to write the proposal?", "Section L", "Section M", "Section K", "The cover letter"],
+    ["Which section explains how proposals are evaluated?", "Section M", "Section L", "Section C", "Section Z"],
+    ["When does the federal fiscal year start?", "October 1", "January 1", "July 1", "Whenever Congress feels like it"],
+    ["What is a CPARS?", "A contractor performance report card", "A Pentagon parking permit", "A small business set-aside", "A cyber standard"],
+    ["What does a continuing resolution do?", "Keeps the government funded at last year's levels", "Ends a GAO protest", "Settles an invoice dispute", "Continues your lunch meeting"],
+    ["Outside the agency, who usually decides bid protests?", "GAO", "GSA", "SBA", "Your mom"],
+    ['What does "set-aside" mean?', "Only certain kinds of businesses may bid", "Money saved for lunch", "A delayed RFP", "A cancelled contract"],
+    ["What does SAM.gov registration give you?", "A Unique Entity ID", "A security clearance", "A free tote bag", "A contract"],
+    ["Who does the 8(a) program help?", "Socially and economically disadvantaged small businesses", "Companies with exactly 8 employees", "Firms bidding on 8 contracts", "Section 8 landlords"],
+    ["A HUBZone certification is about...", "Where your business and staff are located", "Wi-Fi hubs", "Airline hubs", "Bike-share hubs"],
+    ['What is a "sources sought" notice?', "Market research before an RFP", "A lost and found", "A recruiter's job post", "A protest filing"],
+    ["In color team reviews, what does red team do?", "Scores the draft like an evaluator", "Checks the fonts only", "Attacks your network", "Orders lunch"],
+    ["What does an IDIQ contract fix in advance?", "The terms, not the exact quantity", "Every order and price", "Only the font", "The weather"],
+    ["Who can legally commit the government to a contract?", "A contracting officer", "The program manager", "Any federal employee with a pen", "The receptionist"],
+    ['What does a "wrap rate" measure?', "Total cost per dollar of direct labor", "How fast you wrap gifts", "Win rate on recompetes", "Proposal page count"],
+    ["What is a teaming agreement?", "A prime and a sub agreeing to pursue work together", "A softball league", "A non-compete", "A union contract"],
+    ["Which agency runs the Multiple Award Schedule?", "GSA", "NASA", "DOJ", "The DMV"],
+    ["What is FedRAMP about?", "Security authorization for cloud services", "A highway on-ramp", "Wheelchair ramps in federal buildings", "Proposal formatting"],
+    ["What does CMMC assess?", "Cybersecurity of defense contractors", "Coffee machine maintenance", "Contract margins", "Clearance levels"],
+    ['What is "past performance" in a proposal?', "Proof you have done similar work well", "Your high school GPA", "Last year's revenue", "A pension plan"],
+    ["What is a recompete?", "A new competition for work that has an incumbent", "A sports rematch", "A second proposal for the same RFP", "A protest"],
+    ["On a firm-fixed-price contract, who eats cost overruns?", "The contractor", "The government", "Nobody, prices never move", "The intern"],
+    ["T&M stands for...", "Time and Materials", "Talk and Meet", "Tests and Measures", "Tired and Miserable"],
+    ["Who is the incumbent?", "The contractor doing the work today", "A government employee", "A type of vegetable", "The lowest bidder"],
+    ["GAO generally decides a protest within how many days?", "100", "10", "365", "Until the heat death of the universe"],
+    ["What is the RFP Q&A period for?", "Asking the CO to clarify the solicitation", "Trivia night", "Asking about salaries", "Pitching your product"],
+    ['What are "key personnel" in a proposal?', "Named people the government requires on the team", "Staff with office keys", "The receptionist", "Anyone in a suit"],
+    ["What is an option year?", "An extra year the government may choose to buy", "A gap year", "A leap year", "A year with no work"],
+    ["SDVOSB stands for...", "Service-Disabled Veteran-Owned Small Business", "Small Defense Vendor Of Software Builds", "Super Duper Very Official Small Business", "Some Dudes' Very Old Software Business"]
+  ];
+  function quiz(body, done) {
+    const lvl = mastery("quiz"), LIM = 8 + lvl * 0.3;
+    const order = QUIZ.map((q, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, 10).map((x) => QUIZ[x[1]]);
+    let qi = 0, right = 0, streak = 0, best = 0, points = 0, t0 = 0, raf = 0, over = false, locked = false;
+    body.innerHTML = `<div class="quiz"><div class="ghud"><span id="qzN"></span><span id="qzStreak">Streak 0</span><span id="qzPts">0 points</span></div>
+    <div class="qztimer"><i id="qzBar"></i></div><h3 id="qzQ" class="qzq"></h3><div class="qzopts" id="qzOpts"></div><p class="sub">Click an answer or press 1 to 4. Faster answers and streaks score more.</p></div>`;
+    function show() {
+      const q = order[qi], opts = [q[1], q[2], q[3], q[4]].map((o) => [Math.random(), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      $("#qzN").textContent = `Question ${qi + 1} of 10`;
+      $("#qzQ").textContent = q[0];
+      $("#qzOpts").innerHTML = opts.map((o, i) => `<button class="qzo" data-v="${esc(o)}"><b>${i + 1}</b>${esc(o)}</button>`).join("");
+      t0 = performance.now();
+      locked = false;
+    }
+    function answer(v) {
+      if (locked || over) return;
+      locked = true;
+      const q = order[qi], ok = v === q[1], dt = (performance.now() - t0) / 1e3;
+      $("#qzOpts").querySelectorAll(".qzo").forEach((b) => {
+        if (b.dataset.v === q[1]) b.classList.add("right");
+        else if (b.dataset.v === v) b.classList.add("wrong");
+      });
+      if (ok) {
+        right++;
+        streak++;
+        best = Math.max(best, streak);
+        const m = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
+        points += Math.round((100 + Math.max(0, LIM - dt) * 25) * m);
+        mgNote(streak % 5, dt < 3, streak);
+        if (streak === 3 || streak === 6) sfx("good");
+      } else {
+        streak = 0;
+        mgTick(true);
+      }
+      $("#qzStreak").textContent = `Streak ${streak}${streak >= 6 ? " \xB7 \xD73" : streak >= 3 ? " \xB7 \xD72" : ""}`;
+      $("#qzPts").textContent = `${points.toLocaleString()} points`;
+      setTimeout(() => {
+        if (over) return;
+        qi++;
+        if (qi >= 10) finish();
+        else show();
+      }, ok ? 650 : 1300);
+    }
+    $("#qzOpts").onclick = (e) => {
+      const b = e.target.closest(".qzo");
+      if (b) answer(b.dataset.v);
+    };
+    const onKey = (e) => {
+      const n = +e.key;
+      if (n >= 1 && n <= 4) {
+        const b = $("#qzOpts").querySelectorAll(".qzo")[n - 1];
+        if (b) {
+          e.preventDefault();
+          answer(b.dataset.v);
+        }
+      }
+    };
+    addEventListener("keydown", onKey);
+    function tick() {
+      if (over) return;
+      const left = Math.max(0, 1 - (performance.now() - t0) / 1e3 / LIM), bar = $("#qzBar");
+      if (bar) {
+        bar.style.width = locked ? bar.style.width : left * 100 + "%";
+        bar.className = left < 0.3 ? "low" : "";
+      }
+      if (!locked && left <= 0) answer("");
+      raf = requestAnimationFrame(tick);
+    }
+    function finish() {
+      over = true;
+      cancelAnimationFrame(raf);
+      removeEventListener("keydown", onKey);
+      const score = clamp3(right / 10 * 0.8 + Math.min(1, points / 3600) * 0.2, 0, 1);
+      done(score, right, [`${right} of 10 right, ${points.toLocaleString()} points, best streak ${best}.`, right >= 9 ? "The CO asked if you wanted to write the next RFP." : right >= 6 ? "Solid. You know your Section L from your Section M." : "Some of those answers were technically creative."]);
+    }
+    show();
+    raf = requestAnimationFrame(tick);
+    return () => {
+      over = true;
+      cancelAnimationFrame(raf);
+      removeEventListener("keydown", onKey);
+    };
+  }
   var HOWTO = {
     sprint: "A rival shop is racing you to the submission portal. Type the passage exactly. Mistakes turn red and must be fixed before you move on.",
     golf: "Three short holes with a client. Drag back from the ball to aim and set power, release to swing. Watch the wind, stay out of the water.",
     pitch: "You are presenting orals to the evaluation panel. Beats slide down four lanes; hit D, F, J or K (or tap the lane) as each one crosses the line. Keep the streak going and the panel leans in.",
+    quiz: "Ten GovCon questions, eight seconds each. Answer fast and keep a streak going for bonus points. Wrong answers are sometimes funnier than right ones.",
     lift: "Eight reps. A marker sweeps the bar; press Space or tap when it is inside the green band. The band tightens each rep. Three misses and you rack it."
   };
   var HERO = {
+    quiz: `<svg viewBox="0 0 200 120"><rect x="30" y="18" width="140" height="84" rx="10" fill="#f6f3ea"/><text x="100" y="78" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="56" fill="#13284a">Q&amp;A</text><circle cx="160" cy="26" r="16" fill="#c9a23a"/><path d="M160 17v9l6 4" stroke="#13284a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
     sprint: `<svg viewBox="0 0 200 120"><rect x="28" y="14" width="144" height="92" rx="6" fill="#f6f3ea"/><path d="M44 36h96M44 50h112M44 64h80M44 78h104" stroke="#13284a" stroke-width="5" stroke-linecap="round" opacity=".18"/><path d="M44 36h60" stroke="#1f5fae" stroke-width="5" stroke-linecap="round"/><rect x="106" y="29" width="3" height="14" fill="#c9a23a"/></svg>`,
     golf: `<svg viewBox="0 0 200 120"><ellipse cx="100" cy="92" rx="88" ry="22" fill="#3f8a4f"/><ellipse cx="128" cy="88" rx="38" ry="11" fill="#6fbf6a"/><ellipse cx="128" cy="88" rx="4" ry="2" fill="#13284a"/><path d="M128 88V34" stroke="#f6f3ea" stroke-width="3"/><path d="M128 34l26 8-26 8z" fill="#c9a23a"/><circle cx="54" cy="96" r="5" fill="#fff"/></svg>`,
     pitch: `<svg viewBox="0 0 200 120"><rect x="40" y="16" width="120" height="70" rx="5" fill="#f6f3ea"/><rect x="52" y="52" width="14" height="22" fill="#1f5fae"/><rect x="72" y="42" width="14" height="32" fill="#1f5fae"/><rect x="92" y="32" width="14" height="42" fill="#c9a23a"/><path d="M52 28h48" stroke="#13284a" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="98" r="9" fill="#13284a"/><rect x="22" y="106" width="16" height="14" rx="4" fill="#13284a"/><circle cx="150" cy="100" r="7" fill="#9aa5b4"/><circle cx="170" cy="100" r="7" fill="#9aa5b4"/><circle cx="130" cy="100" r="7" fill="#9aa5b4"/></svg>`,
