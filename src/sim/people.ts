@@ -11,6 +11,7 @@ import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats
 import { post } from '../core/ledger';
 import { agency } from './opps';
 import { counterIssue, openIssues, resolveIssue } from './politics';
+import { openDecisions, decide } from './partners';
 import { RIVALS } from '../config/content';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
@@ -261,6 +262,10 @@ export function founderHiring() {
   for (const i of openIssues().filter(i => i.kind === 'counter')) {
     const e = S.employees.find((x: Person) => x.id === i.data.eid);
     if (e && S.day >= i.until - 1) { const keep = e.skill >= 8 && S.cash > i.data.raise * 2; log(`Autopilot: ${keep ? 'countered to keep' : 'let go of'} ${e.name}.`); resolveIssue(i.id, keep ? 0 : 1); }
+  }
+  for (const d of openDecisions().filter(d => d.kind === 'favor')) {
+    const e: any = S.employees.find((x: Person) => x.id === d.data.eid);
+    if (e && e.assign === 'bench' && e.benchSince != null && S.day - e.benchSince >= 10) { log(`Autopilot: lent ${e.name} to ${d.co}.`); decide(d.id, 0); }
   }
   if (wsCount('recruit') >= 1) return;
   const headroom = () => S.cash + creditLimit() - burn() * 2;

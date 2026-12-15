@@ -52,6 +52,8 @@ export function askQuestions(p: Proposal) {
   (p as any).qa = true; const o = p.opp, known = o.evKnown; o.evKnown = true;
   log(`You sent questions to the contracting officer on ${o.title}.${known ? ' The answers clarified the staffing they expect.' : ' The answers made the evaluation method clear: ' + ({ lpta: 'lowest price, technically acceptable', tradeoff: 'best value tradeoff', tech: 'technical factors first' } as any)[evalOf(o)] + '.'}`, 'good');
 }
+/** Chance a big bid without a pink team gets thrown out as non-compliant. */
+export function complianceRisk(p: Proposal) { return ['sb', 'socio', 'fo'].includes(p.opp.tier) && !(p.reviews || []).includes('pink') ? (hasCap('library') ? 0.04 : 0.08) : 0; }
 export function reviewReady(p: Proposal, kind: string) { const r = REVIEWS[kind]; return !!r && !p.submitted && p.progress >= r.at && !(p.reviews || []).includes(kind); }
 /** Run a review (the founder, or the proposal team on their own). Returns the red team's finding when there is one. */
 export function runReview(p: Proposal, kind: string, who = 'Your') {
@@ -96,7 +98,11 @@ export function dropProp(pid: string) { G.S.props = G.S.props.filter(x => x.id !
 export function setPrice(pid: string, v: Proposal['price']) { const p = G.S.props.find(x => x.id === pid); if (p) p.price = v; }
 
 function award(p: Proposal) {
-  const S = G.S, o = p.opp, win = G.rng.next() * 100 < (p.chance || 0);
+  const S = G.S, o = p.opp;
+  // no pink team on a big bid: sometimes the contracting officer finds it non-compliant and never scores it
+  const noncompliant = complianceRisk(p) > 0 && G.rng.chance(complianceRisk(p));
+  const win = !noncompliant && G.rng.next() * 100 < (p.chance || 0);
+  if (noncompliant) { S.stats.losses++; log(`${o.title} was rejected as non-compliant before evaluation: a page limit and a missing form in Volume II. A pink team review would have caught it.`, 'bad'); modal('Rejected as non-compliant', `${buyer(o.office).short} set aside your proposal for ${o.title} without scoring it: it broke a Section L instruction. On big bids, a pink team review checks the outline against the RFP before the heavy writing.`); return; }
   S.library = Math.min(B.proposal.libraryMax, S.library + 1);
   if (o.tier === 'vehicle') {
     const v = vehicle(o.vehicle!);
