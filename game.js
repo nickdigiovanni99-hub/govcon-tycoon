@@ -10111,7 +10111,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     }
     const kh = document.getElementById("keysHint");
     if (kh) {
-      const t = G3.S && G3.S.scene === "city" ? "W gas \xB7 S brake/reverse \xB7 A/D steer \xB7 Space handbrake \xB7 E stop at a place \xB7 G GPS" : "WASD to walk \xB7 E to interact \xB7 Tab for desk \xB7 P to pause";
+      const t = G3.S && G3.S.scene === "city" ? "W gas \xB7 S brake/reverse \xB7 A/D steer \xB7 Space handbrake \xB7 E stop at a place \xB7 G GPS \xB7 ? all keys" : "WASD to walk \xB7 E to interact \xB7 Tab for desk \xB7 P to pause \xB7 ? all keys";
       if (kh.textContent !== t) kh.textContent = t;
     }
     if (G3.S && G3.S.scene === "city" && CITY.car) {
@@ -11135,7 +11135,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     const lvl = mastery("pitch");
     body.innerHTML = `<div class="lift"><div class="ghud"><span id="pStreak">Streak 0</span><span id="pPanel">Panel interest 50%</span><span id="pLeft"></span></div><canvas id="pCv" width="960" height="460" aria-label="Rhythm lanes. Press D, F, J or K as each beat crosses the line."></canvas></div>`;
     const cv = $("#pCv"), ctx = cv.getContext("2d");
-    const KEYS2 = ["d", "f", "j", "k"], COLORS = ["#1f5fae", "#5cc995", "#c9a23a", "#ef7d72"];
+    const KEYS3 = ["d", "f", "j", "k"], COLORS = ["#1f5fae", "#5cc995", "#c9a23a", "#ef7d72"];
     const BPM = 96 + lvl * 4, beat = 60 / BPM, LEN = 44, travel = 1.5 - lvl * 0.03;
     const notes = [];
     let tb = 2, rnd = Math.random() * 1e3;
@@ -11206,7 +11206,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       flashes.push({ lane, txt: n.hit === 2 ? "Perfect" : "Good", c: n.hit === 2 ? "#c9a23a" : "#5cc995", at: performance.now() });
     }
     const onKey = (e) => {
-      const i = KEYS2.indexOf(e.key.toLowerCase());
+      const i = KEYS3.indexOf(e.key.toLowerCase());
       const j = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"].indexOf(e.key);
       const L2 = i >= 0 ? i : j;
       if (L2 >= 0) {
@@ -11288,7 +11288,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
         ctx.fillStyle = "rgba(255,255,255,0.55)";
         ctx.font = '600 15px "Public Sans", sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText(KEYS2[i].toUpperCase(), x, HIT + 46);
+        ctx.fillText(KEYS3[i].toUpperCase(), x, HIT + 46);
       }
       for (const n of notes) {
         if (n.hit > 0) continue;
@@ -13193,6 +13193,29 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name };
     return null;
   }
+  var KEYS2 = [
+    [["Ctrl K or /", "Jump to an app, person, contract or bid"], ["Tab", "Switch between Desk and World"], ["P", "Pause or resume time"], ["1 to 4", "Pause, 1\xD7, 5\xD7 or 20\xD7 speed"], ["Esc", "Close a pop-up"], ["?", "Show this sheet"]],
+    [["W A S D or arrows", "Walk, or drive in the city"], ["E, Enter or Space", "Talk, use or enter"], ["Space (driving)", "Handbrake"], ["G or M", "City map and GPS"], ["+ and -", "Zoom the city"]]
+  ];
+  function toggleKeys() {
+    let k = $2("#keys");
+    if (!k) {
+      k = document.createElement("div");
+      k.id = "keys";
+      k.hidden = true;
+      document.body.appendChild(k);
+      k.addEventListener("mousedown", (ev) => {
+        if (ev.target === k) k.hidden = true;
+      });
+    }
+    if (!k.hidden) {
+      k.hidden = true;
+      return;
+    }
+    const col = (h2, rows) => `<div><h3>${h2}</h3><dl>${rows.map(([a, b]) => `<dt>${a.split(" or ").map((x) => x.split(" to ").map((y) => `<kbd>${y}</kbd>`).join(" to ")).join(" or ")}</dt><dd>${b}</dd>`).join("")}</dl></div>`;
+    k.innerHTML = `<div class="kbox" role="dialog" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><div class="kcols">${col("Everywhere", KEYS2[0])}${col("World", KEYS2[1])}</div><p class="sub">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close.</p></div>`;
+    k.hidden = false;
+  }
   function toast3(text, kind) {
     const box = $2("#toasts"), last = box.lastElementChild;
     if (last && last.dataset.text === text && !last.classList.contains("out")) {
@@ -13430,6 +13453,15 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     if (e.key === "/" && !MG.open && !W2.dialogOpen && MODE === "desk") {
       e.preventDefault();
       openJump();
+      return;
+    }
+    if (e.key === "?") {
+      e.preventDefault();
+      toggleKeys();
+      return;
+    }
+    if (e.key === "Escape" && $2("#keys") && !$2("#keys").hidden) {
+      $2("#keys").hidden = true;
       return;
     }
     if (MG.open) {

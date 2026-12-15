@@ -402,7 +402,7 @@ function worldFrame(ts) {
   const cv = document.getElementById('world'), ctx = cv.getContext('2d');
   const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
-  const kh = document.getElementById('keysHint'); if (kh) { const t = G.S && G.S.scene === 'city' ? 'W gas · S brake/reverse · A/D steer · Space handbrake · E stop at a place · G GPS' : 'WASD to walk · E to interact · Tab for desk · P to pause'; if (kh.textContent !== t) kh.textContent = t; }
+  const kh = document.getElementById('keysHint'); if (kh) { const t = G.S && G.S.scene === 'city' ? 'W gas · S brake/reverse · A/D steer · Space handbrake · E stop at a place · G GPS · ? all keys' : 'WASD to walk · E to interact · Tab for desk · P to pause · ? all keys'; if (kh.textContent !== t) kh.textContent = t; }
   if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); dayTint(ctx, cw, ch, 'city'); drawCityLights(ctx, cw, ch); cityWeather(ctx, cw, ch, dt); }
   else if (W.scene) { updateWorld(dt); if (W.scene) drawWorld(ctx, cw, ch, dpr); }
   else { ctx.fillStyle = '#17202b'; ctx.fillRect(0, 0, cv.width, cv.height); }

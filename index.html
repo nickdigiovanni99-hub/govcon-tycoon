@@ -542,6 +542,15 @@ table.fin td.bad{color:var(--red)}
 @keyframes jumpflash{0%,30%{box-shadow:0 0 0 3px var(--gold)}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
 .jumpflash{animation:none;outline:3px solid var(--gold)}}
+
+#keys{position:fixed;inset:0;z-index:80;background:rgba(10,20,40,.45);display:flex;align-items:center;justify-content:center}
+#keys[hidden]{display:none}
+#keys .kbox{width:min(720px,94vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:22px 26px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#keys h2{margin:0 0 14px}#keys .kbox>p{margin:16px 0 0}#keys h3{font-size:13px;color:var(--mut);margin:0 0 8px;font-weight:600}
+#keys .kcols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#keys dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;align-items:baseline}#keys dt{white-space:nowrap;font-size:13px;color:var(--mut)}#keys dd{margin:0;font-size:14px}
+#keys kbd{font:inherit;font-size:12px;color:var(--ink);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--paper)}
+@media (max-width:640px){#keys .kcols{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -595,7 +604,7 @@ table.fin td.bad{color:var(--red)}
   <div class="worldwrap">
     <canvas id="world" tabindex="0" aria-label="Game world"></canvas>
     <div class="place" id="placeName"></div>
-    <div class="keys" id="keysHint">WASD to walk · E to interact · Tab for desk · P to pause</div>
+    <div class="keys" id="keysHint">WASD to walk · E to interact · Tab for desk · P to pause · ? all keys</div>
     <button id="prompt" hidden><kbd>E</kbd><span></span></button>
     <div id="pad"><span></span><button data-k="up" aria-label="Up">▲</button><span></span><button data-k="left" aria-label="Left">◀</button><span></span><button data-k="right" aria-label="Right">▶</button><span></span><button data-k="down" aria-label="Down">▼</button><span></span></div>
     <button id="padAct">E</button>

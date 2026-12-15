@@ -191,6 +191,18 @@ const TOAST_APPS: [RegExp, string, string][] = [
   [/\b(achievement|unlocked)\b/i, 'ach', 'Achievements'],
 ];
 function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
+const KEYS: [string, string][][] = [
+  [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['Tab', 'Switch between Desk and World'], ['P', 'Pause or resume time'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Close a pop-up'], ['?', 'Show this sheet']],
+  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['G or M', 'City map and GPS'], ['+ and -', 'Zoom the city']],
+];
+function toggleKeys() {
+  let k = $('#keys');
+  if (!k) { k = document.createElement('div'); k.id = 'keys'; k.hidden = true; document.body.appendChild(k); k.addEventListener('mousedown', ev => { if (ev.target === k) k.hidden = true; }); }
+  if (!k.hidden) { k.hidden = true; return; }
+  const col = (h, rows) => `<div><h3>${h}</h3><dl>${rows.map(([a, b]) => `<dt>${a.split(' or ').map(x => x.split(' to ').map(y => `<kbd>${y}</kbd>`).join(' to ')).join(' or ')}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
+  k.innerHTML = `<div class="kbox" role="dialog" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><div class="kcols">${col('Everywhere', KEYS[0])}${col('World', KEYS[1])}</div><p class="sub">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close.</p></div>`;
+  k.hidden = false;
+}
 function toast (text, kind) {
   const box = $('#toasts'), last = box.lastElementChild;
   if (last && last.dataset.text === text && !last.classList.contains('out')) { last.dataset.n = String(+(last.dataset.n || 1) + 1); last.textContent = `${text} (×${last.dataset.n})`; return; }
@@ -284,6 +296,8 @@ addEventListener('keydown', e => {
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
   if (e.target.matches('input,select,textarea')) return;
   if (e.key === '/' && !MG.open && !W.dialogOpen && MODE === 'desk') { e.preventDefault(); openJump(); return; }
+  if (e.key === '?') { e.preventDefault(); toggleKeys(); return; }
+  if (e.key === 'Escape' && $('#keys') && !$('#keys').hidden) { $('#keys').hidden = true; return; }
   if (MG.open) { if (e.key === 'Escape') closeMinigame(); return; }
   if (e.key === 'Tab') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode(MODE === 'desk' ? 'world' : 'desk'); return; }
   if (e.key === 'p' || e.key === 'P') { setSpeed(SPEED ? 0 : 1); return; }
