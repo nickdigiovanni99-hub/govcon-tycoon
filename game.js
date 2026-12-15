@@ -11587,6 +11587,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
   function renderDesk() {
     renderDock();
     const el = document.getElementById("pane"), y = el.scrollTop;
+    SEND_OPTS = null;
     el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
     el.scrollTop = y;
     if (!el.dataset.dnd) {
@@ -11686,10 +11687,14 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
   }
   var kpi = (label, val, note, cls) => `<div class="fig ${cls || ""}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ""}</div>`;
   var tag = (t, cls, attr = "") => `<i class="tag ${cls || ""}" ${attr}>${esc2(t)}</i>`;
+  var SEND_OPTS = null;
   function sendSel(kind, target, dis) {
-    const ds = delegates();
-    if (!ds.length) return "";
-    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money4(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
+    if (SEND_OPTS == null) {
+      const ds = delegates().map((e) => [e, fieldSkill(e)]).sort((a, b) => b[1] - a[1]).slice(0, 30);
+      SEND_OPTS = ds.map(([e, f]) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${f.toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("");
+    }
+    if (!SEND_OPTS) return "";
+    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money4(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${SEND_OPTS}</select>`;
   }
   var GOAL_GO = { sam: ["Register now", "do", "register"], office: ["Open Customers", "app", "offices"], track: ["Open the pipeline", "app", "pipe"], bid: ["Open the pipeline", "app", "pipe"], win: ["See proposals", "app", "props"], hire: ["Open Hiring", "app", "hire"] };
   var btn = (label, act, id, cls, dis, extra = "") => `<button class="btn ${cls || ""}" data-act="${act}" ${id !== void 0 ? `data-id="${id}"` : ""} ${dis ? "disabled" : ""} ${extra}>${label}</button>`;

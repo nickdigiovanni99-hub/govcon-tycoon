@@ -69,6 +69,7 @@ export function renderDock() {
 export function renderDesk() {
   renderDock();
   const el = document.getElementById('pane'), y = el.scrollTop;
+  SEND_OPTS = null;
   el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
   el.scrollTop = y;
   if (!el.dataset.dnd) {
@@ -133,9 +134,15 @@ function guideLive(t: string) {
 
 const kpi = (label, val, note, cls) => `<div class="fig ${cls || ''}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
 const tag = (t, cls, attr = '') => `<i class="tag ${cls || ''}" ${attr}>${esc(t)}</i>`;
+// The delegate list is the same for every select on a page: build it once per render, best 30 people first.
+let SEND_OPTS = null;
 function sendSel(kind, target, dis) {
-  const ds = A.delegates(); if (!ds.length) return '';
-  return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? 'disabled' : ''} title="Send someone in your place. Costs them the day and ${money(A.TRIP_COST[kind] ?? A.PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone…</option>${ds.map(e => `<option value="${e.id}" ${A.busyToday(e) ? 'disabled' : ''}>${esc(e.name)}, ${esc(titleOf(e))} (field ${A.fieldSkill(e).toFixed(1)})${A.busyToday(e) ? ', out today' : ''}</option>`).join('')}</select>`;
+  if (SEND_OPTS == null) {
+    const ds = A.delegates().map(e => [e, A.fieldSkill(e)]).sort((a, b) => b[1] - a[1]).slice(0, 30);
+    SEND_OPTS = ds.map(([e, f]) => `<option value="${e.id}" ${A.busyToday(e) ? 'disabled' : ''}>${esc(e.name)}, ${esc(titleOf(e))} (field ${f.toFixed(1)})${A.busyToday(e) ? ', out today' : ''}</option>`).join('');
+  }
+  if (!SEND_OPTS) return '';
+  return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? 'disabled' : ''} title="Send someone in your place. Costs them the day and ${money(A.TRIP_COST[kind] ?? A.PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone…</option>${SEND_OPTS}</select>`;
 }
 const GOAL_GO = { sam: ['Register now', 'do', 'register'], office: ['Open Customers', 'app', 'offices'], track: ['Open the pipeline', 'app', 'pipe'], bid: ['Open the pipeline', 'app', 'pipe'], win: ['See proposals', 'app', 'props'], hire: ['Open Hiring', 'app', 'hire'] };
 const btn = (label, act, id, cls, dis, extra = '') => `<button class="btn ${cls || ''}" data-act="${act}" ${id !== undefined ? `data-id="${id}"` : ''} ${dis ? 'disabled' : ''} ${extra}>${label}</button>`;
