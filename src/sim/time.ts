@@ -1,0 +1,38 @@
+import { G, syncSeed, changed, log } from './ctx';
+import { BALANCE as B } from '../config/balance';
+import { dailyBids } from './bids';
+import { dailyPeople, dailyReqs } from './people';
+import { dailyCapture } from './capture';
+import { updateMaxEnergy } from './actions';
+import { dailyAcq } from './office';
+import { monthClose, dailyFinance } from './finance';
+import { checkAchievements } from './achievements';
+import { dailyPartners, dailyDecisions } from './partners';
+import { nightAway } from './travel';
+
+function dailyTick() {
+  const S = G.S, E = B.energy;
+  dailyFinance(S.day - 1);
+  dailyBids();
+  dailyCapture();
+  dailyPartners();
+  dailyDecisions();
+  dailyReqs();
+  dailyPeople();
+  dailyAcq();
+  if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
+  if (S.lastWorkout != null && S.day - S.lastWorkout > 1) S.streak = 0;
+  updateMaxEnergy();
+}
+export function sleep(passedOut = false) {
+  const S = G.S, T = B.time; if (S.gameOver) return;
+  const late = S.hour > T.lateHour;
+  S.busy = undefined;
+  nightAway();
+  S.day++; S.hour = T.dayStart;
+  dailyTick();
+  S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0));
+  if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');
+  if ((S.day - 1) % T.monthDays === 0) monthClose();
+  checkAchievements(); syncSeed(); changed();
+}

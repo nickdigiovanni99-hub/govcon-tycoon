@@ -1,0 +1,77 @@
+// Ledger: every dollar is a dated transaction with an account and optional contract tag.
+// pl = effect on the income statement (accrual), cash = effect on the bank balance.
+import type { GameState } from './state';
+
+export type Account =
+  | 'revenue' | 'directLabor' | 'fringe' | 'overhead' | 'bench' | 'facilities' | 'ga' | 'bp' | 'bd'
+  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees';
+export const ACCOUNT_NAMES: Record<Account, string> = {
+  revenue: 'Contract revenue', directLabor: 'Direct labor', fringe: 'Fringe benefits', overhead: 'Overhead (IT, insurance, support)',
+  bench: 'Unbilled bench labor', facilities: 'Rent and facilities', ga: 'G&A labor', bp: 'Bid and proposal', bd: 'Business development',
+  recruiting: 'Recruiting and placement fees', training: 'Training', severance: 'Severance', interest: 'Interest',
+  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received',
+};
+export interface Txn { d: number; a: Account; pl: number; cash: number; c?: string; m?: string }
+export interface MonthSummary {
+  m: number; pl: Partial<Record<Account, number>>; cash: Partial<Record<Account, number>>;
+  byContract: Record<string, { title: string; rev: number; cost: number }>; endCash: number; ar: number; heads: number;
+}
+
+export const cents = (x: number) => Math.round(x * 100) / 100;
+export function post(S: GameState, t: Txn) {
+  t.pl = cents(t.pl); t.cash = cents(t.cash);
+  if (!t.pl && !t.cash) return;
+  S.ledger.push(t);
+  S.cash = cents(S.cash + t.cash);
+}
+// One row per closed day: what came in, what went out, where the bank balance ended.
+export interface DayCash { d: number; in: number; out: number; end: number }
+export function closeDay(S: GameState, d: number) {
+  let i = 0, o = 0;
+  for (let k = S.ledger.length - 1; k >= 0 && S.ledger[k].d >= d; k--) { const t = S.ledger[k]; if (t.d !== d) continue; if (t.cash > 0) i += t.cash; else o -= t.cash; }
+  (S.days ||= []).push({ d, in: cents(i), out: cents(o), end: cents(S.cash) });
+  if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
+}
+export const monthIndex = (day: number) => Math.floor((day - 1) / 30) + 1;
+
+export function summarize(S: GameState, month: number): MonthSummary {
+  const sum: MonthSummary = { m: month, pl: {}, cash: {}, byContract: {}, endCash: Math.round(S.cash), ar: Math.round(S.ar), heads: S.employees.length };
+  for (const t of S.ledger) {
+    if (monthIndex(t.d) !== month) continue;
+    sum.pl[t.a] = (sum.pl[t.a] || 0) + t.pl;
+    sum.cash[t.a] = (sum.cash[t.a] || 0) + t.cash;
+    if (t.c) {
+      const k = (sum.byContract[t.c] ||= { title: t.m || t.c, rev: 0, cost: 0 });
+      if (t.a === 'revenue') { k.rev += t.pl; k.title = t.m || k.title; } else k.cost -= t.pl;
+    }
+  }
+  return sum;
+}
+// Keep three months of line items; older months live on as summaries.
+export function compact(S: GameState) {
+  const keepFrom = monthIndex(S.day) - 3;
+  if (keepFrom > 0) S.ledger = S.ledger.filter(t => monthIndex(t.d) >= keepFrom);
+}
+
+export function pnl(m: MonthSummary) {
+  const g = (a: Account) => -(m.pl[a] || 0);
+  const revenue = m.pl.revenue || 0;
+  const direct = g('directLabor');
+  const fringe = g('fringe'), overhead = g('overhead') + g('bench') + g('facilities');
+  const ga = g('ga') + g('recruiting') + g('training') + g('severance') + g('personal') + g('bonus');
+  const bpbd = g('bp') + g('bd');
+  const grossProfit = revenue - direct - fringe * (direct / Math.max(1, direct + g('ga') + g('bp') + g('bd') + g('bench')));
+  const operating = revenue - direct - fringe - overhead - ga - bpbd;
+  const interest = g('interest');
+  return { revenue, direct, fringe, overhead, ga, bpbd, grossProfit, operating, ebitda: operating, interest, net: operating - interest };
+}
+export function rates(m: MonthSummary) {
+  const g = (a: string) => -((m.pl as any)[a] || 0);
+  const labor = g('directLabor') + g('ga') + g('bp') + g('bd') + g('bench');
+  const direct = g('directLabor');
+  const fringeRate = labor ? g('fringe') / labor : 0;
+  const overheadRate = direct ? (g('overhead') + g('bench') + g('facilities') + g('fringe') * (direct / Math.max(1, labor))) / direct - fringeRate : 0;
+  const costInput = direct * (1 + fringeRate) + direct * overheadRate;
+  const gaRate = costInput ? (g('ga') + g('bp') + g('bd') + g('recruiting') + g('training') + g('severance') + g('personal')) / costInput : 0;
+  return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };
+}

@@ -1,0 +1,100 @@
+import { addPrel } from './partners';
+import { G, log, toast, modal, money, dateLabel, valueLabel } from './ctx';
+import { BALANCE as B } from '../config/balance';
+import { FUNCTIONS } from '../config/content';
+import type { Proposal } from '../core/state';
+import { Breakdown, clamp } from '../core/modifiers';
+import { agency, buyer, vehicle, addRel, canBid, winChance } from './opps';
+import { personOutput } from './derived';
+import { checkAchievements } from './achievements';
+import { mastery, buffActive } from './minigames';
+
+// Preview is side-effect free (no randomness), so the UI can show it any time.
+export function proposalSessionPreview(p: Proposal) {
+  const S = G.S, P = B.proposal, sk = S.player.skills.prop;
+  const progress = new Breakdown('Progress per session').add('Base effort', P.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P.skillMult);
+  if (S.player.bg === 'capture') progress.mul('Capture background', P.capturePerk);
+  if (mastery('sprint')) progress.mul(`Proposal sprint mastery ${mastery('sprint')}`, 1 + 0.02 * mastery('sprint'));
+  if (buffActive('zone')) progress.mul('In the zone', 1.15);
+  progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
+  return { progress };
+}
+export function proposalSession(p: Proposal) {
+  const S = G.S, P = B.proposal, sk = S.player.skills.prop;
+  const { progress } = proposalSessionPreview(p);
+  const quality = new Breakdown('Session quality').add('Base', P.qualityBase).add('Your Proposals skill', sk * P.qualityPerSkill).add('Good day or bad day', G.rng.range(-P.qualityNoise, P.qualityNoise));
+  return { progress, quality };
+}
+export function addPropWork(p: Proposal, prog: number, qual: number) {
+  p.progress = Math.min(100, p.progress + prog);
+  p.sessions++; qual += G.S.library;
+  p.quality = Math.round(clamp(p.quality + (qual - p.quality) / Math.min(p.sessions, 4), 0, 100));
+}
+export function pursue(oid: string) {
+  const S = G.S, o = S.opps.find(x => x.id === oid); if (!o) return;
+  const why = canBid(o); if (why) { toast(why, 'bad'); return; }
+  S.opps = S.opps.filter(x => x.id !== oid);
+  const awardDay = o.tier === 'vehicle' ? o.due + vehicle(o.vehicle!).reviewDays : o.due + G.rng.int(3, 8);
+  const q = Math.round(B.proposal.startQuality + o.capture * B.capture.startQualityPerCapture + (o.qualityBoost || 0));
+  S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: 'balanced', submitted: false, awardDay, spent: 0 });
+  log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
+}
+function doSubmit(p: Proposal, how: string) {
+  p.submitted = true;
+  if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
+  log(how, 'good'); checkAchievements();
+}
+export function submitProp(pid: string) {
+  const p = G.S.props.find(x => x.id === pid); if (!p || p.progress < 100 || p.submitted) return;
+  doSubmit(p, `You submitted ${p.opp.title}. Award expected ${dateLabel(p.awardDay, { month: 'short', day: 'numeric' })}.`);
+}
+export function dropProp(pid: string) { G.S.props = G.S.props.filter(x => x.id !== pid); }
+export function setPrice(pid: string, v: Proposal['price']) { const p = G.S.props.find(x => x.id === pid); if (p) p.price = v; }
+
+function award(p: Proposal) {
+  const S = G.S, o = p.opp, win = G.rng.next() * 100 < (p.chance || 0);
+  S.library = Math.min(B.proposal.libraryMax, S.library + 1);
+  if (o.tier === 'vehicle') {
+    const v = vehicle(o.vehicle!);
+    if (win) { S.vehicles[v.id] = { status: 'held', day: S.day }; S.rep = clamp(S.rep + 5, 0, 100); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
+      modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}\n\nTask orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true); }
+    else { delete S.vehicles[v.id]; S.stats.losses++; log(`Not selected for ${v.name}. ${v.how === 'apply' ? 'GSA rejected the offer; fix the gaps and reapply.' : 'Wait for the next on-ramp.'}`, 'bad');
+      modal('Not selected', `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`); }
+    return;
+  }
+  if (!win) {
+    S.stats.losses++; addRel(o.office, 4); if (o.prime) addPrel(o.prime, 2);
+    S.intel[o.agency] = Math.min(B.win.intelMax, (S.intel[o.agency] || 0) + 2);
+    log(`Lost: ${o.title}. The debrief says your ${G.rng.pick(['price was high', 'technical approach was generic', 'past performance was thin', 'management plan was weak'])}.`, 'bad');
+    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to someone else.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
+    return;
+  }
+  S.stats.wins++;
+  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * B.pricing[p.price]), months: o.months, monthsDone: 0,
+    lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
+  S.contracts.push(c);
+  S.rep = clamp(S.rep + (o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8), 0, 100);
+  addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
+  log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? 's' : ''}.`, 'big');
+  modal('You won!', `${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
+}
+export function dailyBids() {
+  const S = G.S;
+  for (const p of S.props.filter(p => !p.submitted && S.day > p.opp.due)) {
+    if (p.progress >= 100) doSubmit(p, `${p.opp.title} auto-submitted on the due date.`);
+    else { log(`Missed the deadline on ${p.opp.title}. Proposal was only ${Math.round(p.progress)}% done.`, 'bad'); (p as any).dead = true; }
+  }
+  S.props = S.props.filter(p => !(p as any).dead);
+  for (const p of S.props.filter(p => p.submitted && S.day >= p.awardDay)) { award(p); (p as any).done = true; }
+  S.props = S.props.filter(p => !(p as any).done);
+  // proposal team writes
+  const pw = S.employees.filter(e => e.assign === 'prop');
+  const open = S.props.filter(p => !p.submitted);
+  if (pw.length && open.length) {
+    const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
+    for (const p of open) {
+      addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100, 30 + avgSk * 6.5 + G.rng.range(-5, 5));
+      if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
+    }
+  }
+}

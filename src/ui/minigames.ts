@@ -1,0 +1,410 @@
+// @ts-nocheck
+// GovCon Tycoon: replayable minigames. Short, skill-based, no quizzes.
+// Proposal sprint (type against a rival shop), three-hole golf (drag to shoot, mind the wind),
+// power lift (time each rep). The sim side lives in sim/minigames.ts; this file is the play.
+import * as A from '../api';
+import { UI } from './hooks';
+const { G, MINIGAMES } = A as any;
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const MG = { open: false };
+let cur = null, stopFn = null;
+
+// ---------- shell ----------
+function root() {
+  let el = $('#mg');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'mg'; el.hidden = true;
+    el.innerHTML = `<div class="mgbox" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><header><div><h2 id="mgTitle"></h2><p id="mgSub"></p></div><button class="mgx" id="mgClose" aria-label="Close">×</button></header><div id="mgBody"></div></div>`;
+    document.body.appendChild(el);
+    $('#mgClose').onclick = closeMinigame;
+  }
+  return el;
+}
+export function closeMinigame() {
+  if (stopFn) { stopFn(); stopFn = null; }
+  root().hidden = true; MG.open = false; cur = null; UI.afterAction && UI.afterAction();
+}
+function masteryBar(id) {
+  const s = A.mgState(id), need = A.levelNeed(s.level);
+  return `<div class="mgmast"><span>Mastery ${s.level}/10</span><i><b style="width:${s.level >= 10 ? 100 : Math.round(s.xp / need * 100)}%"></b></i></div>`;
+}
+export function openMinigame(id) {
+  if (id === 'blackjack') return openBlackjack();
+  const d = MINIGAMES[id]; if (!d) return;
+  cur = id; MG.open = true; const el = root(); el.hidden = false; el.dataset.game = id;
+  $('#mgTitle').textContent = d.name;
+  $('#mgSub').textContent = `${d.where} · ${d.e} energy · ${d.h < 1 ? d.h * 60 + ' min' : d.h + ' h'}`;
+  const s = A.mgState(id), played = s.day === G.S.day ? s.today : 0;
+  const best = s.plays ? (id === 'sprint' ? `${s.best} WPM` : id === 'golf' ? `${30 - s.best} strokes` : `${s.best} clean reps`) : 'Not played yet';
+  $('#mgBody').innerHTML = `<div class="mgintro">
+    <div class="mghero" data-g="${id}">${HERO[id]}</div>
+    <div class="mgtext">
+      <p class="lead">${HOWTO[id]}</p>
+      ${masteryBar(id)}
+      <dl><div><dt>Permanent perk</dt><dd>${esc(d.perk)}</dd></div><div><dt>Great run (70%+)</dt><dd>${esc(d.buff.label)}: ${esc(d.buff.text)} for ${d.buff.days === 1 ? 'the rest of today' : d.buff.days + ' days'}.</dd></div><div><dt>Personal best</dt><dd>${best}</dd></div></dl>
+      ${played >= 3 ? '<p class="warn">You have played this 3 times today. More runs still count, but earn less mastery.</p>' : ''}
+      <button class="btn gold big" id="mgPlay">Play</button>
+    </div></div>`;
+  $('#mgPlay').onclick = () => play(id);
+  $('#mgPlay').focus();
+}
+function play(id) {
+  const err = A.startMinigame(id);
+  if (err) return; // the sim already toasted the reason
+  UI.afterAction && UI.afterAction();
+  const body = $('#mgBody'); body.innerHTML = '';
+  const run = { sprint: sprint, golf: golf, lift: lift }[id];
+  stopFn = run(body, (score, raw, lines) => { stopFn = null; results(id, score, raw, lines); });
+}
+function results(id, score, raw, lines) {
+  const r = A.finishMinigame(id, clamp(score, 0, 1), raw), d = MINIGAMES[id];
+  const pct = Math.round(clamp(score, 0, 1) * 100);
+  $('#mgBody').innerHTML = `<div class="mgres">
+    <div class="ring" style="--p:${pct}"><strong>${pct}</strong><span>run score</span></div>
+    <div class="mgtext">
+      <h3>${pct >= 90 ? 'Outstanding.' : pct >= 70 ? 'Strong run.' : pct >= 40 ? 'Decent.' : 'Rough one.'}</h3>
+      <ul class="mglines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
+      <p>+${r.gain} mastery${r.fresh ? '' : ' (reduced, played a lot today)'}${r.up ? ` · <b>Mastery ${r.level}!</b>` : ''}</p>
+      ${masteryBar(id)}
+      ${r.buff ? `<p class="buff"><b>${esc(d.buff.label)}</b> ${esc(d.buff.text)}.</p>` : `<p class="sub">Score 70 or more for ${esc(d.buff.label.toLowerCase())}.</p>`}
+      <div class="row"><button class="btn gold" id="mgAgain">Play again</button><button class="btn" id="mgDone">Done</button></div>
+    </div></div>`;
+  $('#mgAgain').onclick = () => play(id);
+  $('#mgDone').onclick = closeMinigame;
+  $('#mgDone').focus();
+}
+
+const HOWTO = {
+  sprint: 'A rival shop is racing you to the submission portal. Type the passage exactly. Mistakes turn red and must be fixed before you move on.',
+  golf: 'Three short holes with a client. Drag back from the ball to aim and set power, release to swing. Watch the wind, stay out of the water.',
+  lift: 'Eight reps. A marker sweeps the bar; press Space or tap when it is inside the green band. The band tightens each rep. Three misses and you rack it.',
+};
+const HERO = {
+  sprint: `<svg viewBox="0 0 200 120"><rect x="28" y="14" width="144" height="92" rx="6" fill="#f6f3ea"/><path d="M44 36h96M44 50h112M44 64h80M44 78h104" stroke="#13284a" stroke-width="5" stroke-linecap="round" opacity=".18"/><path d="M44 36h60" stroke="#1f5fae" stroke-width="5" stroke-linecap="round"/><rect x="106" y="29" width="3" height="14" fill="#c9a23a"/></svg>`,
+  golf: `<svg viewBox="0 0 200 120"><ellipse cx="100" cy="92" rx="88" ry="22" fill="#3f8a4f"/><ellipse cx="128" cy="88" rx="38" ry="11" fill="#6fbf6a"/><ellipse cx="128" cy="88" rx="4" ry="2" fill="#13284a"/><path d="M128 88V34" stroke="#f6f3ea" stroke-width="3"/><path d="M128 34l26 8-26 8z" fill="#c9a23a"/><circle cx="54" cy="96" r="5" fill="#fff"/></svg>`,
+  lift: `<svg viewBox="0 0 200 120"><rect x="20" y="56" width="160" height="8" rx="4" fill="#9aa5b4"/><rect x="34" y="34" width="14" height="52" rx="3" fill="#13284a"/><rect x="50" y="40" width="10" height="40" rx="3" fill="#1f5fae"/><rect x="152" y="34" width="14" height="52" rx="3" fill="#13284a"/><rect x="140" y="40" width="10" height="40" rx="3" fill="#1f5fae"/></svg>`,
+};
+
+// ---------- 1. Proposal sprint ----------
+const PASSAGES = [
+  'Our team will stand up the new case management system in ninety days, migrate every record without downtime, and train each regional office in person.',
+  'We have run this help desk before. Calls get answered in under a minute, tickets close the same day, and the dashboard shows it all in real time.',
+  'The transition plan is simple: our people shadow the incumbent for two weeks, take the keys on day fifteen, and nothing the users see will break.',
+  'Every analyst we propose already holds the clearance, knows the mission, and can start the Monday after award. No ramp, no excuses.',
+  'Our approach puts one accountable lead on site, a small senior team behind them, and a weekly status the program office can read in five minutes.',
+  'We modernized a nearly identical portal for another agency last year. It went live early, came in under budget, and the customer asked us back.',
+  'Security is not a phase at the end. It is built into each sprint, scanned every night, and signed off by the same engineer who wrote the code.',
+  'If the requirement changes, we change with it. Our pricing holds, our staffing flexes, and the contracting officer never hears the word scope creep.',
+  'The data center move happens over one long weekend. Friday at six we start, Monday at six the agency logs in, and nobody notices a thing.',
+  'We are small enough that the founder answers the phone and large enough that the work never stops when someone takes a vacation.',
+  'Quality control is a named person with real authority, a checklist the government can audit, and a habit of catching problems before they ship.',
+  'Our training team turns a thick manual into short videos, quick guides, and a help line staffed by people who have actually used the system.',
+];
+const RIVALS = ['Beltway Dynamics', 'Capital Sigma Group', 'Pentagon Row Partners', 'Ironbridge Federal', 'Meridian Mission Systems'];
+function sprint(body, done) {
+  const lvl = A.mastery('sprint');
+  const text = PASSAGES[Math.floor(Math.random() * PASSAGES.length)];
+  const rival = RIVALS[Math.floor(Math.random() * RIVALS.length)];
+  const rivalWpm = 34 + lvl * 2.2 + G.S.player.skills.prop * 1.6 + Math.random() * 8;
+  body.innerHTML = `<div class="spr">
+    <div class="lanes">
+      <div class="lane you"><span>${esc(G.S.player.company)}</span><i><b id="sprYou"></b></i><em id="sprWpm">0 WPM</em></div>
+      <div class="lane rival"><span>${esc(rival)}</span><i><b id="sprRiv"></b></i><em>${Math.round(rivalWpm)} WPM</em></div>
+    </div>
+    <div class="spcount" id="sprCount">3</div>
+    <p class="sptext" id="sprText" aria-live="off"></p>
+    <input id="sprIn" class="spin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the passage here">
+    <p class="sub" id="sprHint">Start typing when the count hits zero. Click the passage if typing stops working.</p>
+  </div>`;
+  let pos = 0, typedWrong = '', keys = 0, errs = 0, t0 = 0, raf = 0, over = false, started = false, rivalAt = 0;
+  const inp = $('#sprIn'), textEl = $('#sprText');
+  const render = () => {
+    const ok = esc(text.slice(0, pos)), bad = esc(text.slice(pos, pos + typedWrong.length)), rest = text.slice(pos + typedWrong.length);
+    textEl.innerHTML = `<span class="ok">${ok}</span><span class="bad">${bad || ''}</span><span class="cur">${esc(rest[0] || '')}</span>${esc(rest.slice(1))}`;
+  };
+  render();
+  textEl.onclick = () => inp.focus();
+  let n = 3; const cd = setInterval(() => {
+    n--; $('#sprCount').textContent = n > 0 ? n : 'Go';
+    if (n <= 0) { clearInterval(cd); started = true; t0 = performance.now(); inp.focus(); setTimeout(() => { const c = $('#sprCount'); if (c) c.classList.add('gone'); }, 500); raf = requestAnimationFrame(tick); }
+  }, 650);
+  inp.focus();
+  inp.addEventListener('keydown', e => {
+    if (!started || over) { e.preventDefault(); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); if (typedWrong) typedWrong = typedWrong.slice(0, -1); render(); return; }
+    if (e.key.length !== 1) return;
+    e.preventDefault(); keys++;
+    if (!typedWrong && e.key === text[pos]) { pos++; if (pos >= text.length) finish(); }
+    else { errs++; if (typedWrong.length < 8) typedWrong += text[pos + typedWrong.length] || ' '; }
+    render();
+  });
+  inp.addEventListener('input', () => { inp.value = ''; });
+  const wpm = () => { const m = (performance.now() - t0) / 60000; return m > 0.02 ? (pos / 5) / m : 0; };
+  function tick() {
+    if (over) return;
+    const m = (performance.now() - t0) / 60000;
+    rivalAt = Math.min(1, (rivalWpm * 5 * m) / text.length);
+    $('#sprRiv').style.width = rivalAt * 100 + '%';
+    $('#sprYou').style.width = pos / text.length * 100 + '%';
+    $('#sprWpm').textContent = Math.round(wpm()) + ' WPM';
+    if (m > 1.5) { finish(); return; }
+    raf = requestAnimationFrame(tick);
+  }
+  function finish() {
+    if (over) return; over = true; cancelAnimationFrame(raf);
+    const w = Math.round(wpm()), acc = keys ? (keys - errs) / keys : 0, prog = pos / text.length;
+    const beat = prog >= 1 && rivalAt < 1;
+    const score = clamp(prog * (0.35 + 0.5 * clamp(w / (rivalWpm * 1.1), 0, 1.2)) * (acc * acc) + (beat ? 0.15 : 0), 0, 1);
+    setTimeout(() => done(score, w, [
+      beat ? `You hit submit before ${esc(rival)}.` : prog >= 1 ? `${esc(rival)} submitted first.` : 'Time ran out before you finished.',
+      `${w} words per minute, ${Math.round(acc * 100)}% accuracy.`,
+    ]), 500);
+  }
+  return () => { over = true; clearInterval(cd); cancelAnimationFrame(raf); };
+}
+
+// ---------- 2. Three-hole golf ----------
+// World units: the canvas is 960x560 logical. Surfaces: fairway, rough (default), sand, water, green.
+const HOLES = [
+  { par: 2, tee: [130, 400], cup: [780, 210], wind: [0.6, -0.2],
+    fair: [[[90, 440], [300, 330], [560, 260], [820, 160], [880, 250], [620, 330], [340, 430], [140, 480]]],
+    green: [[780, 210, 80, 56]], sand: [[650, 300, 54, 26]], water: [] },
+  { par: 3, tee: [120, 120], cup: [820, 430], wind: [-0.4, 0.5],
+    fair: [[[80, 80], [380, 70], [520, 180], [560, 320], [760, 380], [900, 470], [780, 520], [520, 420], [400, 260], [110, 170]]],
+    green: [[820, 430, 84, 58]], sand: [[700, 350, 40, 22], [900, 390, 30, 40]], water: [[[400, 330], [520, 300], [560, 380], [520, 500], [380, 520], [330, 430]]] },
+  { par: 3, tee: [480, 500], cup: [470, 90], wind: [0.8, 0.1],
+    fair: [[[400, 540], [560, 540], [610, 380], [560, 230], [560, 120], [400, 110], [360, 260], [420, 400]]],
+    green: [[470, 92, 90, 54]], sand: [[360, 120, 34, 26], [590, 140, 30, 30]], water: [[[180, 220], [330, 200], [380, 300], [330, 400], [200, 410], [140, 320]]] },
+];
+function inPoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+const inEll = (p, e) => ((p[0] - e[0]) / e[2]) ** 2 + ((p[1] - e[1]) / e[3]) ** 2 <= 1;
+function surface(h, p) {
+  if (p[0] < 10 || p[1] < 10 || p[0] > 950 || p[1] > 550) return 'out';
+  if (h.water.some(w => inPoly(p, w))) return 'water';
+  if (h.green.some(g => inEll(p, g))) return 'green';
+  if (h.sand.some(s => inEll(p, s))) return 'sand';
+  if (h.fair.some(f => inPoly(p, f))) return 'fair';
+  return 'rough';
+}
+const FRICTION = { green: 0.985, fair: 0.972, rough: 0.94, sand: 0.86, water: 0.9, out: 0.9 };
+function golf(body, done) {
+  const lvl = A.mastery('golf');
+  body.innerHTML = `<div class="golf"><div class="ghud"><span id="gHole"></span><span id="gStrokes"></span><span id="gWind"></span><span id="gLie"></span></div><canvas id="gCv" width="960" height="560" aria-label="Golf hole. Drag back from the ball to aim, release to swing."></canvas><p class="sub" id="gMsg">Drag back from the ball. The dotted line shows where you are aiming.</p></div>`;
+  const cv = $('#gCv'), ctx = cv.getContext('2d');
+  let hi = 0, h = HOLES[0], ball, last, vel = [0, 0], z = 0, vz = 0, strokes = 0, total = 0, perHole = [], drag = null, moving = false, raf = 0, over = false, sunk = 0, msgT = 0;
+  const wind = () => { const s = 1 - lvl * 0.04; return [h.wind[0] * s, h.wind[1] * s]; };
+  // the static course layer is painted once per hole
+  const bg = document.createElement('canvas'); bg.width = 960; bg.height = 560; const bx = bg.getContext('2d');
+  function paintHole() {
+    bx.fillStyle = '#2f6b3c'; bx.fillRect(0, 0, 960, 560);
+    // rough mottling, deterministic per hole
+    let seed = hi * 977 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) { bx.fillStyle = rnd() > 0.5 ? 'rgba(20,60,30,.18)' : 'rgba(90,150,80,.12)'; bx.beginPath(); bx.arc(rnd() * 960, rnd() * 560, 6 + rnd() * 18, 0, 7); bx.fill(); }
+    // trees around the edges
+    for (let i = 0; i < 34; i++) { const x = rnd() * 960, y = rnd() * 560; if (surface(h, [x, y]) !== 'rough') continue; const r = 14 + rnd() * 12; bx.fillStyle = 'rgba(0,0,0,.18)'; bx.beginPath(); bx.ellipse(x + 6, y + 8, r, r * 0.7, 0, 0, 7); bx.fill(); const g = bx.createRadialGradient(x - r * 0.3, y - r * 0.4, 2, x, y, r); g.addColorStop(0, '#5f9a4c'); g.addColorStop(1, '#1f4f2a'); bx.fillStyle = g; bx.beginPath(); bx.arc(x, y, r, 0, 7); bx.fill(); }
+    const poly = (pts, fill) => { bx.beginPath(); pts.forEach(([x, y], i) => { const [px, py] = pts[(i - 1 + pts.length) % pts.length]; if (!i) bx.moveTo((x + px) / 2, (y + py) / 2); bx.quadraticCurveTo(x, y, (x + pts[(i + 1) % pts.length][0]) / 2, (y + pts[(i + 1) % pts.length][1]) / 2); }); bx.closePath(); bx.fillStyle = fill; bx.fill(); };
+    h.fair.forEach(f => {
+      poly(f, '#4f9a4f');
+      bx.save(); bx.clip(); bx.globalAlpha = 0.12; bx.fillStyle = '#fff'; for (let x = -560; x < 960; x += 44) { bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x + 22, 0); bx.lineTo(x + 22 + 560, 560); bx.lineTo(x + 560, 560); bx.fill(); } bx.restore();
+    });
+    h.water.forEach(w => { poly(w, '#2a6f9e'); bx.save(); bx.clip(); const g = bx.createLinearGradient(0, 0, 0, 560); g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(0,30,60,.25)'); bx.fillStyle = g; bx.fillRect(0, 0, 960, 560); bx.restore(); });
+    h.sand.forEach(s => { bx.fillStyle = '#e2cf9a'; bx.beginPath(); bx.ellipse(s[0], s[1], s[2], s[3], 0.2, 0, 7); bx.fill(); bx.strokeStyle = 'rgba(120,90,40,.35)'; bx.lineWidth = 2; bx.stroke(); });
+    h.green.forEach(g => { bx.fillStyle = '#7cc671'; bx.beginPath(); bx.ellipse(g[0], g[1], g[2], g[3], 0, 0, 7); bx.fill(); bx.strokeStyle = 'rgba(255,255,255,.25)'; bx.lineWidth = 2; bx.stroke(); });
+    // tee box
+    bx.fillStyle = '#6fb365'; bx.fillRect(h.tee[0] - 22, h.tee[1] - 14, 44, 28); bx.fillStyle = '#fff'; [[-16, 0], [16, 0]].forEach(([dx]) => { bx.beginPath(); bx.arc(h.tee[0] + dx, h.tee[1] - 10, 3, 0, 7); bx.fill(); });
+    // cup
+    bx.fillStyle = '#10202e'; bx.beginPath(); bx.ellipse(h.cup[0], h.cup[1], 7, 5, 0, 0, 7); bx.fill();
+  }
+  function startHole() {
+    h = HOLES[hi]; ball = [...h.tee]; last = [...ball]; vel = [0, 0]; z = 0; vz = 0; strokes = 0; moving = false; paintHole(); hud();
+  }
+  function hud() {
+    const w = wind(), sp = Math.hypot(...w);
+    $('#gHole').textContent = `Hole ${hi + 1} of 3 · par ${h.par}`;
+    $('#gStrokes').textContent = `Strokes ${strokes} · round ${total + strokes}`;
+    $('#gWind').innerHTML = `Wind <svg viewBox="-10 -10 20 20" width="18" height="18" style="vertical-align:-4px"><path transform="rotate(${Math.atan2(w[1], w[0]) * 57.3})" d="M-7 0h12M2-4l4 4-4 4" stroke="currentColor" stroke-width="2.2" fill="none"/></svg> ${Math.round(sp * 10)} mph`;
+    $('#gLie').textContent = { fair: 'Fairway', rough: 'Rough', sand: 'Bunker', green: 'Green', water: 'Water', out: 'Out' }[surface(h, ball)];
+  }
+  const msg = t => { $('#gMsg').textContent = t; msgT = performance.now(); };
+  const toLocal = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 960, (e.clientY - r.top) / r.height * 560]; };
+  cv.addEventListener('pointerdown', e => { if (moving || over) return; const p = toLocal(e); if (Math.hypot(p[0] - ball[0], p[1] - ball[1]) > 60) return; drag = { from: p, to: p }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (drag) drag.to = toLocal(e); });
+  cv.addEventListener('pointerup', () => {
+    if (!drag) return; const dx = drag.from[0] - drag.to[0], dy = drag.from[1] - drag.to[1]; drag = null;
+    const pull = Math.min(160, Math.hypot(dx, dy)); if (pull < 8) return;
+    const lie = surface(h, ball), putt = lie === 'green';
+    let power = pull / 160 * (putt ? 9 : 17) * (lie === 'sand' ? 0.6 : lie === 'rough' ? 0.82 : 1);
+    // a little hand shake: mastery steadies it
+    const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * (putt ? 0.02 : 0.09) * (1 - lvl * 0.06);
+    vel = [Math.cos(ang) * power, Math.sin(ang) * power];
+    vz = putt ? 0 : power * 0.55; z = 0.01; last = [...ball]; strokes++; moving = true; hud();
+  });
+  function step() {
+    if (!moving) return;
+    if (z > 0) { // in the air: wind pushes, no friction
+      const w = wind(); vel[0] += w[0] * 0.04; vel[1] += w[1] * 0.04;
+      z += vz * 0.3; vz -= 0.55; if (z <= 0) { z = 0; vz = 0; vel[0] *= 0.6; vel[1] *= 0.6; }
+    } else {
+      const s = surface(h, ball); const f = FRICTION[s] - (s === 'rough' ? 0 : 0); vel[0] *= f; vel[1] *= f;
+      // cup: near and slow enough drops in
+      const dc = Math.hypot(ball[0] - h.cup[0], ball[1] - h.cup[1]), sp = Math.hypot(vel[0], vel[1]);
+      if (dc < 9 && sp < 5.5) { moving = false; holeDone(); return; }
+      if (dc < 7 && sp < 8) { vel[0] *= 0.7; vel[1] *= 0.7; }
+      if (s === 'water' || s === 'out') { moving = false; strokes++; ball = [...last]; vel = [0, 0]; msg(s === 'water' ? 'Splash. One stroke penalty, playing from where you were.' : 'Out of bounds. One stroke penalty.'); hud(); return; }
+    }
+    ball[0] += vel[0]; ball[1] += vel[1];
+    if (z === 0 && Math.hypot(vel[0], vel[1]) < 0.08) { moving = false; vel = [0, 0]; hud(); if (strokes >= h.par + 4) { msg('Picking up. Max strokes for this hole.'); holeDone(); } }
+  }
+  function holeDone() {
+    total += strokes; perHole.push(strokes); sunk = performance.now();
+    const d = strokes - h.par; msg(d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par. Solid.' : d === 1 ? 'Bogey.' : `${d} over on that one.`);
+    setTimeout(() => { if (over) return; if (hi < 2) { hi++; startHole(); } else finish(); }, 1300);
+  }
+  function finish() {
+    over = true; cancelAnimationFrame(raf);
+    const par = HOLES.reduce((a, x) => a + x.par, 0), d = total - par;
+    const score = clamp((5 - d) / 6, 0, 1);
+    done(score, 30 - total, [`${total} strokes on a par ${par} (${d === 0 ? 'even' : d > 0 ? '+' + d : d}).`, `Holes: ${perHole.map((s, i) => `${s}/${HOLES[i].par}`).join(', ')}.`, score >= 0.7 ? 'Your guest is still talking about that round.' : 'Good conversation, at least.']);
+  }
+  function draw(ts) {
+    step();
+    ctx.drawImage(bg, 0, 0);
+    // flag (waves unless reduced motion)
+    const fx = h.cup[0], fy = h.cup[1], wv = reduced() ? 0 : Math.sin(ts / 260) * 3;
+    ctx.strokeStyle = '#f6f3ea'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 56); ctx.stroke();
+    const w = wind(), dir = Math.sign(w[0]) || 1;
+    ctx.fillStyle = '#c9a23a'; ctx.beginPath(); ctx.moveTo(fx, fy - 56); ctx.quadraticCurveTo(fx + dir * 14, fy - 52 + wv, fx + dir * 28, fy - 47 + wv); ctx.lineTo(fx, fy - 38); ctx.fill();
+    // aim guide
+    if (drag) {
+      const dx = drag.from[0] - drag.to[0], dy = drag.from[1] - drag.to[1], pull = Math.min(160, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+      const putt = surface(h, ball) === 'green', reach = pull / 160 * (putt ? 150 : 420);
+      ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ball[0], ball[1]); ctx.lineTo(ball[0] + Math.cos(a) * reach, ball[1] + Math.sin(a) * reach); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = pull > 140 ? '#ef7d72' : '#c9a23a'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ball[0], ball[1]); ctx.lineTo(ball[0] - Math.cos(a) * pull * 0.4, ball[1] - Math.sin(a) * pull * 0.4); ctx.stroke();
+    }
+    // ball and shadow
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(ball[0] + z * 0.5, ball[1] + 3 + z * 0.3, 6, 3.5, 0, 0, 7); ctx.fill();
+    const r = 6 + z * 0.05; const g = ctx.createRadialGradient(ball[0] - 2, ball[1] - z - 2, 1, ball[0], ball[1] - z, r); g.addColorStop(0, '#fff'); g.addColorStop(1, '#cfd6de');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ball[0], ball[1] - z, r, 0, 7); ctx.fill();
+    if (!moving && !drag && !over && !reduced()) { ctx.strokeStyle = `rgba(255,255,255,${0.35 + Math.sin(ts / 300) * 0.25})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ball[0], ball[1], 16, 0, 7); ctx.stroke(); }
+    if (sunk && ts - sunk < 1200) { ctx.globalAlpha = 1 - (ts - sunk) / 1200; ctx.font = '700 44px "Source Serif 4", Georgia, serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText($('#gMsg').textContent, 480, 290); ctx.globalAlpha = 1; ctx.textAlign = 'left'; }
+    if (!over) raf = requestAnimationFrame(draw);
+  }
+  startHole(); raf = requestAnimationFrame(draw);
+  return () => { over = true; cancelAnimationFrame(raf); };
+}
+
+// ---------- 3. Power lift ----------
+function lift(body, done) {
+  const lvl = A.mastery('lift');
+  body.innerHTML = `<div class="lift"><div class="ghud"><span id="lRep">Rep 1 of 8</span><span id="lMiss">Misses 0 of 3</span><span id="lWeight"></span></div><canvas id="lCv" width="960" height="460" aria-label="Lift meter. Press Space or tap when the marker is in the green band."></canvas><button class="btn gold big" id="lBtn">Lift (Space)</button></div>`;
+  const cv = $('#lCv'), ctx = cv.getContext('2d');
+  const weight = 135 + Math.round(G.S.fitness || 0) * 2 + lvl * 10;
+  $('#lWeight').textContent = `${weight} lb`;
+  let rep = 0, hits = 0, perfect = 0, miss = 0, t = 0, lastTs = 0, raf = 0, over = false, flash = null, lifted = 0, liftT = -9;
+  const band = () => ({ c: 0.5 + Math.sin(rep * 2.3) * 0.25, w: Math.max(0.05, (0.2 - rep * 0.018) * (1 + lvl * 0.05)) });
+  const speed = () => 0.55 + rep * 0.09;
+  const marker = () => (Math.sin(t * speed() * Math.PI) + 1) / 2;
+  function press() {
+    if (over || performance.now() - liftT < 380) return;
+    const m = marker(), b = band(), d = Math.abs(m - b.c);
+    if (d <= b.w / 2) { hits++; rep++; const p = d <= b.w * 0.15; if (p) perfect++; flash = { ok: true, p, at: performance.now() }; liftT = performance.now(); }
+    else { miss++; flash = { ok: false, at: performance.now() }; }
+    $('#lRep').textContent = `Rep ${Math.min(8, rep + 1)} of 8`; $('#lMiss').textContent = `Misses ${miss} of 3`;
+    if (rep >= 8 || miss >= 3) { over = true; setTimeout(finish, 700); }
+  }
+  const onKey = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); press(); } };
+  addEventListener('keydown', onKey);
+  $('#lBtn').onclick = press; cv.onpointerdown = press;
+  function finish() {
+    cancelAnimationFrame(raf); removeEventListener('keydown', onKey);
+    const score = clamp(hits / 8 * 0.85 + perfect / 8 * 0.15 - miss * 0.04, 0, 1);
+    done(score, hits, [`${hits} clean reps at ${weight} lb${perfect ? `, ${perfect} perfect` : ''}.`, miss >= 3 ? 'You racked it after three misses.' : miss ? `${miss} missed timing.` : 'Not a single missed rep.']);
+  }
+  function draw(ts) {
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0; lastTs = ts; if (!over) t += dt;
+    ctx.clearRect(0, 0, 960, 460);
+    // stage: dark gym floor, a pool of light
+    const g = ctx.createRadialGradient(480, 240, 40, 480, 240, 520); g.addColorStop(0, '#22324a'); g.addColorStop(1, '#0e1726'); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 460);
+    ctx.fillStyle = '#18263b'; ctx.fillRect(0, 340, 960, 120);
+    // barbell: rises on a good rep
+    const since = (performance.now() - liftT) / 1000, up = since < 0.9 ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0;
+    const by = 250 - up * 120;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(480, 352, 300 - up * 40, 14, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#b8c1cc'; ctx.fillRect(150, by - 5, 660, 10);
+    const plate = (x, h, w, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x - w / 2, by - h / 2, w, h, 4); ctx.fill(); };
+    [[205, 150, 26, '#13284a'], [235, 124, 22, '#1f5fae'], [262, 96, 18, '#c9a23a']].forEach(([x, h, w, c]) => { plate(x, h, w, c); plate(960 - x, h, w, c); });
+    ctx.fillStyle = '#8c96a3'; ctx.fillRect(176, by - 9, 10, 18); ctx.fillRect(774, by - 9, 10, 18);
+    // meter
+    const mx = 180, mw = 600, my = 400, b = band();
+    ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.beginPath(); ctx.roundRect(mx, my, mw, 22, 11); ctx.fill();
+    ctx.fillStyle = '#5cc995'; ctx.beginPath(); ctx.roundRect(mx + (b.c - b.w / 2) * mw, my, b.w * mw, 22, 11); ctx.fill();
+    ctx.fillStyle = '#c9f2dc'; ctx.fillRect(mx + (b.c - b.w * 0.075) * mw, my, b.w * 0.15 * mw, 22);
+    const m = marker(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(mx + m * mw - 4, my - 8, 8, 38, 4); ctx.fill();
+    // rep pips
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = i < hits ? '#c9a23a' : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(480 - 7 * 18 / 2 * 2 + i * 36, 40, 9, 0, 7); ctx.fill(); }
+    if (flash && performance.now() - flash.at < 700) { const a = 1 - (performance.now() - flash.at) / 700; ctx.globalAlpha = a; ctx.font = '700 40px "Source Serif 4", Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = flash.ok ? (flash.p ? '#c9a23a' : '#5cc995') : '#ef7d72'; ctx.fillText(flash.ok ? (flash.p ? 'Perfect' : 'Good') : 'Miss', 480, 110); ctx.globalAlpha = 1; ctx.textAlign = 'left'; }
+    raf = requestAnimationFrame(draw);
+  }
+  raf = requestAnimationFrame(draw);
+  cv.tabIndex = 0; setTimeout(() => cv.focus(), 0);
+  return () => { over = true; cancelAnimationFrame(raf); removeEventListener('keydown', onKey); };
+}
+
+// ---------- desk card list ----------
+export function minigameCards() {
+  const buffs = A.activeBuffs();
+  return `<section class="mgcards">${Object.values(MINIGAMES).map(d => {
+    const s = A.mgState(d.id), on = buffs.find(b => b.id === d.buff.id);
+    return `<article class="mgcard" data-g="${d.id}"><div class="mghero sm">${HERO[d.id]}</div><div><h3>${d.name}</h3><p class="sub">${d.where} · ${d.e} energy · ${d.h < 1 ? d.h * 60 + ' min' : d.h + ' h'}</p>${masteryBar(d.id)}<p class="sub">${esc(d.perk)}</p>${on ? `<p class="buff on">${esc(on.label)} active</p>` : ''}<button class="btn pri" data-act="mg" data-id="${d.id}">Play</button></div></article>`;
+  }).join('')}</section>`;
+}
+
+
+// ---------- blackjack: personal money, no perks, just a table ----------
+const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const BJ = { shoe: [], player: [], dealer: [], bet: 0, state: 'bet', msg: '' };
+const cardVal = c => c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
+function total(h) { let t = h.reduce((a, c) => a + cardVal(c), 0), aces = h.filter(c => c.r === 'A').length; while (t > 21 && aces--) t -= 10; return t; }
+function draw() { if (BJ.shoe.length < 15) { BJ.shoe = []; for (let d = 0; d < 6; d++) for (const s of SUITS) for (const r of RANKS) BJ.shoe.push({ s, r }); for (let i = BJ.shoe.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [BJ.shoe[i], BJ.shoe[j]] = [BJ.shoe[j], BJ.shoe[i]]; } } return BJ.shoe.pop(); }
+const cardHTML = (c, hide, i) => hide ? `<div class="pcard back" style="--i:${i}"></div>` : `<div class="pcard ${'♥♦'.includes(c.s) ? 'red' : ''}" style="--i:${i}"><b>${c.r}</b><span>${c.s}</span><em>${c.r}</em></div>`;
+function bjRender() {
+  const bank = A.personal(), hideHole = BJ.state === 'play';
+  const dTot = hideHole ? cardVal(BJ.dealer[0] || { r: '2' }) : total(BJ.dealer), pTot = total(BJ.player);
+  const bets = [100, 500, 2500, 10000].filter(b => b <= bank);
+  $('#mgBody').innerHTML = `<div class="bj">
+    <div class="felt">
+      <div class="bjrow"><span class="bjlab">Dealer${BJ.dealer.length ? ` · ${dTot}${hideHole ? '+' : ''}` : ''}</span><div class="hand">${BJ.dealer.map((c, i) => cardHTML(c, hideHole && i === 1, i)).join('')}</div></div>
+      <div class="bjmsg ${BJ.msg.startsWith('You win') || BJ.msg.startsWith('Blackjack') ? 'win' : BJ.msg.startsWith('Dealer wins') || BJ.msg.startsWith('Bust') ? 'lose' : ''}">${esc(BJ.msg || 'Blackjack pays 3 to 2. Dealer stands on 17.')}</div>
+      <div class="bjrow"><span class="bjlab">You${BJ.player.length ? ` · ${pTot}` : ''}${BJ.bet ? ` · bet ${A.money(BJ.bet)}` : ''}</span><div class="hand">${BJ.player.map((c, i) => cardHTML(c, false, i)).join('')}</div></div>
+    </div>
+    <div class="bjside"><p class="bjbank">Personal account<strong>${A.money(bank)}</strong></p>
+      <p class="sub">Tonight: <b class="${(G.S.casinoTonight || 0) >= 0 ? 'pos' : 'neg'}">${(G.S.casinoTonight || 0) >= 0 ? '+' : ''}${A.money(G.S.casinoTonight || 0)}</b></p>
+      ${BJ.state === 'play' ? `<div class="bjact"><button class="btn gold big" data-bj="hit">Hit</button><button class="btn big" data-bj="stand">Stand</button>${BJ.player.length === 2 && bank >= BJ.bet ? '<button class="btn big" data-bj="double">Double</button>' : ''}</div>`
+        : bets.length ? `<p class="sub">Place a bet</p><div class="bjact">${bets.map(b => `<button class="btn ${b >= 2500 ? 'gold' : 'pri'}" data-bj="bet" data-v="${b}">${A.money(b)}</button>`).join('')}</div>`
+        : '<p class="warn">Your personal account is empty. Pay yourself from the Founder screen if you want to keep playing.</p>'}
+      <button class="btn ghost" data-bj="leave">Cash out and leave</button></div></div>`;
+  $('#mgBody').onclick = e => { const b = e.target.closest('[data-bj]'); if (b) bjAct(b.dataset.bj, +b.dataset.v); };
+}
+function bjSettle(mult, msg) { const net = BJ.bet * mult; A.casinoSettle(net); G.S.casinoTonight = (G.S.casinoTonight || 0) + net; BJ.msg = msg; BJ.state = 'bet'; }
+function dealerPlay() { while (total(BJ.dealer) < 17) BJ.dealer.push(draw()); const d = total(BJ.dealer), p = total(BJ.player);
+  if (d > 21 || p > d) bjSettle(1, `You win ${A.money(BJ.bet)}. Dealer ${d > 21 ? 'busts' : 'has ' + d}.`); else if (p === d) bjSettle(0, `Push at ${p}. Your bet comes back.`); else bjSettle(-1, `Dealer wins with ${d}.`); }
+function bjAct(a, v) {
+  if (a === 'leave') { closeMinigame(); return; }
+  if (a === 'bet') { if (v > A.personal()) return; BJ.bet = v; BJ.player = [draw(), draw()]; BJ.dealer = [draw(), draw()]; BJ.msg = ''; BJ.state = 'play';
+    const pb = total(BJ.player) === 21, db = total(BJ.dealer) === 21;
+    if (pb || db) { BJ.state = 'done'; if (pb && db) bjSettle(0, 'Both blackjack. Push.'); else if (pb) bjSettle(1.5, `Blackjack! You win ${A.money(BJ.bet * 1.5)}.`); else bjSettle(-1, 'Dealer wins with blackjack.'); } }
+  if (a === 'hit') { BJ.player.push(draw()); if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`); else if (total(BJ.player) === 21) dealerPlay(); }
+  if (a === 'stand') dealerPlay();
+  if (a === 'double') { BJ.bet *= 2; BJ.player.push(draw()); if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`); else dealerPlay(); }
+  bjRender();
+}
+function openBlackjack() {
+  cur = 'blackjack'; MG.open = true; const el = root(); el.hidden = false; el.dataset.game = 'blackjack';
+  $('#mgTitle').textContent = 'Blackjack'; $('#mgSub').textContent = 'The Golden Mirage · your personal money only';
+  if (G.S.casinoDay !== G.S.day) { G.S.casinoDay = G.S.day; G.S.casinoTonight = 0; }
+  BJ.player = []; BJ.dealer = []; BJ.bet = 0; BJ.state = 'bet'; BJ.msg = ''; bjRender();
+}

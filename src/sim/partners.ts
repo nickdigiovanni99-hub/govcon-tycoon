@@ -1,0 +1,153 @@
+// Big primes and their executives. Relationships with each prime's growth executive decide
+// whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
+import { G, log, toast, changed, money } from './ctx';
+import { PRIMES } from '../config/content';
+import { post } from '../core/ledger';
+import { genOpp } from './opps';
+import { invite } from './actions';
+import { hash01 } from '../core/rng';
+import { titleOf } from './derived';
+
+export interface PrimeProfile { co: string; exec: string; title: string; likes: 'golf' | 'dinner' | 'data'; focus: string; size: string; seed: number }
+const EXEC_NAMES = ['Dana Whitcombe', 'Marcus Feld', 'Priya Natarajan', 'Colin Ashby', 'Renee Castillo', 'Walt Brennan', 'Simone Achebe', 'Greg Halvorsen'];
+const TITLES = ['SVP, Civilian Growth', 'VP, Defense Capture', 'Chief Growth Officer', 'VP, Strategic Partnerships', 'SVP, Health Programs', 'VP, Small Business Liaison', 'President, Federal Group', 'VP, Teaming and Alliances'];
+const FOCUS = ['Army and missile defense', 'Civilian IT modernization', 'Intelligence community', 'Navy and DHS', 'Health IT at VA and HHS', 'Cyber for DoD', 'Space and NASA', 'Logistics and DLA'];
+export const PRIME_PROFILES: PrimeProfile[] = PRIMES.map((co, i) => ({
+  co, exec: EXEC_NAMES[i % EXEC_NAMES.length], title: TITLES[i % TITLES.length], likes: (['golf', 'dinner', 'data'] as const)[i % 3], focus: FOCUS[i % FOCUS.length],
+  size: ['$9B revenue', '$6B revenue', '$14B revenue', '$7B revenue', '$3B revenue', '$5B revenue', '$6B revenue', '$2B revenue'][i % 8], seed: 9100 + i * 37,
+}));
+export const profileOf = (co: string) => PRIME_PROFILES.find(p => p.co === co);
+
+export const TIERS = [
+  { at: 0, name: 'Stranger', perk: 'They do not know your company.' },
+  { at: 15, name: 'Acquaintance', perk: 'Takes your calls. Occasional teaming invitations.' },
+  { at: 35, name: 'Trusted sub', perk: 'Invites you onto their bids with a head start and better win odds.' },
+  { at: 60, name: 'Preferred partner', perk: 'Guaranteed work share: you start their pursuits with strong capture.' },
+  { at: 80, name: 'Mentor', perk: 'Mentor-protege: they lend past performance on your own prime bids.' },
+];
+export function prel(co: string) { const S = G.S as any; return S.partners?.[co]?.rel || 0; }
+export function tierOf(r: number) { let t = TIERS[0]; for (const x of TIERS) if (r >= x.at) t = x; return t; }
+export function addPrel(co: string, amt: number) {
+  const S = G.S as any; S.partners = S.partners || {};
+  const p = S.partners[co] = S.partners[co] || { rel: 0, last: S.day, met: 0 };
+  const before = tierOf(p.rel); p.rel = Math.max(0, Math.min(100, p.rel + amt * (amt > 0 ? 1 - p.rel / 115 : 1))); p.last = S.day;
+  const after = tierOf(p.rel);
+  if (after.at > before.at) { log(`${co} now sees you as a ${after.name.toLowerCase()}. ${after.perk}`, 'big'); toast(`${co}: ${after.name}`); }
+}
+/** Number of primes that will lend past performance (mentor tier). */
+export function mentors() { return PRIMES.filter(c => prel(c) >= 80).length; }
+
+const OUTINGS = {
+  call:   { label: 'Video call', cost: 0, e: 6, h: 1, gain: 3, min: 0, why: 'A quick call keeps you on their radar.' },
+  lunch:  { label: 'Lunch', cost: 138.6, e: 8, h: 1.5, gain: 8, min: 10, why: 'In person lands far better than a call.' },
+  golf:   { label: 'Golf outing', cost: 265, e: 20, h: 4, gain: 15, min: 30, why: 'Four hours with an executive away from email.' },
+  dinner: { label: 'Dinner at the Wharf', cost: 312.4, e: 12, h: 3, gain: 13, min: 30, why: 'Steak and a long talk about where they are going next.' },
+  casino: { label: 'Night at the casino', cost: 850, e: 15, h: 4, gain: 16, min: 15, why: 'Blackjack and a late steak. Some executives love it.' },
+  charter: { label: 'Charter a boat', cost: 1240, e: 14, h: 5, gain: 18, min: 30, why: 'An afternoon on the water with nobody else to talk to.' },
+  yacht: { label: 'Day on their yacht', cost: 0, e: 12, h: 6, gain: 22, min: 60, why: 'They invited you. This is where the real conversations happen.' },
+} as Record<string, { label: string; cost: number; e: number; h: number; gain: number; min: number; why: string }>;
+export const PARTNER_OUTINGS = OUTINGS;
+
+/** Spend time with a prime's executive. who = 'me' or an employee id. */
+export function partnerOuting(co: string, kind: string, spend: (e: number, h: number) => string, bdSkill: number, delegateName?: string): string {
+  const S = G.S as any, o = OUTINGS[kind], p = profileOf(co); if (!o || !p) return 'Unknown.';
+  const r = prel(co); if (r < o.min) return `${p.exec} does not know you well enough for that yet (relationship ${o.min} needed, you have ${Math.round(r)}).`;
+  const last = S.partners?.[co]?.touch; if (last === S.day) return `You already saw ${p.exec} today.`;
+  if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
+  if (!delegateName) { const e = spend(o.e, o.h); if (e) return e; }
+  if (o.cost) post(S, { d: S.day, a: 'bd', pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
+  const likes = (p.likes === 'golf' && kind === 'golf') || (p.likes === 'dinner' && (kind === 'dinner' || kind === 'casino')) || (p.likes === 'data' && kind === 'lunch');
+  const gain = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
+  addPrel(co, gain); S.partners[co].touch = S.day; S.partners[co].met = (S.partners[co].met || 0) + 1;
+  // good outings sometimes turn into a teaming invitation
+  let extra = '';
+  if (G.rng.chance(0.12 + prel(co) / 250)) { invite(co, 21); extra = ` ${p.exec.split(' ')[0]} asked you to come by their office to talk about a bid.`; }
+  log(`${delegateName ? delegateName + ' had' : 'You had'} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain)}${likes ? ' (they love this)' : ''}.${extra}`, 'good');
+  changed(); return '';
+}
+
+/** Daily: relationships cool off without contact; trusted primes bring you onto their pursuits. */
+export function dailyPartners() {
+  const S = G.S as any; if (!S.partners) return;
+  for (const co of PRIMES) {
+    const p = S.partners[co]; if (!p) continue;
+    if (S.day - p.last > 21) p.rel = Math.max(0, p.rel - 0.15);
+    const r = p.rel;
+    if (S.exclusive && S.exclusive.until >= S.day && S.exclusive.co !== co) continue;
+    if (r >= 35 && G.rng.chance((r - 25) / 1400)) {
+      const o = genOpp({ tier: 'sub', seen: 'network' }); o.prime = co; o.tracked = true;
+      o.capture = r >= 60 ? 55 + r * 0.3 : 30 + r * 0.3; o.due = S.day + G.rng.int(14, 24); S.opps.push(o);
+      log(`${profileOf(co)!.exec} at ${co} wants you on their team for ${o.title}${r >= 60 ? ' with a guaranteed work share' : ''}.`, 'good'); toast(`${co} invited you to a bid`);
+    }
+  }
+}
+export function execLookSeed(co: string) { return profileOf(co)?.seed ?? Math.floor(hash01(co.length) * 1000); }
+
+// ---------- decisions partners put to you ----------
+/** Rough enterprise value: about 0.9x trailing revenue plus cash. */
+export function valuation() { const S = G.S as any; const ttm = (S.months || []).slice(-12).reduce((a: number, m: any) => a + (m.pl?.revenue || 0), 0); return Math.round(ttm * 0.9 + Math.max(0, S.cash)); }
+export interface PartnerDecision { id: string; co: string; kind: string; title: string; text: string; options: { label: string; note: string }[]; until: number; data?: any }
+const decisions = () => ((G.S as any).decisions ||= []) as PartnerDecision[];
+export const openDecisions = () => decisions().filter(d => d.until >= G.S.day);
+
+function propose(): PartnerDecision | null {
+  const S = G.S as any, rng = G.rng;
+  const warm = PRIMES.filter(c => prel(c) >= 15); if (!warm.length) return null;
+  const co = rng.pick(warm), r = prel(co), p = profileOf(co)!, first = p.exec.split(' ')[0];
+  const kinds = ['poach'];
+  if (r >= 35) kinds.push('exclusive', 'drop');
+  if (r >= 60) kinds.push('equity');
+  const kind = rng.pick(kinds);
+  const base = { id: rng.id(), co, kind, until: S.day + 10 };
+  if (kind === 'poach') {
+    const e = [...S.employees].filter((x: any) => x.skill >= 6).sort((a: any, b: any) => b.skill - a.skill)[0]; if (!e) return null;
+    const fee = Math.round(e.salary * 0.25);
+    return { ...base, title: `${co} wants ${e.name}`, data: { eid: e.id, fee },
+      text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
+      options: [{ label: `Let ${e.name.split(' ')[0]} go for ${money(fee)}`, note: `Relationship +12. You lose a skill ${e.skill} employee.` }, { label: 'Keep them', note: 'Relationship -4. They hear you fought for them: morale +8.' }] };
+  }
+  if (kind === 'exclusive') {
+    const rival = rng.pick(PRIMES.filter(c => c !== co));
+    return { ...base, title: `${co} asks for exclusivity`, data: { rival },
+      text: `${p.exec} wants you exclusive on their team for the next year, which means no teaming with ${rival}.`,
+      options: [{ label: 'Go exclusive', note: `Relationship +14 with ${co}, -20 with ${rival}.` }, { label: 'Stay independent', note: 'Relationship -5.' }] };
+  }
+  if (kind === 'drop') {
+    const o = S.opps.find((x: any) => x.tracked && x.tier !== 'sub' && x.tier !== 'vehicle' && x.tier !== 'micro' && x.value >= 1e6); if (!o) return null;
+    return { ...base, title: `${co} wants your seat on ${o.title}`, data: { oid: o.id },
+      text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
+      options: [{ label: 'Team with them', note: 'Your prime pursuit becomes a sub role with strong capture, at 30% of the value.' }, { label: 'Compete as a prime', note: 'Relationship -8. They will be your competitor.' }] };
+  }
+  const val = Math.max(500000, valuation()), amt = Math.round(val * 0.2 / 1000) * 1000;
+  return { ...base, title: `${co} offers to invest`, data: { amt },
+    text: `${p.exec} wants a strategic stake: ${money(amt)} for 20% of your company. Cash in the bank today, a partner who wants you to win, and a smaller slice of the company for you.`,
+    options: [{ label: `Take ${money(amt)}`, note: 'Cash goes to the company. Your ownership drops to 80% of what it was.' }, { label: 'Stay independent', note: 'No change.' }] };
+}
+export function dailyDecisions() {
+  const S = G.S as any;
+  (S as any).decisions = decisions().filter(d => d.until >= S.day);
+  if (openDecisions().length >= 2 || !G.rng.chance(1 / 45)) return;
+  const d = propose(); if (!d) return;
+  decisions().push(d); log(`${d.title}. Open Partners to decide.`, 'big'); toast(d.title);
+}
+export function decide(id: string, choice: number): string {
+  const S = G.S as any, d = decisions().find(x => x.id === id); if (!d) return 'That offer expired.';
+  S.decisions = decisions().filter(x => x.id !== id);
+  const yes = choice === 0;
+  if (d.kind === 'poach') {
+    const e = S.employees.find((x: any) => x.id === d.data.eid); if (!e) return 'They already left.';
+    if (yes) { S.employees = S.employees.filter((x: any) => x !== e); post(S, { d: S.day, a: 'fees', pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` }); addPrel(d.co, 12); log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, 'good'); }
+    else { addPrel(d.co, -4); e.morale = Math.min(100, e.morale + 8); log(`You kept ${e.name}. Word got around that you fought for them.`); }
+  } else if (d.kind === 'exclusive') {
+    if (yes) { addPrel(d.co, 14); addPrel(d.data.rival, -20); S.exclusive = { co: d.co, until: S.day + 365 }; log(`You are now exclusive with ${d.co} for a year.`, 'good'); }
+    else { addPrel(d.co, -5); log(`You told ${d.co} you stay independent.`); }
+  } else if (d.kind === 'drop') {
+    const o = S.opps.find((x: any) => x.id === d.data.oid); if (!o) return 'That pursuit is gone.';
+    if (yes) { o.tier = 'sub'; o.prime = d.co; o.value = Math.round(o.value * 0.3); o.capture = Math.max(o.capture, 55); o.setAside = 'Sub'; o.lcats = o.lcats.map((l: any) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) })); addPrel(d.co, 8); log(`You joined ${d.co}'s team on ${o.title}.`, 'good'); }
+    else { addPrel(d.co, -8); o.rivalPrime = d.co; log(`You will compete with ${d.co} on ${o.title}.`); }
+  } else if (d.kind === 'equity') {
+    if (yes) { post(S, { d: S.day, a: 'equity', pl: 0, cash: d.data.amt, m: `Equity investment from ${d.co} (20%)` }); S.ownership = (S.ownership ?? 1) * 0.8; addPrel(d.co, 10); log(`${d.co} invested ${money(d.data.amt)} for 20%. You now own ${Math.round(S.ownership * 100)}% of the company.`, 'big'); }
+    else log(`You turned down ${d.co}'s investment.`);
+  }
+  changed(); return '';
+}

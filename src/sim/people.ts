@@ -1,0 +1,148 @@
+import { G, log, toast, money } from './ctx';
+import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
+import { FIRST, LAST, FUNCTIONS, FN_IDS } from '../config/content';
+import { makeLook, type Look } from '../config/looks';
+import type { Person, Req } from '../core/state';
+import { clamp } from '../core/modifiers';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, wsCount } from './derived';
+import { post } from '../core/ledger';
+
+export function randomLook(): Look { return makeLook(() => G.rng.next()); }
+export const randomName = () => G.rng.pick(FIRST) + ' ' + G.rng.pick(LAST);
+
+export function salaryFor(fn: Person['fn'], level: string, clearance: string) {
+  const L = levelOf(level);
+  return Math.round(G.rng.range(L.min, L.max) * FN_PAY_MULT[fn] * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;
+}
+// Half the market is people who fit roles you are trying to fill (open contract seats); recruiters raise that share.
+function neededFunctions() { return G.S.contracts.flatMap(c => coverage(c).cov < 1 ? c.lcats.map(l => l.fn) : []); }
+export function genCandidate(): Person {
+  const S = G.S, rng = G.rng, rq = wsCount('recruit');
+  const need = neededFunctions();
+  const fn = need.length && rng.chance(0.5 + Math.min(0.3, rq * 0.1)) ? rng.pick(need) : rng.pick(FN_IDS);
+  const maxIdx = clamp(2 + Math.floor(S.rep / 12) + Math.floor(rq), 2, 7);
+  const lvIdx = Math.min(maxIdx, Math.floor(Math.pow(rng.next(), 1.6) * (maxIdx + 1)));
+  const L = LEVELS[lvIdx];
+  const clear = rng.chance(0.25 + rq * 0.05) ? (rng.chance(0.35) ? 'TS/SCI' : 'Secret') : 'None';
+  return { id: rng.id(), name: randomName(), fn, level: L.id, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
+    salary: salaryFor(fn, L.id, clear), clearance: clear, look: randomLook(), morale: 70, mode: 'remote', assign: FUNCTIONS[fn].ws,
+    wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']) };
+}
+export function refreshCandidates() {
+  const P = B.people, n = Math.min(P.candidatesMax, P.candidatesBase + Math.floor(wsCount('recruit') * P.candidatesPerRecruiter));
+  const met = G.S.candidates.filter(c => c.met);
+  G.S.candidates = [...met, ...Array.from({ length: n }, genCandidate)];
+}
+export function hireFee(c: Person) { return c.level === 'intern' ? 0 : Math.round(c.salary * (wsCount('recruit') >= 1 ? B.people.placementFeeWithRecruiter : B.people.placementFee)); }
+
+export function hire(cid: string, mode: Person['mode']) {
+  const S = G.S, c = S.candidates.find(x => x.id === cid); if (!c) return;
+  const L = levelOf(c.level);
+  if (S.rep < L.rep) { toast(`${c.name} wants a company with reputation ${L.rep}+`, 'bad'); return; }
+  if (mode !== 'remote' && seatsUsed() >= office().seats) { toast('No free seats. Lease a bigger office or hire remote.', 'bad'); return; }
+  if (c.wantsMode !== 'any' && c.wantsMode !== mode && G.rng.chance(0.5)) { toast(`${c.name} turned it down. They wanted ${c.wantsMode}.`, 'bad'); S.candidates = S.candidates.filter(x => x.id !== cid); return; }
+  const fee = hireFee(c);
+  if (S.cash < fee) { toast(`The placement fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
+  if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Placement fee: ' + c.name });
+  c.mode = mode; c.hiredDay = S.day; c.morale = c.wantsMode === mode || c.wantsMode === 'any' ? 78 : 62;
+  S.candidates = S.candidates.filter(x => x.id !== cid);
+  S.employees.push(c); S.stats.hires++;
+  log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ''}.`, 'good');
+}
+export function fire(eid: string) {
+  const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return;
+  S.employees = S.employees.filter(x => x.id !== eid);
+  const sev = Math.round(e.salary / 52 * B.people.severanceWeeks);
+  post(S, { d: S.day, a: 'severance', pl: -sev, cash: -sev, m: 'Severance: ' + e.name });
+  S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
+  log(`You let ${e.name} go with ${B.people.severanceWeeks} weeks severance.`, 'bad');
+}
+export function setAssign(eid: string, a: string) { const e = G.S.employees.find(x => x.id === eid); if (e) e.assign = a; }
+export function setMode(eid: string, m: Person['mode']) {
+  const e = G.S.employees.find(x => x.id === eid); if (!e) return;
+  if (m !== 'remote' && e.mode === 'remote' && seatsUsed() >= office().seats) { toast('No free seats.', 'bad'); return; }
+  e.mode = m; e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === 'any' ? 0 : -8), 0, 100);
+}
+export function dailyPeople() {
+  const S = G.S, P = B.people;
+  for (const e of S.employees) {
+    const target = moraleTarget(e).raw();
+    e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
+    if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) { (e as any).quit = true; S.stats.quits++; log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}.`, 'bad'); }
+  }
+  S.employees = S.employees.filter(e => !(e as any).quit);
+}
+
+// ---------- Requisitions: post a job, applicants trickle in, interview, offer ----------
+export function marketPay(fn: Person['fn'], level: string, clearance: string) {
+  const L = levelOf(level); return Math.round((L.min + L.max) / 2 * FN_PAY_MULT[fn] * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;
+}
+export function reqRate(r: Req) {
+  const P = B.people, S = G.S;
+  return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
+    * (1 + wsCount('recruit') * P.reqRecruiter) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
+    * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
+}
+export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting'] }) {
+  const S = G.S, L = levelOf(spec.level);
+  if (S.rep < L.rep) { toast(`${L.name} candidates expect a company with reputation ${L.rep}+`, 'bad'); return null; }
+  const r: Req = { id: G.rng.id(), fn: spec.fn, level: spec.level, clearance: spec.clearance, mode: spec.mode, salary: spec.salary, seats: spec.seats || 1,
+    posting: spec.posting || 'free', opened: S.day, applicants: [], acc: 0 };
+  S.reqs.push(r);
+  log(`You posted a requisition for ${titleOf({ fn: r.fn, level: r.level } as Person)} at ${money(r.salary)}.`);
+  return r;
+}
+export function closeReq(rid: string) { G.S.reqs = G.S.reqs.filter(r => r.id !== rid); }
+function genApplicant(r: Req): Person {
+  const S = G.S, rng = G.rng, L = levelOf(r.level), mid = marketPay(r.fn, r.level, r.clearance);
+  const skill = clamp(rng.int(L.skill[0] - 1, L.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0), 1, 10);
+  return { id: rng.id(), name: randomName(), fn: r.fn, level: r.level, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
+    assign: FUNCTIONS[r.fn].ws, wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']), hub: rng.chance(B.people.hubShare), known: false,
+    ask: Math.round(mid * rng.range(0.9, 1.15) / 1000) * 1000, applied: S.day };
+}
+/** What you can tell from a resume: a skill range until someone interviews them. */
+export function skillGuess(p: Person) { return p.known ? String(p.skill) : `${Math.max(1, p.skill - 2)}–${Math.min(10, p.skill + 2)}`; }
+export function interview(rid: string, aid: string) {
+  const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!a) return 'Gone.';
+  if (a.known) return 'Already interviewed.';
+  return '';
+}
+export function acceptChance(r: Req, a: Person) {
+  const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
+  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + G.S.rep / 400, 0.05, 0.97);
+}
+export function offer(rid: string, aid: string) {
+  const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;
+  if (r.mode !== 'remote' && seatsUsed() >= office().seats) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
+  const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee) : 0;
+  if (S.cash < fee) { toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
+  r.applicants = r.applicants.filter(x => x.id !== aid);
+  if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
+  if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name });
+  a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
+  S.employees.push(a); S.stats.hires++;
+  log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
+  toast(`${a.name} accepted your offer`);
+  r.seats--; if (r.seats <= 0) closeReq(r.id);
+}
+export function dailyReqs() {
+  const S = G.S, P = B.people, screen = wsCount('recruit') >= 0.5;
+  for (const r of S.reqs) {
+    r.acc += reqRate(r);
+    while (r.acc >= 1) { r.acc -= 1; r.applicants.push(genApplicant(r)); }
+    if (G.rng.chance(r.acc)) { r.acc = 0; r.applicants.push(genApplicant(r)); }
+    for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P.screenDays) a.known = true;
+    const gone = r.applicants.filter(a => S.day - (a.applied || 0) > P.applicantDays);
+    if (gone.length) r.applicants = r.applicants.filter(a => !gone.includes(a));
+  }
+  // A full-time recruiter runs your requisitions for you: screens, then offers the best fit.
+  if (wsCount('recruit') >= 1) {
+    for (const r of [...S.reqs]) {
+      if ((r as any).auto === false) continue;
+      const min = (r as any).minSkill || 5;
+      const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
+      if (best) { log(`Your recruiter made an offer to ${best.name} for the ${FUNCTIONS[r.fn].noun.toLowerCase()} opening.`); offer(r.id, best.id); }
+    }
+  }
+}
+export function setReqAuto(rid: string, on: boolean) { const r: any = G.S.reqs.find(x => x.id === rid); if (r) r.auto = on; }

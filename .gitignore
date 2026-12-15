@@ -1,0 +1,8 @@
+node_modules/
+.harness.cjs
+dist/
+desktop/game/
+desktop/dist/
+art/mh/assets
+art/__pycache__/
+*.log

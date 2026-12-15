@@ -1,0 +1,486 @@
+// @ts-nocheck
+// GovCon Tycoon: desk mode (the CEO's workstation)
+import * as A from '../api';
+import { UI } from './hooks';
+import { portrait } from './people';
+import { openMinigame, minigameCards } from './minigames';
+const { G, money, moneyShort, valueLabel, dateLabel, clockLabel, agency, buyer, vehicle, rel, winChance, winBreakdown, canBid, eligibleSetAside, pastPerfCount, seatsUsed, office, levelOf, titleOf,
+  coverage: contractCoverage, burn, monthlyBilling: monthlyRev, creditLimit, ttm, ACHIEVEMENTS, CPARS, FUNCTIONS, FN_IDS, WORKSTREAMS, OFFICES, LEVELS, SKILL_NAMES, BACKGROUNDS,
+  AGENCIES, BUYERS, VEHICLES, CERTS, BALANCE, doAction, pursue, submitProp, dropProp, setPrice, hire, fire, setAssign, setMode, leaseOffice, acquire, isBlueBird, hasCert,
+  marketPay, reqRate, openReq, closeReq, offer, acceptChance, skillGuess, applyForVehicle, fitnessBonus, nextEnergyTier, baseEnergy } = A as any;
+const TIERS = A.BALANCE.tiers;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const afterAction = () => UI.afterAction();
+const ACT = BALANCE.actions;
+const cost = (k, extra) => `<small>${ACT[k].e} energy · ${ACT[k].h}h${extra ? ' · ' + extra : ''}</small>`;
+const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
+
+const APPS = [
+  { g: 'Company' },
+  { id: 'dash', name: 'Dashboard', ic: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
+  { id: 'fin', name: 'Finance', ic: 'M4 20V10m6 10V4m6 16v-7m4 7H2' },
+  { g: 'Growth' },
+  { id: 'pipe', name: 'Pipeline', ic: 'M3 5h18l-7 8v6l-4 2v-8z' },
+  { id: 'props', name: 'Proposals', ic: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8' },
+  { id: 'partners', name: 'Partners', ic: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z' },
+  { id: 'offices', name: 'Customers', ic: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01' },
+  { id: 'vehicles', name: 'Vehicles', ic: 'M4 6h16v12H4zM4 10h16M8 14h3' },
+  { id: 'contracts', name: 'Contracts', ic: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
+  { g: 'People' },
+  { id: 'team', name: 'Team', ic: 'M9 11a4 4 0 100-8 4 4 0 000 8zm8 0a3 3 0 100-6 3 3 0 000 6zM1 21c0-4 4-7 8-7s8 3 8 7zm16 0c0-2-1-4-2.5-5.5C19 15 23 17 23 21z' },
+  { id: 'hire', name: 'Hiring', ic: 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z' },
+  { id: 'office', name: 'Office', ic: 'M3 21V5l9-3 9 3v16h-7v-5h-4v5zM7 8h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zM7 12h2v2H7zm8 0h2v2h-2z' },
+  { id: 'acq', name: 'Acquisitions', ic: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z' },
+  { g: 'You' },
+  { id: 'me', name: 'Founder', ic: 'M12 12a5 5 0 100-10 5 5 0 000 10zm-9 10c0-5 4-8 9-8s9 3 9 8z' },
+  { id: 'breaks', name: 'Breaks', ic: 'M12 2a10 10 0 100 20 10 10 0 000-20zm-1 5h2v6h-2zm0 8h2v2h-2z' },
+  { id: 'ach', name: 'Achievements', ic: 'M7 2h10v3h4c0 4-2 7-5 7.5A5 5 0 0113 15v3h4v3H7v-3h4v-3a5 5 0 01-3-2.5C5 12 3 9 3 5h4z' },
+  { id: 'log', name: 'Activity log', ic: 'M4 4h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm0 5h16v2H4z' },
+];
+export let APP = 'dash';
+export function setApp(a) { APP = a; }
+const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+
+export function renderDock() {
+  const S = G.S;
+  const rfps = S.opps.filter(o => o.tracked && o.stage === 'rfp').length;
+  const apps = S.reqs.reduce((a, r) => a + r.applicants.length, 0);
+  document.getElementById('dock').innerHTML = APPS.map(a => {
+    if (a.g) return `<div class="dockgrp">${a.g}</div>`;
+    let badge = '', hot = false;
+    if (a.id === 'pipe') { badge = S.opps.filter(o => o.tracked).length || ''; hot = rfps > 0; }
+    if (a.id === 'props') badge = S.props.filter(p => !p.submitted).length || '';
+    if (a.id === 'hire') { badge = apps || ''; hot = apps > 0; }
+    if (a.id === 'partners') { const n = A.openDecisions().length; badge = n || ''; hot = n > 0; }
+    if (a.id === 'contracts') { const bad = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length; badge = bad || ''; hot = bad > 0; }
+    if (a.id === 'acq' && ttm() < BALANCE.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
+    return `<button class="app${APP === a.id ? ' on' : ''}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? 'hot' : ''}">${badge}</b>` : ''}</button>`;
+  }).join('');
+}
+export function renderDesk() {
+  renderDock();
+  const el = document.getElementById('pane'), y = el.scrollTop;
+  el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
+  el.scrollTop = y;
+  el.querySelectorAll('canvas[data-look]').forEach(cv => {
+    const id = cv.dataset.look, S = G.S;
+    if (id.startsWith('exec:')) { const pr = A.profileOf(id.slice(5)); let x = pr.seed; portrait(cv, A.makeLook(() => (x = (x * 16807) % 2147483647) / 2147483647, { business: true })); return; }
+    const p = id === 'me' ? { look: S.player.look } : S.employees.find(x => x.id === id) || S.candidates.find(x => x.id === id) || S.reqs.flatMap(r => r.applicants).find(x => x.id === id);
+    if (p) portrait(cv, p.look);
+  });
+}
+const kpi = (label, val, note, cls) => `<div class="fig ${cls || ''}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
+const tag = (t, cls) => `<i class="tag ${cls || ''}">${esc(t)}</i>`;
+function sendSel(kind, target, dis) {
+  const ds = A.delegates(); if (!ds.length) return '';
+  return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? 'disabled' : ''} title="Send someone in your place. Costs them the day and ${money(A.TRIP_COST[kind] ?? A.PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone…</option>${ds.map(e => `<option value="${e.id}" ${A.busyToday(e) ? 'disabled' : ''}>${esc(e.name)}, ${esc(titleOf(e))} (field ${A.fieldSkill(e).toFixed(1)})${A.busyToday(e) ? ', out today' : ''}</option>`).join('')}</select>`;
+}
+const btn = (label, act, id, cls, dis, extra = '') => `<button class="btn ${cls || ''}" data-act="${act}" ${id !== undefined ? `data-id="${id}"` : ''} ${dis ? 'disabled' : ''} ${extra}>${label}</button>`;
+function chanceCls(c) { return c >= 40 ? 'good' : c >= 15 ? 'mid' : 'bad'; }
+const STAGES = { forecast: 'Forecast', sources: 'Sources sought', rfp: 'RFP open' };
+function stageLine(o) {
+  if (o.stage === 'forecast') return `Forecast · RFP expected ${dateLabel(o.rfpDay, { month: 'short', year: 'numeric' })}`;
+  if (o.stage === 'sources') return `Sources sought · RFP around ${day(o.rfpDay)}`;
+  return `RFP open · due ${day(o.due)} (${o.due - G.S.day} days)`;
+}
+function oppTags(o) {
+  const sa = o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
+  return `${tag(o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name)} ${o.tier !== 'vehicle' ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
+}
+// Generic explainer: any Breakdown renders as an expandable list of named parts.
+function bdHTML(b, summary, total, totalLabel) {
+  const fmt = p => p.kind === 'mul' ? '×' + p.value.toFixed(2) : (p.value > 0 ? '+' : '') + (Math.abs(p.value) < 10 ? p.value.toFixed(1).replace(/\.0$/, '') : Math.round(p.value));
+  return `<details class="bd"><summary>${summary}</summary>${b.parts.map(p => `<div><span>${esc(p.label)}</span><b>${fmt(p)}</b></div>`).join('')}<div class="tot"><span>${totalLabel}</span><b>${total}</b></div></details>`;
+}
+const valOf = o => o.tier === 'vehicle' ? 'Vehicle' : valueLabel(o.value, o.months);
+let FIN = 'daily', FIN_DAY = null;
+const usd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ACC = A.ACCOUNT_NAMES;
+function finView() {
+  const S = G.S, months = S.months, last = months[months.length - 1];
+  const tabs = [['daily', 'Daily cash'], ['overview', 'Overview'], ['pnl', 'Income statement'], ['contracts', 'By contract'], ['ledger', 'Transactions']];
+  const head = `<header class="ph"><div><h1>Finance</h1><p>Every cent is a tagged transaction. Contract work is billed every day and the agency pays each day's invoice 30 days later. Payroll goes out daily; rent and insurance on the 1st.</p></div></header>
+    <div class="seg fin-tabs">${tabs.map(([k, n]) => `<button class="${FIN === k ? 'on' : ''}" data-act="fin" data-id="${k}">${n}</button>`).join('')}</div>`;
+  if (FIN === 'daily') {
+    const today = S.ledger.filter(t => t.d === S.day && t.cash);
+    const tin = today.filter(t => t.cash > 0).reduce((a, t) => a + t.cash, 0), tout = -today.filter(t => t.cash < 0).reduce((a, t) => a + t.cash, 0);
+    const days = (S.days || []).slice(-30).reverse();
+    const dueSoon = (S.arq || []).filter(x => x.due <= S.day + 7).reduce((a, x) => a + x.amt, 0);
+    const txRows = list => list.map(t => `<tr class="sub"><td></td><td>${esc(t.m || ACC[t.a])}</td><td class="num">${t.cash > 0 ? usd(t.cash) : ''}</td><td class="num">${t.cash < 0 ? usd(-t.cash) : ''}</td><td></td></tr>`).join('');
+    return head + `<section class="figs">
+      ${kpi('Cash right now', usd(S.cash), S.cash < 0 ? 'Drawing on the credit line' : 'In the bank', S.cash < 0 ? 'neg' : '')}
+      ${kpi('In today', usd(tin), today.length + ' transactions so far')}
+      ${kpi('Out today', usd(tout), 'Payroll posts when the day closes')}
+      ${kpi('Invoices outstanding', usd(S.ar), usd(dueSoon) + ' due in the next 7 days')}
+    </section>
+    <section class="card scroll"><h2>Cash by day</h2><table class="fin daily"><thead><tr><th>Day</th><th>Biggest item</th><th class="num">In</th><th class="num">Out</th><th class="num">Ending balance</th></tr></thead><tbody>
+      ${days.map(d => { const tx = S.ledger.filter(t => t.d === d.d && t.cash); const big = tx.slice().sort((a, b) => Math.abs(b.cash) - Math.abs(a.cash))[0];
+        const open = FIN_DAY === d.d;
+        return `<tr class="dayrow ${open ? 'open' : ''}" data-act="finday" data-id="${d.d}"><td>${dateLabel(d.d, { weekday: 'short', month: 'short', day: 'numeric' })}</td><td>${big ? esc(big.m || ACC[big.a]) : 'No cash movement'}</td><td class="num good">${d.in ? usd(d.in) : ''}</td><td class="num">${d.out ? usd(d.out) : ''}</td><td class="num ${d.end < 0 ? 'bad' : ''}">${usd(d.end)}</td></tr>${open ? txRows(tx) : ''}`; }).join('') || '<tr><td colspan="5">Your first day closes when you sleep tonight.</td></tr>'}
+    </tbody></table><p class="sub">Click a day to see every transaction.${S.days && S.days.length > 30 ? ' Older days roll into the monthly statements.' : ''}</p></section>`;
+  }
+  if (!last) return head + `<p class="empty big">Your first month closes on ${dateLabel(31, { month: 'short', day: 'numeric' })}. Financial statements start then.</p>`;
+  const P = A.pnl(last), R = A.rates(last);
+  const t12 = months.slice(-12).map(A.pnl);
+  const sum = k => t12.reduce((a, p) => a + p[k], 0);
+  const pctf = v => (v * 100).toFixed(1) + '%';
+  if (FIN === 'overview') {
+    const max = Math.max(1, ...t12.map(p => Math.max(p.revenue, p.revenue - p.net)));
+    return head + `<section class="figs">
+      ${kpi('Cash', moneyShort(S.cash), S.cash < 0 ? 'Drawing on the credit line' : 'In the bank', S.cash < 0 ? 'neg' : '')}
+      ${kpi('Invoices outstanding', moneyShort(S.ar), 'Paid at next month end')}
+      ${kpi('Credit line available', moneyShort(Math.max(0, creditLimit() + Math.min(0, S.cash))), 'Limit ' + moneyShort(creditLimit()) + ', grows with receivables')}
+      ${kpi('Revenue, month ' + last.m, moneyShort(P.revenue), 'Trailing 12 months ' + moneyShort(sum('revenue')))}
+      ${kpi('Operating income', moneyShort(P.operating), P.revenue ? pctf(P.operating / P.revenue) + ' margin' : 'No revenue yet', P.operating < 0 ? 'neg' : '')}
+      ${R.direct ? kpi('Wrap rate', R.wrap.toFixed(2) + 'x', 'Fringe ' + pctf(R.fringeRate) + ', overhead ' + pctf(R.overheadRate) + ', G&A ' + pctf(R.gaRate)) : kpi('Wrap rate', '–', 'Needs billable labor on a contract to calculate')}
+    </section>
+    <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money(p.revenue)}, net ${money(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join('')}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
+    <section class="card"><h2>What the wrap rate means</h2><p class="sub">For every $1 of salary on a contract you carry ${'$'}${R.wrap.toFixed(2)} of total cost once fringe, overhead and G&A are spread over it. Corporate hires and a nicer office raise it; billable growth spreads it thinner. Phase 4 pricing will use these rates to build your bid prices.</p></section>`;
+  }
+  if (FIN === 'pnl') {
+    const prev = months.length > 1 ? A.pnl(months[months.length - 2]) : null;
+    const rows = [['Revenue', 'revenue'], ['Direct labor', 'direct'], ['Fringe benefits', 'fringe'], ['Overhead, rent and bench', 'overhead'], ['G&A', 'ga'], ['Bid, proposal and BD', 'bpbd'], ['Operating income (EBITDA)', 'operating'], ['Interest', 'interest'], ['Net income', 'net']];
+    const neg = new Set(['direct', 'fringe', 'overhead', 'ga', 'bpbd', 'interest']);
+    const cell = (v, k) => `<td class="num ${['operating', 'net'].includes(k) && v < 0 ? 'bad' : ''}">${neg.has(k) && v ? '(' + money(v) + ')' : money(v)}</td>`;
+    return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? 'Month ' + months[months.length - 2].m : 'Prior'}</th><th class="num">Last 12 months</th></tr></thead><tbody>
+      ${rows.map(([n, k]) => `<tr class="${['operating', 'net', 'revenue'].includes(k) ? 'strong' : ''}"><td>${n}</td>${cell(P[k], k)}${cell(prev ? prev[k] : 0, k)}${cell(sum(k), k)}</tr>`).join('')}
+      <tr><td>Operating margin</td><td class="num">${P.revenue ? pctf(P.operating / P.revenue) : '–'}</td><td class="num">${prev && prev.revenue ? pctf(prev.operating / prev.revenue) : '–'}</td><td class="num">${sum('revenue') ? pctf(sum('operating') / sum('revenue')) : '–'}</td></tr>
+    </tbody></table></section>`;
+  }
+  if (FIN === 'contracts') {
+    const agg = {};
+    months.slice(-12).forEach(m => Object.entries(m.byContract).forEach(([id, v]) => { const a = (agg[id] ||= { title: v.title, rev: 0, cost: 0, lastRev: 0, lastCost: 0 }); a.rev += v.rev; a.cost += v.cost; if (m === last) { a.lastRev = v.rev; a.lastCost = v.cost; } if (v.rev) a.title = v.title; }));
+    const list = Object.values(agg).sort((a, b) => b.rev - a.rev);
+    return head + `<section class="card scroll"><p class="sub">Direct cost is the salary and fringe of the people you assigned. Overhead and G&A are not spread here yet.</p><table class="fin"><thead><tr><th>Contract</th><th class="num">Revenue, month ${last.m}</th><th class="num">Direct cost</th><th class="num">Revenue, 12 months</th><th class="num">Direct margin</th></tr></thead><tbody>
+      ${list.map(a => `<tr><td>${esc(a.title)}</td><td class="num">${money(a.lastRev)}</td><td class="num">${money(a.lastCost)}</td><td class="num">${money(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? 'bad' : ''}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : '–'}</td></tr>`).join('') || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
+    </tbody></table></section>`;
+  }
+  const tx = S.ledger.slice(-80).reverse();
+  return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Income statement</th><th class="num">Cash</th></tr></thead><tbody>
+    ${tx.map(t => `<tr><td>${dateLabel(t.d, { month: 'short', day: 'numeric' })}</td><td>${ACC[t.a]}</td><td>${esc(t.m || '')}</td><td class="num">${t.pl ? usd(t.pl) : ''}</td><td class="num">${t.cash ? usd(t.cash) : ''}</td></tr>`).join('')}
+  </tbody></table></section>`;
+}
+
+let PIPE = 'tracked', HIRE_FORM = null;
+function pipelineBand() {
+  const S = G.S;
+  const cols = [
+    { k: 'forecast', name: 'Forecast', c: 'color-mix(in srgb,var(--teal) 45%,transparent)', items: S.opps.filter(o => o.tracked && o.stage === 'forecast') },
+    { k: 'sources', name: 'Sources sought', c: 'color-mix(in srgb,var(--teal) 70%,transparent)', items: S.opps.filter(o => o.tracked && o.stage === 'sources') },
+    { k: 'rfp', name: 'RFP open', c: 'var(--teal)', items: S.opps.filter(o => o.tracked && o.stage === 'rfp') },
+    { k: 'writing', name: 'Writing', c: 'var(--gold)', items: S.props.filter(p => !p.submitted).map(p => ({ ...p.opp, _p: p })) },
+    { k: 'sub', name: 'Submitted', c: 'var(--blue)', items: S.props.filter(p => p.submitted).map(p => ({ ...p.opp, _p: p })) },
+  ];
+  return `<section class="pipe" aria-label="Capture pipeline">${cols.map(col => {
+    const total = col.items.reduce((a, o) => a + (o.tier === 'vehicle' ? 0 : o.value * Math.min(5, o.months / 12 || 1)), 0);
+    const show = col.items.slice(0, 4);
+    return `<div class="stg" style="--c:${col.c}"><header><h3>${col.name}</h3><span>${col.items.length}</span></header>
+      <div class="val">${total ? moneyShort(total) : '–'}<small>${total ? 'total value' : ''}</small></div>
+      ${show.map(o => {
+        const p = o._p, ch = p ? (p.submitted ? p.chance : winChance(o, p)) : winChance(o, null);
+        const meta = col.k === 'writing' ? `${Math.round(p.progress)}% · due ${day(o.due)}` : col.k === 'sub' ? `award ~${day(p.awardDay)}` : col.k === 'rfp' ? `due ${day(o.due)}` : `RFP ${day(o.rfpDay)}`;
+        return `<button class="pc" data-act="app" data-id="${p ? 'props' : 'pipe'}"><b>${esc(o.title)}</b><small><span>${esc(buyer(o.office).short)} · ${meta}</span><span class="${chanceCls(ch)}">${ch}%</span></small>${p ? '' : `<div class="cap"><i style="width:${o.capture}%"></i></div>`}</button>`;
+      }).join('') || `<p class="empty" style="font-size:12.5px">${col.k === 'forecast' ? 'Research buying offices to find forecasts.' : col.k === 'rfp' ? 'Worked pursuits land here when the RFP drops.' : 'Nothing here yet.'}</p>`}
+      ${col.items.length > 4 ? `<button class="more" data-act="app" data-id="${col.k === 'writing' || col.k === 'sub' ? 'props' : 'pipe'}">+${col.items.length - 4} more</button>` : ''}</div>`;
+  }).join('')}</section>`;
+}
+function todayStrip() {
+  const S = G.S;
+  const tips = [];
+  if (!S.registered) tips.push(['Register in SAM', 'do', 'register']);
+  const rfp = S.opps.filter(o => o.tracked && o.stage === 'rfp' && !canBid(o)).sort((a, b) => winChance(b, null) - winChance(a, null))[0];
+  if (rfp) tips.push([`Bid on ${rfp.title}`, 'pursue', rfp.id]);
+  const writing = S.props.filter(p => !p.submitted).sort((a, b) => a.opp.due - b.opp.due)[0];
+  if (writing) tips.push([writing.progress >= 100 ? `Submit ${writing.opp.title}` : `Write ${writing.opp.title}`, writing.progress >= 100 ? 'submit' : 'write', writing.id]);
+  const meet = S.opps.find(o => o.tracked && o.stage !== 'rfp' && rel(o.office) >= BALANCE.capture.meetMinRel && (!o.lastMeet || S.day - o.lastMeet >= BALANCE.capture.meetCooldown));
+  if (meet) tips.push([`Meet ${buyer(meet.office).short}`, 'meet', meet.id]);
+  if (S.lastWorkout !== S.day) tips.push(['Work out', 'do', 'workout']);
+  const msg = S.busy ? `<b>${esc(S.busy.label)}</b> until ${clockLabel(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
+  return `<div class="today"><p>${msg}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc(l), a, id, i === 0 ? 'gold sm' : 'sm', !!S.busy)).join('')}</div>`;
+}
+const VIEWS = {
+  fin: finView,
+  breaks() {
+    const b = A.activeBuffs();
+    return `<header class="ph"><div><h1>Breaks</h1><p>Short games that sharpen you. Each run builds permanent mastery, and a great run gives a buff for a day or two. The first three plays each day earn full mastery.</p></div></header>
+      ${b.length ? `<section class="buffs">${b.map(x => `<span class="buff on"><b>${esc(x.label)}</b> ${esc(x.text)} · until ${day(x.until)}</span>`).join('')}</section>` : ''}
+      ${minigameCards()}`;
+  },
+  dash() {
+    const S = G.S;
+    const hist = S.months.slice(-12).map(m => { const p = A.pnl(m); return { m: m.m, rev: p.revenue, cost: p.revenue - p.net }; });
+    const max = Math.max(1, ...hist.map(m => Math.max(m.rev, m.cost)));
+    const chart = hist.length ? `<div class="bars">${hist.map(m => `<div class="bar" title="Month ${m.m}: revenue ${money(m.rev)}, costs ${money(m.cost)}"><i class="rev" style="height:${m.rev / max * 100}%"></i><i class="cost" style="height:${m.cost / max * 100}%"></i><em>M${m.m}</em></div>`).join('')}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Costs</p>` : `<p class="empty">Your first month closes on ${day(31)}. Revenue and costs will chart here.</p>`;
+    const runway = burn() > monthlyRev() ? Math.max(0, S.cash / (burn() - monthlyRev())) : null;
+    const backlog = S.contracts.reduce((a, c) => a + c.annual / 12 * (c.months - c.monthsDone), 0);
+    const wr = S.stats.bids ? Math.round(S.stats.wins / Math.max(1, S.stats.wins + S.stats.losses) * 100) : null;
+    const fig = (l, v, n, cls) => `<div class="fig ${cls || ''}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
+    const held = Object.entries(S.vehicles).filter(([, v]) => v.status === 'held').map(([k]) => vehicle(k).name);
+    return `
+      <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${S.player.certs.filter(c => hasCert(c)).join(', ')}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
+        <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
+      ${todayStrip()}
+      ${pipelineBand()}
+      <section class="figs">
+        ${fig('Cash', moneyShort(S.cash), S.cash < 0 ? `Credit line ${moneyShort(-S.cash)} of ${moneyShort(creditLimit())}` : runway === null ? 'Cash positive' : `${runway.toFixed(1)} months runway`, S.cash < 0 ? 'neg' : '')}
+        ${fig('Backlog', moneyShort(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? '' : 's'}`)}
+        ${fig('Revenue, 12 months', moneyShort(ttm()), `${moneyShort(monthlyRev())} this month`)}
+        ${fig('Win rate', wr === null ? '–' : wr + '%', `${S.stats.wins} won, ${S.stats.losses} lost`)}
+        ${fig('Reputation', Math.round(S.rep), `${pastPerfCount()} past performance`)}
+        ${fig('People', S.employees.length + 1, `${moneyShort(burn())} monthly burn`)}
+      </section>
+      <div class="cols">
+        <section class="card"><h2>Contracts</h2>${S.contracts.length ? S.contracts.map(c => { const k = contractCoverage(c); return `<div class="row"><div><b>${esc(c.title)}</b><small>${esc(buyer(c.office || c.agency).short)} · ${valueLabel(c.annual, c.months)} · ${c.months - c.monthsDone} months left</small></div><span class="pill ${k.cov >= 0.9 ? 'good' : k.cov >= 0.5 ? 'mid' : 'bad'}">${Math.round(k.cov * 100)}% staffed</span></div>`; }).join('') : `<p class="empty">No contracts yet. Cold bids almost never win: pick a buying office in Customers, research its forecast, and work capture before the RFP drops.</p>`}
+          <h2 class="mt">Revenue and costs</h2>${chart}</section>
+        <section class="card"><h2>Recent activity</h2>${S.log.slice(0, 9).map(logRow).join('')}</section>
+      </div>`;
+  },
+  pipe() {
+    const S = G.S;
+    const tracked = S.opps.filter(o => o.tracked), leads = S.opps.filter(o => !o.tracked);
+    const list = (PIPE === 'tracked' ? tracked : leads).sort((a, b) => (a.stage === 'rfp' ? a.due : a.rfpDay) - (b.stage === 'rfp' ? b.due : b.rfpDay));
+    const C = BALANCE.capture;
+    return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
+      <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Research offices', 'app', 'offices', 'pri')}</div></header>
+      ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}. Drive to their tower, or</span>${sendSel('teaming', i.co)}</div>`).join('')}</section>` : ''; })()}
+      <div class="tabs"><button class="${PIPE === 'tracked' ? 'on' : ''}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === 'leads' ? 'on' : ''}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
+      ${list.length ? `<div class="list">${list.map(o => {
+        const ch = winChance(o, null), why = canBid(o), r = Math.round(rel(o.office)), v = o.vehicle ? vehicle(o.vehicle) : null;
+        const meetWhy = r < C.meetMinRel ? `needs relationship ${C.meetMinRel}` : o.lastMeet && S.day - o.lastMeet < C.meetCooldown ? `again ${day(o.lastMeet + C.meetCooldown)}` : '';
+        const acts = [];
+        if (!o.tracked) acts.push(btn('Track', 'track', o.id, 'pri sm'));
+        if (o.stage === 'rfp' && o.tier !== 'vehicle') acts.push(why ? `<em class="why bad">${why}</em>` : btn('Start the proposal', 'pursue', o.id, o.tracked ? 'gold sm' : 'sm'));
+        if (o.tier === 'vehicle') {
+          const short = pastPerfCount() < v.minPP || S.rep < v.minRep;
+          acts.push(o.stage === 'rfp' ? (why ? `<em class="why bad">${why}</em>` : btn('Start the vehicle proposal', 'pursue', o.id, short ? 'sm' : 'gold sm')) : `<em class="why">Final RFP ${day(o.rfpDay)}</em>`);
+        } else if (o.stage !== 'rfp') {
+          acts.push(btn('Meet in person ' + cost('meet'), 'meet', o.id, 'sm', !!meetWhy, meetWhy ? `title="${meetWhy}"` : ''));
+          acts.push(btn('Video call ' + cost('zoom', 'half the effect'), 'zoom', o.id, 'sm ghost', !!meetWhy, meetWhy ? `title="${meetWhy}"` : ''));
+          acts.push(sendSel('meet', o.id, !!meetWhy));
+          if (o.stage === 'sources') acts.push(btn(o.rfiDone ? 'RFI answered' : 'Answer the sources sought ' + cost('rfi'), 'rfi', o.id, 'sm', o.rfiDone));
+          acts.push(btn('Solution workshop ' + cost('solution'), 'solution', o.id, 'sm'));
+          if (hasCert('8(a)') && !o.sole && o.value <= C.soleSourceMax && !['micro', 'sub'].includes(o.tier)) acts.push(btn('Pitch 8(a) sole source', 'sole', o.id, 'sm', r < C.soleSourceMinRel, `title="Needs relationship ${C.soleSourceMinRel}+"`));
+        }
+        const stIdx = { forecast: 0, sources: 1, rfp: 2 }[o.stage];
+        return `<article class="opp"><div><h3>${esc(o.title)}</h3>
+          <p class="sub">${esc(buyer(o.office).name)} (${agency(o.agency).name})${o.prime ? ` · teaming with ${esc(o.prime)}` : ''} · ${stageLine(o)}</p>
+          <p>${oppTags(o)}</p>
+          <div class="stagebar">${[0, 1, 2].map(i => `<i class="${i <= stIdx ? 'on' : ''}"></i>`).join('')}</div>
+          ${o.tier === 'vehicle' ? `<p class="sub">${esc(v.blurb)} Needs ${v.minPP} past performance and reputation ${v.minRep}${v.cert ? ', ' + v.cert + ' only' : ''}.</p>` : `<p class="sub">Needs ${o.lcats.map(l => `${l.n} FTE ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(', ')}${o.reqPP ? ` · ${o.reqPP}+ past performance` : ''} · relationship with ${esc(buyer(o.office).short)}: ${r}</p>`}
+          <div class="acts">${acts.join(' ')}</div></div>
+          <div class="opp-side"><strong>${o.tier === 'vehicle' ? 'Vehicle' : valueLabel(o.value, o.months).replace(/(\/yr| total)/, '<small>$1</small>')}${o.months ? `<small> · ${o.months} mo</small>` : ''}</strong>
+          ${o.tier === 'vehicle' ? '' : `<label class="lbl" style="text-align:right">Capture ${Math.round(o.capture)}/100</label><div class="meter big c"><i style="width:${o.capture}%"></i></div>`}
+          ${bdHTML(winBreakdown(o, null), `<span class="chance ${chanceCls(ch)}">${ch}% win chance</span>`, ch + '%', 'Total, if you bid today')}</div></article>`;
+      }).join('')}</div>` : `<p class="empty big">${PIPE === 'tracked' ? 'No pursuits yet. Track a lead, or research a buying office in Customers to read its forecast.' : 'No new leads. Scan SAM, research offices, or go to an industry day at the Federal Center.'}</p>`}`;
+  },
+  props() {
+    const S = G.S;
+    return `<header class="ph"><div><h1>Proposals</h1><p>Get each proposal to 100% before its due date, then submit. Capture work gives you a head start on quality.</p></div></header>
+      ${S.props.length ? `<div class="list">${S.props.map(p => {
+        const o = p.opp, ch = winChance(o, p), pv = A.proposalSessionPreview(p).progress;
+        return `<article class="prop ${p.submitted ? 'done' : ''}">${oppTags(o)}<h3>${esc(o.title)}</h3><p class="sub">${esc(buyer(o.office).name)} · ${valOf(o)} · due ${day(o.due)}</p>
+          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.</p>` : `
+          <label class="lbl">Progress ${Math.round(p.progress)}%</label><div class="meter big"><i style="width:${p.progress}%"></i></div>
+          <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
+          ${o.tier === 'vehicle' ? '' : `<div class="seg">${['aggressive', 'balanced', 'premium'].map(x => `<button class="${p.price === x ? 'on' : ''}" data-act="price" data-id="${p.id}" data-v="${x}">${x[0].toUpperCase() + x.slice(1)} price</button>`).join('')}</div>`}
+          ${bdHTML(winBreakdown(o, p), `Win chance now <b class="${chanceCls(ch)}">${ch}%</b>. See why`, ch + '%', 'Total (kept between 1 and 90)')}
+          ${bdHTML(pv, 'Each writing session adds about ' + Math.round(pv.raw()) + '% progress', Math.round(pv.raw()) + '%', 'Per session')}
+          <div class="acts">${btn('Write ' + cost('writeProp'), 'write', p.id, 'pri', !!S.busy)} ${btn('Submit', 'submit', p.id, 'gold', p.progress < 100)} ${btn('Drop', 'drop', p.id, 'ghost')}</div>`}</article>`;
+      }).join('')}</div>` : `<p class="empty big">No proposals in progress. Start one from a pursuit in the Pipeline once its RFP is out.</p>`}`;
+  },
+  offices() {
+    const S = G.S, C = BALANCE.capture;
+    return `<header class="ph"><div><h1>Customers</h1><p>Relationships are with buying offices, not whole departments. At ${C.meetMinRel} they take meetings. At ${C.warmOfficeRel} they start telling you about work before it is public. At ${C.soleSourceMinRel} an 8(a) firm can ask for a sole-source award.</p></div></header>
+      <div class="agencies">${AGENCIES.map(a => `<article class="agency" style="--c:${a.color}"><h3>${a.name}</h3>${BUYERS.filter(b => b.agency === a.id).map(b => {
+        const r = Math.round(rel(b.id)), n = S.opps.filter(o => o.office === b.id && o.tracked).length;
+        return `<div class="office"><div><b>${esc(b.short)} <span class="relnum">${r}</span></b><small>${esc(b.name)}${b.city ? ` · in ${A.cityOf(b.city).name}` : ''}${n ? ` · ${n} pursuit${n > 1 ? 's' : ''}` : ''}</small><div class="meter" style="width:100%;margin-top:5px"><i style="width:${r}%;background:${r >= C.warmOfficeRel ? 'var(--teal)' : 'var(--blue)'}"></i></div></div>
+          <div class="acts" style="margin:0">${btn('Research', 'research', b.id, 'sm', !!S.busy, `title="${ACT.research.e} energy, ${ACT.research.h}h: read their forecast and org chart"`)}${btn('Industry day', 'industry', b.id, 'sm', !!S.busy || A.isWeekend(S.day) || S.hour < 8 || S.hour > 15, `title="${ACT.industryDay.e} energy, ${ACT.industryDay.h}h, weekdays 8 AM to 3 PM"`)}${sendSel('visit', b.id, !A.badgeFor(b.agency).ok)}${rel(b.id) >= 15 ? sendSel('lunch', b.id) : ''}</div></div>`;
+      }).join('')}</article>`).join('')}</div>`;
+  },
+  vehicles() {
+    const S = G.S, pp = pastPerfCount();
+    return `<header class="ph"><div><h1>Contract vehicles</h1><p>You start on the open market, bidding through SAM against everyone. Vehicles are contracts to compete for task orders: fewer rivals and bigger work. GSA MAS takes applications any time. The others open on-ramps every year or few, and the boutique ones admit only a handful of firms.</p></div></header>
+      <div class="vehs">${VEHICLES.map(v => {
+        const h = S.vehicles[v.id], ok = pp >= v.minPP, okR = S.rep >= v.minRep, okC = !v.cert || hasCert(v.cert);
+        const open = S.opps.find(o => o.vehicle === v.id && o.tier === 'vehicle') || S.props.find(p => p.opp.vehicle === v.id && p.opp.tier === 'vehicle');
+        const next = S.onramps[v.id];
+        let status;
+        if (h?.status === 'held') status = `<span class="pill good">Holder since ${dateLabel(h.day, { month: 'short', year: 'numeric' })}</span>`;
+        else if (h?.status === 'pending') status = `<span class="pill mid">Offer under review</span>`;
+        else if (open) status = `<span class="pill teal">${open.opp ? 'Proposal in progress' : 'Competition open, see Pipeline'}</span>`;
+        else if (v.how === 'apply') status = btn('Start an offer', 'applyveh', v.id, ok && okR && okC ? 'gold' : '', !(okC && S.registered));
+        else status = `<span class="pill">Next on-ramp expected ${next ? dateLabel(next, { month: 'short', year: 'numeric' }) : 'unknown'}</span>`;
+        return `<article class="veh ${h?.status === 'held' ? 'held' : ''}"><h3>${v.name}</h3><p class="sub">${esc(v.owner)} · ${v.awardees.toLocaleString()} holders${v.how === 'onramp' ? ` · about ${v.slots} new seats per on-ramp` : ''}</p><p style="margin:2px 0;font-size:13.5px">${esc(v.blurb)}</p>
+          <dl><dt>Past performance</dt><dd class="${ok ? 'req-ok' : 'req-no'}">${v.minPP}+ (you have ${pp})</dd><dt>Reputation</dt><dd class="${okR ? 'req-ok' : 'req-no'}">${v.minRep}+ (you have ${Math.round(S.rep)})</dd>${v.cert ? `<dt>Certification</dt><dd class="${okC ? 'req-ok' : 'req-no'}">${v.cert}</dd>` : ''}<dt>Task orders</dt><dd>${moneyShort(v.toValue[0])}–${moneyShort(v.toValue[1])}, ${v.agencies === 'all' ? 'any agency' : v.agencies.map(a => agency(a).name).join(', ')}</dd></dl>
+          <div>${status}</div></article>`;
+      }).join('')}</div>`;
+  },
+  contracts() {
+    const S = G.S;
+    return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating.</p></div></header>
+      ${S.contracts.length ? `<div class="list">${S.contracts.map(c => {
+        const k = contractCoverage(c), staff = S.employees.filter(e => e.assign === 'c:' + c.id), cp = A.cparsBreakdown(c);
+        return `<article class="ctr"><div class="ctr-head"><div><h3>${esc(c.title)}</h3><p class="sub">${esc(buyer(c.office || c.agency).name)}${c.prime ? ` via ${esc(c.prime)}` : ''}${c.vehicle ? ` · ${vehicle(c.vehicle).name} task order` : ''} · ${valueLabel(c.annual, c.months)} · month ${c.monthsDone + 1} of ${c.months}</p></div>
+          <div>${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? 'good' : c.avgCpars >= 3 ? 'mid' : 'bad'}">CPARS ${CPARS[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
+          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
+          <p class="sub">Needs ${c.lcats.map(l => `${l.n} ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(' and ')}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? '' : 's'} this month (20 days = 1 FTE).</p>
+          ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + ' of 5', 'Score (rounded, 1 to 5)')}
+          <div class="chips">${staff.map(e => `<span class="chip">${esc(e.name)} · ${esc(titleOf(e))}</span>`).join('') || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
+          <div class="acts">${btn('Deliver work yourself ' + cost('deliver'), 'deliver', c.id, 'pri', !!S.busy)}</div></article>`;
+      }).join('')}</div>` : `<p class="empty big">No contracts yet.</p>`}
+      ${S.pastPerf.length ? `<section class="card"><h2>Past performance</h2>${S.pastPerf.map(p => `<div class="row"><div><b>${esc(p.title)}</b><small>${agency(p.agency).name}</small></div><span class="pill ${p.bad ? 'bad' : ''}">${CPARS[p.rating]}</span></div>`).join('')}</section>` : ''}`;
+  },
+  team() {
+    const S = G.S;
+    const opts = e => Object.entries(WORKSTREAMS).map(([k, v]) => `<option value="${k}" ${e.assign === k ? 'selected' : ''}>${v.name}</option>`).join('') + S.contracts.map(c => `<option value="c:${c.id}" ${e.assign === 'c:' + c.id ? 'selected' : ''}>Contract: ${esc(c.title)}</option>`).join('');
+    const counts = Object.keys(WORKSTREAMS).map(k => ({ k, n: S.employees.filter(e => e.assign === k).length })).filter(x => x.n);
+    return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
+      ${counts.length ? `<div class="wsum">${counts.map(x => `<span><b>${x.n}</b> ${WORKSTREAMS[x.k].name}</span>`).join('')}</div>` : ''}
+      ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
+      ${S.employees.map(e => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
+        <span><b>${esc(e.name)}</b><small>${esc(titleOf(e))} · ${money(e.salary)}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small></span>
+        <span>${e.skill}/10</span><span title="${esc(A.moraleTarget(e).parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>→ ${Math.round(A.moraleTarget(e).raw())}</small></span>
+        <span><select data-act="mode" data-id="${e.id}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
+        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
+        <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`).join('')}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
+      <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
+  },
+  hire() {
+    const S = G.S, o = office(), free = o.seats - seatsUsed();
+    const f = HIRE_FORM || (HIRE_FORM = { fn: (S.contracts.find(c => contractCoverage(c).cov < 1)?.lcats[0].fn) || 'swe', level: 'mid', clearance: 'None', mode: 'remote', posting: 'boards', salary: 0 });
+    const mkt = marketPay(f.fn, f.level, f.clearance); if (!f.salary || f._k !== f.fn + f.level + f.clearance) { f.salary = mkt; f._k = f.fn + f.level + f.clearance; }
+    const rate = reqRate({ ...f, applicants: [] });
+    const sel = (k, opts) => `<select data-act="reqf" data-id="${k}">${opts.map(([v, l]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const L = levelOf(f.level), locked = S.rep < L.rep;
+    return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free} of ${o.seats}${o.seats === 0 ? ' (home office, remote only)' : ''}.</p></div></header>
+      <section class="card"><h2>New requisition</h2><div class="reqform">
+        <label>Function${sel('fn', FN_IDS.map(k => [k, FUNCTIONS[k].name]))}</label>
+        <label>Level${sel('level', LEVELS.map(l => [l.id, l.name]))}</label>
+        <label>Clearance${sel('clearance', [['None', 'None'], ['Secret', 'Secret'], ['TS/SCI', 'TS/SCI']])}</label>
+        <label>Work mode${sel('mode', [['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onsite', 'On-site']])}</label>
+        <label>Posting${sel('posting', [['free', 'Company site and LinkedIn'], ['boards', 'Job boards, $400/month'], ['agency', 'Recruiting firm, 20% fee']])}</label>
+        <label>Salary offered<input type="number" step="1000" min="20000" value="${f.salary}" data-act="reqf" data-id="salary"></label>
+        <div class="wide"><p class="payhint">Market for this role: ${money(mkt)}. About ${(rate * 7).toFixed(1)} applicants a week at this offer.${locked ? ` <b class="bad">${L.name} candidates want a company with reputation ${L.rep}+.</b>` : ''}</p></div>
+        <div>${btn('Post requisition', 'reqopen', '', 'pri', locked)}</div></div></section>
+      ${S.reqs.map(r => `<article class="req"><div class="req-head"><div><h3>${esc(titleOf(r))}</h3><p class="sub">${money(r.salary)} · ${r.mode} · ${r.clearance === 'None' ? 'no clearance' : r.clearance} · ${{ free: 'company site', boards: 'job boards', agency: 'recruiting firm' }[r.posting]} · open since ${day(r.opened)} · about ${(reqRate(r) * 7).toFixed(1)} applicants a week</p>${A.wsCount && A.wsCount('recruit') >= 1 ? `<p class="sub">${r.auto === false ? 'You are running this one yourself.' : 'Your recruiter screens applicants and makes offers to anyone rated 5 or better.'}</p>` : '<p class="sub">Hire a full-time recruiter and they will run requisitions for you.</p>'}</div><span>${A.wsCount && A.wsCount('recruit') >= 1 ? btn(r.auto === false ? 'Let recruiter run it' : 'Run it myself', 'reqauto', r.id, 'ghost sm') : ''} ${btn('Close', 'reqclose', r.id, 'ghost sm')}</span></div>
+        ${r.applicants.length ? `<div class="apps">${r.applicants.map(a => {
+          const ac = Math.round(acceptChance(r, a) * 100);
+          return `<div class="appl"><canvas width="112" height="112" data-look="${a.id}" class="av big"></canvas><div><h4>${esc(a.name)}</h4>
+            <p>Skill ${skillGuess(a)}${a.known ? '' : ' (from resume)'} · asks ${money(a.ask)} · wants ${a.wantsMode === 'any' ? 'any mode' : a.wantsMode}${a.hub ? ' · lives in a HUBZone' : ''}</p>
+            <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE.people.applicantDays)}</p>
+            <div class="acts" style="margin-top:6px">${a.known ? '' : btn('Interview ' + cost('interview'), 'interview', r.id + ':' + a.id, 'sm', !!S.busy)} ${btn(`Offer (${ac}% yes)`, 'offer', r.id + ':' + a.id, 'pri sm')}</div></div></div>`;
+        }).join('')}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join('')}
+      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map(c => `<div class="row"><div><b>${esc(c.name)}</b><small>${esc(titleOf(c))} · skill ${c.skill} · ${money(c.salary)}</small></div><div class="acts" style="margin:0">${btn('Hire remote', 'hire', c.id + '|remote', 'sm')}${btn('On-site', 'hire', c.id + '|onsite', 'sm', free <= 0)}</div></div>`).join('')}</section>` : ''}
+      <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
+      <div class="bands">${LEVELS.map(l => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort(l.min)}${l.max !== l.min ? '–' + moneyShort(l.max) : ''}</small></div>`).join('')}</div></section>`;
+  },
+  office() {
+    const S = G.S;
+    return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
+      <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.style.visibility='hidden'"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>`;
+  },
+  acq() {
+    const S = G.S;
+    if (ttm() < BALANCE.acquisitions.unlockTtm) return `<header class="ph"><div><h1>Acquisitions</h1><p>Locked until your trailing 12-month revenue reaches $2M. You are at ${moneyShort(ttm())}.</p></div></header>`;
+    return `<header class="ph"><div><h1>Acquisitions</h1><p>Buying a firm brings its people, a contract and past performance at once.</p></div></header>
+      ${S.acqTargets.length ? `<div class="list">${S.acqTargets.map(t => `<article class="opp"><div><h3>${esc(t.name)}</h3><p class="sub">${t.size} employees · ${FUNCTIONS[t.domain].name} · mostly ${agency(t.agency).name}</p><p>${t.cert ? tag(t.cert, 'good') : ''}</p></div>
+        <div class="opp-side"><strong>${moneyShort(t.price)}<small> asking</small></strong><span class="sub">${moneyShort(t.rev)} revenue · ${(t.price / t.rev).toFixed(2)}x</span>${btn('Acquire', 'acquire', t.id, 'gold', S.cash < t.price)}</div></article>`).join('')}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
+  },
+  me() {
+    const S = G.S, p = S.player, bg = BACKGROUNDS.find(b => b.id === p.bg), nx = nextEnergyTier(S.fitness);
+    const curve = BALANCE.energy.curve;
+    return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div></header>
+      <section class="card money"><h2>Your money</h2><div class="figs">${kpi('Personal account', usd(A.personal()), 'Yours, separate from the company')}${kpi('Company cash', usd(S.cash), 'What the business can spend')}${kpi('Your ownership', Math.round((S.ownership ?? 1) * 100) + '%', S.ownership < 1 ? 'Partners own the rest' : 'All yours')}</div>
+      ${A.portfolio().length ? `<h3 class="mini">Real estate</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}` : ''}
+        <p class="sub">Pay yourself whenever you like. It is an owner distribution: no effect on profit, but the cash leaves the company. Coffee, meals, cars and club dues come out of your personal account first.</p>
+        <div class="row">${[1000, 5000, 25000, 100000].map(v => btn('Pay yourself ' + moneyShort(v), 'payme', v, '', S.cash < v)).join(' ')}</div>
+        ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map(t => `<tr><td>${day(t.d)}</td><td>${esc(t.m)}</td><td class="num ${t.amt < 0 ? '' : 'good'}">${usd(t.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</section>
+      <div class="cols"><section class="card me"><canvas width="340" height="440" data-look="me" class="portrait"></canvas>
+        <div><h2>Skills</h2>${Object.keys(SKILL_NAMES).map(k => `<div class="skill"><span>${SKILL_NAMES[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? 'on' : ''}"></i>`).join('')}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div>`).join('')}
+        <p class="sub">Perk: ${bg.perk}.</p>
+        <h2 class="mt">Fitness</h2><p class="sub">Max energy ${S.maxEnergy}. Fitness ${S.fitness.toFixed(1)}, workout streak ${S.streak || 0} day${S.streak === 1 ? '' : 's'}. ${nx ? `Reach fitness ${nx.at} for ${nx.energy} max energy.` : 'Peak conditioning.'} Streaks of 3 and 14 days count extra; two days off and fitness starts to slip.</p>
+        <div class="fitline" aria-hidden="true">${curve.slice(1).map(([f, e]) => `<i class="${S.fitness >= f ? 'on' : ''}" style="height:${20 + e / 6}%" title="Fitness ${f}: ${baseEnergy() + e} energy"></i>`).join('')}</div></div></section>
+      <section class="card"><h2>Things you can do from your desk</h2>
+        <div class="acts col">
+        ${S.registered ? '' : btn('Register in SAM ' + cost('register'), 'do', 'register', 'gold')}
+        ${btn('Post on LinkedIn ' + cost('linkedin'), 'do', 'linkedin')}
+        ${btn('Do the bookkeeping ' + cost('books'), 'do', 'books')}
+        ${Object.keys(SKILL_NAMES).map(k => btn(`Course: ${SKILL_NAMES[k]} ` + cost('course', '$300'), 'course', k)).join('')}
+        </div><p class="sub">Out in the world: the gym builds max energy, the coffee shop is for networking, the Federal Center hosts industry days on weekdays.</p></section></div>`;
+  },
+  ach() {
+    const S = G.S, n = Object.keys(S.achievements).length;
+    return `<header class="ph"><div><h1>Achievements</h1><p>${n} of ${ACHIEVEMENTS.length} unlocked. Each one adds a point of reputation.</p></div></header>
+      <div class="achs">${ACHIEVEMENTS.map(a => `<article class="ach ${S.achievements[a.id] ? 'on' : ''}"><div class="medal">${svgIc(APPS.find(x => x.id === 'ach').ic)}</div><div><h3>${a.name}</h3><p class="sub">${a.how}${S.achievements[a.id] ? ` · unlocked ${dateLabel(S.achievements[a.id], { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</p></div></article>`).join('')}</div>`;
+  },
+  partners() {
+    const S = G.S, O = A.PARTNER_OUTINGS;
+    const rows = A.PRIME_PROFILES.map(p => ({ p, r: A.prel(p.co) })).sort((a, b) => b.r - a.r);
+    return `<header class="ph"><div><h1>Partners</h1><p>The big primes win the large contracts and need small businesses on their teams. Their growth executives decide who gets the work share. Spend time with them: a call keeps you on their radar, a lunch or a round of golf builds real trust. Relationships cool off after three quiet weeks.</p></div></header>
+      ${A.openDecisions().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="decide" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
+      <div class="tiers">${A.TIERS.map(t => `<div><b>${t.at}+ ${t.name}</b><span>${t.perk}</span></div>`).join('')}</div>
+      <div class="partners">${rows.map(({ p, r }) => {
+        const t = A.tierOf(r), met = S.partners?.[p.co]?.met || 0, seen = S.partners?.[p.co]?.touch === S.day;
+        const acts = Object.entries(O).filter(([k]) => ['call', 'lunch', 'golf', 'dinner'].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? ' ' + money(o.cost) : ''}`, 'partner', p.co + '|' + k, k === 'call' ? 'sm ghost' : 'sm', r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? ' Needs relationship ' + o.min + '.' : ''}"`)).join('');
+        return `<article class="partner"><canvas width="96" height="96" data-look="exec:${esc(p.co)}" class="av big"></canvas>
+          <div class="pinfo"><h3>${esc(p.exec)}</h3><p class="sub">${esc(p.title)}, <b>${esc(p.co)}</b> · ${p.size}</p><p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === 'golf' ? 'golf' : p.likes === 'dinner' ? 'a long dinner' : 'a working lunch with real data'}.` : met ? '. Meet once more to learn what they enjoy.' : ''}</p>
+          <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> · relationship ${Math.round(r)}${seen ? ' · seen today' : ''}</p>
+          <div class="acts">${acts}${['call', 'lunch', 'golf', 'dinner'].filter(k => r >= O[k].min).length ? sendSel('p:' + (r >= 10 ? 'lunch' : 'call'), p.co, seen) : ''}</div></div></article>`;
+      }).join('')}</div>`;
+  },
+  log() { return `<header class="ph"><div><h1>Activity log</h1></div></header><section class="card">${G.S.log.map(logRow).join('')}</section>`; },
+};
+function logRow(l) { return `<div class="log ${l.kind}"><time>${day(l.day)}</time><p>${esc(l.text)}</p></div>`; }
+
+export function onDeskClick(ev) {
+  const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
+  const id = b.dataset.id, a = b.dataset.act, S = G.S;
+  switch (a) {
+    case 'app': APP = id; document.getElementById('pane').scrollTop = 0; break;
+    case 'do': doAction(id); break;
+    case 'research': doAction('research', id); break;
+    case 'industry': doAction('industryDay', id); break;
+    case 'track': { const o = S.opps.find(x => x.id === id); if (o) { o.tracked = true; A.log(`You added ${o.title} to your pursuits.`); } break; }
+    case 'pipetab': PIPE = id; break;
+    case 'meet': doAction('meet', id); break;
+    case 'zoom': doAction('zoom', id); break;
+    case 'partner': doAction('partner', id); break;
+    case 'decide': { const [i, c] = id.split('|'); const r = A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }
+    case 'rfi': doAction('rfi', id); break;
+    case 'solution': doAction('solution', id); break;
+    case 'sole': doAction('soleSource', id); break;
+    case 'pursue': pursue(id); if (S.props.some(p => p.opp.id === id)) APP = 'props'; break;
+    case 'write': doAction('writeProp', id); break;
+    case 'submit': submitProp(id); break;
+    case 'drop': dropProp(id); break;
+    case 'price': setPrice(id, b.dataset.v); break;
+    case 'deliver': doAction('deliver', id); break;
+    case 'hire': { const [cid, m] = id.split('|'); hire(cid, m); break; }
+    case 'fire': fire(id); break;
+    case 'bonus': { const [eid, amt] = id.split('|'); A.bonus(eid, +amt); break; }
+    case 'payme': A.payOwner(+id); break;
+    case 'bonusall': A.bonusEveryone(+id); break;
+    case 'lease': leaseOffice(id); break;
+    case 'acquire': acquire(id); break;
+    case 'course': doAction('course', id); break;
+    case 'fin': FIN = id; break;
+    case 'mg': openMinigame(id); return;
+    case 'finday': FIN_DAY = FIN_DAY === +id ? null : +id; break;
+    case 'applyveh': applyForVehicle(id); APP = 'pipe'; break;
+    case 'reqopen': if (HIRE_FORM) openReq({ ...HIRE_FORM, salary: Math.max(20000, +HIRE_FORM.salary || 0) }); break;
+    case 'reqclose': closeReq(id); break;
+    case 'reqauto': { const r = S.reqs.find(x => x.id === id); if (r) A.setReqAuto(id, r.auto === false); break; }
+    case 'interview': doAction('interview', id); break;
+    case 'offer': { const [rid, aid] = id.split(':'); offer(rid, aid); break; }
+  }
+  afterAction();
+}
+export function onDeskChange(ev) {
+  const s = ev.target; if (!s.dataset.act) return;
+  if (s.dataset.act === 'assign') setAssign(s.dataset.id, s.value);
+  if (s.dataset.act === 'mode') setMode(s.dataset.id, s.value);
+  if (s.dataset.act === 'send' && s.value) { const [k, t] = s.dataset.id.split('|'); const err = A.sendDelegate(s.value, k, t); if (err) A.toast(err, 'bad'); }
+  if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
+  afterAction();
+}

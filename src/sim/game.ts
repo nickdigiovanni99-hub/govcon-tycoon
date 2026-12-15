@@ -1,0 +1,86 @@
+// Game lifecycle: new game, save, load, and migration of older saves.
+import { G, setState, syncSeed, log, money } from './ctx';
+import { BALANCE as B } from '../config/balance';
+import { BACKGROUNDS, type Look } from '../config/content';
+import { upgradeLook } from '../config/looks';
+import { SAVE_VERSION, type GameState } from '../core/state';
+import { genOpp } from './opps';
+import { scheduleOnramps } from './capture';
+import { BUYERS } from '../config/content';
+
+export const SAVE_KEY = 'govcon-tycoon-save';
+const OLD_KEY = 'govcon-tycoon-save-v1';
+
+export function newGame(bgId: string, player: { name: string; company: string; look: Look; wosb?: boolean; certs?: string[] }, seed?: number) {
+  const bg = BACKGROUNDS.find(b => b.id === bgId)!;
+  const energy = bgId === 'grad' ? B.energy.grad : B.energy.base;
+  const S: GameState = {
+    version: SAVE_VERSION, seed: seed ?? (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+    day: 1, hour: B.time.dayStart, energy, maxEnergy: energy, fitness: 0,
+    player: { ...player, wosb: false, sdvosb: false, certs: ['SB', ...(player.certs || [])], eightAEnds: 1 + B.capture.eightAYears * 360, bg: bgId, clearance: bgId === 'military' ? 'Secret' : 'None', skills: { ...bg.skills }, xp: { bd: 0, prop: 0, tech: 0, fin: 0, lead: 0 } },
+    cash: bg.cash, ar: 0, arq: [], days: [], rep: bg.rep, contacts: bg.contacts, relations: {}, intel: {}, library: 0, registered: false,
+    opps: [], props: [], reqs: [], vehicles: {}, onramps: {}, contracts: [], pastPerf: [], employees: [], candidates: [], acqTargets: [],
+    office: 'home', achievements: {}, log: [], ledger: [], months: [], debtMonths: 0,
+    stats: { bids: 0, wins: 0, losses: 0, workouts: 0, exceptional: 0, acquisitions: 0, terminations: 0, hires: 0, quits: 0 },
+    scene: 'apartment', px: 5.5, py: 5.5, gameOver: false,
+  };
+  setState(S);
+  for (let i = 0; i < 4; i++) S.opps.push(genOpp({ tier: i < 2 ? 'micro' : undefined }));
+  S.opps.push(genOpp({ tier: 'micro', stage: 'forecast', seen: 'forecast' }));
+  scheduleOnramps();
+  log(`${player.company} is founded. You have ${money(S.cash)} in the bank and a lot to prove.`, 'big');
+  log('Tip: blue-bird bids you find cold on SAM almost never win. Research buying offices, read their forecasts, and work capture before the RFP drops.');
+  syncSeed();
+  return S;
+}
+
+// v0.1 saves had no ledger, seed or version. Convert them so nobody loses a game.
+export function migrate(raw: any): GameState {
+  if (!raw.version || raw.version < 2) {
+    raw.version = 2;
+    raw.seed = (Date.now() >>> 0);
+    raw.ledger = []; raw.months = (raw.revHistory || []).map((m: any) => ({ m: m.m, pl: { revenue: m.rev, overhead: -m.cost }, cash: {}, byContract: {}, endCash: m.cash, ar: 0, heads: m.heads }));
+    delete raw.revHistory;
+    raw.ar = raw.ar || 0; raw.intel = raw.intel || {}; raw.library = raw.library || 0; raw.debtMonths = raw.debtMonths || 0;
+    raw.stats = { terminations: 0, hires: raw.employees?.length || 0, quits: 0, ...raw.stats };
+    for (const c of raw.contracts || []) c.badMonths = c.badMonths || 0;
+    for (const p of raw.props || []) p.spent = p.spent || 0;
+    delete raw.monthCosts; delete raw.booksDone; delete raw.lateNight;
+  }
+  if (raw.version < 3) {
+    raw.version = 3;
+    const p = raw.player;
+    p.certs = ['SB', ...(p.wosb ? ['WOSB'] : []), ...(p.sdvosb ? ['SDVOSB'] : [])]; p.eightAEnds = 1 + B.capture.eightAYears * 360;
+    const old = raw.relations || {}; raw.relations = {};
+    for (const b of BUYERS) raw.relations[b.id] = old[b.agency] || 0;
+    for (const o of raw.opps || []) Object.assign(o, { office: BUYERS.find(b => b.agency === o.agency)!.id, stage: 'rfp', rfpDay: raw.day, capture: 0, seen: 'sam' });
+    for (const pr of raw.props || []) Object.assign(pr.opp, { office: BUYERS.find(b => b.agency === pr.opp.agency)!.id, stage: 'rfp', rfpDay: raw.day, capture: 0, seen: 'sam' });
+    for (const c of raw.contracts || []) c.office = BUYERS.find(b => b.agency === c.agency)!.id;
+    raw.reqs = []; raw.vehicles = {}; raw.onramps = {}; raw.streak = 0;
+    for (const c of raw.candidates || []) { c.known = true; c.met = true; c.ask = c.salary; }
+    raw.candidates = (raw.candidates || []).filter((c: any) => c.met);
+    raw.fitness = Math.min(raw.fitness || 0, 60);
+  }
+  if (raw.version < 4) {
+    raw.version = 4;
+    raw.arq = raw.ar ? [{ due: raw.day + 15, amt: raw.ar, m: 'Invoices from last month' }] : [];
+    raw.days = [];
+  }
+  if (raw.version < 5) {
+    raw.version = 5; raw.personal = raw.personal || 0;
+    // v0.4 people: old looks become MakeHuman bodies and real outfits
+    let i = 0; const up = (p: any) => { if (p) p.look = upgradeLook(p.look, ((i++ * 0.6180339) % 1) || 0.5); };
+    up(raw.player); (raw.employees || []).forEach(up); (raw.candidates || []).forEach(up);
+    (raw.reqs || []).forEach((r: any) => (r.applicants || []).forEach(up));
+  }
+
+  return raw as GameState;
+}
+export function save() { try { syncSeed(); localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); return true; } catch { return false; } }
+export function hasSave() { try { return !!(localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY)); } catch { return false; } }
+export function load() {
+  try {
+    const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY); if (!t) return false;
+    setState(migrate(JSON.parse(t))); scheduleOnramps(); G.S.busy = undefined; return true;
+  } catch { return false; }
+}

@@ -1,0 +1,139 @@
+import { G } from './ctx';
+import { mastery, buffActive } from './minigames';
+import { BALANCE as B } from '../config/balance';
+import { prel, tierOf, mentors } from './partners';
+import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
+import type { Opp, Proposal } from '../core/state';
+import { Breakdown, clamp } from '../core/modifiers';
+import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert } from './derived';
+
+export const agency = (id: string) => AGENCIES.find(a => a.id === id)!;
+export const buyer = (id: string) => BUYERS.find(b => b.id === id) || BUYERS.find(b => b.agency === id)!;
+export const vehicle = (id: string) => VEHICLES.find(v => v.id === id)!;
+export const officesOf = (ag: string) => BUYERS.filter(b => b.agency === ag);
+/** Relationship with one buying office (0 to 100). */
+export const rel = (office: string) => G.S.relations[office] || 0;
+export function addRel(office: string, d: number) {
+  if (d > 0) d *= (1 + 0.03 * mastery('golf')) * (buffActive('rapport') ? 1.25 : 1);
+  G.S.relations[office] = clamp(rel(office) + d, 0, 100);
+}
+/** An agency is as warm as its warmest office. */
+export const agencyRel = (ag: string) => Math.max(0, ...officesOf(ag).map(b => rel(b.id)));
+
+export function chooseTier() {
+  const pp = pastPerfCount(), r = G.rng.next();
+  if (pp === 0) return r < 0.45 ? 'micro' : r < 0.7 ? 'sub' : 'sb';
+  if (pp < 3) return r < 0.15 ? 'micro' : r < 0.35 ? 'sub' : r < 0.75 ? 'sb' : r < 0.9 ? 'socio' : 'fo';
+  return r < 0.12 ? 'sub' : r < 0.5 ? 'sb' : r < 0.72 ? 'socio' : 'fo';
+}
+
+export interface OppOpts { tier?: string; office?: string; agency?: string; stage?: Opp['stage']; seen?: Opp['seen']; vehicle?: string }
+export function genOpp(opts: OppOpts | string = {}): Opp {
+  if (typeof opts === 'string') opts = { tier: opts };
+  const S = G.S, rng = G.rng, C = B.capture;
+  const veh = opts.vehicle ? vehicle(opts.vehicle) : null;
+  const tier = opts.tier || (veh ? 'to' : chooseTier());
+  const T = B.tiers[tier];
+  const domain = rng.pick(Object.keys(SERVICES) as ServiceDomain[]);
+  const agId = opts.office ? buyer(opts.office).agency : opts.agency || (veh && veh.agencies !== 'all' ? rng.pick(veh.agencies) : rng.pick(AGENCIES).id);
+  const office = opts.office || rng.pick(officesOf(agId)).id;
+  let value = veh ? Math.round(Math.exp(rng.range(Math.log(veh.toValue[0]), Math.log(veh.toValue[1]))) / 1000) * 1000 : Math.round(rng.range(T.val[0], T.val[1]) / 1000) * 1000;
+  if (tier === 'fo' && S.rep > 60) value *= 3;
+  const months = rng.int(T.months[0], T.months[1]);
+  let setAside = ({ micro: 'Micro', sub: 'Sub', sb: 'SB', fo: 'F&O' } as Record<string, string>)[tier] || rng.pick(['8(a)', 'SDVOSB', 'WOSB', 'HUBZone', 'SDVOSB', 'WOSB', '8(a)']);
+  if (tier === 'to') setAside = veh!.cert || (rng.chance(0.5) ? 'SB' : 'F&O');
+  if (agId === 'sled' && !['micro', 'sub'].includes(tier)) setAside = tier === 'fo' ? 'F&O' : 'SB'; // state and local: small and local business preferences, no federal certs
+  const title = tier === 'micro' ? rng.pick(MICRO_TASKS) : rng.pick(SERVICES[domain]) + (tier === 'fo' ? ' (Enterprise)' : '');
+  const annual = tier === 'micro' ? value * 12 / months : value;
+  const fte = Math.max(0.3, Math.round(annual / B.delivery.billPerFte * 2) / 2);
+  const lcats = [{ fn: domain, n: tier === 'micro' ? 0.3 : Math.max(0.5, Math.round(fte * (fte > 3 ? 0.8 : 1) * 2) / 2) }];
+  if (fte > 3) lcats.push({ fn: 'pm', n: Math.max(1, Math.round(fte * 0.2)) });
+  const stage = opts.stage || 'rfp';
+  const rfpDay = stage === 'rfp' ? S.day : stage === 'sources' ? S.day + rng.int(15, C.sourcesDaysBeforeRfp) : S.day + rng.int(C.forecastLead[0], C.forecastLead[1]);
+  return {
+    id: rng.id(), tier, title, agency: agId, office, domain, value: annual, months, setAside, lcats: lcats as Opp['lcats'],
+    prime: tier === 'sub' ? rng.pick(PRIMES) : null,
+    due: rfpDay + rng.int(T.dueDays[0], T.dueDays[1]), reqPP: T.reqPP + (tier === 'fo' && value > 50e6 ? 2 : 0),
+    reqClear: !!agency(agId).defense && tier !== 'micro' && rng.chance(0.4),
+    naics: NAICS[domain], effort: T.effort * (tier === 'fo' || tier === 'to' ? 1 + value / 1e8 : 1),
+    stage, rfpDay, capture: 0, seen: opts.seen || 'sam', vehicle: opts.vehicle,
+  };
+}
+/** A contract-vehicle competition (on-ramp or application) is bid like any proposal; winning grants the vehicle. */
+export function genVehicleOpp(vid: string, stage: Opp['stage']): Opp {
+  const S = G.S, v = vehicle(vid), rng = G.rng;
+  const owner = BUYERS.find(b => b.short.includes(v.owner) || b.name.includes(v.owner)) || BUYERS.find(b => b.agency === 'gsa')!;
+  const rfpDay = stage === 'rfp' ? S.day : S.day + 30;
+  return {
+    id: rng.id(), tier: 'vehicle', title: v.how === 'apply' ? `${v.name} offer` : `${v.name} on-ramp`, agency: owner.agency, office: owner.id, domain: 'pm', value: 0, months: 0,
+    setAside: v.cert || 'Open', lcats: [], prime: null, due: rfpDay + (v.how === 'apply' ? 90 : v.windowDays), reqPP: v.minPP, reqClear: false,
+    naics: '541611', effort: v.effort, stage, rfpDay, capture: 0, seen: 'vehicle', vehicle: vid,
+  };
+}
+export const isBlueBird = (o: Opp) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== 'vehicle';
+
+export function winBreakdown(opp: Opp, prop: Proposal | null) {
+  const S = G.S, W = B.win, T = B.tiers[opp.tier], pp = pastPerfCount();
+  const b = new Breakdown('Win chance');
+  const quality = prop ? prop.quality : B.proposal.startQuality + opp.capture * B.capture.startQualityPerCapture + 15;
+  if (opp.tier === 'vehicle') {
+    const v = vehicle(opp.vehicle!);
+    if (v.how === 'apply') b.add('GSA reviews your offer against its requirements', W.vehicleApply);
+    else b.add(`${v.slots} new awards expected among many bidders`, W.vehicleOffset + W.vehicleSlotsWeight * Math.log10(v.slots));
+    b.add('Past performance you can cite', Math.min(5, pp) * W.ppEach);
+    if (pp < v.minPP) b.add(`Below the minimum past performance (${pp} of ${v.minPP})`, -40);
+    b.add('Company reputation', (S.rep - W.repPivot) * W.repWeight);
+    const avgC = S.pastPerf.filter(p => !p.bad).reduce((a, p, _, arr) => a + p.rating / arr.length, 0);
+    if (avgC) b.add(`Average CPARS ${avgC.toFixed(1)}`, (avgC - 3) * 6);
+    b.add('Proposal quality', (quality - W.qualityPivot) * W.qualityWeight);
+    b.add('Relationship with ' + buyer(opp.office).short, rel(opp.office) * 0.05);
+    return b;
+  }
+  if (opp.tier === 'to') b.add(`Task order among ${vehicle(opp.vehicle!).name} holders`, T.bonus - W.toPerLogAwardee * Math.log10(vehicle(opp.vehicle!).awardees));
+  else b.add(T.name + ' competition', T.bonus);
+  if (opp.sole) b.add('8(a) sole-source award, no competition', W.soleSource);
+  if (isBlueBird(opp)) b.add('Blue bird: you never met this customer', W.blueBird);
+  else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W.captureWeight);
+  b.add('Relationship with ' + buyer(opp.office).short, rel(opp.office) * W.relWeight);
+  b.add('Company reputation', (S.rep - W.repPivot) * W.repWeight);
+  b.add('Relevant past performance', Math.min(W.ppMax, pp) * W.ppEach);
+  if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W.ppMissing);
+  b.add('Proposal quality vs. competitors', (quality - W.qualityPivot) * W.qualityWeight);
+  const price = prop ? prop.price : 'balanced';
+  if (price !== 'balanced') b.add('Price strategy', price === 'aggressive' ? W.priceAggressive : W.pricePremium);
+  if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);
+  if (opp.setAside === 'SB') b.add('Small business set-aside', W.setAside);
+  if (opp.setAside === 'F&O' && hasCert('HUBZone')) b.add('HUBZone price evaluation preference', W.hubzonePref);
+  if (opp.tier === 'sub' && opp.prime) { const pr = prel(opp.prime); b.add(pr >= 1 ? `Relationship with ${opp.prime} (${tierOf(pr).name.toLowerCase()})` : `Nobody at ${opp.prime} knows you`, pr >= 1 ? pr * 0.22 : -6); }
+  if ((opp as any).rivalPrime) b.add(`Competing against ${(opp as any).rivalPrime}`, -6);
+  if (opp.tier !== 'sub' && opp.tier !== 'micro' && mentors()) b.add('Mentor-protege past performance from a partner prime', Math.min(2, mentors()) * W.ppEach);
+  if (opp.tier === 'sub') b.add(S.contacts ? `People you know at primes (${S.contacts})` : 'No contacts at the prime', S.contacts ? Math.min(W.contactMax, S.contacts * W.contactEach) : W.noContacts);
+  if (opp.reqClear && S.player.clearance === 'None' && !S.employees.some(e => e.clearance !== 'None')) b.add('No cleared staff', W.noClearance);
+  if (S.player.bg === 'co') b.add('You know the FAR (background)', W.coPerk);
+  if (opp.recompete) b.add('Incumbent advantage', W.incumbent);
+  if (S.intel[opp.agency]) b.add('Lessons from past debriefs', Math.min(W.intelMax, S.intel[opp.agency] || 0));
+  const bad = S.pastPerf.filter(p => p.bad).length;
+  if (bad) b.add(`Terminations for default on record (${bad})`, -Math.min(W.terminationMax, bad * W.terminationEach));
+  const need = opp.lcats.reduce((a, l) => a + l.n, 0);
+  const ready = S.employees.filter(e => e.assign === 'bench' && opp.lcats.some(l => l.fn === e.fn)).length + 1 + wsCount('recruit') * W.recruitFtePerMonth * 3;
+  if (need > ready * 2) b.add(`Staffing plan is thin (${need} FTE needed, about ${Math.round(ready)} you can field quickly)`, -Math.min(W.staffingMax, W.staffingEach * Math.log2(need / ready)));
+  const cap = capacity();
+  if (opp.value > cap) b.add('Agency doubts you can handle a job this size', -Math.min(W.capacityMaxPenalty, W.capacityBasePenalty + W.capacityLogPenalty * Math.log2(opp.value / cap)));
+  return b;
+}
+export const winChance = (opp: Opp, prop: Proposal | null) => Math.round(winBreakdown(opp, prop).clamped(B.win.min, B.win.max));
+export function canBid(opp: Opp) {
+  const S = G.S;
+  if (opp.stage !== 'rfp') return opp.stage === 'forecast' ? 'Still a forecast. Do capture work until the RFP drops.' : 'Sources sought stage. Answer the RFI; the RFP comes later.';
+  if (opp.tier === 'vehicle') {
+    const v = vehicle(opp.vehicle!);
+    if (S.vehicles[v.id]) return S.vehicles[v.id].status === 'held' ? 'You already hold this vehicle.' : 'Your offer is under review.';
+    if (v.cert && !hasCert(v.cert)) return `Only ${v.cert} firms can hold ${v.name}.`;
+    if (!S.registered) return 'Register in SAM first';
+    return '';
+  }
+  if (opp.tier === 'to' && !(S.vehicles[opp.vehicle!]?.status === 'held')) return `Only ${vehicle(opp.vehicle!).name} holders can bid.`;
+  if (opp.tier !== 'sub' && opp.tier !== 'micro' && !S.registered) return 'Register in SAM first';
+  if (!opp.sole && !eligibleSetAside(opp.setAside)) return `Not eligible for ${opp.setAside}`;
+  return '';
+}

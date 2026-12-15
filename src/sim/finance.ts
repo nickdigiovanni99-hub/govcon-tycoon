@@ -1,0 +1,145 @@
+import { G, log, modal, money } from './ctx';
+import { BALANCE as B } from '../config/balance';
+import { FUNCTIONS } from '../config/content';
+import type { Contract } from '../core/state';
+import { Breakdown, clamp } from '../core/modifiers';
+import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
+import { coverage, creditLimit, office, overheadSavings, wsCount } from './derived';
+import { agency, buyer, addRel, genOpp } from './opps';
+
+export const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Good', 'Exceptional'];
+
+export function cparsBreakdown(c: Contract) {
+  const k = coverage(c), C = B.cpars;
+  const b = new Breakdown('CPARS score').add('Floor', C.base).add(`Staffing ${Math.round(k.cov * 100)}%`, k.cov * C.coverage);
+  if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
+  b.add('Contracts and compliance team', wsCount('contracts') * C.contractsWeight);
+  if (k.staff.some(e => e.fn === 'pm')) b.add('Program manager on the contract', C.pmBonus);
+  return b;
+}
+
+function processContracts(day: number) {
+  const S = G.S, C = B.cpars;
+  let billed = 0;
+  for (const c of S.contracts) {
+    const k = coverage(c);
+    // month-end true-up: work the founder or staff did late in the month still gets billed
+    const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
+    if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays, amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
+    billed += Math.max(owed, c.billedMonth || 0); c.billedMonth = 0;
+    if (c.monthsDone === 0 && c.months > 2) { c.monthsDone++; c.selfDays = 0; continue; } // transition month, no rating yet
+    const score = Math.round(cparsBreakdown(c).clamped(1, 5));
+    c.cpars.push(score); c.monthsDone++; c.selfDays = 0;
+    c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
+    if (score === 5) S.stats.exceptional++;
+    if (score >= 4) S.rep = clamp(S.rep + C.goodRep, 0, 100);
+    if (score <= 2) { S.rep = clamp(S.rep + C.badRep, 0, 100); log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, 'bad'); }
+    if (score <= 1) {
+      c.badMonths++;
+      if (c.badMonths >= 2) {
+        const excess = Math.round(c.annual / 12 * B.cpars.reprocurementMonths);
+        post(S, { d: day, a: 'overhead', pl: -excess, cash: -excess, c: c.id, m: 'Excess reprocurement costs: ' + c.title });
+        c.terminated = true; S.stats.terminations++; S.rep = clamp(S.rep + C.terminationRep, 0, 100);
+        S.pastPerf.push({ title: c.title + ' (terminated)', agency: c.agency, rating: 1, bad: true });
+        addRel(c.office || c.agency, C.terminationRel);
+        log(`${agency(c.agency).name} terminated ${c.title} for default. That will follow you.`, 'bad');
+        modal('Contract terminated', `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * B.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
+      } else modal('Cure notice', `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
+    } else c.badMonths = 0;
+  }
+  for (const c of S.contracts.filter(c => !c.terminated && c.monthsDone >= c.months)) {
+    S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
+    log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, 'good');
+    if (c.tier !== 'micro' && c.avgCpars >= 3) {
+      const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
+      Object.assign(o, { title: c.title + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40 }); S.opps.push(o);
+    }
+    (c as any).ended = true;
+  }
+  for (const c of S.contracts.filter(c => c.terminated || (c as any).ended)) S.employees.filter(e => e.assign === 'c:' + c.id).forEach(e => e.assign = 'bench');
+  S.contracts = S.contracts.filter(c => !c.terminated && !(c as any).ended);
+  return billed;
+}
+
+// Every day: earn revenue on staffed contracts (invoiced, paid 30 days later), pay the day's
+// labor, and collect whatever invoices come due. Amounts are kept to the cent.
+export function dailyFinance(day: number) {
+  const S = G.S, P = B.people, F = B.finance;
+  const perDay = 1 / (12 * B.time.monthDays);
+  for (const c of S.contracts) {
+    const k = coverage(c);
+    const rev = cents(c.annual * perDay * k.cov);
+    if (!rev) continue;
+    post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
+    c.billedMonth = cents((c.billedMonth || 0) + rev);
+    (S.arq ||= []).push({ due: day + F.paymentDays, amt: rev, c: c.id, m: c.title });
+  }
+  // payroll, grouped per account and contract so the day reads like a bank statement
+  const pay: Record<string, { a: any; c?: string; m: string; sal: number; fr: number; n: number }> = {};
+  for (const e of S.employees) {
+    let a: any = 'ga', c: string | undefined;
+    if (e.assign.startsWith('c:')) { a = 'directLabor'; c = e.assign.slice(2); }
+    else if (e.assign === 'bench') a = 'bench';
+    else if (e.assign === 'prop') a = 'bp';
+    else if (e.assign === 'bd') a = 'bd';
+    else if (FUNCTIONS[e.fn].pool === 'overhead' || e.assign === 'ops') a = 'overhead';
+    const k = a + '|' + (c || '');
+    const g = (pay[k] ||= { a, c, m: c ? (S.contracts.find(x => x.id === c)?.title || 'Contract') : ({ ga: 'Overhead staff', bench: 'Bench (unbilled)', bp: 'Proposal team', bd: 'Business development', overhead: 'Operations staff' } as any)[a], sal: 0, fr: 0, n: 0 });
+    const sal = e.salary * perDay; g.sal += sal; g.fr += sal * P.fringe; g.n++;
+  }
+  for (const g of Object.values(pay)) {
+    post(S, { d: day, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
+    post(S, { d: day, a: 'fringe', pl: -g.fr, cash: -g.fr, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
+  }
+  // collections: group the invoices that came due today by contract
+  const due = (S.arq || []).filter(x => x.due <= day);
+  if (due.length) {
+    S.arq = (S.arq || []).filter(x => x.due > day);
+    const by: Record<string, { amt: number; m: string }> = {};
+    for (const x of due) { const k = x.c || 'x'; (by[k] ||= { amt: 0, m: x.m || 'Invoice' }).amt += x.amt; }
+    for (const [k, v] of Object.entries(by)) post(S, { d: day, a: 'collections', pl: 0, cash: v.amt, c: k === 'x' ? undefined : k, m: 'Payment received: ' + v.m });
+  }
+  S.ar = cents((S.arq || []).reduce((a, x) => a + x.amt, 0));
+  if (S.cash < 0) {
+    const interest = cents(-S.cash * F.creditInterestMonthly / B.time.monthDays);
+    post(S, { d: day, a: 'interest', pl: -interest, cash: -interest, m: 'Line of credit interest' });
+  }
+  closeDay(S, day);
+}
+
+// Fixed monthly bills, paid on the first of the month.
+function postCosts(day: number) {
+  const S = G.S, P = B.people;
+  const rent = office().rent;
+  if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + ' rent' });
+  const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * (1 - overheadSavings()));
+  post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
+}
+
+function hubzoneCheck() {
+  const S = G.S, p = S.player;
+  if (!p.certs.includes('HUBZone') || S.employees.length < 4) return;
+  const share = S.employees.filter(e => e.hub).length / S.employees.length;
+  if (share >= 0.35) { p.hubMonths = 0; return; }
+  p.hubMonths = (p.hubMonths || 0) + 1;
+  if (p.hubMonths >= 3) { p.certs = p.certs.filter(c => c !== 'HUBZone'); log('SBA decertified you from HUBZone: under 35% of staff have lived in a HUBZone for three months.', 'bad'); modal('HUBZone lost', 'Only ' + Math.round(share * 100) + '% of your staff live in a HUBZone. SBA removed your certification.'); }
+  else log(`HUBZone warning: only ${Math.round(share * 100)}% of staff live in a HUBZone (35% required). ${3 - p.hubMonths} month(s) to fix it.`, 'bad');
+}
+export function monthClose() {
+  const S = G.S, day = S.day - 1, month = monthIndex(day);
+  const collected = S.ledger.filter(t => monthIndex(t.d) === month && t.a === 'collections').reduce((a, t) => a + t.cash, 0);
+  const billed = processContracts(day);
+  postCosts(day + 1);
+  for (const r of S.reqs.filter(r => r.posting === 'boards')) post(S, { d: day, a: 'recruiting', pl: -B.people.reqBoardsMonthly, cash: -B.people.reqBoardsMonthly, m: 'Job boards: ' + r.fn });
+  hubzoneCheck();
+  if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, 'bad');
+  const sum = summarize(S, month);
+  S.months.push(sum); compact(S);
+  const costs = -Object.entries(sum.pl).filter(([k]) => k !== 'revenue').reduce((a, [, v]) => a + (v || 0), 0);
+  log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? 'good' : 'bad');
+  if (S.cash < -creditLimit()) {
+    S.debtMonths++;
+    if (S.debtMonths >= B.finance.monthsOverLimitToFail) { S.gameOver = true; modal('Out of business', `After ${month} months, ${S.player.company} stayed over its credit line for three months in a row and the bank called the loan. Start a new game from the menu.`); return; }
+    modal('Credit line maxed', `You owe ${money(-S.cash)}, over your ${money(creditLimit())} limit. Three months over the limit and the bank calls the loan. Cut payroll, move to a cheaper office, or win work.`);
+  } else S.debtMonths = 0;
+}

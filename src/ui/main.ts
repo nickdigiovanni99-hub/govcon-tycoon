@@ -1,0 +1,269 @@
+// @ts-nocheck
+// GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
+import * as A from '../api';
+import { UI } from './hooks';
+import { portrait } from './people';
+import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
+import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
+import { renderDesk, onDeskClick, onDeskChange } from './desk';
+import { MG, openMinigame, closeMinigame } from './minigames';
+import { CITY, cityTarget, cityZoom } from './city';
+const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
+const hashStr = A.hash01;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const $ = s => document.querySelector(s);
+let MODE = 'desk';
+const setup = { bg: null, look: A.makeLook(Math.random, { business: true }), name: '', company: '', wosb: false };
+
+// ---------- title screen art: the Blender street render, slowly panning ----------
+let titleRun = true;
+const titleImg = new Image(); titleImg.src = 'assets/scenes/title.webp';
+function titleLoop(ts) {
+  if (!titleRun) return;
+  const cv = $('#titleArt'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#13284a'; ctx.fillRect(0, 0, w, h);
+  if (titleImg.complete && titleImg.naturalWidth) {
+    const iw = titleImg.naturalWidth, ih = titleImg.naturalHeight;
+    const sc = Math.max(w / iw, h / ih) * 1.12;
+    const t = (ts / 1000) * 0.012, ph = (Math.sin(t) + 1) / 2;
+    const ox = -(iw * sc - w) * ph, oy = -(ih * sc - h) * 0.5;
+    ctx.drawImage(titleImg, ox, oy, iw * sc, ih * sc);
+  }
+  const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(19,40,74,0.92)'); g.addColorStop(0.45, 'rgba(19,40,74,0.55)'); g.addColorStop(1, 'rgba(19,40,74,0.05)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  requestAnimationFrame(titleLoop);
+}
+
+// ---------- setup ----------
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); }
+function renderBgCards() {
+  $('#bgCards').innerHTML = BACKGROUNDS.map(b => `<button class="bgcard ${setup.bg === b.id ? 'on' : ''}" data-bg="${b.id}">
+    <h3>${b.name}</h3><p class="sub">${b.sub}</p><p class="blurb">${b.blurb}</p>
+    <dl><div><dt>Cash</dt><dd>${moneyShort(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
+    <p class="perk">${b.perk}</p></button>`).join('');
+}
+let CT = 'body', WARD = 'business', spinT = 0, spinRaf = 0;
+const gOf = () => setup.look.body[0];
+function renderCreator() {
+  const L = setup.look;
+  const sw = (key, vals, cur, idx) => `<div class="sws">${vals.map(v => `<button type="button" class="sw ${cur === v ? 'on' : ''}" style="--c:${v}" data-k="${key}" data-v="${v}" ${idx !== undefined ? `data-i="${idx}"` : ''} aria-label="${key} colour ${v}"></button>`).join('')}</div>`;
+  const chip = (key, v, label, on) => `<button type="button" class="txt ${on ? 'on' : ''}" data-k="${key}" data-v="${v}">${label}</button>`;
+  const tabs = [['body', 'Body'], ['hair', 'Hair'], ['wardrobe', 'Wardrobe']];
+  let body = '';
+  if (CT === 'body') {
+    body = `<div class="opt"><span>Body</span><div class="sws">${chip('g', 'm', 'Man', gOf() === 'm')}${chip('g', 'f', 'Woman', gOf() === 'f')}</div></div>
+      <div class="opt"><span>Build</span><div class="sws">${A.BODIES.filter(b => b.g === gOf()).map(b => chip('body', b.id, b.label, L.body === b.id)).join('')}</div></div>
+      <div class="opt"><span>Height <em class="mut">${heightLabel(L)}</em></span><input type="range" id="htR" min="0.9" max="1.1" step="0.01" value="${L.ht}" aria-label="Height"></div>
+      <div class="opt"><span>Skin tone</span>${sw('skin', A.PALETTE.skin, L.skin)}</div>
+      <div class="opt"><span>Eyes</span>${sw('eye', A.PALETTE.eye, L.eye)}</div>`;
+  } else if (CT === 'hair') {
+    body = `<div class="opt"><span>Style</span><div class="sws">${Object.entries(A.HAIRS).sort((a, b) => (b[1].mf.includes(gOf()) ? 1 : 0) - (a[1].mf.includes(gOf()) ? 1 : 0)).map(([k, h]) => chip('hair', k, h.label, L.hair === k)).join('')}</div></div>
+      <div class="opt"><span>Colour</span>${sw('hairColor', A.PALETTE.hairColor, L.hairColor)}</div>`;
+  } else {
+    const kinds = [['business', 'Business'], ['casual', 'Casual'], ['formal', 'Evening'], ['active', 'Active']];
+    const o = A.OUTFITS[L.outfit];
+    body = `<div class="opt"><div class="seg small">${kinds.map(([k, n]) => `<button type="button" class="${WARD === k ? 'on' : ''}" data-k="ward" data-v="${k}">${n}</button>`).join('')}</div>
+      <div class="sws ward">${Object.entries(A.OUTFITS).filter(([, x]) => x.kind === WARD).map(([k, x]) => chip('outfit', k, x.label, L.outfit === k)).join('')}</div></div>
+      ${L.oc.map((c, i) => `<div class="opt"><span>${L.oc.length === 1 ? 'Colour' : ['Main colour', 'Second colour', 'Accent'][i]}</span>${sw('oc', A.PALETTE.cloth, c, i)}</div>`).join('')}
+      <div class="opt"><span>Shoes</span>${sw('shoe', A.PALETTE.shoe, L.shoe)}</div>`;
+  }
+  $('#creatorOpts').innerHTML = `<div class="seg ctabs">${tabs.map(([k, n]) => `<button type="button" class="${CT === k ? 'on' : ''}" data-k="tab" data-v="${k}">${n}</button>`).join('')}</div><div class="ctbody">${body}</div>`;
+  const r = $('#htR'); if (r) r.oninput = () => { setup.look.ht = +r.value; r.previousElementSibling.querySelector('em').textContent = heightLabel(setup.look); previewLoop(); };
+  if (!$('#certOpts').dataset.done) { $('#certOpts').dataset.done = '1'; $('#certOpts').innerHTML = A.CERTS.map(c => `<label class="cert"><input type="checkbox" value="${c.id}" ${c.id === 'SDVOSB' && setup.bg === 'military' ? 'checked' : ''}><span><b>${c.full}</b>${c.rule}</span></label>`).join(''); }
+  const bg = BACKGROUNDS.find(b => b.id === setup.bg);
+  $('#creatorBg').textContent = bg ? `${bg.name} · ${moneyShort(bg.cash)} starting cash` : '';
+}
+function heightLabel(L) { const base = L.body[0] === 'm' ? 70 : 64.5, inch = Math.round(base * L.ht); return `${Math.floor(inch / 12)}′${inch % 12}″`; }
+function pickLookOpt(k, v, i) {
+  const L = setup.look;
+  if (k === 'tab') { CT = v; return; }
+  if (k === 'ward') { WARD = v; return; }
+  if (k === 'g') { const build = L.body.split('_')[1]; L.body = v + '_' + build; return; }
+  if (k === 'outfit') { const prev = L.oc[0]; L.outfit = v; L.oc = [...A.OUTFITS[v].colors]; if (prev && L.oc.length) L.oc[0] = prev; return; }
+  if (k === 'oc') { L.oc[+i] = v; return; }
+  L[k] = v;
+}
+// preview: big front portrait plus a small figure turning on the spot
+const DIRS4 = ['se', 'sw', 'nw', 'ne'];
+function previewLoop() {
+  if ($('#s-look').hidden) return;
+  spritePortrait($('#preview'), setup.look, { full: true });
+  const cv = $('#turn'); if (!cv) return;
+  cancelAnimationFrame(spinRaf);
+  const step = ts => {
+    if ($('#s-look').hidden) return;
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height);
+    const t = ts / 1000, dir = DIRS4[Math.floor(t / 1.6) % 4], fr = 1 + Math.floor(t * 8) % 6;
+    drawChar(ctx, setup.look, dir, fr, cv.width / 2, cv.height - 14, 0.62);
+    spinRaf = requestAnimationFrame(step);
+  };
+  spinRaf = requestAnimationFrame(step);
+}
+onSpritesReady(() => { if (!$('#s-look').hidden) spritePortrait($('#preview'), setup.look, { full: true }); });
+
+$('#btnNew').onclick = () => { showScreen('s-bg'); renderBgCards(); };
+$('#btnContinue').onclick = () => { if (A.load()) startGame(); else toast('That save could not be loaded', 'bad'); };
+$('#bgCards').onclick = e => { const b = e.target.closest('[data-bg]'); if (!b) return; setup.bg = b.dataset.bg; renderBgCards(); $('#bgNext').disabled = false; };
+$('#bgNext').onclick = () => { showScreen('s-look'); renderCreator(); if (!$('#company').value) $('#company').value = pick(COMPANY_PREFIX) + ' ' + pick(COMPANY_SUFFIX); previewLoop(); };
+$('#lookBack').onclick = () => showScreen('s-bg');
+$('#creatorOpts').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; pickLookOpt(b.dataset.k, b.dataset.v, b.dataset.i); renderCreator(); previewLoop(); onSpritesReady(previewLoop); };
+$('#randomize').onclick = () => { setup.look = A.makeLook(Math.random); renderCreator(); previewLoop(); onSpritesReady(previewLoop); };
+$('#founderForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#fname').value.trim() || 'Alex Morgan', company = $('#company').value.trim() || 'Potomac Solutions';
+  A.newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll('#certOpts input:checked')].map(i => i.value) });
+  A.save(); startGame(); showEvent('Day one', `It is ${dateLabel(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money(G.S.cash)}. Nobody in government knows ${company} exists yet.\n\nTime runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
+};
+
+// ---------- game shell ----------
+// ---------- clock: time runs on its own; actions fast-forward while the CEO is busy ----------
+let SPEED = 1, lastTs = 0, hudAcc = 0;
+const SPEEDS = A.BALANCE.time.speeds;
+function renderSpeed() {
+  $('#speed').innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? 'on' : ''}" data-i="${i}" aria-label="${v ? v + 'x speed' : 'Pause'}" title="${v ? v + 'x (key ' + (i + 1) + ')' : 'Pause (P)'}">${v ? v + '×' : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join('');
+}
+function setSpeed(i) { SPEED = i; renderSpeed(); }
+function paused() { return MG.open || !$('#event').hidden || W.dialogOpen || $('#s-game').hidden || G.S.gameOver; }
+function clockLoop(ts) {
+  const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
+  if (G.S && !paused()) {
+    const rate = G.S.busy ? Math.max(A.BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED];
+    if (rate) {
+      const before = G.S.day; A.advance(dt * rate);
+      if (G.S.day !== before) { if (MODE === 'world' && G.S.scene !== 'apartment') enterScene('apartment', 'sleep'); W.fade = 1; toast(`Good morning. ${dateLabel(G.S.day)}`); A.save(); afterAction(); }
+      hudAcc += dt; if (hudAcc > 0.1 || G.S.busy) { hudAcc = 0; renderHUD(); }
+    }
+  }
+  requestAnimationFrame(clockLoop);
+}
+$('#speed').onclick = e => { const b = e.target.closest('[data-i]'); if (b) setSpeed(+b.dataset.i); };
+
+function startGame() {
+  titleRun = false; showScreen('s-game');
+  W.scene = null; enterScene(G.S.scene || 'apartment', G.S.px, G.S.py);
+  renderHUD.av = 0; setMode("desk"); afterAction(); renderSpeed();
+  if (!clockLoop.on) { clockLoop.on = 1; requestAnimationFrame(clockLoop); }
+}
+function setMode (m) {
+  MODE = m; $('#s-game').dataset.mode = m;
+  $('#tabDesk').classList.toggle('on', m === 'desk'); $('#tabWorld').classList.toggle('on', m === 'world');
+  if (m === 'world') { if (!W.running) { W.running = true; W.last = 0; requestAnimationFrame(worldLoop); } $('#world').focus(); }
+  else { W.running = false; renderDesk(); }
+};
+function afterAction () {
+  if (!G.S) return;
+  renderHUD();
+  if (MODE === 'desk') renderDesk();
+  if (W.scene && G.S.scene === 'office' && MODE === 'world') refreshScene();
+};
+function renderHUD() {
+  $('#hudCompany').textContent = G.S.player.company;
+  $('#hudDate').textContent = dateLabel(G.S.day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  $('#hudClock').textContent = clockLabel(G.S.hour);
+  $('#hudCash').textContent = (G.S.cash < 0 ? '-$' : '$') + Math.abs(G.S.cash).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#hudCash').classList.toggle('neg', G.S.cash < 0);
+  $('#hudRep').textContent = Math.round(G.S.rep);
+  const pct = G.S.energy / G.S.maxEnergy * 100;
+  $('#energyBar').style.width = pct + '%'; $('#energyBar').dataset.low = pct < 25 ? '1' : '';
+  $('#energyTxt').textContent = `${Math.round(G.S.energy)}/${G.S.maxEnergy}`;
+  const b = G.S.busy; $('#busy').hidden = !b;
+  if (b) { $('#busyTxt').textContent = b.label; $('#busyBar').style.setProperty('--p', Math.min(100, (G.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + '%'); }
+  if (!renderHUD.av) { renderHUD.av = 1; portrait($('#hudAvatar'), G.S.player.look, {}); }
+}
+function toast (text, kind) {
+  const box = $('#toasts'), last = box.lastElementChild;
+  if (last && last.dataset.text === text && !last.classList.contains('out')) { last.dataset.n = String(+(last.dataset.n || 1) + 1); last.textContent = `${text} (×${last.dataset.n})`; return; }
+  const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text; t.dataset.text = text;
+  box.appendChild(t); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3100);
+  if (G.S) renderHUD();
+};
+function showEvent (title, text, celebrate) {
+  $('#evTitle').textContent = title; $('#evText').textContent = text;
+  $('#event').classList.toggle('win', !!celebrate); $('#event').hidden = false; $('#evOk').focus();
+};
+$('#evOk').onclick = () => { $('#event').hidden = true; };
+function showDialog (d) {
+  W.dialogOpen = true; const box = $('#dialog');
+  $('#dlgName').textContent = d.name; $('#dlgRole').textContent = d.role || ''; $('#dlgText').textContent = d.text;
+  $('#dlgChoices').innerHTML = (d.choices || []).map((c, i) => `<button class="btn pri" data-i="${i}">${esc(c.label)}</button>`).join('') + `<button class="btn ghost" data-i="x">Leave</button>`;
+  $('#dlgChoices').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeDialog(); if (b.dataset.i !== 'x') d.choices[+b.dataset.i].fn(); };
+  const cv = $('#dlgFace'); cv.hidden = !d.look; if (d.look) spritePortrait(cv, d.look, { bg: '#dfe6ee' });
+  box.hidden = false; setTimeout(() => $('#dlgChoices button').focus(), 0);
+};
+function closeDialog() { $('#dialog').hidden = true; W.dialogOpen = false; $('#world').focus(); }
+function confirmSleep () {
+  showDialog({ name: 'Bedtime', role: clockLabel(G.S.hour), text: G.S.day % 30 === 0 ? 'Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?' : 'Call it a day? Energy refills overnight. Going to bed after 11 PM costs 15 energy tomorrow.' + (A.away() && !A.ownsIn(A.curCity()) ? ` You are in ${A.cityOf(A.curCity()).name}: the hotel charges ${A.money(A.cityOf(A.curCity()).hotel)} tonight.` : ''), choices: [{ label: 'Sleep', fn: doSleep }] });
+};
+function doSleep() {
+  A.sleep(); A.save(); afterAction();
+  if (A.away()) { if (MODE === 'world') enterScene('city', A.curCity() + (A.ownsIn(A.curCity()) ? '_realty' : '_hotel')); }
+  else if (G.S.scene !== 'apartment' && MODE === 'world') { enterScene('apartment', 'sleep'); }
+  W.fade = 1; toast(`Good morning. ${dateLabel(G.S.day)}`);
+  refreshScene();
+}
+$('#btnSleep').onclick = () => { if (G.S.hour >= 24) { doSleep(); return; } setMode('world'); confirmSleep(); };
+$('#tabDesk').onclick = () => setMode('desk');
+$('#tabWorld').onclick = () => setMode('world');
+$('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
+$('#mSave').onclick = () => { { const ok = A.save(); toast(ok ? 'Game saved in this browser' : 'Could not save in this browser', ok ? '' : 'bad'); } $('#menu').hidden = true; };
+$('#mHelp').onclick = () => { $('#menu').hidden = true; showEvent('How to play', 'Every day you get energy and hours until midnight. Spend them at your desk (find bids, write proposals, deliver work) or out in the world (gym, coffee shop networking, industry days at the Federal Center).\n\nWin small work first to build past performance and reputation. Then hire people, assign them to contracts and workstreams, lease an office, and grow.\n\nKeys: Tab switches desk and world. WASD or arrows to walk, E or Space to interact. Sleep in your bed or with the moon button.'); };
+$('#mQuit').onclick = () => { A.save(); location.reload(); };
+$('#pane').addEventListener('click', onDeskClick);
+$('#dock').addEventListener('click', onDeskClick);
+$('#pane').addEventListener('change', onDeskChange);
+
+// keyboard
+const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1 };
+addEventListener('keydown', e => {
+  if ($('#s-game').hidden) return;
+  if (e.target.matches('input,select,textarea')) return;
+  if (MG.open) { if (e.key === 'Escape') closeMinigame(); return; }
+  if (e.key === 'Tab') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode(MODE === 'desk' ? 'world' : 'desk'); return; }
+  if (e.key === 'p' || e.key === 'P') { setSpeed(SPEED ? 0 : 1); return; }
+  if (['1', '2', '3', '4'].includes(e.key)) { setSpeed(+e.key - 1); return; }
+  if (e.key === 'Escape') { if (!$('#event').hidden) $('#event').hidden = true; else if (W.dialogOpen) closeDialog(); return; }
+  if (MODE !== 'world') return;
+  if (keyMap[e.key]) { W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; e.preventDefault(); }
+  if ((e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') && !W.dialogOpen && $('#event').hidden) { e.preventDefault(); interact(); }
+  if (G.S.scene === 'city' && !W.dialogOpen) {
+    if (e.key === 'g' || e.key === 'G' || e.key === 'm' || e.key === 'M') openGps();
+    if (e.key === '+' || e.key === '=') cityZoom(1); if (e.key === '-' || e.key === '_') cityZoom(-1);
+  }
+});
+addEventListener('keyup', e => { if (keyMap[e.key]) W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+addEventListener('blur', () => W.keys = {});
+// touch pad
+document.querySelectorAll('#pad [data-k]').forEach(b => {
+  const k = b.dataset.k;
+  const on = e => { e.preventDefault(); W.keys[k] = true; }, off = e => { e.preventDefault(); W.keys[k] = false; };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+});
+$('#padAct').onclick = () => interact();
+$('#world').addEventListener('wheel', e => { if (G.S && G.S.scene === 'city') { e.preventDefault(); cityZoom(-e.deltaY); } }, { passive: false });
+$('#world').addEventListener('click', e => { if (!G.S || G.S.scene !== 'city' || !CITY.miniRect) return; const r = $('#world').getBoundingClientRect(), [x0, y0, w, h] = CITY.miniRect, x = e.clientX - r.left, y = e.clientY - r.top; if (x >= x0 && y >= y0 && x <= x0 + w && y <= y0 + h) openGps(); });
+function openGps() {
+  const groups = { home: 'Home', gym: 'Gyms', club: 'Gyms', coffee: 'Food', restaurant: 'Food', office: 'Offices', tower: 'Contractor offices', agency: 'Federal agencies', fedcenter: 'Federal agencies', local: 'Local government', venue: 'Events', hotel: 'Events', golf: 'Sport', landmark: 'Sights', dealer: 'Cars' };
+  showDialog({ name: 'Where to?', role: 'GPS · press G any time', text: 'Pick a destination and follow the gold arrow. The minimap shows every place.', choices: CITY.places.map(p => ({ label: `${p.name} · ${groups[p.kind] || ''}`, fn: () => cityTarget(p.id) })) });
+}
+$('#prompt').onclick = () => interact();
+
+// boot
+$('#btnContinue').hidden = !A.hasSave();
+showScreen('s-title'); requestAnimationFrame(titleLoop);
+
+// wire the shell into the sim and the other UI modules
+Object.assign(UI, { afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
+let pendingRender = false;
+A.bus.on(e => {
+  if (e.type === 'toast') toast(e.text, e.kind);
+  else if (e.type === 'modal') showEvent(e.title, e.text, e.celebrate);
+  else if (e.type === 'changed' && G.S && !pendingRender) { pendingRender = true; queueMicrotask(() => { pendingRender = false; afterAction(); }); }
+});
+// exposed for automated browser tests
+window.__game = A;
+window.__ui = { W, enterScene, afterAction };
+loadWorldData();

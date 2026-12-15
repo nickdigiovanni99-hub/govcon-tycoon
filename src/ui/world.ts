@@ -1,0 +1,306 @@
+// @ts-nocheck
+// GovCon Tycoon: world mode. Pre-rendered isometric scenes (Blender) with depth-sorted
+// prop sprites and tinted character sprites walking in world metres.
+import * as A from '../api';
+import { UI } from './hooks';
+import { drawChar, preload } from './sprites';
+import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract } from './city';
+const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
+const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const toast = (t, k) => A.toast(t, k);
+const setMode = (m) => UI.setMode(m);
+const confirmSleep = () => UI.confirmSleep();
+const showDialog = (d) => UI.showDialog(d);
+
+export const W = { scene: null, def: null, keys: {}, t: 0, dir: 'se', moving: false, walkT: 0, running: false, last: 0, near: null, dialogOpen: false, fade: 0, data: null, imgs: new Map(), ready: false };
+const SCENE_ROOT = 'assets/scenes/';
+
+// ---------- assets ----------
+export function loadWorldData() {
+  if (W.data) return Promise.resolve(W.data);
+  return Promise.all([fetch(SCENE_ROOT + 'scenes.json').then(r => r.json()), loadCity()]).then(([d]) => { W.data = d; W.ready = true; return d; });
+}
+function img(name) {
+  let i = W.imgs.get(name);
+  if (!i) { i = new Image(); i.src = SCENE_ROOT + name + '.webp'; W.imgs.set(name, i); }
+  return i;
+}
+function preloadScene(d) { img(d.img); img(d.atlas); }
+
+// ---------- helpers ----------
+const hashStr = hash01;
+export function randomNameSeed(n) { return FIRST[Math.floor(hashStr(n) * FIRST.length)] + ' ' + LAST[Math.floor(hashStr(n + 0.5) * LAST.length)]; }
+export function randomLookSeed(n) { let k = 0; return A.makeLook(() => hashStr(n + (k++) * 7.31)); }
+const weekend = () => isWeekend(G.S.day);
+function todaysOffice() { return BUYERS[(G.S.day * 7) % BUYERS.length]; }
+const agencyName = (b) => (AGENCIES.find(a => a.id === b.agency) || {}).name || b.agency;
+
+// ---------- scene logic: which props do what, and who is standing where ----------
+const workout = { label: 'Work out (90 min)', fn: () => doAction('workout') };
+const LOGIC = {
+  apartment: () => ({
+    acts: { bed: { label: 'Sleep until morning', fn: () => confirmSleep() }, desk: { label: 'Open your laptop', fn: () => setMode('desk') }, chair: { label: 'Open your laptop', fn: () => setMode('desk') } },
+    npcs: [],
+  }),
+  gym: (d) => {
+    const npcs = [{ name: 'Coach Dre', role: 'Trainer', spot: 'coach', look: { skin: '#5e3a24', hair: 'Buzz', hairColor: '#1c1a19', outfit: 'Polo', outfitColor: '#6b2d3a' },
+      talk: () => ({ text: pick(['Energy is a muscle. Train it every day and your ceiling keeps rising. Skip two days and it starts to slip.', 'Founders who skip the gym burn out by year two. Do not be that founder.', 'Consistency beats intensity. Show up tomorrow.']) }) }];
+    if (G.S.day % 3 === 0) npcs.push({ name: randomNameSeed(G.S.day * 5), role: 'VP of Growth, ' + PRIMES[G.S.day % PRIMES.length], spot: 'npc', look: randomLookSeed(G.S.day),
+      talk: () => ({ text: 'You run a small business? We always need small business partners for our subcontracting goals. Let us talk.', choices: [{ label: 'Pitch your company', fn: () => doAction('network') }] }) });
+    return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: 'Squat rack', fn: () => UI.showDialog({ name: 'Squat rack', role: 'Free weights', text: 'A full workout builds fitness. The power lift challenge is a quick timing game that builds lift mastery and can leave you pumped.', choices: [{ label: 'Work out (90 min)', fn: () => doAction('workout') }, { label: 'Power lift challenge (30 min)', fn: () => UI.openMinigame('lift') }] }) }, bench: { label: 'Bench press (90 min)', fn: () => doAction('workout') } }, npcs };
+  },
+  coffee: () => {
+    const npcs = [
+      { name: 'Mo', role: 'Barista', spot: 'barista', r: 1.9, look: { skin: '#d39b72', hair: 'Bun', hairColor: '#4a2f1d', outfit: 'Polo', outfitColor: '#2f5d50' },
+        talk: () => ({ text: 'The usual? Half the Beltway runs on our cold brew.', choices: [{ label: 'Buy a coffee ($6)', fn: () => doAction('coffee') }] }) },
+      { name: randomNameSeed(G.S.day + 1), role: 'Industry BD lead', spot: 'npc', sit: true, look: randomLookSeed(G.S.day + 1),
+        talk: () => ({ text: 'Half of this coffee shop is cleared and the other half is trying to be. Who are you with?', choices: [{ label: 'Network', fn: () => doAction('network') }] }) },
+    ];
+    if (G.S.day % 2 === 1) npcs.push({ name: randomNameSeed(G.S.day + 2), role: 'Job seeker', spot: 'seeker', look: randomLookSeed(G.S.day + 2),
+      talk: () => ({ text: 'I am looking for my next role. Are you hiring?', choices: [{ label: 'Take their resume', fn: () => {
+        if (G.S.candidates.some(c => c.name === randomNameSeed(G.S.day + 2))) { toast('You already have their resume.'); return; }
+        const c = genCandidate(); c.name = randomNameSeed(G.S.day + 2); c.look = randomLookSeed(G.S.day + 2); c.met = true; c.known = true; G.S.candidates.unshift(c);
+        toast(`${c.name} is under People you have met in Hiring`); UI.afterAction(); } }] }) });
+    return { acts: {}, npcs };
+  },
+  agency: () => {
+    const b = todaysOffice(), closed = weekend();
+    const npcs = [{ name: 'Officer Hale', role: 'Federal Protective Service', spot: 'guard', look: { skin: '#b07650', hair: 'Buzz', hairColor: '#1c1a19', outfit: 'Suit', outfitColor: '#20242c' },
+      talk: () => ({ text: closed ? 'Building is closed on weekends. Come back Monday.' : `Visitor badge? ${b.short} is hosting today's industry day. Main hall, straight ahead.` }) }];
+    if (!closed) npcs.push({ name: randomNameSeed(G.S.day * 3), role: `Contracting Officer, ${b.short}`, spot: 'co', look: randomLookSeed(G.S.day * 3),
+      talk: () => ({ text: `I can't talk about active solicitations. What I can tell you is what ${b.name} at ${agencyName(b)} cares about. Read our forecast and come to industry days. Our relationship today: ${Math.round(A.rel(b.id))}/100.`,
+        choices: [{ label: 'Ask about their priorities', fn: () => doAction('research', b.id) }] }) });
+    return {
+      acts: closed ? {} : { podium: { label: `Attend ${b.short} industry day (3h)`, fn: () => { if (G.S.hour < 9 || G.S.hour > 15) { toast('Industry days run 9 AM to 3 PM.', 'bad'); return; } doAction('industryDay', b.id); } } },
+      npcs,
+    };
+  },
+  office: (d) => {
+    const seats = d.spots.seats || [];
+    const day = gameDate(G.S.day).getDay();
+    const present = weekend() ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
+    const npcs = present.slice(0, seats.length).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf(e), at: seats[i], sit: true, look: e.look, talk: () => empDialog(e) }));
+    return { acts: { mydesk: { label: 'Sit at your desk', fn: () => setMode('desk') }, mychair: { label: 'Sit at your desk', fn: () => setMode('desk') }, bar: { label: 'Grab a coffee ($6)', fn: () => doAction('coffee') } }, npcs };
+  },
+  street: () => {
+    const npcs = [];
+    for (let i = 0; i < 6; i++) {
+      const sd = G.S.day * 10 + i, far = i % 2 === 1;
+      npcs.push({ name: randomNameSeed(sd), role: 'Commuter', at: { x: 2 + hashStr(sd) * 30, y: far ? 1.6 + hashStr(sd + 4) * 1.6 : 9.6 + hashStr(sd + 4) * 1.4 }, look: randomLookSeed(sd), wander: true, vx: (hashStr(sd + 3) < 0.5 ? -1 : 1) * (0.7 + hashStr(sd + 5) * 0.6),
+        talk: () => ({ text: pick(['Is it just me, or is every building around here a contractor?', 'Did you see the new forecast? Everyone is chasing the same cyber recompete.', 'I am on my way to an orals presentation. Wish me luck.', 'Continuing resolution again. Nobody is awarding anything until spring.']) }) });
+    }
+    return { acts: {}, npcs };
+  },
+};
+function empDialog(e) {
+  const mood = e.morale > 75 ? 'happy' : e.morale > 50 ? 'steady' : e.morale > 30 ? 'frustrated' : 'about to quit';
+  const lines = {
+    happy: ['Honestly, best job I have had. The team is great.', 'Things are moving. I like that you are building something real.'],
+    steady: ['Busy week, but it is fine.', 'Could use a little more direction on priorities, but I am good.'],
+    frustrated: ['I feel like I am on the bench more than I am working.', 'I was promised a hybrid schedule, and it is not working for me.'],
+    'about to quit': ['Can we talk? I have been getting a lot of recruiter calls.', 'I am not sure this is working out.'],
+  };
+  const asg = e.assign.startsWith('c:') ? (G.S.contracts.find(c => 'c:' + c.id === e.assign) || {}).title : WORKSTREAMS[e.assign]?.name;
+  return { text: `${pick(lines[mood])}\n\nMorale ${Math.round(e.morale)} (${mood}). Working on: ${asg || 'nothing yet'}.`, choices: [{ label: 'Check in', fn: () => doAction('talk', e.id) }] };
+}
+
+// ---------- entering scenes ----------
+function sceneKey(id) { return id === 'office' ? 'office_' + G.S.office : id; }
+function buildScene(id) {
+  const d = W.data[sceneKey(id)];
+  const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
+  const npcs = logic.npcs.map(n => {
+    const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
+    return { ...n, x: at.x, y: at.y, dir: at.face || 'se', moving: false, t: Math.random() * 3 };
+  });
+  preload([G.S.player.look, ...npcs.map(n => n.look)]);
+  preloadScene(d);
+  return { id, d, acts: logic.acts, npcs };
+}
+export function enterScene(id, sx, sy) {
+  if (id === 'street' || id === 'city') { if (!C.meta) { if (!W.cityLoading) { W.cityLoading = true; loadCity().then(() => { W.cityLoading = false; enterScene(id, sx, sy); }); } return; } W.scene = null; enterCity(typeof sx === 'string' ? sx : null); W.fade = 1; return; }
+  if (!W.data) { loadWorldData().then(() => enterScene(id, sx, sy)); return; }
+  if (id === 'office' && (G.S.office === 'home' || !W.data['office_' + G.S.office])) {
+    showDialog({ name: 'Ballston Tower', role: 'Leasing office', text: 'Office space is available here. Lease coworking desks or a suite from the Office screen on your laptop, then come back.' });
+    return;
+  }
+  G.S.scene = id; W.scene = buildScene(id);
+  const d = W.scene.d;
+  let spot = typeof sx === 'string' ? d.spots[sx] : null;
+  if (spot) { G.S.px = spot.x; G.S.py = spot.y; W.dir = spot.face || 'se'; }
+  else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
+  else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
+  W.fade = 1;
+  const pn = document.getElementById('placeName'); if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : d.name;
+}
+export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
+
+// ---------- collision ----------
+const R = 0.2;
+function inRect(x, y, r, pad = 0) { return x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad; }
+function solidAt(x, y) {
+  const sc = W.scene, d = sc.d;
+  const inExit = d.exits.some(e => inRect(x, y, e.rect));
+  if (!d.exterior) { if (!inExit && (x < 0.25 || y < 0.25 || x > d.w - 0.25 || y > d.d - 0.25)) return true; }
+  else if (x < 0.2 || y < 0.2 || x > d.w - 0.2 || y > d.d - 0.05) return true;
+  for (const b of d.blocks) if (!inExit && inRect(x, y, b)) return true;
+  for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.02)) return true;
+  for (const n of sc.npcs) if (!n.wander && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
+  return false;
+}
+function canStand(x, y) {
+  if (!W.scene) return false;
+  return !solidAt(x, y) && !solidAt(x - R, y) && !solidAt(x + R, y) && !solidAt(x, y - R) && !solidAt(x, y + R);
+}
+
+// ---------- interaction ----------
+function interactables() {
+  const out = [], sc = W.scene;
+  for (const p of sc.d.props) {
+    const a = sc.acts[p.id]; if (!a) continue;
+    const f = p.foot, cx = clamp(G.S.px, f[0], f[2]), cy = clamp(G.S.py, f[1], f[3]);
+    out.push({ dist: Math.hypot(cx - G.S.px, cy - G.S.py), r: 0.75, label: a.label, fn: a.fn });
+  }
+  sc.npcs.forEach(n => out.push({ dist: Math.hypot(n.x - G.S.px, n.y - G.S.py), r: n.r || 1.1, label: 'Talk to ' + n.name.split(' ')[0], fn: () => { const dd = n.talk(); showDialog({ name: n.name, role: n.role, text: dd.text, choices: dd.choices, look: n.look }); } }));
+  return out;
+}
+export function interact() { if (W.dialogOpen) return; if (G.S.scene === 'city') { cityInteract(); return; } if (W.near) W.near.fn(); }
+
+// Screen-relative controls: up on the keyboard is up on the screen.
+const S2 = Math.SQRT1_2;
+function updateWorld(dt) {
+  if (W.dialogOpen || !W.scene) return;
+  const k = W.keys; let sx = 0, sy = 0;
+  if (k.ArrowLeft || k.a || k.left) sx -= 1; if (k.ArrowRight || k.d || k.right) sx += 1;
+  if (k.ArrowUp || k.w || k.up) sy -= 1; if (k.ArrowDown || k.s || k.down) sy += 1;
+  W.moving = !!(sx || sy);
+  if (W.moving) {
+    // screen right = (+x,+y), screen down = (+x,-y); vertical screen moves are foreshortened 2:1
+    let vx = sx * S2 + sy * S2 * 1.4, vy = sx * S2 - sy * S2 * 1.4;
+    const len = Math.hypot(vx, vy), sp = 3.2 * dt; vx = vx / len * sp; vy = vy / len * sp;
+    W.dir = Math.abs(vx) >= Math.abs(vy) ? (vx > 0 ? 'se' : 'nw') : (vy > 0 ? 'ne' : 'sw');
+    if (canStand(G.S.px + vx, G.S.py)) G.S.px += vx;
+    if (canStand(G.S.px, G.S.py + vy)) G.S.py += vy;
+    W.walkT += dt;
+    const ex = W.scene.d.exits.find(e => inRect(G.S.px, G.S.py, e.rect));
+    if (ex) {
+      if (W.scene.d.exterior) { enterScene(ex.to, 'spawn'); }
+      else { enterScene(ex.to, ex.spawn); }
+      return;
+    }
+  }
+  for (const n of W.scene.npcs) {
+    if (!n.wander) continue;
+    const nx = n.x + n.vx * dt;
+    if (nx < 1 || nx > W.scene.d.w - 1) n.vx *= -1; else n.x = nx;
+    n.dir = n.vx > 0 ? 'se' : 'nw'; n.moving = true; n.t += dt;
+  }
+  let best = null;
+  interactables().forEach(i => { if (i.dist < i.r && (!best || i.dist < best.dist)) best = i; });
+  W.near = best;
+  const pr = document.getElementById('prompt');
+  if (pr) { if (best) { pr.hidden = false; pr.querySelector('span').textContent = best.label; } else pr.hidden = true; }
+}
+
+// ---------- rendering ----------
+function P(d, x, y, z = 0) { const m = d.proj; return [m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3], m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3]]; }
+// Is point-character c in front of prop p (closer to the camera)? Camera looks toward -x, +y.
+function inFront(c, p) {
+  const f = p.foot;
+  const ahead = c.x >= f[2] - 0.05 || c.y <= f[1] + 0.05;
+  const behind = c.x <= f[0] + 0.05 || c.y >= f[3] - 0.05;
+  if (ahead && !behind) return true;
+  if (behind && !ahead) return false;
+  return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
+}
+function frameOf(moving, t, sit) { return sit ? 7 : moving ? 1 + (Math.floor(t * 8) % 6) : 0; }
+
+function drawWorld(ctx, cw, ch, dpr) {
+  const sc = W.scene, d = sc.d;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = d.exterior ? '#9aaab6' : '#17202b'; ctx.fillRect(0, 0, cw, ch);
+  const bg = img(d.img);
+  // zoom: fit small rooms to the view, keep big scenes at a readable scale
+  const fit = Math.min(cw / d.size[0], ch / d.size[1]);
+  const z = clamp(Math.max(fit, Math.min(d.exterior ? 0.72 : 1.1, ch / (d.exterior ? 1250 : 900))), 0.4, 1.4);
+  const [ppx, ppy] = P(d, G.S.px, G.S.py, 1.0);
+  const vw = cw / z, vh = ch / z;
+  let cx = ppx - vw / 2, cy = ppy - vh / 2;
+  if (d.size[0] > vw) cx = clamp(cx, 0, d.size[0] - vw); else cx = (d.size[0] - vw) / 2;
+  if (d.size[1] > vh) cy = clamp(cy, 0, d.size[1] - vh); else cy = (d.size[1] - vh) / 2;
+  ctx.setTransform(z * dpr, 0, 0, z * dpr, -cx * z * dpr, -cy * z * dpr);
+  ctx.imageSmoothingQuality = 'high';
+  if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+  // doorways: a lit threshold on the floor so exits are easy to find
+  const labels = [];
+  const pulse = 0.55 + 0.25 * Math.sin(W.t * 2.4);
+  for (const e of d.exits) {
+    const r = e.rect, y0 = d.exterior ? r[1] : 0, y1 = d.exterior ? r[3] : 0.55;
+    const q = [P(d, r[0], y0), P(d, r[2], y0), P(d, r[2], y1), P(d, r[0], y1)];
+    ctx.fillStyle = `rgba(201,162,58,${(d.exterior ? 0.28 : 0.38) * pulse})`;
+    ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+    if (Math.hypot((r[0] + r[2]) / 2 - G.S.px, (y0 + y1) / 2 - G.S.py) < 2.2) labels.push([P(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
+  }
+  // depth-sorted props and people
+  const chars = sc.npcs.map(n => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit) }));
+  chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false) });
+  const props = d.props.slice().sort((a, b) => ((a.foot[0] + a.foot[2]) - (a.foot[1] + a.foot[3])) - ((b.foot[0] + b.foot[2]) - (b.foot[1] + b.foot[3])));
+  chars.sort((a, b) => (a.x - a.y) - (b.x - b.y));
+  const list = props.map(p => ({ p }));
+  for (const c of chars) {
+    // insert after the last prop this character stands in front of
+    let at = 0;
+    for (let i = 0; i < list.length; i++) { const it = list[i]; if (it.p ? inFront(c, it.p) : true) at = i + 1; }
+    list.splice(at, 0, c);
+  }
+  const s = d.ppm / 144;
+  for (const it of list) {
+    if (it.p) { const im = img(d.atlas), a = it.p.a; if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]); continue; }
+    const [x, y] = P(d, it.x, it.y, 0);
+    drawChar(ctx, it.look, it.dir, it.fr, x, y, s);
+  }
+  for (const [[lx, ly], label] of labels) {
+    ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+    const tw = ctx.measureText(label).width + 16;
+    ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly + 8, tw, 22, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ly + 23);
+  }
+  // name tags for nearby people
+  ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+  sc.npcs.forEach(n => {
+    if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) return;
+    const [x, y] = P(d, n.x, n.y, 1.95); const t = n.name, tw = ctx.measureText(t).width + 14;
+    ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 22, tw, 20, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(t, x, y - 8);
+  });
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  dayTint(ctx, cw, ch, d.exterior);
+}
+function dayTint(ctx, cw, ch, exterior) {
+  const h = G.S.hour; let tint = null;
+  if (exterior) {
+    if (h >= 17 && h < 19.5) tint = `rgba(255,140,60,${(h - 17) / 2.5 * 0.16})`;
+    else if (h >= 19.5) tint = `rgba(16,26,70,${Math.min(0.5, 0.2 + (h - 19.5) * 0.08)})`;
+    else if (h < 8) tint = 'rgba(255,190,140,0.10)';
+  } else if (h >= 21) tint = `rgba(16,26,70,${Math.min(0.25, (h - 21) * 0.06)})`;
+  if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, cw, ch); }
+  if (W.fade > 0) { ctx.fillStyle = `rgba(14,20,30,${W.fade})`; ctx.fillRect(0, 0, cw, ch); }
+}
+
+export function worldLoop(ts) {
+  if (!W.running) return;
+  requestAnimationFrame(worldLoop); // queue first: one bad frame must never stop the loop
+  try { worldFrame(ts); } catch (e) { console.error(e); }
+}
+function worldFrame(ts) {
+  const dt = Math.min(0.05, (ts - (W.last || ts)) / 1000); W.last = ts; W.t += dt;
+  if (W.fade > 0) W.fade = Math.max(0, W.fade - dt * 3);
+  const cv = document.getElementById('world'), ctx = cv.getContext('2d');
+  const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+  const kh = document.getElementById('keysHint'); if (kh) { const t = G.S && G.S.scene === 'city' ? 'WASD to drive · E to stop at a place · G for GPS · scroll to zoom' : 'WASD to walk · E to interact · Tab for desk · P to pause'; if (kh.textContent !== t) kh.textContent = t; }
+  if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); dayTint(ctx, cw, ch, true); }
+  else if (W.scene) { updateWorld(dt); if (W.scene) drawWorld(ctx, cw, ch, dpr); }
+  else { ctx.fillStyle = '#17202b'; ctx.fillRect(0, 0, cv.width, cv.height); }
+}

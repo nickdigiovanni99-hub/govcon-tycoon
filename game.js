@@ -1,0 +1,7312 @@
+"use strict";
+(() => {
+  var __defProp = Object.defineProperty;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+
+  // src/api.ts
+  var api_exports = {};
+  __export(api_exports, {
+    ACCOUNT_NAMES: () => ACCOUNT_NAMES,
+    ACHIEVEMENTS: () => ACHIEVEMENTS,
+    ACTIONS: () => ACTIONS,
+    ACTION_LABELS: () => ACTION_LABELS,
+    AGENCIES: () => AGENCIES,
+    ALL_CITIES: () => ALL_CITIES,
+    BACKGROUNDS: () => BACKGROUNDS,
+    BALANCE: () => BALANCE,
+    BLOCKS: () => BLOCKS,
+    BODIES: () => BODIES,
+    BUYERS: () => BUYERS,
+    Breakdown: () => Breakdown,
+    CAR_COLORS: () => CAR_COLORS,
+    CAR_MODELS: () => CAR_MODELS,
+    CERTS: () => CERTS,
+    CITIES: () => CITIES,
+    CITY_IDS: () => CITY_IDS,
+    COMPANY_PREFIX: () => COMPANY_PREFIX,
+    COMPANY_SUFFIX: () => COMPANY_SUFFIX,
+    CPARS: () => CPARS,
+    FIRST: () => FIRST,
+    FN_IDS: () => FN_IDS,
+    FN_PAY_MULT: () => FN_PAY_MULT,
+    FUNCTIONS: () => FUNCTIONS,
+    G: () => G,
+    GAME_START: () => GAME_START,
+    GRID: () => GRID,
+    HAIRS: () => HAIRS,
+    LAST: () => LAST,
+    LEVELS: () => LEVELS,
+    LOOK: () => LOOK,
+    MAP: () => MAP,
+    MEGAS: () => MEGAS,
+    MICRO_TASKS: () => MICRO_TASKS,
+    MINIGAMES: () => MINIGAMES,
+    NAICS: () => NAICS,
+    OFFICES: () => OFFICES,
+    OUTFITS: () => OUTFITS,
+    PALETTE: () => PALETTE,
+    PARTNER_OUTINGS: () => PARTNER_OUTINGS,
+    PLACES: () => PLACES,
+    PRIMES: () => PRIMES,
+    PRIME_PROFILES: () => PRIME_PROFILES,
+    RIVER: () => RIVER,
+    Rng: () => Rng,
+    SAVE_KEY: () => SAVE_KEY,
+    SERVICES: () => SERVICES,
+    SKILL_NAMES: () => SKILL_NAMES,
+    TIERS: () => TIERS,
+    TRIP_COST: () => TRIP_COST,
+    TRIP_LABEL: () => TRIP_LABEL,
+    VEHICLES: () => VEHICLES,
+    WORKSTREAMS: () => WORKSTREAMS,
+    acceptChance: () => acceptChance,
+    acquire: () => acquire,
+    activeBuffs: () => activeBuffs,
+    addPrel: () => addPrel,
+    addPropWork: () => addPropWork,
+    addRel: () => addRel,
+    advance: () => advance,
+    agency: () => agency,
+    agencyRel: () => agencyRel,
+    applyForVehicle: () => applyForVehicle,
+    away: () => away,
+    badgeFor: () => badgeFor,
+    baseEnergy: () => baseEnergy,
+    bonus: () => bonus,
+    bonusEveryone: () => bonusEveryone,
+    buffActive: () => buffActive,
+    burn: () => burn,
+    bus: () => bus,
+    busyToday: () => busyToday,
+    buyCondo: () => buyCondo,
+    buyer: () => buyer,
+    canBid: () => canBid,
+    capacity: () => capacity,
+    casinoSettle: () => casinoSettle,
+    cents: () => cents,
+    changed: () => changed,
+    checkAchievements: () => checkAchievements,
+    chooseTier: () => chooseTier,
+    cityOf: () => cityOf,
+    clamp: () => clamp,
+    clockLabel: () => clockLabel,
+    closeDay: () => closeDay,
+    closeReq: () => closeReq,
+    clubUntil: () => clubUntil,
+    compact: () => compact,
+    condoValue: () => condoValue,
+    coverage: () => coverage,
+    cparsBreakdown: () => cparsBreakdown,
+    creditLimit: () => creditLimit,
+    curCity: () => curCity,
+    dailyAcq: () => dailyAcq,
+    dailyBids: () => dailyBids,
+    dailyCapture: () => dailyCapture,
+    dailyDecisions: () => dailyDecisions,
+    dailyFinance: () => dailyFinance,
+    dailyPartners: () => dailyPartners,
+    dailyPeople: () => dailyPeople,
+    dailyReqs: () => dailyReqs,
+    dateLabel: () => dateLabel,
+    decide: () => decide,
+    delegates: () => delegates,
+    doAction: () => doAction,
+    dropProp: () => dropProp,
+    eligibleSetAside: () => eligibleSetAside,
+    execLookSeed: () => execLookSeed,
+    fieldSkill: () => fieldSkill,
+    finishMinigame: () => finishMinigame,
+    fire: () => fire,
+    fitnessBonus: () => fitnessBonus,
+    fly: () => fly,
+    gainXP: () => gainXP,
+    gameDate: () => gameDate,
+    genAcqTarget: () => genAcqTarget,
+    genCandidate: () => genCandidate,
+    genOpp: () => genOpp,
+    genVehicleOpp: () => genVehicleOpp,
+    hasCert: () => hasCert,
+    hasInvite: () => hasInvite,
+    hasSave: () => hasSave,
+    hash01: () => hash01,
+    hire: () => hire,
+    hireFee: () => hireFee,
+    interview: () => interview,
+    invite: () => invite,
+    isBlueBird: () => isBlueBird,
+    isWeekend: () => isWeekend,
+    leaseOffice: () => leaseOffice,
+    levelNeed: () => levelNeed,
+    levelOf: () => levelOf,
+    load: () => load,
+    log: () => log,
+    makeLook: () => makeLook,
+    marketPay: () => marketPay,
+    mastery: () => mastery,
+    mentors: () => mentors,
+    mgState: () => mgState,
+    migrate: () => migrate,
+    modal: () => modal,
+    money: () => money,
+    moneyShort: () => moneyShort,
+    monthClose: () => monthClose,
+    monthIndex: () => monthIndex,
+    monthlyBilling: () => monthlyBilling,
+    moraleTarget: () => moraleTarget,
+    newGame: () => newGame,
+    nextEnergyTier: () => nextEnergyTier,
+    nightAway: () => nightAway,
+    offer: () => offer,
+    office: () => office,
+    officesOf: () => officesOf,
+    openDecisions: () => openDecisions,
+    openReq: () => openReq,
+    overheadSavings: () => overheadSavings,
+    ownsIn: () => ownsIn,
+    partnerOuting: () => partnerOuting,
+    pastPerfCount: () => pastPerfCount,
+    payOwner: () => payOwner,
+    payPersonal: () => payPersonal,
+    payTaxi: () => payTaxi,
+    personOutput: () => personOutput,
+    personal: () => personal,
+    pnl: () => pnl,
+    portfolio: () => portfolio,
+    post: () => post,
+    prel: () => prel,
+    profileOf: () => profileOf,
+    proposalSession: () => proposalSession,
+    proposalSessionPreview: () => proposalSessionPreview,
+    pursue: () => pursue,
+    randomLook: () => randomLook,
+    randomName: () => randomName,
+    rates: () => rates,
+    refreshCandidates: () => refreshCandidates,
+    rel: () => rel,
+    reqRate: () => reqRate,
+    salaryFor: () => salaryFor,
+    save: () => save,
+    scheduleOnramps: () => scheduleOnramps,
+    seatsUsed: () => seatsUsed,
+    sellCondo: () => sellCondo,
+    sendDelegate: () => sendDelegate,
+    setAssign: () => setAssign,
+    setMode: () => setMode,
+    setPrice: () => setPrice,
+    setReqAuto: () => setReqAuto,
+    setState: () => setState,
+    skillGuess: () => skillGuess,
+    sleep: () => sleep,
+    spend: () => spend,
+    startMinigame: () => startMinigame,
+    submitProp: () => submitProp,
+    summarize: () => summarize,
+    syncSeed: () => syncSeed,
+    taxiFare: () => taxiFare,
+    tierOf: () => tierOf,
+    titleOf: () => titleOf,
+    toast: () => toast,
+    ttm: () => ttm,
+    updateMaxEnergy: () => updateMaxEnergy,
+    upgradeLook: () => upgradeLook,
+    valuation: () => valuation,
+    valueLabel: () => valueLabel,
+    vehicle: () => vehicle,
+    winBreakdown: () => winBreakdown,
+    winChance: () => winChance,
+    wsCount: () => wsCount
+  });
+
+  // src/core/rng.ts
+  var Rng = class {
+    constructor(state) {
+      this.state = state;
+    }
+    next() {
+      let t = this.state = this.state + 1831565813 | 0;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+    range(a, b) {
+      return a + this.next() * (b - a);
+    }
+    int(a, b) {
+      return Math.floor(this.range(a, b + 1));
+    }
+    pick(a) {
+      return a[Math.floor(this.next() * a.length)];
+    }
+    chance(p) {
+      return this.next() < p;
+    }
+    id() {
+      return Math.floor(this.next() * 2 ** 32).toString(36) + Math.floor(this.next() * 2 ** 16).toString(36);
+    }
+  };
+  function hash01(n) {
+    const x = Math.sin(n * 9301 + 49297) * 233280;
+    return x - Math.floor(x);
+  }
+
+  // src/core/events.ts
+  var subs = [];
+  var bus = {
+    on(fn) {
+      subs.push(fn);
+    },
+    emit(e) {
+      for (const f of subs) f(e);
+    }
+  };
+
+  // src/config/content.ts
+  var GAME_START = new Date(2027, 0, 4);
+  var SKILL_NAMES = { bd: "Business development", prop: "Proposals", tech: "Technical", fin: "Finance", lead: "Leadership" };
+  var BACKGROUNDS = [
+    {
+      id: "finance",
+      name: "Finance",
+      sub: "Ex-investment banker",
+      cash: 25e4,
+      rep: 5,
+      contacts: 2,
+      skills: { bd: 2, prop: 1, tech: 1, fin: 5, lead: 3 },
+      perk: "Lower indirect rates and cheaper acquisitions",
+      blurb: "You left a bank with a fat savings account and a spreadsheet for everything. You know money. You know nobody in government."
+    },
+    {
+      id: "capture",
+      name: "Capture and proposals",
+      sub: "Proposal manager at a big prime",
+      cash: 6e4,
+      rep: 15,
+      contacts: 6,
+      skills: { bd: 4, prop: 5, tech: 2, fin: 1, lead: 2 },
+      perk: "Proposals progress 40% faster",
+      blurb: "You have written a hundred winning volumes for someone else. Time to write them for yourself."
+    },
+    {
+      id: "co",
+      name: "Contracting officer",
+      sub: "Former federal CO",
+      cash: 8e4,
+      rep: 20,
+      contacts: 10,
+      skills: { bd: 2, prop: 3, tech: 1, fin: 2, lead: 2 },
+      perk: "+8% win chance, you know the FAR cold",
+      blurb: "Twelve years on the government side of the table. You know exactly how evaluators read a proposal."
+    },
+    {
+      id: "military",
+      name: "Military officer",
+      sub: "Service-disabled veteran",
+      cash: 7e4,
+      rep: 15,
+      contacts: 8,
+      skills: { bd: 2, prop: 1, tech: 2, fin: 1, lead: 5 },
+      perk: "Secret clearance and SDVOSB set-aside eligibility",
+      blurb: "Twenty years leading soldiers. You hold a clearance and qualify for SDVOSB set-asides."
+    },
+    {
+      id: "engineer",
+      name: "Software engineer",
+      sub: "Senior dev at a tech firm",
+      cash: 12e4,
+      rep: 5,
+      contacts: 3,
+      skills: { bd: 1, prop: 1, tech: 5, fin: 1, lead: 2 },
+      perk: "Delivers technical work at double speed",
+      blurb: "You can build anything. Convincing a contracting officer to let you is the hard part."
+    },
+    {
+      id: "grad",
+      name: "Fresh graduate",
+      sub: "Hard mode",
+      cash: 15e3,
+      rep: 0,
+      contacts: 1,
+      skills: { bd: 1, prop: 1, tech: 1, fin: 1, lead: 1 },
+      perk: "120 max energy and skills grow twice as fast",
+      blurb: "A degree, a laptop and boundless energy. Nothing else."
+    }
+  ];
+  var AGENCIES = [
+    { id: "army", name: "U.S. Army", color: "#5b6b3a", defense: true },
+    { id: "navy", name: "U.S. Navy", color: "#1d3a6b", defense: true },
+    { id: "usaf", name: "U.S. Air Force", color: "#2f5fa8", defense: true },
+    { id: "disa", name: "DISA", color: "#3b4f7a", defense: true },
+    { id: "dhs", name: "Homeland Security", color: "#24527a", defense: true },
+    { id: "va", name: "Veterans Affairs", color: "#7a2f2f" },
+    { id: "cms", name: "CMS", color: "#2b7a78" },
+    { id: "nih", name: "NIH", color: "#2a6f97" },
+    { id: "irs", name: "IRS", color: "#3d5a40" },
+    { id: "doj", name: "Justice", color: "#5a4a2f" },
+    { id: "state", name: "State", color: "#3a3f7a" },
+    { id: "nasa", name: "NASA", color: "#0b3d91" },
+    { id: "gsa", name: "GSA", color: "#6b4c9a" },
+    { id: "faa", name: "FAA", color: "#2c5f6f" },
+    { id: "dla", name: "Defense Logistics Agency", color: "#4a5a6b", defense: true },
+    { id: "sled", name: "State and local", color: "#7a5a2f" }
+  ];
+  var FUNCTIONS = {
+    swe: { name: "Software engineering", noun: "Software Engineer", ws: "bench", bill: true, c: "Chief Technology Officer", pool: "direct" },
+    cyber: { name: "Cybersecurity", noun: "Cybersecurity Analyst", ws: "bench", bill: true, c: "Chief Information Security Officer", pool: "direct" },
+    data: { name: "Data science", noun: "Data Scientist", ws: "bench", bill: true, c: "Chief Data Officer", pool: "direct" },
+    pm: { name: "Program management", noun: "Program Manager", ws: "bench", bill: true, c: "Chief Operating Officer", pool: "direct" },
+    ba: { name: "Business analysis", noun: "Business Analyst", ws: "bench", bill: true, c: "Chief Strategy Officer", pool: "direct" },
+    itops: { name: "IT operations", noun: "Systems Administrator", ws: "bench", bill: true, c: "Chief Information Officer", pool: "direct" },
+    bd: { name: "Capture and BD", noun: "Capture Manager", ws: "bd", bill: false, c: "Chief Growth Officer", pool: "ga" },
+    prop: { name: "Proposal", noun: "Proposal Writer", ws: "prop", bill: false, c: "Chief Proposal Officer", pool: "ga" },
+    contracts: { name: "Contracts", noun: "Contracts Administrator", ws: "contracts", bill: false, c: "Chief Contracts Officer", pool: "ga" },
+    fin: { name: "Finance and accounting", noun: "Accountant", ws: "finance", bill: false, c: "Chief Financial Officer", pool: "ga" },
+    hr: { name: "HR", noun: "HR Generalist", ws: "hr", bill: false, c: "Chief People Officer", pool: "ga" },
+    recruit: { name: "Recruiting", noun: "Recruiter", ws: "recruit", bill: false, c: "Chief Talent Officer", pool: "ga" },
+    legal: { name: "Legal", noun: "Attorney", ws: "contracts", bill: false, c: "General Counsel", pool: "ga" },
+    mkt: { name: "Marketing", noun: "Marketing Specialist", ws: "bd", bill: false, c: "Chief Marketing Officer", pool: "ga" },
+    fso: { name: "Facility security", noun: "Security Officer", ws: "ops", bill: false, c: "Chief Security Officer", pool: "overhead" },
+    admin: { name: "Admin", noun: "Office Administrator", ws: "ops", bill: false, c: "Chief Administrative Officer", pool: "overhead" }
+  };
+  var FN_IDS = Object.keys(FUNCTIONS);
+  var WORKSTREAMS = {
+    bench: { name: "Bench (unassigned)", desc: "Waiting for a contract seat. Costs money, earns nothing." },
+    bd: { name: "Business development", desc: "Finds bids every day and builds agency relationships." },
+    prop: { name: "Capture and proposals", desc: "Writes your open proposals automatically." },
+    recruit: { name: "Recruiting", desc: "More and better candidates, lower placement fees." },
+    hr: { name: "HR", desc: "Keeps morale up and attrition down." },
+    contracts: { name: "Contracts and compliance", desc: "Lowers cure-notice risk, small CPARS boost." },
+    finance: { name: "Finance", desc: "Lower indirect costs and cheaper credit." },
+    ops: { name: "Operations and IT", desc: "Keeps a growing company running. Needed above 25 people." }
+  };
+  var SERVICES = {
+    swe: ["Application Modernization", "Agile Software Development", "Legacy System Sustainment", "Digital Services Delivery"],
+    cyber: ["Zero Trust Implementation", "Security Operations Center Support", "RMF Assessment and Authorization", "Cyber Threat Hunting"],
+    data: ["Enterprise Data Analytics", "AI and ML Pilot", "Data Platform Engineering", "Decision Dashboards"],
+    pm: ["Program Management Support", "PMO Advisory Services", "Acquisition Support Services"],
+    ba: ["Business Process Reengineering", "Requirements Analysis", "Financial Management Support"],
+    itops: ["Help Desk and End-User Support", "Network Operations", "Cloud Hosting Operations"]
+  };
+  var NAICS = { swe: "541511", cyber: "541519", data: "541512", pm: "541611", ba: "541611", itops: "541513" };
+  var MICRO_TASKS = ["Section 508 Accessibility Audit", "Training Workshop Delivery", "Dashboard Prototype", "Process Assessment", "Data Cleanup Sprint", "Cyber Tabletop Exercise"];
+  var PRIMES = ["Lockridge Dynamics", "Booz Ridgeway", "Leidar Systems", "SAIX Federal", "Northgate Solutions", "Peraton Hill", "CACIQ Group", "ManTek Federal"];
+  var FIRST = ["Alex", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Avery", "Quinn", "Jamie", "Devon", "Priya", "Marcus", "Elena", "Andre", "Mei", "Omar", "Grace", "Diego", "Hannah", "Kwame", "Sofia", "Liam", "Aisha", "Noah", "Chloe", "Raj", "Tessa", "Victor", "Nadia", "Ben", "Leah", "Hector", "Yuki", "Sam", "Imani", "Owen", "Zara", "Caleb", "Rosa", "Ethan"];
+  var LAST = ["Nguyen", "Patel", "Johnson", "Okafor", "Garcia", "Kim", "Williams", "Brooks", "Haddad", "Romero", "Chen", "Fischer", "Morales", "Bennett", "Singh", "Walker", "Diaz", "Coleman", "Park", "Murphy", "Alvarez", "Reed", "Shah", "Turner", "Ito", "Price", "Hughes", "Ramos", "Foster", "Barnes"];
+  var COMPANY_PREFIX = ["Potomac", "Liberty", "Keystone", "Meridian", "Anacostia", "Capitol", "Ridgeline", "Beacon", "Patriot", "Sentinel", "Bluestone", "Chesapeake", "Granite", "Summit", "Arlington"];
+  var COMPANY_SUFFIX = ["Solutions", "Federal", "Group", "Consulting", "Technologies", "Partners", "Analytics", "Systems"];
+  var LOOK = {
+    skin: ["#f6d7bd", "#eac09c", "#d39b72", "#b07650", "#8a5637", "#5e3a24"],
+    hairColor: ["#1c1a19", "#3a2618", "#6b4126", "#a8743f", "#d2b27a", "#9a9a98", "#8a3a22"],
+    hair: ["Short", "Buzz", "Side part", "Long", "Bun", "Curly", "Bald"],
+    outfit: ["Suit", "Blazer", "Polo", "Hoodie", "Dress"],
+    outfitColor: ["#1f2b44", "#2b2f36", "#4a5566", "#6b2d3a", "#2f5d50", "#8a6a3a", "#d9d6ce"]
+  };
+  var BUYERS = [
+    { id: "army.eis", agency: "army", name: "PEO Enterprise Information Systems", short: "PEO EIS" },
+    { id: "army.acc", agency: "army", name: "Army Contracting Command, Aberdeen", short: "ACC-APG" },
+    { id: "navy.navwar", agency: "navy", name: "Naval Information Warfare Systems Command", short: "NAVWAR" },
+    { id: "navy.navsea", agency: "navy", name: "Naval Sea Systems Command", short: "NAVSEA" },
+    { id: "usaf.hanscom", agency: "usaf", name: "AFLCMC Hanscom", short: "AFLCMC" },
+    { id: "usaf.kessel", agency: "usaf", name: "Kessel Run", short: "Kessel Run" },
+    { id: "disa.ditco", agency: "disa", name: "DITCO", short: "DITCO" },
+    { id: "dhs.cisa", agency: "dhs", name: "Cybersecurity and Infrastructure Security Agency", short: "CISA" },
+    { id: "dhs.uscis", agency: "dhs", name: "USCIS Office of IT", short: "USCIS OIT" },
+    { id: "va.tac", agency: "va", name: "VA Technology Acquisition Center", short: "VA TAC" },
+    { id: "cms.oagm", agency: "cms", name: "CMS Office of Acquisition and Grants Management", short: "CMS OAGM" },
+    { id: "nih.cbiit", agency: "nih", name: "NCI Center for Biomedical Informatics", short: "NCI CBIIT" },
+    { id: "nih.cit", agency: "nih", name: "NIH Center for IT", short: "NIH CIT" },
+    { id: "irs.itpa", agency: "irs", name: "IRS IT Procurement", short: "IRS IT" },
+    { id: "doj.fbi", agency: "doj", name: "FBI IT Acquisition", short: "FBI ITAD" },
+    { id: "doj.jmd", agency: "doj", name: "Justice Management Division", short: "DOJ JMD" },
+    { id: "state.irm", agency: "state", name: "Bureau of Information Resource Management", short: "State IRM" },
+    { id: "nasa.gsfc", agency: "nasa", name: "Goddard Space Flight Center", short: "NASA Goddard" },
+    { id: "gsa.tts", agency: "gsa", name: "Technology Transformation Services", short: "GSA TTS" },
+    { id: "gsa.fas", agency: "gsa", name: "FAS IT Category", short: "GSA FAS" },
+    { id: "faa.ato", agency: "faa", name: "FAA Air Traffic Organization", short: "FAA ATO" },
+    // regional offices: you meet these people in their own cities
+    { id: "army.redstone", agency: "army", name: "Army Contracting Command, Redstone Arsenal", short: "ACC-Redstone", city: "hsv" },
+    { id: "nasa.msfc", agency: "nasa", name: "Marshall Space Flight Center", short: "NASA Marshall", city: "hsv" },
+    { id: "usaf.ssc", agency: "usaf", name: "Space Systems Command", short: "SSC", city: "la" },
+    { id: "navy.niwcpac", agency: "navy", name: "Naval Information Warfare Center Pacific", short: "NIWC Pacific", city: "sd" },
+    { id: "navy.psns", agency: "navy", name: "Puget Sound Naval Shipyard", short: "PSNS", city: "sea" },
+    { id: "nasa.grc", agency: "nasa", name: "Glenn Research Center", short: "NASA Glenn", city: "cle" },
+    { id: "army.southcom", agency: "army", name: "U.S. Southern Command J6", short: "SOUTHCOM", city: "mia" },
+    { id: "dhs.fema2", agency: "dhs", name: "FEMA Region 2", short: "FEMA R2", city: "nyc" },
+    { id: "va.nyh", agency: "va", name: "VA New York Harbor Healthcare", short: "VA NY Harbor", city: "nyc" },
+    { id: "dla.richmond", agency: "dla", name: "DLA Aviation, Richmond", short: "DLA Aviation", city: "ric" },
+    { id: "sled.dcocp", agency: "sled", name: "D.C. Office of Contracting and Procurement", short: "D.C. OCP" },
+    { id: "sled.arl", agency: "sled", name: "Arlington County Purchasing", short: "Arlington County" },
+    { id: "sled.vita", agency: "sled", name: "Virginia IT Agency (VITA)", short: "VITA", city: "ric" },
+    { id: "sled.nycoti", agency: "sled", name: "NYC Office of Technology and Innovation", short: "NYC OTI", city: "nyc" },
+    { id: "sled.ohdas", agency: "sled", name: "Ohio Department of Administrative Services", short: "Ohio DAS", city: "cle" },
+    { id: "usaf.nellis", agency: "usaf", name: "Nellis Air Force Base Contracting", short: "Nellis AFB", city: "las" }
+  ];
+  var CERTS = [
+    { id: "8(a)", name: "8(a)", full: "SBA 8(a) Business Development", rule: "Nine-year program. Unlocks 8(a) set-asides and sole-source awards up to $4.5M if an office knows you well." },
+    { id: "WOSB", name: "WOSB", full: "Woman-owned small business", rule: "You must own and run the company. Unlocks WOSB set-asides." },
+    { id: "SDVOSB", name: "SDVOSB", full: "Service-disabled veteran-owned", rule: "Requires a service-connected disability rating. Unlocks SDVOSB and VA Vets First set-asides." },
+    { id: "HUBZone", name: "HUBZone", full: "Historically underutilized business zone", rule: "Headquarters in a HUBZone and 35% of staff living in one. A 10% price edge on full and open bids." }
+  ];
+  var VEHICLES = [
+    {
+      id: "mas",
+      name: "GSA MAS",
+      owner: "GSA",
+      agencies: "all",
+      how: "apply",
+      blurb: "The schedule everyone starts with. Thousands of holders, but agencies use it for quick task orders through eBuy.",
+      minPP: 1,
+      minRep: 10,
+      awardees: 18e3,
+      slots: 9999,
+      toPerMonth: 1.6,
+      toValue: [15e4, 25e5],
+      effort: 160,
+      reviewDays: 120,
+      onrampEvery: 0,
+      windowDays: 0
+    },
+    {
+      id: "stars",
+      name: "8(a) STARS III",
+      owner: "GSA",
+      agencies: "all",
+      how: "onramp",
+      cert: "8(a)",
+      blurb: "IT services GWAC reserved for 8(a) firms. Opens periodically.",
+      minPP: 2,
+      minRep: 15,
+      awardees: 1200,
+      slots: 300,
+      toPerMonth: 1,
+      toValue: [5e5, 8e6],
+      effort: 220,
+      reviewDays: 90,
+      onrampEvery: 420,
+      windowDays: 45
+    },
+    {
+      id: "seaport",
+      name: "SeaPort-NxG",
+      owner: "Navy",
+      agencies: ["navy"],
+      how: "onramp",
+      blurb: "The Navy services multiple-award contract. Rolling admissions about once a year.",
+      minPP: 2,
+      minRep: 20,
+      awardees: 2400,
+      slots: 400,
+      toPerMonth: 0.8,
+      toValue: [1e6, 2e7],
+      effort: 240,
+      reviewDays: 120,
+      onrampEvery: 360,
+      windowDays: 40
+    },
+    {
+      id: "pacts",
+      name: "DHS PACTS III",
+      owner: "DHS",
+      agencies: ["dhs"],
+      how: "onramp",
+      blurb: "Homeland Security professional services vehicle for small businesses.",
+      minPP: 2,
+      minRep: 20,
+      awardees: 200,
+      slots: 40,
+      toPerMonth: 0.5,
+      toValue: [8e5, 12e6],
+      effort: 220,
+      reviewDays: 120,
+      onrampEvery: 540,
+      windowDays: 40
+    },
+    {
+      id: "ciosp",
+      name: "CIO-SP4",
+      owner: "NIH NITAAC",
+      agencies: "all",
+      how: "onramp",
+      blurb: "Health IT and general IT GWAC. On-ramps are rare and fiercely protested.",
+      minPP: 3,
+      minRep: 30,
+      awardees: 400,
+      slots: 60,
+      toPerMonth: 0.8,
+      toValue: [1e6, 4e7],
+      effort: 300,
+      reviewDays: 180,
+      onrampEvery: 720,
+      windowDays: 50
+    },
+    {
+      id: "oasis",
+      name: "OASIS+",
+      owner: "GSA",
+      agencies: "all",
+      how: "onramp",
+      blurb: "Points-based professional services vehicle with small business pools. Score high on the self-scoring table or stay out.",
+      minPP: 3,
+      minRep: 35,
+      awardees: 1600,
+      slots: 250,
+      toPerMonth: 1,
+      toValue: [2e6, 6e7],
+      effort: 280,
+      reviewDays: 150,
+      onrampEvery: 300,
+      windowDays: 60
+    },
+    {
+      id: "rs3",
+      name: "Army RS3",
+      owner: "Army",
+      agencies: ["army"],
+      how: "onramp",
+      blurb: "Army engineering and IT services IDIQ. Big task orders, cleared work.",
+      minPP: 4,
+      minRep: 40,
+      awardees: 350,
+      slots: 40,
+      toPerMonth: 0.5,
+      toValue: [3e6, 8e7],
+      effort: 320,
+      reviewDays: 150,
+      onrampEvery: 720,
+      windowDays: 45
+    },
+    {
+      id: "sparc",
+      name: "CMS SPARC",
+      owner: "CMS",
+      agencies: ["cms"],
+      how: "onramp",
+      blurb: "Boutique CMS digital services vehicle. About thirty holders split very large modernization work.",
+      minPP: 5,
+      minRep: 50,
+      awardees: 30,
+      slots: 4,
+      toPerMonth: 0.35,
+      toValue: [8e6, 12e7],
+      effort: 360,
+      reviewDays: 180,
+      onrampEvery: 900,
+      windowDays: 45
+    },
+    {
+      id: "t4ng",
+      name: "VA T4NG2",
+      owner: "VA",
+      agencies: ["va"],
+      how: "onramp",
+      blurb: "Boutique VA technology vehicle. A few dozen holders, the largest task orders at VA.",
+      minPP: 6,
+      minRep: 55,
+      awardees: 30,
+      slots: 3,
+      toPerMonth: 0.35,
+      toValue: [1e7, 15e7],
+      effort: 380,
+      reviewDays: 180,
+      onrampEvery: 1080,
+      windowDays: 45
+    }
+  ];
+
+  // src/sim/ctx.ts
+  var G = { S: null, rng: new Rng(1), instant: false };
+  function setState(S) {
+    G.S = S;
+    G.rng = new Rng(S.seed);
+  }
+  function syncSeed() {
+    G.S.seed = G.rng.state;
+  }
+  function log(text, kind = "") {
+    G.S.log.unshift({ day: G.S.day, text, kind });
+    if (G.S.log.length > 250) G.S.log.pop();
+    bus.emit({ type: "log", text, kind });
+  }
+  var toast = (text, kind = "") => bus.emit({ type: "toast", text, kind });
+  var modal = (title, text, celebrate = false) => bus.emit({ type: "modal", title, text, celebrate });
+  var changed = () => bus.emit({ type: "changed" });
+  var money = (v) => (v < 0 ? "-" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
+  var moneyShort = (v) => {
+    const a = Math.abs(v), s = v < 0 ? "-" : "";
+    if (a >= 1e9) return s + "$" + (a / 1e9).toFixed(1) + "B";
+    if (a >= 1e6) return s + "$" + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + "M";
+    if (a >= 1e3) return s + "$" + Math.round(a / 1e3) + "k";
+    return s + "$" + Math.round(a);
+  };
+  var valueLabel = (annual, months) => months < 12 ? money(annual * months / 12) + " total" : moneyShort(annual) + "/yr";
+  function gameDate(day2) {
+    const d = new Date(GAME_START);
+    d.setDate(d.getDate() + day2 - 1);
+    return d;
+  }
+  function dateLabel(day2, opts) {
+    return gameDate(day2).toLocaleDateString("en-US", opts || { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  }
+  function clockLabel(h2) {
+    const hh = Math.floor(h2), mm = Math.round((h2 - hh) * 60);
+    const h12 = (hh + 11) % 12 + 1;
+    return `${h12}:${String(mm).padStart(2, "0")} ${hh % 24 < 12 ? "AM" : "PM"}`;
+  }
+  function isWeekend(day2) {
+    const d = gameDate(day2).getDay();
+    return d === 0 || d === 6;
+  }
+
+  // src/config/balance.ts
+  var BALANCE = {
+    time: { dayStart: 7, dayEnd: 26, lateHour: 23, latePenalty: 15, passOutPenalty: 35, monthDays: 30, speeds: [0, 1, 5, 20], busyRate: 90 },
+    energy: {
+      base: 100,
+      grad: 120,
+      endorphins: 6,
+      coffee: 10,
+      coffeeCost: 6,
+      coffeeMax: 2,
+      // fitness points -> extra max energy. One workout is about 1 point, more on a streak; skipping days decays it.
+      curve: [[0, 0], [30, 50], [90, 150], [180, 250], [300, 350], [450, 500]],
+      perWorkout: 0.6,
+      streak3: 0.2,
+      streak14: 0.2,
+      decayAfterDays: 2,
+      decayPerDay: 0.3
+    },
+    actions: {
+      register: { e: 20, h: 3 },
+      scan: { e: 10, h: 1 },
+      research: { e: 8, h: 1 },
+      writeProp: { e: 20, h: 3 },
+      deliver: { e: 25, h: 4 },
+      course: { e: 15, h: 2, cost: 300 },
+      books: { e: 8, h: 1 },
+      linkedin: { e: 10, h: 1 },
+      workout: { e: 15, h: 1.5 },
+      network: { e: 15, h: 2 },
+      industryDay: { e: 20, h: 3 },
+      talk: { e: 5, h: 0.5 },
+      coffee: { e: 0, h: 0.5 },
+      meet: { e: 15, h: 2 },
+      visit: { e: 12, h: 2 },
+      zoom: { e: 6, h: 1 },
+      lunch: { e: 6, h: 1.5 },
+      teaming: { e: 12, h: 2 },
+      mixer: { e: 18, h: 3 },
+      eat: { e: 0, h: 1 },
+      rfi: { e: 15, h: 3 },
+      solution: { e: 20, h: 3 },
+      interview: { e: 8, h: 1 },
+      vehicleProp: { e: 25, h: 4 }
+    },
+    xp: { perLevel: 30, gradMult: 2 },
+    tiers: {
+      micro: { name: "Micro-purchase", effort: 40, bonus: 0, reqPP: 0, months: [1, 2], val: [3e3, 1e4], dueDays: [6, 12] },
+      sub: { name: "Subcontract", effort: 70, bonus: -6, reqPP: 0, months: [12, 12], val: [6e4, 4e5], dueDays: [10, 20] },
+      sb: { name: "Small business set-aside", effort: 140, bonus: -12, reqPP: 1, months: [36, 60], val: [5e5, 8e6], dueDays: [18, 40] },
+      socio: { name: "Socioeconomic set-aside", effort: 140, bonus: -8, reqPP: 1, months: [60, 60], val: [5e5, 15e6], dueDays: [18, 40] },
+      fo: { name: "Full and open", effort: 300, bonus: -26, reqPP: 3, months: [60, 60], val: [1e7, 12e7], dueDays: [25, 45] },
+      to: { name: "Task order", effort: 120, bonus: 6, reqPP: 0, months: [12, 48], val: [0, 0], dueDays: [10, 25] },
+      vehicle: { name: "Contract vehicle", effort: 200, bonus: 0, reqPP: 0, months: [0, 0], val: [0, 0], dueDays: [30, 60] }
+    },
+    win: {
+      repPivot: 20,
+      repWeight: 0.2,
+      ppEach: 4,
+      ppMax: 3,
+      ppMissing: -15,
+      relWeight: 0.12,
+      blueBird: -8,
+      captureWeight: 0.3,
+      toPerLogAwardee: 3,
+      soleSource: 60,
+      hubzonePref: 5,
+      qualityPivot: 50,
+      qualityWeight: 0.3,
+      priceAggressive: 6,
+      pricePremium: -6,
+      setAside: 5,
+      noContacts: -10,
+      contactEach: 1.5,
+      contactMax: 8,
+      noClearance: -25,
+      coPerk: 6,
+      incumbent: 22,
+      intelMax: 6,
+      min: 1,
+      max: 90,
+      vehicleApply: 45,
+      vehicleSlotsWeight: 10,
+      vehicleOffset: -20,
+      terminationEach: 6,
+      terminationMax: 30,
+      recruitFtePerMonth: 2,
+      staffingEach: 5,
+      staffingMax: 20,
+      capacityBase: 2e5,
+      capacityTtm: 1,
+      capacityPerHead: 1e5,
+      capacityBasePenalty: 8,
+      capacityLogPenalty: 6,
+      capacityMaxPenalty: 25
+    },
+    capture: {
+      meetMinRel: 10,
+      meetBase: 4,
+      meetPerBd: 1,
+      meetCooldown: 8,
+      meetRel: 2,
+      rfiBase: 10,
+      rfiShapeMinRel: 25,
+      solutionBase: 5,
+      solutionPerProp: 1,
+      solutionCooldown: 7,
+      solutionQuality: 4,
+      researchRel: 3,
+      researchCap: 40,
+      industryCap: 70,
+      researchForecast: 0.7,
+      industryRel: 8,
+      industryCapture: 10,
+      warmOfficeRel: 30,
+      warmForecastChance: 0.03,
+      bdDailyCapture: 2.5,
+      bdForecastChance: 0.25,
+      soleSourceMinRel: 60,
+      soleSourceMax: 45e5,
+      eightAYears: 9,
+      startQualityPerCapture: 0.2,
+      sourcesDaysBeforeRfp: 40,
+      forecastLead: [60, 150],
+      samSourcesShare: 0.25
+    },
+    proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
+    pricing: { aggressive: 0.9, balanced: 1, premium: 1.1 },
+    delivery: { billPerFte: 2e5, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
+    cpars: { base: 1, coverage: 3, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.15, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },
+    people: {
+      fringe: 0.3,
+      otherOverheadPerHead: 180,
+      placementFee: 0.2,
+      placementFeeWithRecruiter: 0.05,
+      clearancePremium: { None: 1, Secret: 1.1, "TS/SCI": 1.25 },
+      moraleBase: 68,
+      moraleHr: 3,
+      moraleBigOffice: 4,
+      moraleNoOps: -12,
+      moraleBench: -6,
+      moraleWrongMode: -6,
+      moraleDrift: 0.04,
+      reqBaseRate: 0.35,
+      reqSalaryExp: 4,
+      reqRepDiv: 40,
+      reqRecruiter: 0.6,
+      reqBoards: 1.8,
+      reqAgency: 3,
+      reqBoardsMonthly: 400,
+      reqAgencyFee: 0.2,
+      reqClearance: { None: 1, Secret: 0.35, "TS/SCI": 0.15 },
+      applicantDays: 14,
+      screenDays: 2,
+      hubShare: 0.3,
+      reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, svp: 0.2, c: 0.12 },
+      quitBelow: 30,
+      quitChance: 0.03,
+      severanceWeeks: 2,
+      candidatesBase: 8,
+      candidatesPerRecruiter: 3,
+      candidatesMax: 16
+    },
+    finance: {
+      baseMonthlyOverhead: 450,
+      samUpkeep: 50,
+      creditBase: 5e4,
+      creditAr: 0.8,
+      creditTtm: 0.1,
+      creditInterestMonthly: 0.01,
+      monthsOverLimitToFail: 3,
+      receivableLagMonths: 1,
+      paymentDays: 30,
+      financeWsDiscount: 0.02,
+      financeWsMax: 0.08,
+      financePerk: 0.04
+    },
+    acquisitions: { unlockTtm: 2e6, maxTargets: 4, spawnChance: 0.1, multMin: 0.6, multMax: 1.5, financePerk: 0.85, cfoPerk: 0.9 }
+  };
+  var LEVELS = [
+    { id: "intern", name: "Intern", min: 4e4, max: 4e4, out: 0.35, rep: 0, skill: [1, 2] },
+    { id: "junior", name: "Junior", min: 65e3, max: 85e3, out: 0.7, rep: 0, skill: [2, 4] },
+    { id: "mid", name: "Mid-level", min: 85e3, max: 115e3, out: 1, rep: 0, skill: [3, 6] },
+    { id: "senior", name: "Senior", min: 115e3, max: 15e4, out: 1.4, rep: 10, skill: [5, 8] },
+    { id: "manager", name: "Manager", min: 135e3, max: 175e3, out: 1.7, rep: 20, skill: [5, 8] },
+    { id: "director", name: "Director", min: 165e3, max: 22e4, out: 2.1, rep: 35, skill: [6, 9] },
+    { id: "svp", name: "Senior VP", min: 23e4, max: 32e4, out: 2.6, rep: 55, skill: [7, 10] },
+    { id: "c", name: "C-suite", min: 28e4, max: 45e4, out: 3, rep: 70, skill: [8, 10] }
+  ];
+  var FN_PAY_MULT = {
+    swe: 1.15,
+    cyber: 1.15,
+    data: 1.15,
+    pm: 1.05,
+    ba: 0.95,
+    itops: 0.95,
+    bd: 1.1,
+    prop: 0.95,
+    contracts: 1,
+    fin: 1,
+    hr: 0.9,
+    recruit: 0.85,
+    legal: 1.25,
+    mkt: 0.9,
+    fso: 0.9,
+    admin: 0.75
+  };
+  var OFFICES = [
+    { id: "home", name: "Home office", rent: 0, seats: 0, desc: "Your kitchen table. Only remote hires." },
+    { id: "cowork", name: "Coworking hot desks", rent: 2700, seats: 6, desc: "Six hot desks and a bookable meeting room." },
+    { id: "suite", name: "Small office suite", rent: 9e3, seats: 15, desc: "Your own door, private offices and a conference room." },
+    { id: "floor", name: "Corporate floor", rent: 38e3, seats: 60, desc: "A full floor with a break room and training room." },
+    { id: "hq", name: "Headquarters building", rent: 16e4, seats: 250, desc: "Your name on the building. Executive suite and SCIF." }
+  ];
+
+  // src/core/modifiers.ts
+  var Breakdown = class {
+    constructor(label) {
+      this.label = label;
+      __publicField(this, "parts", []);
+    }
+    add(label, value) {
+      if (value && isFinite(value)) this.parts.push({ label, value, kind: "add" });
+      return this;
+    }
+    mul(label, factor) {
+      if (factor !== 1 && isFinite(factor)) this.parts.push({ label, value: factor, kind: "mul" });
+      return this;
+    }
+    raw() {
+      let v = 0;
+      for (const p of this.parts) if (p.kind === "add") v += p.value;
+      for (const p of this.parts) if (p.kind === "mul") v *= p.value;
+      return v;
+    }
+    clamped(min, max) {
+      return Math.max(min, Math.min(max, this.raw()));
+    }
+  };
+  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // src/sim/derived.ts
+  var levelOf = (id) => LEVELS.find((l) => l.id === id);
+  var office = () => OFFICES.find((o) => o.id === G.S.office);
+  function ttm() {
+    return G.S.months.slice(-12).reduce((a, m) => a + (m.pl.revenue || 0), 0);
+  }
+  function pastPerfCount() {
+    const S = G.S;
+    return S.pastPerf.filter((p) => !p.bad).length + S.contracts.filter((c) => c.monthsDone >= 3 && c.avgCpars >= 3).length;
+  }
+  function hasCert(c) {
+    const p = G.S.player;
+    if (!p.certs.includes(c)) return false;
+    if (c === "8(a)" && p.eightAEnds && G.S.day > p.eightAEnds) return false;
+    return true;
+  }
+  function eligibleSetAside(sa) {
+    if (["SDVOSB", "WOSB", "HUBZone", "8(a)"].includes(sa)) return hasCert(sa);
+    return true;
+  }
+  function fitnessBonus(f) {
+    const c = BALANCE.energy.curve;
+    for (let i = 1; i < c.length; i++) if (f <= c[i][0]) {
+      const [x0, y0] = c[i - 1], [x1, y1] = c[i];
+      return Math.round(y0 + (y1 - y0) * (f - x0) / (x1 - x0));
+    }
+    return c[c.length - 1][1];
+  }
+  function baseEnergy() {
+    return G.S.player.bg === "grad" ? BALANCE.energy.grad : BALANCE.energy.base;
+  }
+  function nextEnergyTier(f) {
+    const c = BALANCE.energy.curve;
+    const n = c.find((p) => p[0] > f);
+    return n ? { at: n[0], energy: baseEnergy() + n[1] } : null;
+  }
+  function personOutput(e) {
+    return levelOf(e.level).out * (0.6 + e.skill * 0.08);
+  }
+  function wsCount(ws) {
+    return G.S.employees.filter((e) => e.assign === ws).reduce((a, e) => a + personOutput(e), 0);
+  }
+  function seatsUsed() {
+    return G.S.employees.filter((e) => e.mode !== "remote").length;
+  }
+  function creditLimit() {
+    return BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm;
+  }
+  function capacity() {
+    return BALANCE.win.capacityBase + ttm() * BALANCE.win.capacityTtm + G.S.employees.length * BALANCE.win.capacityPerHead;
+  }
+  function overheadSavings() {
+    const f = BALANCE.finance;
+    return Math.min(f.financeWsMax + (G.S.player.bg === "finance" ? f.financePerk : 0), wsCount("finance") * f.financeWsDiscount + (G.S.player.bg === "finance" ? f.financePerk : 0));
+  }
+  function titleOf(e) {
+    const F = FUNCTIONS[e.fn];
+    switch (e.level) {
+      case "c":
+        return F.c;
+      case "svp":
+        return "SVP, " + F.name;
+      case "director":
+        return "Director of " + F.name;
+      case "manager":
+        return F.name + " Manager";
+      case "senior":
+        return "Senior " + F.noun;
+      case "junior":
+        return "Junior " + F.noun;
+      case "intern":
+        return F.noun + " Intern";
+      default:
+        return F.noun;
+    }
+  }
+  function coverage(c) {
+    const S = G.S, D = BALANCE.delivery;
+    const req = c.lcats.reduce((a, l) => a + l.n, 0);
+    const fns = c.lcats.map((l) => l.fn);
+    let have = c.selfDays / D.fteDays;
+    let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
+    const staff = S.employees.filter((e) => e.assign === "c:" + c.id);
+    for (const e of staff) {
+      const f = (e.level === "intern" ? D.internCredit : 1) * (fns.includes(e.fn) ? 1 : D.offFunctionCredit);
+      have += f;
+      skill += e.skill * f;
+      w += f;
+    }
+    return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
+  }
+  function burn() {
+    const S = G.S, P3 = BALANCE.people;
+    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P3.fringe) + office().rent + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings());
+  }
+  function monthlyBilling() {
+    return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
+  }
+  function moraleTarget(e) {
+    const S = G.S, P3 = BALANCE.people;
+    const b = new Breakdown("Morale target").add("Baseline", P3.moraleBase).add("HR team", wsCount("hr") * P3.moraleHr);
+    if (S.office === "floor" || S.office === "hq") b.add("Nice office", P3.moraleBigOffice);
+    if (S.employees.length > 25 && wsCount("ops") < S.employees.length / 40) b.add("No operations support", P3.moraleNoOps);
+    if (e.assign === "bench") b.add("Sitting on the bench", P3.moraleBench);
+    if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P3.moraleWrongMode);
+    if (e.wantsMode !== "any" && e.wantsMode !== e.mode && !(e.mode === "remote" && e.wantsMode === "onsite")) b.add("Not their preferred work mode", -4);
+    return b;
+  }
+
+  // src/core/ledger.ts
+  var ACCOUNT_NAMES = {
+    revenue: "Contract revenue",
+    directLabor: "Direct labor",
+    fringe: "Fringe benefits",
+    overhead: "Overhead (IT, insurance, support)",
+    bench: "Unbilled bench labor",
+    facilities: "Rent and facilities",
+    ga: "G&A labor",
+    bp: "Bid and proposal",
+    bd: "Business development",
+    recruiting: "Recruiting and placement fees",
+    training: "Training",
+    severance: "Severance",
+    interest: "Interest",
+    collections: "Customer payments received",
+    acquisition: "Acquisitions",
+    personal: "Founder expenses",
+    owner: "Owner distributions",
+    bonus: "Employee bonuses",
+    equity: "Equity investment",
+    fees: "Placement fees received"
+  };
+  var cents = (x) => Math.round(x * 100) / 100;
+  function post(S, t) {
+    t.pl = cents(t.pl);
+    t.cash = cents(t.cash);
+    if (!t.pl && !t.cash) return;
+    S.ledger.push(t);
+    S.cash = cents(S.cash + t.cash);
+  }
+  function closeDay(S, d) {
+    let i = 0, o = 0;
+    for (let k = S.ledger.length - 1; k >= 0 && S.ledger[k].d >= d; k--) {
+      const t = S.ledger[k];
+      if (t.d !== d) continue;
+      if (t.cash > 0) i += t.cash;
+      else o -= t.cash;
+    }
+    (S.days || (S.days = [])).push({ d, in: cents(i), out: cents(o), end: cents(S.cash) });
+    if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
+  }
+  var monthIndex = (day2) => Math.floor((day2 - 1) / 30) + 1;
+  function summarize(S, month) {
+    var _a, _b;
+    const sum = { m: month, pl: {}, cash: {}, byContract: {}, endCash: Math.round(S.cash), ar: Math.round(S.ar), heads: S.employees.length };
+    for (const t of S.ledger) {
+      if (monthIndex(t.d) !== month) continue;
+      sum.pl[t.a] = (sum.pl[t.a] || 0) + t.pl;
+      sum.cash[t.a] = (sum.cash[t.a] || 0) + t.cash;
+      if (t.c) {
+        const k = (_a = sum.byContract)[_b = t.c] || (_a[_b] = { title: t.m || t.c, rev: 0, cost: 0 });
+        if (t.a === "revenue") {
+          k.rev += t.pl;
+          k.title = t.m || k.title;
+        } else k.cost -= t.pl;
+      }
+    }
+    return sum;
+  }
+  function compact(S) {
+    const keepFrom = monthIndex(S.day) - 3;
+    if (keepFrom > 0) S.ledger = S.ledger.filter((t) => monthIndex(t.d) >= keepFrom);
+  }
+  function pnl(m) {
+    const g = (a) => -(m.pl[a] || 0);
+    const revenue = m.pl.revenue || 0;
+    const direct = g("directLabor");
+    const fringe = g("fringe"), overhead = g("overhead") + g("bench") + g("facilities");
+    const ga = g("ga") + g("recruiting") + g("training") + g("severance") + g("personal") + g("bonus");
+    const bpbd = g("bp") + g("bd");
+    const grossProfit = revenue - direct - fringe * (direct / Math.max(1, direct + g("ga") + g("bp") + g("bd") + g("bench")));
+    const operating = revenue - direct - fringe - overhead - ga - bpbd;
+    const interest = g("interest");
+    return { revenue, direct, fringe, overhead, ga, bpbd, grossProfit, operating, ebitda: operating, interest, net: operating - interest };
+  }
+  function rates(m) {
+    const g = (a) => -(m.pl[a] || 0);
+    const labor = g("directLabor") + g("ga") + g("bp") + g("bd") + g("bench");
+    const direct = g("directLabor");
+    const fringeRate = labor ? g("fringe") / labor : 0;
+    const overheadRate = direct ? (g("overhead") + g("bench") + g("facilities") + g("fringe") * (direct / Math.max(1, labor))) / direct - fringeRate : 0;
+    const costInput = direct * (1 + fringeRate) + direct * overheadRate;
+    const gaRate = costInput ? (g("ga") + g("bp") + g("bd") + g("recruiting") + g("training") + g("severance") + g("personal")) / costInput : 0;
+    return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };
+  }
+
+  // src/config/city.ts
+  var GRID = { cols: 13, rows: 9, pitch: 90, road: 18, block: 72 };
+  var MAP = { w: 18 + 13 * 90, h: 18 + 9 * 90 };
+  var RIVER = { x0: 378, x1: 450, bridges: [2, 5, 8] };
+  var MEGAS = [
+    { id: "pentagon", model: "pentagon", i0: 1, j0: 1, i1: 2, j1: 2, ground: "lot" },
+    { id: "capitol", model: "capitol", i0: 11, j0: 3, i1: 12, j1: 4, ground: "park" }
+  ];
+  var B = [];
+  var L = (i, j, lots, extra = {}) => B.push({ i, j, kind: "lots", lots, ...extra });
+  var W = (i, j, lots, extra = {}) => B.push({ i, j, kind: "lots", lots, wide: true, ...extra });
+  var PK = (i, j, trees = 10, name) => B.push({ i, j, kind: "park", trees, name });
+  L(0, 0, ["tower_dark", "tower_blue", "garage", "hotel"]);
+  L(1, 0, ["tower_teal", "office_gray", "retail", "tower_blue"]);
+  L(2, 0, ["office_stone", "apartments", "tower_dark", "retail"]);
+  L(3, 0, ["gov_tower", "garage", "office_gray", "apartments"]);
+  L(0, 1, ["apartments", "terminal", "rowhouses", "apartments"]);
+  L(0, 2, ["rowhouses", "apartments", "rowhouses", "retail"]);
+  L(3, 1, ["garage", null, "office_brick", null], { trees: 4 });
+  L(3, 2, ["retail", "office_gray", "apartments", "rowhouses"]);
+  L(0, 3, ["apartments", "retail", "rowhouses", "apartments"]);
+  L(1, 3, ["retail", "apartments", "office_brick", "retail"]);
+  L(2, 3, ["gov_tower", "office_gray", "apartments", "retail"]);
+  L(3, 3, ["rowhouses", "rowhouses", "apartments", "rowhouses"]);
+  L(0, 4, ["apartments", "retail", "office_gray", "apartments"]);
+  L(1, 4, ["apartments", "retail", "retail", "tower_teal"]);
+  L(2, 4, ["rowhouses", "office_brick", "apartments", "retail"]);
+  PK(3, 4, 12, "Clarendon Park");
+  L(0, 5, ["office_stone", "retail", "apartments", "hotel"]);
+  L(1, 5, ["apartments", "retail", "tower_blue", "office_gray"]);
+  L(2, 5, ["retail", "apartments", "apartments", "rowhouses"]);
+  L(3, 5, ["office_brick", "garage", "rowhouses", "apartments"]);
+  L(0, 6, ["tower_teal", "apartments", "tower_dark", "office_stone"]);
+  L(1, 6, ["tower_blue", "garage", "tower_teal", "hotel"]);
+  L(2, 6, ["tower_dark", "retail", "tower_blue", "tower_teal"]);
+  L(3, 6, ["tower_blue", "office_gray", "retail", "tower_dark"]);
+  L(0, 7, ["apartments", "rowhouses", "apartments", "rowhouses"]);
+  L(1, 7, ["tower_dark", "office_stone", "apartments", "retail"]);
+  L(2, 7, ["tower_teal", "tower_blue", "garage", "hotel"]);
+  L(3, 7, ["office_gray", "tower_dark", null, null], { trees: 6 });
+  PK(0, 8, 14, "Arlington Ridge");
+  L(1, 8, ["rowhouses", "apartments", "rowhouses", "rowhouses"]);
+  L(2, 8, ["apartments", "rowhouses", "apartments", "retail"]);
+  PK(3, 8, 10);
+  for (let j = 0; j < 9; j++) B.push({ i: 4, j, kind: "water" });
+  W(5, 0, ["pavilion", "apartments_w"], { name: "The Wharf" });
+  L(6, 0, ["retail", "hotel", "apartments", "retail"]);
+  W(7, 0, ["brutalist", "brutalist"]);
+  W(8, 0, ["civic_wide", "brutalist"]);
+  L(9, 0, ["gov_tower", "office_gray", "apartments", "retail"]);
+  L(10, 0, ["apartments", "retail", "office_brick", "apartments"]);
+  L(11, 0, ["gov_tower", "office_gray", "retail", "apartments"]);
+  L(12, 0, ["gov_tower", "garage", "office_stone", "apartments"]);
+  L(5, 1, ["retail", "hotel", "apartments", "rowhouses"]);
+  W(6, 1, ["brutalist", "office_stone_w"]);
+  W(7, 1, ["civic", "brutalist"]);
+  W(8, 1, ["brutalist", "civic"]);
+  W(9, 1, ["civic_wide", "office_gray_w"]);
+  L(10, 1, ["office_stone", "retail", "rowhouses", "apartments"]);
+  L(11, 1, ["apartments", "rowhouses", "rowhouses", "apartments"]);
+  L(12, 1, ["retail", "office_brick", "apartments", "rowhouses"]);
+  PK(5, 2, 16, "Potomac Links");
+  PK(6, 2, 12, "West Potomac Park");
+  PK(7, 2, 14, "The Mall");
+  PK(8, 2, 8, "The Mall");
+  PK(9, 2, 8, "The Mall");
+  PK(10, 2, 8, "The Mall");
+  W(11, 2, ["civic", "brutalist"]);
+  W(12, 2, ["brutalist", "brutalist"]);
+  PK(5, 3, 12, "Potomac Links");
+  B.push({ i: 6, j: 3, kind: "park", trees: 6, name: "The Monument" });
+  PK(7, 3, 6, "The Mall");
+  PK(8, 3, 6, "The Mall");
+  PK(9, 3, 6, "The Mall");
+  PK(10, 3, 6, "The Mall");
+  W(5, 4, ["civic_wide", "apartments_w"], { name: "Foggy Bottom" });
+  W(6, 4, ["civic", "office_stone_w"]);
+  W(7, 4, ["civic", "civic_wide"]);
+  W(8, 4, ["civic_wide", "civic"]);
+  W(9, 4, ["civic", "brutalist"]);
+  W(10, 4, ["civic_wide", "office_gray_w"]);
+  L(5, 5, ["apartments", "retail", "office_brick", "apartments"]);
+  L(6, 5, ["office_stone", "hotel", "office_gray", "office_stone"]);
+  L(7, 5, ["gov_tower", "office_stone", "retail", "office_gray"]);
+  L(8, 5, ["office_stone", "retail", "hotel", "office_stone"]);
+  L(9, 5, ["office_gray", "office_stone", "office_brick", "retail"]);
+  L(10, 5, ["hotel", "retail", "office_stone", "office_gray"]);
+  L(11, 5, ["retail", "apartments", "office_brick", "apartments"]);
+  L(12, 5, ["rowhouses", "apartments", "rowhouses", "retail"]);
+  L(5, 6, ["rowhouses", "retail", "rowhouses", "retail"]);
+  L(6, 6, ["office_stone", "office_gray", "retail", "office_stone"]);
+  L(7, 6, ["office_gray", "retail", "office_stone", "hotel"]);
+  L(8, 6, ["office_stone", "office_brick", "office_gray", "office_stone"]);
+  L(9, 6, ["retail", "office_stone", "gov_tower", "office_gray"]);
+  L(10, 6, ["office_brick", "apartments", "retail", "office_stone"]);
+  L(11, 6, ["apartments", "rowhouses", "apartments", "retail"]);
+  L(12, 6, ["rowhouses", "rowhouses", "apartments", "rowhouses"]);
+  L(5, 7, ["rowhouses", "retail", "rowhouses", "rowhouses"], { name: "Georgetown" });
+  L(6, 7, ["retail", "rowhouses", "apartments", "retail"]);
+  L(7, 7, ["apartments", "retail", "rowhouses", "apartments"]);
+  PK(8, 7, 9, "Dupont Circle");
+  L(9, 7, ["retail", "apartments", "gov_tower", "apartments"]);
+  L(10, 7, ["apartments", "retail", "rowhouses", "apartments"]);
+  L(11, 7, ["rowhouses", "apartments", "retail", "rowhouses"]);
+  L(12, 7, ["apartments", "rowhouses", "rowhouses", "apartments"]);
+  L(5, 8, ["rowhouses", "rowhouses", "retail", "rowhouses"]);
+  L(6, 8, ["rowhouses", "apartments", "rowhouses", "rowhouses"]);
+  L(7, 8, ["apartments", "rowhouses", "apartments", "retail"]);
+  L(8, 8, ["retail", "apartments", "rowhouses", "apartments"]);
+  L(9, 8, ["apartments", "rowhouses", "apartments", "rowhouses"]);
+  PK(10, 8, 12);
+  L(11, 8, ["rowhouses", "apartments", "rowhouses", "apartments"]);
+  L(12, 8, ["apartments", "rowhouses", "retail", "apartments"]);
+  var BLOCKS = B;
+  var PLACES = [
+    { id: "home", name: "The Ellington", kind: "home", at: [1, 4, 0], scene: "apartment", spot: "apartment_door", blurb: "Your apartment in Clarendon." },
+    { id: "irongym", name: "Iron District Gym", kind: "gym", at: [1, 4, 1], scene: "gym", spot: "gym_door", blurb: "Your neighborhood gym. Free with your lease." },
+    { id: "coffee", name: "Daily Grind Coffee", kind: "coffee", at: [2, 4, 0], scene: "coffee", spot: "coffee_door", blurb: "Half the Beltway runs on their cold brew. Good for networking." },
+    { id: "ballston", name: "Ballston Tower", kind: "office", at: [1, 4, 3], scene: "office", spot: "tower_door", blurb: "Coworking desks and office suites for growing firms.", tenants: ["Your company"] },
+    { id: "fedcenter", name: "Federal Center", kind: "fedcenter", at: [2, 3, 0], scene: "agency", spot: "agency_door", blurb: "Hosts industry days for every agency. Open to the public on weekdays." },
+    { id: "pentagon", name: "The Pentagon", kind: "agency", at: "pentagon", agencies: ["army", "usaf", "navy"], blurb: "Army, Air Force and Navy program offices. Strictly badged." },
+    { id: "disa", name: "DISA Mission Partner Center", kind: "agency", at: [3, 0, 0], agencies: ["disa"], blurb: "Defense Information Systems Agency liaison office in Crystal City." },
+    { id: "rosslyn1", name: "Rosslyn Gateway", kind: "tower", at: [1, 6, 0], tenants: [PRIMES[0], PRIMES[1], PRIMES[2], "Arlington Analytics", "Keyport Federal"], blurb: "A glass tower full of defense and IT contractors." },
+    { id: "rosslyn2", name: "Potomac Exchange", kind: "tower", at: [2, 6, 0], tenants: [PRIMES[3], PRIMES[4], "Granite Mission Partners", "Bluestone Cyber"], blurb: "Contractor offices with a view of the river." },
+    { id: "crystal", name: "Crystal Plaza Two", kind: "tower", at: [1, 0, 0], tenants: [PRIMES[5], PRIMES[6], "Summit Logistics Group", "Liberty Health IT"], blurb: "Crystal City towers full of Navy and DHS contractors." },
+    { id: "kstreet", name: "1700 K Street", kind: "tower", at: [8, 6, 0], tenants: [PRIMES[7], "Meridian Advisory", "Capitol Ridge Partners", "Sentinel Federal Law"], blurb: "K Street: consultants, lobbyists and a few big primes." },
+    { id: "arlcounty", name: "Arlington County Government", kind: "local", at: [2, 3, 1], offices: ["sled.arl"], blurb: "County procurement. Local governments buy IT and services too, with their own rules and a preference for local firms." },
+    { id: "dcocp", name: "D.C. Office of Contracting and Procurement", kind: "local", at: [9, 7, 2], offices: ["sled.dcocp"], blurb: "The District buys from local firms too." },
+    { id: "state", name: "Department of State", kind: "agency", at: [5, 4, 0], agencies: ["state"], blurb: "Foggy Bottom headquarters of the State Department." },
+    { id: "gsa", name: "GSA Headquarters", kind: "agency", at: [7, 4, 0], agencies: ["gsa"], blurb: "The government's buyer of buyers. Schedules and GWACs start here." },
+    { id: "doj", name: "Department of Justice", kind: "agency", at: [8, 4, 0], agencies: ["doj"], blurb: "Main Justice on Pennsylvania Avenue." },
+    { id: "irs", name: "IRS Headquarters", kind: "agency", at: [9, 4, 0], agencies: ["irs"], blurb: "Federal Triangle home of the tax collectors and their huge IT budget." },
+    { id: "hhs", name: "HHS Headquarters", kind: "agency", at: [7, 0, 0], agencies: ["cms", "nih"], blurb: "Health and Human Services. CMS and NIH program staff visit here." },
+    { id: "faa", name: "FAA Headquarters", kind: "agency", at: [8, 1, 1], agencies: ["faa"], blurb: "Air traffic control modernization never ends." },
+    { id: "nasa", name: "NASA Headquarters", kind: "agency", at: [8, 0, 0], agencies: ["nasa"], blurb: "Two Independence Square." },
+    { id: "dhs", name: "DHS Headquarters", kind: "agency", at: [11, 2, 0], agencies: ["dhs"], blurb: "Homeland Security and its many components." },
+    { id: "va", name: "VA Central Office", kind: "agency", at: [7, 5, 0], agencies: ["va"], blurb: "Veterans Affairs headquarters on Vermont Avenue." },
+    { id: "navyyard", name: "Washington Navy Yard", kind: "agency", at: [12, 0, 0], agencies: ["navy"], blurb: "NAVSEA and Navy program offices along the Anacostia." },
+    { id: "capitol", name: "The Capitol", kind: "landmark", at: "capitol", blurb: "Where your contracts get their money. Tours only." },
+    { id: "monument", name: "The Monument", kind: "landmark", at: [6, 3, -1], blurb: "The tallest thing in the city. Nice spot for a walk." },
+    { id: "wharf", name: "Wharf Pavilion", kind: "venue", at: [5, 0, 0], blurb: "Waterfront venue. Networking nights Tuesday and Thursday, 5 to 10 PM." },
+    { id: "grille", name: "Prime & Potomac Steakhouse", kind: "restaurant", at: [8, 5, 1], blurb: "Where deals get done over a long lunch." },
+    { id: "tavern", name: "Ebbitt Row Tavern", kind: "restaurant", at: [9, 5, 3], blurb: "Old Washington tavern two blocks from the Triangle." },
+    { id: "georgetown", name: "Canal House Bistro", kind: "restaurant", at: [5, 7, 1], blurb: "Georgetown bistro. Quiet tables, good for lunch." },
+    { id: "crystalgrill", name: "Crystal City Sports Grill", kind: "restaurant", at: [1, 0, 2], blurb: "Defense contractors watching the game after work." },
+    { id: "capclub", name: "Capitol Athletic Club", kind: "club", at: [10, 5, 1], blurb: "Members-only gym with a sauna. $180 a month. Workouts here count 20% more.", cost: "$180/mo" },
+    { id: "links", name: "Potomac Links", kind: "golf", at: [5, 3, -1], blurb: "Nine holes on the river. Play three with a client." },
+    { id: "dealer", name: "Beltway Motors", kind: "dealer", at: [2, 5, 0], blurb: "New and used cars. Paid from your company account as a personal expense." },
+    { id: "hotel", name: "The Mayflower Grand", kind: "hotel", at: [8, 5, 2], blurb: "Hotel ballrooms host conferences. Networking nights Wednesday, 5 to 10 PM." }
+  ];
+  var CAR_MODELS = {
+    hatch: { name: "Hatchback", price: 23900, top: 20, accel: 7.5 },
+    sedan: { name: "Sedan", price: 31500, top: 22, accel: 8.5 },
+    suv: { name: "SUV", price: 44800, top: 21, accel: 8 },
+    pickup: { name: "Pickup", price: 47200, top: 21, accel: 8 },
+    van: { name: "Passenger van", price: 39900, top: 18, accel: 6.5 },
+    coupe: { name: "Sports coupe", price: 68500, top: 28, accel: 12 }
+  };
+  var CAR_COLORS = ["#2f4a6b", "#a33b32", "#d9d6cf", "#1d1f23", "#8a9099", "#2f5d50", "#c9a23a", "#5b3a6b", "#e9e6df", "#3d5677", "#7a2230", "#c46a3c"];
+
+  // src/sim/money.ts
+  var S_ = () => G.S;
+  var personal = () => S_().personal || 0;
+  function payOwner(amt, label = "Owner distribution") {
+    const S = S_();
+    amt = Math.round(amt * 100) / 100;
+    if (amt <= 0) return "Enter an amount.";
+    if (S.cash < amt) return `The company only has ${money(S.cash)}.`;
+    post(S, { d: S.day, a: "owner", pl: 0, cash: -amt, m: label });
+    S.personal = Math.round((personal() + amt) * 100) / 100;
+    (S.plog || (S.plog = [])).push({ d: S.day, amt, m: label });
+    if (S.plog.length > 200) S.plog.shift();
+    log(`${label}: ${money(amt)} moved to your personal account.`);
+    changed();
+    return "";
+  }
+  function payPersonal(amt, m) {
+    const S = S_();
+    if (personal() >= amt) {
+      S.personal = Math.round((personal() - amt) * 100) / 100;
+      (S.plog || (S.plog = [])).push({ d: S.day, amt: -amt, m });
+      if (S.plog.length > 200) S.plog.shift();
+      return true;
+    }
+    if (S.cash < amt) return false;
+    post(S, { d: S.day, a: "personal", pl: -amt, cash: -amt, m });
+    return true;
+  }
+  function bonus(eid, amt) {
+    const S = S_(), e = S.employees.find((x) => x.id === eid);
+    if (!e) return "They no longer work here.";
+    if (S.cash < amt) return `The company only has ${money(S.cash)}.`;
+    post(S, { d: S.day, a: "bonus", pl: -amt * 1.0765, cash: -amt * 1.0765, m: `Bonus: ${e.name} (incl. payroll tax)` });
+    const lift2 = clamp(amt / e.salary * 220, 2, 30);
+    e.morale = clamp(e.morale + lift2, 0, 100);
+    e.lastBonus = S.day;
+    log(`You gave ${e.name} a ${money(amt)} bonus. Morale +${Math.round(lift2)}.`, "good");
+    toast(`${e.name.split(" ")[0]} is thrilled`);
+    changed();
+    return "";
+  }
+  function bonusEveryone(amt) {
+    const S = S_();
+    const total2 = amt * S.employees.length * 1.0765;
+    if (!S.employees.length) return "You have no employees yet.";
+    if (S.cash < total2) return `That would cost ${money(total2)}.`;
+    for (const e of S.employees) bonus(e.id, amt);
+    return "";
+  }
+
+  // src/sim/partners.ts
+  var EXEC_NAMES = ["Dana Whitcombe", "Marcus Feld", "Priya Natarajan", "Colin Ashby", "Renee Castillo", "Walt Brennan", "Simone Achebe", "Greg Halvorsen"];
+  var TITLES = ["SVP, Civilian Growth", "VP, Defense Capture", "Chief Growth Officer", "VP, Strategic Partnerships", "SVP, Health Programs", "VP, Small Business Liaison", "President, Federal Group", "VP, Teaming and Alliances"];
+  var FOCUS = ["Army and missile defense", "Civilian IT modernization", "Intelligence community", "Navy and DHS", "Health IT at VA and HHS", "Cyber for DoD", "Space and NASA", "Logistics and DLA"];
+  var PRIME_PROFILES = PRIMES.map((co, i) => ({
+    co,
+    exec: EXEC_NAMES[i % EXEC_NAMES.length],
+    title: TITLES[i % TITLES.length],
+    likes: ["golf", "dinner", "data"][i % 3],
+    focus: FOCUS[i % FOCUS.length],
+    size: ["$9B revenue", "$6B revenue", "$14B revenue", "$7B revenue", "$3B revenue", "$5B revenue", "$6B revenue", "$2B revenue"][i % 8],
+    seed: 9100 + i * 37
+  }));
+  var profileOf = (co) => PRIME_PROFILES.find((p) => p.co === co);
+  var TIERS = [
+    { at: 0, name: "Stranger", perk: "They do not know your company." },
+    { at: 15, name: "Acquaintance", perk: "Takes your calls. Occasional teaming invitations." },
+    { at: 35, name: "Trusted sub", perk: "Invites you onto their bids with a head start and better win odds." },
+    { at: 60, name: "Preferred partner", perk: "Guaranteed work share: you start their pursuits with strong capture." },
+    { at: 80, name: "Mentor", perk: "Mentor-protege: they lend past performance on your own prime bids." }
+  ];
+  function prel(co) {
+    const S = G.S;
+    return S.partners?.[co]?.rel || 0;
+  }
+  function tierOf(r) {
+    let t = TIERS[0];
+    for (const x of TIERS) if (r >= x.at) t = x;
+    return t;
+  }
+  function addPrel(co, amt) {
+    const S = G.S;
+    S.partners = S.partners || {};
+    const p = S.partners[co] = S.partners[co] || { rel: 0, last: S.day, met: 0 };
+    const before = tierOf(p.rel);
+    p.rel = Math.max(0, Math.min(100, p.rel + amt * (amt > 0 ? 1 - p.rel / 115 : 1)));
+    p.last = S.day;
+    const after = tierOf(p.rel);
+    if (after.at > before.at) {
+      log(`${co} now sees you as a ${after.name.toLowerCase()}. ${after.perk}`, "big");
+      toast(`${co}: ${after.name}`);
+    }
+  }
+  function mentors() {
+    return PRIMES.filter((c) => prel(c) >= 80).length;
+  }
+  var OUTINGS = {
+    call: { label: "Video call", cost: 0, e: 6, h: 1, gain: 3, min: 0, why: "A quick call keeps you on their radar." },
+    lunch: { label: "Lunch", cost: 138.6, e: 8, h: 1.5, gain: 8, min: 10, why: "In person lands far better than a call." },
+    golf: { label: "Golf outing", cost: 265, e: 20, h: 4, gain: 15, min: 30, why: "Four hours with an executive away from email." },
+    dinner: { label: "Dinner at the Wharf", cost: 312.4, e: 12, h: 3, gain: 13, min: 30, why: "Steak and a long talk about where they are going next." },
+    casino: { label: "Night at the casino", cost: 850, e: 15, h: 4, gain: 16, min: 15, why: "Blackjack and a late steak. Some executives love it." },
+    charter: { label: "Charter a boat", cost: 1240, e: 14, h: 5, gain: 18, min: 30, why: "An afternoon on the water with nobody else to talk to." },
+    yacht: { label: "Day on their yacht", cost: 0, e: 12, h: 6, gain: 22, min: 60, why: "They invited you. This is where the real conversations happen." }
+  };
+  var PARTNER_OUTINGS = OUTINGS;
+  function partnerOuting(co, kind, spend2, bdSkill, delegateName) {
+    const S = G.S, o = OUTINGS[kind], p = profileOf(co);
+    if (!o || !p) return "Unknown.";
+    const r = prel(co);
+    if (r < o.min) return `${p.exec} does not know you well enough for that yet (relationship ${o.min} needed, you have ${Math.round(r)}).`;
+    const last = S.partners?.[co]?.touch;
+    if (last === S.day) return `You already saw ${p.exec} today.`;
+    if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
+    if (!delegateName) {
+      const e = spend2(o.e, o.h);
+      if (e) return e;
+    }
+    if (o.cost) post(S, { d: S.day, a: "bd", pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
+    const likes = p.likes === "golf" && kind === "golf" || p.likes === "dinner" && (kind === "dinner" || kind === "casino") || p.likes === "data" && kind === "lunch";
+    const gain = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
+    addPrel(co, gain);
+    S.partners[co].touch = S.day;
+    S.partners[co].met = (S.partners[co].met || 0) + 1;
+    let extra = "";
+    if (G.rng.chance(0.12 + prel(co) / 250)) {
+      invite(co, 21);
+      extra = ` ${p.exec.split(" ")[0]} asked you to come by their office to talk about a bid.`;
+    }
+    log(`${delegateName ? delegateName + " had" : "You had"} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain)}${likes ? " (they love this)" : ""}.${extra}`, "good");
+    changed();
+    return "";
+  }
+  function dailyPartners() {
+    const S = G.S;
+    if (!S.partners) return;
+    for (const co of PRIMES) {
+      const p = S.partners[co];
+      if (!p) continue;
+      if (S.day - p.last > 21) p.rel = Math.max(0, p.rel - 0.15);
+      const r = p.rel;
+      if (S.exclusive && S.exclusive.until >= S.day && S.exclusive.co !== co) continue;
+      if (r >= 35 && G.rng.chance((r - 25) / 1400)) {
+        const o = genOpp({ tier: "sub", seen: "network" });
+        o.prime = co;
+        o.tracked = true;
+        o.capture = r >= 60 ? 55 + r * 0.3 : 30 + r * 0.3;
+        o.due = S.day + G.rng.int(14, 24);
+        S.opps.push(o);
+        log(`${profileOf(co).exec} at ${co} wants you on their team for ${o.title}${r >= 60 ? " with a guaranteed work share" : ""}.`, "good");
+        toast(`${co} invited you to a bid`);
+      }
+    }
+  }
+  function execLookSeed(co) {
+    return profileOf(co)?.seed ?? Math.floor(hash01(co.length) * 1e3);
+  }
+  function valuation() {
+    const S = G.S;
+    const ttm3 = (S.months || []).slice(-12).reduce((a, m) => a + (m.pl?.revenue || 0), 0);
+    return Math.round(ttm3 * 0.9 + Math.max(0, S.cash));
+  }
+  var decisions = () => {
+    var _a;
+    return (_a = G.S).decisions || (_a.decisions = []);
+  };
+  var openDecisions = () => decisions().filter((d) => d.until >= G.S.day);
+  function propose() {
+    const S = G.S, rng = G.rng;
+    const warm = PRIMES.filter((c) => prel(c) >= 15);
+    if (!warm.length) return null;
+    const co = rng.pick(warm), r = prel(co), p = profileOf(co), first = p.exec.split(" ")[0];
+    const kinds = ["poach"];
+    if (r >= 35) kinds.push("exclusive", "drop");
+    if (r >= 60) kinds.push("equity");
+    const kind = rng.pick(kinds);
+    const base = { id: rng.id(), co, kind, until: S.day + 10 };
+    if (kind === "poach") {
+      const e = [...S.employees].filter((x) => x.skill >= 6).sort((a, b) => b.skill - a.skill)[0];
+      if (!e) return null;
+      const fee = Math.round(e.salary * 0.25);
+      return {
+        ...base,
+        title: `${co} wants ${e.name}`,
+        data: { eid: e.id, fee },
+        text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
+        options: [{ label: `Let ${e.name.split(" ")[0]} go for ${money(fee)}`, note: `Relationship +12. You lose a skill ${e.skill} employee.` }, { label: "Keep them", note: "Relationship -4. They hear you fought for them: morale +8." }]
+      };
+    }
+    if (kind === "exclusive") {
+      const rival = rng.pick(PRIMES.filter((c) => c !== co));
+      return {
+        ...base,
+        title: `${co} asks for exclusivity`,
+        data: { rival },
+        text: `${p.exec} wants you exclusive on their team for the next year, which means no teaming with ${rival}.`,
+        options: [{ label: "Go exclusive", note: `Relationship +14 with ${co}, -20 with ${rival}.` }, { label: "Stay independent", note: "Relationship -5." }]
+      };
+    }
+    if (kind === "drop") {
+      const o = S.opps.find((x) => x.tracked && x.tier !== "sub" && x.tier !== "vehicle" && x.tier !== "micro" && x.value >= 1e6);
+      if (!o) return null;
+      return {
+        ...base,
+        title: `${co} wants your seat on ${o.title}`,
+        data: { oid: o.id },
+        text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
+        options: [{ label: "Team with them", note: "Your prime pursuit becomes a sub role with strong capture, at 30% of the value." }, { label: "Compete as a prime", note: "Relationship -8. They will be your competitor." }]
+      };
+    }
+    const val = Math.max(5e5, valuation()), amt = Math.round(val * 0.2 / 1e3) * 1e3;
+    return {
+      ...base,
+      title: `${co} offers to invest`,
+      data: { amt },
+      text: `${p.exec} wants a strategic stake: ${money(amt)} for 20% of your company. Cash in the bank today, a partner who wants you to win, and a smaller slice of the company for you.`,
+      options: [{ label: `Take ${money(amt)}`, note: "Cash goes to the company. Your ownership drops to 80% of what it was." }, { label: "Stay independent", note: "No change." }]
+    };
+  }
+  function dailyDecisions() {
+    const S = G.S;
+    S.decisions = decisions().filter((d2) => d2.until >= S.day);
+    if (openDecisions().length >= 2 || !G.rng.chance(1 / 45)) return;
+    const d = propose();
+    if (!d) return;
+    decisions().push(d);
+    log(`${d.title}. Open Partners to decide.`, "big");
+    toast(d.title);
+  }
+  function decide(id, choice) {
+    const S = G.S, d = decisions().find((x) => x.id === id);
+    if (!d) return "That offer expired.";
+    S.decisions = decisions().filter((x) => x.id !== id);
+    const yes = choice === 0;
+    if (d.kind === "poach") {
+      const e = S.employees.find((x) => x.id === d.data.eid);
+      if (!e) return "They already left.";
+      if (yes) {
+        S.employees = S.employees.filter((x) => x !== e);
+        post(S, { d: S.day, a: "fees", pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` });
+        addPrel(d.co, 12);
+        log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, "good");
+      } else {
+        addPrel(d.co, -4);
+        e.morale = Math.min(100, e.morale + 8);
+        log(`You kept ${e.name}. Word got around that you fought for them.`);
+      }
+    } else if (d.kind === "exclusive") {
+      if (yes) {
+        addPrel(d.co, 14);
+        addPrel(d.data.rival, -20);
+        S.exclusive = { co: d.co, until: S.day + 365 };
+        log(`You are now exclusive with ${d.co} for a year.`, "good");
+      } else {
+        addPrel(d.co, -5);
+        log(`You told ${d.co} you stay independent.`);
+      }
+    } else if (d.kind === "drop") {
+      const o = S.opps.find((x) => x.id === d.data.oid);
+      if (!o) return "That pursuit is gone.";
+      if (yes) {
+        o.tier = "sub";
+        o.prime = d.co;
+        o.value = Math.round(o.value * 0.3);
+        o.capture = Math.max(o.capture, 55);
+        o.setAside = "Sub";
+        o.lcats = o.lcats.map((l) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) }));
+        addPrel(d.co, 8);
+        log(`You joined ${d.co}'s team on ${o.title}.`, "good");
+      } else {
+        addPrel(d.co, -8);
+        o.rivalPrime = d.co;
+        log(`You will compete with ${d.co} on ${o.title}.`);
+      }
+    } else if (d.kind === "equity") {
+      if (yes) {
+        post(S, { d: S.day, a: "equity", pl: 0, cash: d.data.amt, m: `Equity investment from ${d.co} (20%)` });
+        S.ownership = (S.ownership ?? 1) * 0.8;
+        addPrel(d.co, 10);
+        log(`${d.co} invested ${money(d.data.amt)} for 20%. You now own ${Math.round(S.ownership * 100)}% of the company.`, "big");
+      } else log(`You turned down ${d.co}'s investment.`);
+    }
+    changed();
+    return "";
+  }
+
+  // src/sim/achievements.ts
+  var ACHIEVEMENTS = [
+    { id: "sam", name: "Open for business", how: "Register your company in SAM", test: (s) => s.registered },
+    { id: "firstbid", name: "First bid", how: "Submit your first proposal", test: (s) => s.stats.bids >= 1 },
+    { id: "firstwin", name: "Ink on paper", how: "Win your first contract", test: (s) => s.stats.wins >= 1 },
+    { id: "gymrat", name: "Gym rat", how: "Work out 10 times", test: (s) => s.stats.workouts >= 10 },
+    { id: "payroll", name: "Payroll", how: "Make your first hire", test: (s) => s.employees.length >= 1 },
+    { id: "office", name: "Corner office", how: "Lease a real office", test: (s) => ["suite", "floor", "hq"].includes(s.office) },
+    { id: "six", name: "Six figures", how: "Reach $100k trailing revenue", test: () => ttm() >= 1e5 },
+    { id: "exc", name: "Exceptional", how: "Earn an Exceptional CPARS", test: (s) => s.stats.exceptional >= 1 },
+    { id: "seven", name: "Seven figures", how: "Reach $1M trailing revenue", test: () => ttm() >= 1e6 },
+    { id: "deal", name: "Deal maker", how: "Acquire a company", test: (s) => s.stats.acquisitions >= 1 },
+    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 }
+  ];
+  function checkAchievements() {
+    const S = G.S;
+    for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
+      S.achievements[a.id] = S.day;
+      S.rep = clamp(S.rep + 1, 0, 100);
+      log(`Achievement unlocked: ${a.name}.`, "big");
+      toast(`Achievement: ${a.name}`, "ach");
+    }
+  }
+
+  // src/sim/bids.ts
+  function proposalSessionPreview(p) {
+    const S = G.S, P3 = BALANCE.proposal, sk = S.player.skills.prop;
+    const progress = new Breakdown("Progress per session").add("Base effort", P3.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P3.skillMult);
+    if (S.player.bg === "capture") progress.mul("Capture background", P3.capturePerk);
+    if (mastery("sprint")) progress.mul(`Proposal sprint mastery ${mastery("sprint")}`, 1 + 0.02 * mastery("sprint"));
+    if (buffActive("zone")) progress.mul("In the zone", 1.15);
+    progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
+    return { progress };
+  }
+  function proposalSession(p) {
+    const S = G.S, P3 = BALANCE.proposal, sk = S.player.skills.prop;
+    const { progress } = proposalSessionPreview(p);
+    const quality = new Breakdown("Session quality").add("Base", P3.qualityBase).add("Your Proposals skill", sk * P3.qualityPerSkill).add("Good day or bad day", G.rng.range(-P3.qualityNoise, P3.qualityNoise));
+    return { progress, quality };
+  }
+  function addPropWork(p, prog, qual) {
+    p.progress = Math.min(100, p.progress + prog);
+    p.sessions++;
+    qual += G.S.library;
+    p.quality = Math.round(clamp(p.quality + (qual - p.quality) / Math.min(p.sessions, 4), 0, 100));
+  }
+  function pursue(oid) {
+    const S = G.S, o = S.opps.find((x) => x.id === oid);
+    if (!o) return;
+    const why = canBid(o);
+    if (why) {
+      toast(why, "bad");
+      return;
+    }
+    S.opps = S.opps.filter((x) => x.id !== oid);
+    const awardDay = o.tier === "vehicle" ? o.due + vehicle(o.vehicle).reviewDays : o.due + G.rng.int(3, 8);
+    const q = Math.round(BALANCE.proposal.startQuality + o.capture * BALANCE.capture.startQualityPerCapture + (o.qualityBoost || 0));
+    S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: "balanced", submitted: false, awardDay, spent: 0 });
+    log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
+  }
+  function doSubmit(p, how) {
+    p.submitted = true;
+    if (p.opp.tier === "vehicle") {
+      p.awardDay = G.S.day + vehicle(p.opp.vehicle).reviewDays;
+      G.S.vehicles[p.opp.vehicle] = { status: "pending", day: G.S.day };
+    }
+    p.chance = winChance(p.opp, p);
+    G.S.stats.bids++;
+    log(how, "good");
+    checkAchievements();
+  }
+  function submitProp(pid) {
+    const p = G.S.props.find((x) => x.id === pid);
+    if (!p || p.progress < 100 || p.submitted) return;
+    doSubmit(p, `You submitted ${p.opp.title}. Award expected ${dateLabel(p.awardDay, { month: "short", day: "numeric" })}.`);
+  }
+  function dropProp(pid) {
+    G.S.props = G.S.props.filter((x) => x.id !== pid);
+  }
+  function setPrice(pid, v) {
+    const p = G.S.props.find((x) => x.id === pid);
+    if (p) p.price = v;
+  }
+  function award(p) {
+    const S = G.S, o = p.opp, win = G.rng.next() * 100 < (p.chance || 0);
+    S.library = Math.min(BALANCE.proposal.libraryMax, S.library + 1);
+    if (o.tier === "vehicle") {
+      const v = vehicle(o.vehicle);
+      if (win) {
+        S.vehicles[v.id] = { status: "held", day: S.day };
+        S.rep = clamp(S.rep + 5, 0, 100);
+        log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, "big");
+        modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}
+
+Task orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true);
+      } else {
+        delete S.vehicles[v.id];
+        S.stats.losses++;
+        log(`Not selected for ${v.name}. ${v.how === "apply" ? "GSA rejected the offer; fix the gaps and reapply." : "Wait for the next on-ramp."}`, "bad");
+        modal("Not selected", `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`);
+      }
+      return;
+    }
+    if (!win) {
+      S.stats.losses++;
+      addRel(o.office, 4);
+      if (o.prime) addPrel(o.prime, 2);
+      S.intel[o.agency] = Math.min(BALANCE.win.intelMax, (S.intel[o.agency] || 0) + 2);
+      log(`Lost: ${o.title}. The debrief says your ${G.rng.pick(["price was high", "technical approach was generic", "past performance was thin", "management plan was weak"])}.`, "bad");
+      modal("Not this time", `${buyer(o.office).short} awarded ${o.title} to someone else.
+
+It still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
+      return;
+    }
+    S.stats.wins++;
+    const c = {
+      id: G.rng.id(),
+      title: o.title,
+      agency: o.agency,
+      tier: o.tier,
+      annual: Math.round(o.value * BALANCE.pricing[p.price]),
+      months: o.months,
+      monthsDone: 0,
+      lcats: o.lcats,
+      selfDays: 0,
+      cpars: [],
+      avgCpars: 0,
+      prime: o.prime,
+      setAside: o.setAside,
+      startDay: S.day,
+      badMonths: 0,
+      office: o.office,
+      vehicle: o.vehicle
+    };
+    S.contracts.push(c);
+    S.rep = clamp(S.rep + (o.tier === "micro" ? 2 : o.tier === "sub" ? 4 : 8), 0, 100);
+    addRel(o.office, 10);
+    if (o.prime) addPrel(o.prime, 10);
+    log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? "s" : ""}.`, "big");
+    modal("You won!", `${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + " over " + c.months + " month" + (c.months > 1 ? "s" : "") : money(c.annual) + " a year for " + c.months + " months"}. It needs ${c.lcats.map((l) => l.n + " FTE " + FUNCTIONS[l.fn].name).join(" and ")}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
+  }
+  function dailyBids() {
+    const S = G.S;
+    for (const p of S.props.filter((p2) => !p2.submitted && S.day > p2.opp.due)) {
+      if (p.progress >= 100) doSubmit(p, `${p.opp.title} auto-submitted on the due date.`);
+      else {
+        log(`Missed the deadline on ${p.opp.title}. Proposal was only ${Math.round(p.progress)}% done.`, "bad");
+        p.dead = true;
+      }
+    }
+    S.props = S.props.filter((p) => !p.dead);
+    for (const p of S.props.filter((p2) => p2.submitted && S.day >= p2.awardDay)) {
+      award(p);
+      p.done = true;
+    }
+    S.props = S.props.filter((p) => !p.done);
+    const pw = S.employees.filter((e) => e.assign === "prop");
+    const open = S.props.filter((p) => !p.submitted);
+    if (pw.length && open.length) {
+      const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
+      for (const p of open) {
+        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100, 30 + avgSk * 6.5 + G.rng.range(-5, 5));
+        if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
+      }
+    }
+  }
+
+  // src/config/looks.ts
+  var BODIES = [
+    { id: "m_slim", g: "m", label: "Slim" },
+    { id: "m_avg", g: "m", label: "Average" },
+    { id: "m_heavy", g: "m", label: "Heavyset" },
+    { id: "m_large", g: "m", label: "Big" },
+    { id: "f_slim", g: "f", label: "Slim" },
+    { id: "f_avg", g: "f", label: "Average" },
+    { id: "f_heavy", g: "f", label: "Curvy" },
+    { id: "f_large", g: "f", label: "Plus size" }
+  ];
+  var OUTFITS = {
+    male_elegantsuit01: { label: "Classic suit", kind: "business", mf: "m", colors: ["#292929"] },
+    "toigo_male_double-breasted_suit": { label: "Double-breasted suit", kind: "business", mf: "m", colors: ["#34364d", "#c7d9bf"] },
+    toigo_suit_with_jacket_and_bowtie: { label: "Bow tie suit", kind: "formal", mf: "m", colors: ["#3e3f41", "#bfc2ca", "#63597d"] },
+    toigo_suit_with_dinner_jacket: { label: "Dinner jacket", kind: "formal", mf: "m", colors: ["#262729", "#eeedeb", "#b69a38"] },
+    toigo_female_suit: { label: "Skirt suit", kind: "business", mf: "f", colors: ["#333333", "#f2ebdd", "#000000"] },
+    "toigo_female_double-breasted_suit": { label: "Pantsuit", kind: "business", mf: "f", colors: ["#474249", "#d4d4d4"] },
+    female_elegantsuit01: { label: "Blouse and slacks", kind: "business", mf: "f", colors: ["#444843", "#261b1c", "#63343f"] },
+    male_casualsuit03: { label: "Button-down and chinos", kind: "business", mf: "m", colors: ["#3f5f7b", "#271b1d", "#613640"] },
+    male_casualsuit05: { label: "Sweater and jeans", kind: "casual", mf: "m", colors: ["#3f423d", "#3a5a78", "#5f798d"] },
+    male_casualsuit06: { label: "Polo and jeans", kind: "casual", mf: "m", colors: ["#cfcfcf", "#3a5a78", "#60798d"] },
+    male_casualsuit01: { label: "Henley and jeans", kind: "casual", mf: "m", colors: ["#40495e"] },
+    male_casualsuit02: { label: "Tee and jeans", kind: "casual", mf: "mf", colors: ["#41607b", "#2d558c"] },
+    male_casualsuit04: { label: "Tank and jeans", kind: "active", mf: "m", colors: ["#41607b", "#2c558b"] },
+    female_casualsuit01: { label: "Casual top and jeans", kind: "casual", mf: "f", colors: ["#2c558b", "#42617b"] },
+    female_casualsuit02: { label: "Cardigan and jeans", kind: "casual", mf: "f", colors: ["#2d558b", "#617195"] },
+    female_sportsuit01: { label: "Gym wear", kind: "active", mf: "mf", colors: ["#333333", "#2d568e", "#ce8d8b"] },
+    toigo_halter_dress_midi: { label: "Halter dress", kind: "formal", mf: "f", colors: ["#5d1623"] },
+    toigo_dress_with_tiered_skirt: { label: "Tiered dress", kind: "casual", mf: "f", colors: ["#d8aab3", "#cdcfc8", "#bacb98"] },
+    toigo_cut_out_dress: { label: "Cocktail dress", kind: "formal", mf: "f", colors: ["#4d2e18", "#6a5541", "#97856c"] },
+    male_worksuit01: { label: "Work overalls", kind: "casual", mf: "m", colors: ["#6491ce", "#ffffff", "#1c1b21"] }
+  };
+  var HAIRS = {
+    none: { label: "Bald", mf: "m" },
+    short01: { label: "Crew cut", mf: "m" },
+    short02: { label: "Side part", mf: "m" },
+    short03: { label: "Textured", mf: "mf" },
+    short04: { label: "Buzz", mf: "m" },
+    afro01: { label: "Afro", mf: "mf" },
+    bob01: { label: "Bob", mf: "f" },
+    bob02: { label: "Long bob", mf: "f" },
+    long01: { label: "Long", mf: "f" },
+    ponytail01: { label: "Ponytail", mf: "f" },
+    braid01: { label: "Braid", mf: "f" },
+    rehmanpolanski_hair_bun_brown: { label: "Bun", mf: "f" },
+    toigo_blunt_bob_with_bangs: { label: "Bangs", mf: "f" },
+    toigo_curled_under_bob: { label: "Curled bob", mf: "f" },
+    culturalibre_hair_01: { label: "Waves", mf: "f" },
+    culturalibre_hair_02: { label: "Cropped", mf: "mf" },
+    elvs_reverse_french_braid_bun: { label: "Braided bun", mf: "f" }
+  };
+  var PALETTE = {
+    skin: ["#f8dcc4", "#f0c8a6", "#e2b08a", "#cf9a70", "#b97f56", "#a06a45", "#85543a", "#6d432c", "#553322", "#3f261a"],
+    hairColor: ["#151313", "#2b1d14", "#47301f", "#6b4126", "#8e5a32", "#b78450", "#d8b884", "#e8d8b4", "#9a9a98", "#d9d7d2", "#8a3a22", "#7b2840", "#2f4f7a"],
+    cloth: ["#1c1d22", "#2b2f36", "#4a5566", "#8a9bb0", "#1f2b44", "#2c4f84", "#3d5677", "#cfe0f0", "#11706f", "#2f5d50", "#5d7a3a", "#8a6a3a", "#b9a37c", "#5a4a36", "#6b2d3a", "#a23b3b", "#c46a3c", "#d9a441", "#7a5c9e", "#d98aa0", "#e9e6df", "#f2f1ec"],
+    shoe: ["#1b1b1d", "#3b2a1e", "#6a4a2e", "#8a8f96", "#e9e6df", "#6b2d3a"],
+    eye: ["#3b2a1e", "#5a3c22", "#4a6a3a", "#3d6a8a", "#7a8a96"]
+  };
+  function pickW(r, items) {
+    let t = items.reduce((a, [, w]) => a + w, 0) * r();
+    for (const [v, w] of items) {
+      if ((t -= w) <= 0) return v;
+    }
+    return items[0][0];
+  }
+  function makeLook(r, opts = {}) {
+    const g = r() < 0.5 ? "m" : "f";
+    const build2 = pickW(r, [["slim", 26], ["avg", 40], ["heavy", 22], ["large", 12]]);
+    const fits = (mf, w) => mf.includes(g) ? w : w * 0.06;
+    const outfits = Object.entries(OUTFITS).map(([k, o]) => [k, fits(o.mf, opts.business === false ? o.kind === "casual" ? 3 : 1 : o.kind === "business" ? 4 : o.kind === "casual" ? 1.2 : 0.3)]);
+    const outfit = pickW(r, outfits);
+    const hair = pickW(r, Object.entries(HAIRS).map(([k, h2]) => [k, h2.mf.includes(g) ? 1 : 0.05]));
+    const pc = (a) => a[Math.floor(r() * a.length)];
+    const skin = pc(PALETTE.skin);
+    const age = r();
+    const hc = age > 0.85 ? pc(["#9a9a98", "#d9d7d2"]) : pc(PALETTE.hairColor.slice(0, 8));
+    const base = OUTFITS[outfit].colors;
+    const oc = base.map((c, i) => i === 0 && r() < 0.7 ? pc(PALETTE.cloth) : c);
+    return { v: 2, body: `${g}_${build2}`, ht: Math.round((0.92 + r() * 0.16 + (g === "m" ? 0.02 : -0.02)) * 100) / 100, outfit, oc, shoe: base.length && OUTFITS[outfit].kind === "active" ? "#e9e6df" : pc(PALETTE.shoe.slice(0, 3)), hair, hairColor: hc, skin, eye: pc(PALETTE.eye) };
+  }
+  function upgradeLook(l, seed = 0.5) {
+    if (l && l.v === 2) return l;
+    let s = Math.floor((seed || 0.37) * 2147483646) + 1;
+    const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const base = makeLook(r);
+    if (!l) return base;
+    const fem = l.outfit === "Dress" || l.hair === "Long" || l.hair === "Bun" ? true : l.hair === "Buzz" || l.hair === "Bald" ? false : base.body.startsWith("f");
+    const g = fem ? "f" : "m";
+    const hair = { Short: fem ? "bob01" : "short01", Buzz: "short04", "Side part": fem ? "bob02" : "short02", Long: "long01", Bun: "rehmanpolanski_hair_bun_brown", Curly: "afro01", Bald: "none" }[l.hair] || base.hair;
+    const outfit = { Suit: fem ? "toigo_female_suit" : "male_elegantsuit01", Blazer: fem ? "toigo_female_double-breasted_suit" : "toigo_male_double-breasted_suit", Polo: "male_casualsuit06", Hoodie: fem ? "female_casualsuit02" : "male_casualsuit05", Dress: "toigo_halter_dress_midi" }[l.outfit] || base.outfit;
+    const oc = [...OUTFITS[outfit].colors];
+    if (l.outfitColor) oc[0] = l.outfitColor;
+    return { ...base, body: g + base.body.slice(1), outfit, oc, hair, hairColor: l.hairColor || base.hairColor, skin: l.skin || base.skin };
+  }
+
+  // src/sim/people.ts
+  function randomLook() {
+    return makeLook(() => G.rng.next());
+  }
+  var randomName = () => G.rng.pick(FIRST) + " " + G.rng.pick(LAST);
+  function salaryFor(fn, level, clearance) {
+    const L2 = levelOf(level);
+    return Math.round(G.rng.range(L2.min, L2.max) * FN_PAY_MULT[fn] * (BALANCE.people.clearancePremium[clearance] || 1) / 1e3) * 1e3;
+  }
+  function neededFunctions() {
+    return G.S.contracts.flatMap((c) => coverage(c).cov < 1 ? c.lcats.map((l) => l.fn) : []);
+  }
+  function genCandidate() {
+    const S = G.S, rng = G.rng, rq = wsCount("recruit");
+    const need = neededFunctions();
+    const fn = need.length && rng.chance(0.5 + Math.min(0.3, rq * 0.1)) ? rng.pick(need) : rng.pick(FN_IDS);
+    const maxIdx = clamp(2 + Math.floor(S.rep / 12) + Math.floor(rq), 2, 7);
+    const lvIdx = Math.min(maxIdx, Math.floor(Math.pow(rng.next(), 1.6) * (maxIdx + 1)));
+    const L2 = LEVELS[lvIdx];
+    const clear = rng.chance(0.25 + rq * 0.05) ? rng.chance(0.35) ? "TS/SCI" : "Secret" : "None";
+    return {
+      id: rng.id(),
+      name: randomName(),
+      fn,
+      level: L2.id,
+      skill: clamp(rng.int(L2.skill[0], L2.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
+      salary: salaryFor(fn, L2.id, clear),
+      clearance: clear,
+      look: randomLook(),
+      morale: 70,
+      mode: "remote",
+      assign: FUNCTIONS[fn].ws,
+      wantsMode: rng.pick(["remote", "hybrid", "hybrid", "onsite", "any"])
+    };
+  }
+  function refreshCandidates() {
+    const P3 = BALANCE.people, n = Math.min(P3.candidatesMax, P3.candidatesBase + Math.floor(wsCount("recruit") * P3.candidatesPerRecruiter));
+    const met = G.S.candidates.filter((c) => c.met);
+    G.S.candidates = [...met, ...Array.from({ length: n }, genCandidate)];
+  }
+  function hireFee(c) {
+    return c.level === "intern" ? 0 : Math.round(c.salary * (wsCount("recruit") >= 1 ? BALANCE.people.placementFeeWithRecruiter : BALANCE.people.placementFee));
+  }
+  function hire(cid, mode) {
+    const S = G.S, c = S.candidates.find((x) => x.id === cid);
+    if (!c) return;
+    const L2 = levelOf(c.level);
+    if (S.rep < L2.rep) {
+      toast(`${c.name} wants a company with reputation ${L2.rep}+`, "bad");
+      return;
+    }
+    if (mode !== "remote" && seatsUsed() >= office().seats) {
+      toast("No free seats. Lease a bigger office or hire remote.", "bad");
+      return;
+    }
+    if (c.wantsMode !== "any" && c.wantsMode !== mode && G.rng.chance(0.5)) {
+      toast(`${c.name} turned it down. They wanted ${c.wantsMode}.`, "bad");
+      S.candidates = S.candidates.filter((x) => x.id !== cid);
+      return;
+    }
+    const fee = hireFee(c);
+    if (S.cash < fee) {
+      toast(`The placement fee is ${money(fee)}. Not enough cash.`, "bad");
+      return;
+    }
+    if (fee) post(S, { d: S.day, a: "recruiting", pl: -fee, cash: -fee, m: "Placement fee: " + c.name });
+    c.mode = mode;
+    c.hiredDay = S.day;
+    c.morale = c.wantsMode === mode || c.wantsMode === "any" ? 78 : 62;
+    S.candidates = S.candidates.filter((x) => x.id !== cid);
+    S.employees.push(c);
+    S.stats.hires++;
+    log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ""}.`, "good");
+  }
+  function fire(eid) {
+    const S = G.S, e = S.employees.find((x) => x.id === eid);
+    if (!e) return;
+    S.employees = S.employees.filter((x) => x.id !== eid);
+    const sev = Math.round(e.salary / 52 * BALANCE.people.severanceWeeks);
+    post(S, { d: S.day, a: "severance", pl: -sev, cash: -sev, m: "Severance: " + e.name });
+    S.employees.forEach((o) => o.morale = clamp(o.morale - 3, 0, 100));
+    log(`You let ${e.name} go with ${BALANCE.people.severanceWeeks} weeks severance.`, "bad");
+  }
+  function setAssign(eid, a) {
+    const e = G.S.employees.find((x) => x.id === eid);
+    if (e) e.assign = a;
+  }
+  function setMode(eid, m) {
+    const e = G.S.employees.find((x) => x.id === eid);
+    if (!e) return;
+    if (m !== "remote" && e.mode === "remote" && seatsUsed() >= office().seats) {
+      toast("No free seats.", "bad");
+      return;
+    }
+    e.mode = m;
+    e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === "any" ? 0 : -8), 0, 100);
+  }
+  function dailyPeople() {
+    const S = G.S, P3 = BALANCE.people;
+    for (const e of S.employees) {
+      const target = moraleTarget(e).raw();
+      e.morale = clamp(e.morale + (target - e.morale) * P3.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
+      if (e.morale < P3.quitBelow && G.rng.chance(P3.quitChance)) {
+        e.quit = true;
+        S.stats.quits++;
+        log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}.`, "bad");
+      }
+    }
+    S.employees = S.employees.filter((e) => !e.quit);
+  }
+  function marketPay(fn, level, clearance) {
+    const L2 = levelOf(level);
+    return Math.round((L2.min + L2.max) / 2 * FN_PAY_MULT[fn] * (BALANCE.people.clearancePremium[clearance] || 1) / 1e3) * 1e3;
+  }
+  function reqRate(r) {
+    const P3 = BALANCE.people, S = G.S;
+    return P3.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P3.reqSalaryExp) * (1 + S.rep / P3.reqRepDiv) * (1 + wsCount("recruit") * P3.reqRecruiter) * (r.posting === "boards" ? P3.reqBoards : r.posting === "agency" ? P3.reqAgency : 1) * (P3.reqClearance[r.clearance] ?? 1) * (P3.reqLevel[r.level] ?? 1);
+  }
+  function openReq(spec) {
+    const S = G.S, L2 = levelOf(spec.level);
+    if (S.rep < L2.rep) {
+      toast(`${L2.name} candidates expect a company with reputation ${L2.rep}+`, "bad");
+      return null;
+    }
+    const r = {
+      id: G.rng.id(),
+      fn: spec.fn,
+      level: spec.level,
+      clearance: spec.clearance,
+      mode: spec.mode,
+      salary: spec.salary,
+      seats: spec.seats || 1,
+      posting: spec.posting || "free",
+      opened: S.day,
+      applicants: [],
+      acc: 0
+    };
+    S.reqs.push(r);
+    log(`You posted a requisition for ${titleOf({ fn: r.fn, level: r.level })} at ${money(r.salary)}.`);
+    return r;
+  }
+  function closeReq(rid) {
+    G.S.reqs = G.S.reqs.filter((r) => r.id !== rid);
+  }
+  function genApplicant(r) {
+    const S = G.S, rng = G.rng, L2 = levelOf(r.level), mid = marketPay(r.fn, r.level, r.clearance);
+    const skill = clamp(rng.int(L2.skill[0] - 1, L2.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0), 1, 10);
+    return {
+      id: rng.id(),
+      name: randomName(),
+      fn: r.fn,
+      level: r.level,
+      skill,
+      salary: r.salary,
+      clearance: r.clearance,
+      look: randomLook(),
+      morale: 72,
+      mode: r.mode,
+      assign: FUNCTIONS[r.fn].ws,
+      wantsMode: rng.pick(["remote", "hybrid", "hybrid", "onsite", "any"]),
+      hub: rng.chance(BALANCE.people.hubShare),
+      known: false,
+      ask: Math.round(mid * rng.range(0.9, 1.15) / 1e3) * 1e3,
+      applied: S.day
+    };
+  }
+  function skillGuess(p) {
+    return p.known ? String(p.skill) : `${Math.max(1, p.skill - 2)}\u2013${Math.min(10, p.skill + 2)}`;
+  }
+  function interview(rid, aid) {
+    const S = G.S, r = S.reqs.find((x) => x.id === rid), a = r?.applicants.find((x) => x.id === aid);
+    if (!a) return "Gone.";
+    if (a.known) return "Already interviewed.";
+    return "";
+  }
+  function acceptChance(r, a) {
+    const modeOk = a.wantsMode === "any" || a.wantsMode === r.mode;
+    return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + G.S.rep / 400, 0.05, 0.97);
+  }
+  function offer(rid, aid) {
+    const S = G.S, r = S.reqs.find((x) => x.id === rid), a = r?.applicants.find((x) => x.id === aid);
+    if (!r || !a) return;
+    if (r.mode !== "remote" && seatsUsed() >= office().seats) {
+      toast("No free seats. Lease a bigger office or make it remote.", "bad");
+      return;
+    }
+    const fee = r.posting === "agency" && r.level !== "intern" ? Math.round(r.salary * BALANCE.people.reqAgencyFee) : 0;
+    if (S.cash < fee) {
+      toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, "bad");
+      return;
+    }
+    r.applicants = r.applicants.filter((x) => x.id !== aid);
+    if (!G.rng.chance(acceptChance(r, a))) {
+      log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask)})` : a.wantsMode !== r.mode && a.wantsMode !== "any" ? ` (they wanted ${a.wantsMode})` : ""}.`, "bad");
+      toast(`${a.name} declined`, "bad");
+      return;
+    }
+    if (fee) post(S, { d: S.day, a: "recruiting", pl: -fee, cash: -fee, m: "Recruiting firm fee: " + a.name });
+    a.salary = r.salary;
+    a.mode = r.mode;
+    a.hiredDay = S.day;
+    a.morale = a.wantsMode === r.mode || a.wantsMode === "any" ? 78 : 64;
+    a.known = true;
+    S.employees.push(a);
+    S.stats.hires++;
+    log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ""}.`, "good");
+    toast(`${a.name} accepted your offer`);
+    r.seats--;
+    if (r.seats <= 0) closeReq(r.id);
+  }
+  function dailyReqs() {
+    const S = G.S, P3 = BALANCE.people, screen = wsCount("recruit") >= 0.5;
+    for (const r of S.reqs) {
+      r.acc += reqRate(r);
+      while (r.acc >= 1) {
+        r.acc -= 1;
+        r.applicants.push(genApplicant(r));
+      }
+      if (G.rng.chance(r.acc)) {
+        r.acc = 0;
+        r.applicants.push(genApplicant(r));
+      }
+      for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P3.screenDays) a.known = true;
+      const gone = r.applicants.filter((a) => S.day - (a.applied || 0) > P3.applicantDays);
+      if (gone.length) r.applicants = r.applicants.filter((a) => !gone.includes(a));
+    }
+    if (wsCount("recruit") >= 1) {
+      for (const r of [...S.reqs]) {
+        if (r.auto === false) continue;
+        const min = r.minSkill || 5;
+        const best = r.applicants.filter((a) => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
+        if (best) {
+          log(`Your recruiter made an offer to ${best.name} for the ${FUNCTIONS[r.fn].noun.toLowerCase()} opening.`);
+          offer(r.id, best.id);
+        }
+      }
+    }
+  }
+  function setReqAuto(rid, on) {
+    const r = G.S.reqs.find((x) => x.id === rid);
+    if (r) r.auto = on;
+  }
+
+  // src/sim/capture.ts
+  function scheduleOnramps() {
+    const S = G.S;
+    for (const v of VEHICLES) if (v.how === "onramp" && S.onramps[v.id] == null) S.onramps[v.id] = S.day + G.rng.int(45, Math.max(60, v.onrampEvery));
+  }
+  function applyForVehicle(vid) {
+    const S = G.S, v = vehicle(vid);
+    if (v.how !== "apply") return;
+    if (S.vehicles[vid] || S.opps.some((o2) => o2.vehicle === vid && o2.tier === "vehicle") || S.props.some((p) => p.opp.vehicle === vid && p.opp.tier === "vehicle")) {
+      toast("You already have that offer in progress.", "bad");
+      return;
+    }
+    const o = genVehicleOpp(vid, "rfp");
+    o.tracked = true;
+    S.opps.push(o);
+    log(`You started a ${v.name} offer. Write it from Pipeline when you're ready; GSA takes about ${Math.round(v.reviewDays / 30)} months to review.`);
+  }
+  function dailyCapture() {
+    const S = G.S, C2 = BALANCE.capture, rng = G.rng;
+    for (const o of S.opps) {
+      if (o.stage === "forecast" && S.day >= o.rfpDay - C2.sourcesDaysBeforeRfp) {
+        o.stage = "sources";
+        if (o.tracked) log(`${buyer(o.office).short} released a sources sought for ${o.title}. Answer it to shape the RFP.`);
+      }
+      if (o.stage === "sources" && S.day >= o.rfpDay) {
+        o.stage = "rfp";
+        if (o.tracked) {
+          log(`The RFP for ${o.title} is out. Proposals due ${dateLabel(o.due, { month: "short", day: "numeric" })}.`, "good");
+          toast(`RFP released: ${o.title}`);
+        }
+      }
+    }
+    for (const b of BUYERS) if (rel(b.id) >= C2.warmOfficeRel && rng.chance(C2.warmForecastChance * rel(b.id) / 50)) {
+      const o = genOpp({ office: b.id, stage: "forecast", seen: "forecast" });
+      S.opps.push(o);
+      log(`Your contact at ${b.short} gave you a heads-up on ${o.title}, expected ${dateLabel(o.rfpDay, { month: "short", year: "numeric" })}.`, "good");
+    }
+    const bd = wsCount("bd");
+    if (bd > 0) {
+      if (rng.chance(Math.min(0.9, C2.bdForecastChance * bd))) {
+        const o = genOpp({ stage: rng.chance(0.6) ? "forecast" : "sources", seen: "forecast" });
+        S.opps.push(o);
+        log(`Your BD team found ${o.title} on the ${buyer(o.office).short} forecast.`);
+      }
+      const tracked = S.opps.filter((o) => o.tracked && o.stage !== "rfp" && o.tier !== "vehicle");
+      for (const o of tracked) {
+        o.capture = Math.min(100, o.capture + C2.bdDailyCapture * bd / tracked.length * (1 - o.capture / 110));
+      }
+      if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * bd);
+      else addRel(rng.pick(BUYERS).id, 0.6 * bd);
+    }
+    for (const v of VEHICLES) {
+      if (v.how === "onramp" && S.onramps[v.id] != null && S.day >= S.onramps[v.id]) {
+        S.onramps[v.id] = S.day + v.onrampEvery + rng.int(-30, 60);
+        if (S.vehicles[v.id]) continue;
+        const o = genVehicleOpp(v.id, "sources");
+        S.opps.push(o);
+        const ok = pastPerfCount() >= v.minPP && S.rep >= v.minRep;
+        log(`${v.name} announced an on-ramp. Final RFP ${dateLabel(o.rfpDay, { month: "short", day: "numeric" })}.${ok ? "" : ` You need ${v.minPP} past performances and reputation ${v.minRep} to compete.`}`, ok ? "big" : "");
+        if (ok) toast(`${v.name} on-ramp announced`);
+      }
+      const hold = S.vehicles[v.id];
+      if (hold?.status === "held" && rng.chance(v.toPerMonth / 30)) {
+        const warm = v.agencies === "all" ? BUYERS.filter((b) => rel(b.id) >= 15) : BUYERS.filter((b) => v.agencies.includes(b.agency) && rel(b.id) >= 15);
+        const office3 = warm.length && rng.chance(0.6) ? rng.pick(warm).id : void 0;
+        const o = genOpp({ vehicle: v.id, office: office3, stage: office3 ? "forecast" : "rfp", seen: "vehicle" });
+        if (office3) {
+          o.rfpDay = S.day + rng.int(20, 50);
+          o.due = o.rfpDay + rng.int(10, 25);
+        }
+        S.opps.push(o);
+        log(`${v.name} task order ${office3 ? "coming" : "released"}: ${o.title} for ${buyer(o.office).short}.`, "good");
+      }
+    }
+    const p = S.player;
+    if (p.certs.includes("8(a)") && p.eightAEnds && S.day === p.eightAEnds) log("Your nine years in the 8(a) program are over. No more 8(a) set-asides or sole-source awards.", "bad");
+    S.opps = S.opps.filter((o) => o.due > S.day);
+    const untracked = S.opps.filter((o) => !o.tracked);
+    if (untracked.length > 40) {
+      const drop = new Set(untracked.slice(0, untracked.length - 40).map((o) => o.id));
+      S.opps = S.opps.filter((o) => !drop.has(o.id));
+    }
+  }
+
+  // src/sim/office.ts
+  function leaseOffice(id) {
+    const S = G.S, o = OFFICES.find((x) => x.id === id);
+    if (seatsUsed() > o.seats) {
+      toast("Too many people in seats for that office.", "bad");
+      return;
+    }
+    const deposit = o.rent * 2;
+    if (S.cash < deposit) {
+      toast(`You need ${money(deposit)} for the deposit.`, "bad");
+      return;
+    }
+    if (deposit) post(S, { d: S.day, a: "facilities", pl: -deposit, cash: -deposit, m: "Deposit: " + o.name });
+    S.office = id;
+    log(`You moved into a ${o.name.toLowerCase()} for ${money(o.rent)} a month.`, "big");
+    checkAchievements();
+  }
+  function genAcqTarget() {
+    const S = G.S, A2 = BALANCE.acquisitions, rng = G.rng;
+    const size = rng.int(4, 40), rev = size * rng.range(16e4, 23e4);
+    const mult = rng.range(A2.multMin, A2.multMax) * (S.player.bg === "finance" ? A2.financePerk : 1) * (S.employees.some((e) => e.fn === "fin" && e.level === "c") ? A2.cfoPerk : 1);
+    return {
+      id: rng.id(),
+      name: rng.pick(COMPANY_PREFIX) + " " + rng.pick(COMPANY_SUFFIX),
+      size,
+      rev: Math.round(rev),
+      price: Math.round(rev * mult / 1e3) * 1e3,
+      domain: rng.pick(Object.keys(SERVICES)),
+      agency: rng.pick(AGENCIES).id,
+      cert: rng.chance(0.3) ? rng.pick(["8(a)", "HUBZone"]) : null
+    };
+  }
+  function dailyAcq() {
+    const S = G.S, A2 = BALANCE.acquisitions;
+    if (ttm() >= A2.unlockTtm && S.acqTargets.length < A2.maxTargets && G.rng.chance(A2.spawnChance)) S.acqTargets.push(genAcqTarget());
+  }
+  function acquire(tid) {
+    const S = G.S, t = S.acqTargets.find((x) => x.id === tid);
+    if (!t) return;
+    if (S.cash < t.price) {
+      toast("Not enough cash.", "bad");
+      return;
+    }
+    post(S, { d: S.day, a: "acquisition", pl: 0, cash: -t.price, m: "Acquired " + t.name });
+    const fte = Math.max(1, Math.round(t.size * 0.85));
+    const c = {
+      id: G.rng.id(),
+      title: `${SERVICES[t.domain][0]} (acquired)`,
+      agency: t.agency,
+      tier: "sb",
+      annual: t.rev,
+      months: 36,
+      monthsDone: 6,
+      lcats: [{ fn: t.domain, n: fte }],
+      selfDays: 0,
+      cpars: [4, 4, 3],
+      avgCpars: 3.7,
+      prime: null,
+      setAside: "SB",
+      startDay: S.day,
+      badMonths: 0
+    };
+    S.contracts.push(c);
+    for (let i = 0; i < t.size; i++) {
+      const p = genCandidate();
+      p.fn = i === 0 ? "pm" : t.domain;
+      p.salary = salaryFor(p.fn, p.level, p.clearance);
+      p.mode = "remote";
+      p.morale = 55;
+      p.hiredDay = S.day;
+      p.assign = i < fte ? "c:" + c.id : FUNCTIONS[p.fn].ws;
+      S.employees.push(p);
+    }
+    S.pastPerf.push({ title: t.name + " legacy work", agency: t.agency, rating: 4 });
+    S.acqTargets = S.acqTargets.filter((x) => x.id !== tid);
+    S.stats.acquisitions++;
+    S.rep = clamp(S.rep + 6, 0, 100);
+    log(`You acquired ${t.name}: ${t.size} people and ${money(t.rev)} in revenue.`, "big");
+    checkAchievements();
+  }
+
+  // src/sim/finance.ts
+  var CPARS = ["", "Unsatisfactory", "Marginal", "Satisfactory", "Very Good", "Exceptional"];
+  function cparsBreakdown(c) {
+    const k = coverage(c), C2 = BALANCE.cpars;
+    const b = new Breakdown("CPARS score").add("Floor", C2.base).add(`Staffing ${Math.round(k.cov * 100)}%`, k.cov * C2.coverage);
+    if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C2.skillPivot}`, (k.skill - C2.skillPivot) * C2.skillWeight);
+    b.add("Contracts and compliance team", wsCount("contracts") * C2.contractsWeight);
+    if (k.staff.some((e) => e.fn === "pm")) b.add("Program manager on the contract", C2.pmBonus);
+    return b;
+  }
+  function processContracts(day2) {
+    const S = G.S, C2 = BALANCE.cpars;
+    let billed = 0;
+    for (const c of S.contracts) {
+      const k = coverage(c);
+      const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
+      if (adj > 5e-3) {
+        post(S, { d: day2, a: "revenue", pl: adj, cash: 0, c: c.id, m: "Month-end billing adjustment: " + c.title });
+        (S.arq || (S.arq = [])).push({ due: day2 + BALANCE.finance.paymentDays, amt: adj, c: c.id, m: c.title });
+        S.ar = cents(S.ar + adj);
+      }
+      billed += Math.max(owed, c.billedMonth || 0);
+      c.billedMonth = 0;
+      if (c.monthsDone === 0 && c.months > 2) {
+        c.monthsDone++;
+        c.selfDays = 0;
+        continue;
+      }
+      const score = Math.round(cparsBreakdown(c).clamped(1, 5));
+      c.cpars.push(score);
+      c.monthsDone++;
+      c.selfDays = 0;
+      c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
+      if (score === 5) S.stats.exceptional++;
+      if (score >= 4) S.rep = clamp(S.rep + C2.goodRep, 0, 100);
+      if (score <= 2) {
+        S.rep = clamp(S.rep + C2.badRep, 0, 100);
+        log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, "bad");
+      }
+      if (score <= 1) {
+        c.badMonths++;
+        if (c.badMonths >= 2) {
+          const excess = Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths);
+          post(S, { d: day2, a: "overhead", pl: -excess, cash: -excess, c: c.id, m: "Excess reprocurement costs: " + c.title });
+          c.terminated = true;
+          S.stats.terminations++;
+          S.rep = clamp(S.rep + C2.terminationRep, 0, 100);
+          S.pastPerf.push({ title: c.title + " (terminated)", agency: c.agency, rating: 1, bad: true });
+          addRel(c.office || c.agency, C2.terminationRel);
+          log(`${agency(c.agency).name} terminated ${c.title} for default. That will follow you.`, "bad");
+          modal("Contract terminated", `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
+        } else modal("Cure notice", `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
+      } else c.badMonths = 0;
+    }
+    for (const c of S.contracts.filter((c2) => !c2.terminated && c2.monthsDone >= c2.months)) {
+      S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
+      log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, "good");
+      if (c.tier !== "micro" && c.avgCpars >= 3) {
+        const o = genOpp({ tier: c.tier === "to" ? "sb" : c.tier, office: c.office || buyer(c.agency).id, stage: "sources", seen: "recompete" });
+        Object.assign(o, { title: c.title + " (recompete)", value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40 });
+        S.opps.push(o);
+      }
+      c.ended = true;
+    }
+    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.filter((e) => e.assign === "c:" + c.id).forEach((e) => e.assign = "bench");
+    S.contracts = S.contracts.filter((c) => !c.terminated && !c.ended);
+    return billed;
+  }
+  function dailyFinance(day2) {
+    const S = G.S, P3 = BALANCE.people, F = BALANCE.finance;
+    const perDay = 1 / (12 * BALANCE.time.monthDays);
+    for (const c of S.contracts) {
+      const k = coverage(c);
+      const rev = cents(c.annual * perDay * k.cov);
+      if (!rev) continue;
+      post(S, { d: day2, a: "revenue", pl: rev, cash: 0, c: c.id, m: c.title });
+      c.billedMonth = cents((c.billedMonth || 0) + rev);
+      (S.arq || (S.arq = [])).push({ due: day2 + F.paymentDays, amt: rev, c: c.id, m: c.title });
+    }
+    const pay = {};
+    for (const e of S.employees) {
+      let a = "ga", c;
+      if (e.assign.startsWith("c:")) {
+        a = "directLabor";
+        c = e.assign.slice(2);
+      } else if (e.assign === "bench") a = "bench";
+      else if (e.assign === "prop") a = "bp";
+      else if (e.assign === "bd") a = "bd";
+      else if (FUNCTIONS[e.fn].pool === "overhead" || e.assign === "ops") a = "overhead";
+      const k = a + "|" + (c || "");
+      const g = pay[k] || (pay[k] = { a, c, m: c ? S.contracts.find((x) => x.id === c)?.title || "Contract" : { ga: "Overhead staff", bench: "Bench (unbilled)", bp: "Proposal team", bd: "Business development", overhead: "Operations staff" }[a], sal: 0, fr: 0, n: 0 });
+      const sal = e.salary * perDay;
+      g.sal += sal;
+      g.fr += sal * P3.fringe;
+      g.n++;
+    }
+    for (const g of Object.values(pay)) {
+      post(S, { d: day2, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
+      post(S, { d: day2, a: "fringe", pl: -g.fr, cash: -g.fr, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
+    }
+    const due = (S.arq || []).filter((x) => x.due <= day2);
+    if (due.length) {
+      S.arq = (S.arq || []).filter((x) => x.due > day2);
+      const by = {};
+      for (const x of due) {
+        const k = x.c || "x";
+        (by[k] || (by[k] = { amt: 0, m: x.m || "Invoice" })).amt += x.amt;
+      }
+      for (const [k, v] of Object.entries(by)) post(S, { d: day2, a: "collections", pl: 0, cash: v.amt, c: k === "x" ? void 0 : k, m: "Payment received: " + v.m });
+    }
+    S.ar = cents((S.arq || []).reduce((a, x) => a + x.amt, 0));
+    if (S.cash < 0) {
+      const interest = cents(-S.cash * F.creditInterestMonthly / BALANCE.time.monthDays);
+      post(S, { d: day2, a: "interest", pl: -interest, cash: -interest, m: "Line of credit interest" });
+    }
+    closeDay(S, day2);
+  }
+  function postCosts(day2) {
+    const S = G.S, P3 = BALANCE.people;
+    const rent = office().rent;
+    if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office().name + " rent" });
+    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P3.otherOverheadPerHead * (1 - overheadSavings()));
+    post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
+  }
+  function hubzoneCheck() {
+    const S = G.S, p = S.player;
+    if (!p.certs.includes("HUBZone") || S.employees.length < 4) return;
+    const share = S.employees.filter((e) => e.hub).length / S.employees.length;
+    if (share >= 0.35) {
+      p.hubMonths = 0;
+      return;
+    }
+    p.hubMonths = (p.hubMonths || 0) + 1;
+    if (p.hubMonths >= 3) {
+      p.certs = p.certs.filter((c) => c !== "HUBZone");
+      log("SBA decertified you from HUBZone: under 35% of staff have lived in a HUBZone for three months.", "bad");
+      modal("HUBZone lost", "Only " + Math.round(share * 100) + "% of your staff live in a HUBZone. SBA removed your certification.");
+    } else log(`HUBZone warning: only ${Math.round(share * 100)}% of staff live in a HUBZone (35% required). ${3 - p.hubMonths} month(s) to fix it.`, "bad");
+  }
+  function monthClose() {
+    const S = G.S, day2 = S.day - 1, month = monthIndex(day2);
+    const collected = S.ledger.filter((t) => monthIndex(t.d) === month && t.a === "collections").reduce((a, t) => a + t.cash, 0);
+    const billed = processContracts(day2);
+    postCosts(day2 + 1);
+    for (const r of S.reqs.filter((r2) => r2.posting === "boards")) post(S, { d: day2, a: "recruiting", pl: -BALANCE.people.reqBoardsMonthly, cash: -BALANCE.people.reqBoardsMonthly, m: "Job boards: " + r.fn });
+    hubzoneCheck();
+    if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, "bad");
+    const sum = summarize(S, month);
+    S.months.push(sum);
+    compact(S);
+    const costs = -Object.entries(sum.pl).filter(([k]) => k !== "revenue").reduce((a, [, v]) => a + (v || 0), 0);
+    log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? "good" : "bad");
+    if (S.cash < -creditLimit()) {
+      S.debtMonths++;
+      if (S.debtMonths >= BALANCE.finance.monthsOverLimitToFail) {
+        S.gameOver = true;
+        modal("Out of business", `After ${month} months, ${S.player.company} stayed over its credit line for three months in a row and the bank called the loan. Start a new game from the menu.`);
+        return;
+      }
+      modal("Credit line maxed", `You owe ${money(-S.cash)}, over your ${money(creditLimit())} limit. Three months over the limit and the bank calls the loan. Cut payroll, move to a cheaper office, or win work.`);
+    } else S.debtMonths = 0;
+  }
+
+  // src/config/cities.ts
+  var NO_RIVER = { x0: -9999, x1: -9998, bridges: [] };
+  var h = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  var pick = (arr, n) => arr[Math.floor(h(n) * arr.length) % arr.length];
+  var FILL = {
+    down: ["tower_blue", "tower_teal", "tower_dark", "office_stone", "office_gray", "hotel", "garage"],
+    gov: ["civic", "brutalist", "gov_tower", "office_stone", "office_gray"],
+    mid: ["office_brick", "office_gray", "retail", "apartments", "garage", "hotel"],
+    res: ["rowhouses", "apartments", "rowhouses", "retail", "apartments"],
+    base: ["brutalist", "garage", "office_gray", "gov_tower", null],
+    strip: ["hotel", "tower_dark", "hotel", "tower_teal", "retail"]
+  };
+  function layout(id, rows, places, river = NO_RIVER) {
+    const cols = rows[0].length, nrows = rows.length, blocks = [];
+    const placeAt = new Set(places.filter((p) => Array.isArray(p.at)).map((p) => p.at.slice(0, 2).join(",")));
+    rows.forEach((row, j) => [...row].forEach((c, i) => {
+      const seed = id.length * 1e3 + i * 37 + j * 101;
+      const forced = placeAt.has(i + "," + j);
+      if (c === "W") {
+        blocks.push({ i, j, kind: "water" });
+        return;
+      }
+      if (c === "L" && !forced) {
+        blocks.push({ i, j, kind: "beach" });
+        return;
+      }
+      if (c === "P" && !forced) {
+        blocks.push({ i, j, kind: "park", trees: 6 + Math.floor(h(seed) * 10) });
+        return;
+      }
+      const type = { D: "down", G: "gov", M: "mid", R: "res", B: "base", S: "strip", P: "mid", L: "res" }[c] || "mid";
+      const lots = [0, 1, 2, 3].map((k) => pick(FILL[type], seed + k * 7) ?? null);
+      blocks.push({ i, j, kind: "lots", lots, trees: type === "base" ? 6 : void 0 });
+    }));
+    for (const p of places) if (Array.isArray(p.at) && p.at[2] >= 0) {
+      const b = blocks.find((q) => q.i === p.at[0] && q.j === p.at[1]);
+      if (b && b.lots && !b.lots[p.at[2]]) b.lots[p.at[2]] = "office_gray";
+      if (b && b.lots && p.kind === "airport") b.lots[p.at[2]] = "terminal";
+    }
+    return { grid: { cols, rows: nrows, pitch: 90, road: 18, block: 72 }, map: { w: 18 + cols * 90, h: 18 + nrows * 90 }, blocks, river };
+  }
+  var colRiver = (col, bridges) => ({ x0: 18 + col * 90, x1: 90 + col * 90, bridges });
+  var common = (id, at, names) => [
+    { id: id + "_airport", name: names.airport, kind: "airport", at: at.airport, blurb: "Flights to every contracting hub. Rental counters closed: taxis wait outside." },
+    { id: id + "_hotel", name: names.hotel, kind: "hotel", at: at.hotel, blurb: "Your room is booked whenever you are in town without a place of your own." },
+    { id: id + "_gym", name: names.gym, kind: "club", at: at.gym, blurb: "Day passes for travelers, monthly memberships for locals.", cost: "$35 day pass" },
+    { id: id + "_food", name: names.food, kind: "restaurant", at: at.food, blurb: "The local favorite for business lunches." },
+    { id: id + "_realty", name: names.realty, kind: "realty", at: at.realty, blurb: "Condos for executives who come to town often." }
+  ];
+  var CITY_LIST = [];
+  function add(c) {
+    const L2 = layout(c.id, c.rows, c.places, c.riverCol != null ? colRiver(c.riverCol, c.bridges || []) : NO_RIVER);
+    CITY_LIST.push({ ...c, ...L2, megas: [] });
+  }
+  CITY_LIST.push({
+    id: "dc",
+    name: "Washington, D.C.",
+    state: "DC",
+    label: "Washington, D.C.",
+    blurb: "Home. Every agency headquarters, every prime, every networking night.",
+    perks: "Agency headquarters, the primes, the Pentagon.",
+    flightH: 0,
+    fare: 0,
+    hotel: 0,
+    condo: 0,
+    grid: GRID,
+    map: MAP,
+    river: RIVER,
+    megas: MEGAS,
+    blocks: BLOCKS,
+    places: [...PLACES, { id: "dc_airport", name: "Reagan National Airport", kind: "airport", at: [0, 1, 1], blurb: "Flights to every contracting hub." }]
+  });
+  add({
+    id: "nyc",
+    name: "New York City",
+    state: "NY",
+    label: "New York",
+    blurb: "The biggest market in the country, finance and federal both.",
+    perks: "FEMA Region 2, VA New York Harbor, rooftop bars full of bankers.",
+    flightH: 1.5,
+    fare: 289,
+    hotel: 459,
+    condo: 145e4,
+    rows: ["WRRMMDDDW", "WRMMDDDDW", "WRMGGDDDW", "WRMMPPDMW", "WRMMPPMRW", "WRRMMMRRW", "WRRRMRRRW", "WRRRRRRRW"],
+    places: [
+      ...common("nyc", { airport: [7, 7, 0], hotel: [5, 1, 1], gym: [3, 1, 0], food: [6, 0, 2], realty: [3, 5, 0] }, { airport: "LaGuardia Airport", hotel: "The Hudson Grand", gym: "Midtown Athletic Club", food: "Delmonico Row", realty: "Manhattan Residential" }),
+      { id: "nyc_fed", name: "26 Federal Plaza", kind: "agency", at: [3, 2, 1], agencies: ["dhs", "va"], offices: ["dhs.fema2", "va.nyh"], blurb: "The federal tower downtown: FEMA Region 2 and the VA." },
+      { id: "nyc_tower", name: "One Liberty Tower", kind: "tower", at: [6, 1, 0], tenants: [PRIMES[1], PRIMES[4], "Hudson Analytics", "Empire Federal"], blurb: "Financial district tower. Two primes run their civilian groups from here." },
+      { id: "nyc_city", name: "NYC Office of Technology and Innovation", kind: "local", at: [4, 2, 0], offices: ["sled.nycoti"], blurb: "The city buys software and services by the billion." },
+      { id: "nyc_roof", name: "Skyline Rooftop", kind: "venue", at: [6, 2, 3], blurb: "Networking nights Tuesday and Thursday, 5 to 10 PM. Bring business cards." }
+    ]
+  });
+  add({
+    id: "la",
+    name: "Los Angeles",
+    state: "CA",
+    label: "Los Angeles",
+    blurb: "Space country. Space Systems Command buys satellites and ground systems here.",
+    perks: "Space Systems Command at Los Angeles AFB, beaches, the space primes.",
+    flightH: 5.5,
+    fare: 412,
+    hotel: 329,
+    condo: 118e4,
+    rows: ["LLMMRRRRM", "LLMBBMRRM", "LLMBBMDDM", "LLRMMMDDM", "LLRRMPMMR", "LLRRRRRRR", "LLRRPRRRR"],
+    places: [
+      ...common("la", { airport: [2, 0, 0], hotel: [6, 2, 1], gym: [2, 4, 0], food: [7, 3, 0], realty: [5, 5, 0] }, { airport: "LAX", hotel: "The Bonaventure", gym: "Muscle Beach Club", food: "Sunset Grill", realty: "Westside Properties" }),
+      { id: "la_ssc", name: "Los Angeles Air Force Base", kind: "agency", at: [3, 1, 0], agencies: ["usaf"], offices: ["usaf.ssc"], blurb: "Home of Space Systems Command. Badge or escort required." },
+      { id: "la_tower", name: "El Segundo Aerospace Center", kind: "tower", at: [5, 2, 0], tenants: [PRIMES[0], PRIMES[6], "Pacific Orbital", "Mesa Ground Systems"], blurb: "The space primes, a block from the base." },
+      { id: "la_beach", name: "Manhattan Beach Pier", kind: "landmark", at: [1, 3, -1], blurb: "Surfers at dawn, satellite engineers at lunch." }
+    ]
+  });
+  add({
+    id: "sd",
+    name: "San Diego",
+    state: "CA",
+    label: "San Diego",
+    blurb: "A Navy town. NIWC Pacific and the fleet buy IT, cyber and ships here.",
+    perks: "Naval Base San Diego, NIWC Pacific, the marina and CEO yachts.",
+    flightH: 5.5,
+    fare: 398,
+    hotel: 289,
+    condo: 98e4,
+    rows: ["WWBBBMRRR", "WWBBBMRRR", "WWMMDDMRR", "WWLMDDMRR", "WWLLMMPRR", "WWLLRRRRR"],
+    places: [
+      ...common("sd", { airport: [5, 3, 1], hotel: [4, 2, 0], gym: [6, 2, 0], food: [5, 2, 2], realty: [6, 5, 0] }, { airport: "San Diego International", hotel: "The Gaslamp Grand", gym: "Coronado Fitness", food: "Harborside Fish House", realty: "Bay Point Realty" }),
+      { id: "sd_navy", name: "Naval Base San Diego", kind: "agency", at: [3, 0, 0], agencies: ["navy"], offices: ["navy.niwcpac", "navy.navwar"], blurb: "The Navy's Pacific fleet and its IT buyers. Badge or escort required." },
+      { id: "sd_tower", name: "Point Loma Tech Park", kind: "tower", at: [5, 1, 0], tenants: [PRIMES[5], PRIMES[2], "Harbor Cyber", "Pacific Fleet Services"], blurb: "Navy IT contractors around the corner from the base." },
+      { id: "sd_marina", name: "Harbor Island Marina", kind: "marina", at: [3, 3, 2], blurb: "Yachts, sailboats, and executives who invite their partners out on the bay." }
+    ]
+  });
+  add({
+    id: "mia",
+    name: "Miami",
+    state: "FL",
+    label: "Miami",
+    blurb: "SOUTHCOM, the Coast Guard, and deals done on boats.",
+    perks: "U.S. Southern Command in Doral, beaches, yachts.",
+    flightH: 2.5,
+    fare: 268,
+    hotel: 349,
+    condo: 89e4,
+    rows: ["RRMMDDLWW", "RBBMDDLWW", "RBBMDMLWW", "RRMMMMLWW", "RRRPRRLWW"],
+    places: [
+      ...common("mia", { airport: [0, 0, 0], hotel: [4, 1, 1], gym: [5, 2, 0], food: [5, 0, 1], realty: [5, 3, 0] }, { airport: "Miami International", hotel: "The Brickell Palm", gym: "South Beach Iron", food: "Calle Ocho Cafe", realty: "Biscayne Realty" }),
+      { id: "mia_southcom", name: "U.S. Southern Command", kind: "agency", at: [1, 1, 0], agencies: ["army"], offices: ["army.southcom"], blurb: "SOUTHCOM headquarters in Doral. Badge or escort required." },
+      { id: "mia_tower", name: "Brickell Financial Center", kind: "tower", at: [4, 0, 0], tenants: [PRIMES[3], PRIMES[7], "Caribe Logistics", "Sunrise Federal"], blurb: "Primes chasing SOUTHCOM and Coast Guard work." },
+      { id: "mia_marina", name: "Biscayne Bay Marina", kind: "marina", at: [5, 4, 3], blurb: "Superyachts. If an executive likes you, they will take you out." },
+      { id: "mia_beach", name: "South Beach", kind: "landmark", at: [6, 2, -1], blurb: "Art deco, sand and sunburn." }
+    ]
+  });
+  add({
+    id: "hsv",
+    name: "Huntsville",
+    state: "AL",
+    label: "Huntsville, Alabama",
+    blurb: "Rocket City. Redstone Arsenal and NASA Marshall buy billions in engineering and IT.",
+    perks: "Redstone Arsenal, NASA Marshall, Cummings Research Park.",
+    flightH: 2,
+    fare: 236,
+    hotel: 169,
+    condo: 34e4,
+    rows: ["RRMMBBBBP", "RRMMBBBBP", "RMDDMBBBP", "RMDDMMMRR", "RRMPMRRRR"],
+    places: [
+      ...common("hsv", { airport: [0, 0, 0], hotel: [2, 2, 1], gym: [3, 3, 0], food: [3, 2, 2], realty: [6, 4, 0] }, { airport: "Huntsville International", hotel: "The Rocket City Inn", gym: "Redstone Fitness", food: "Big Spring Smokehouse", realty: "Tennessee Valley Homes" }),
+      { id: "hsv_redstone", name: "Redstone Arsenal", kind: "agency", at: [5, 1, 0], agencies: ["army", "nasa"], offices: ["army.redstone", "nasa.msfc"], blurb: "Army Contracting Command and NASA Marshall behind one gate. Badge or escort required." },
+      { id: "hsv_park", name: "Cummings Research Park Tower", kind: "tower", at: [2, 1, 0], tenants: [PRIMES[0], PRIMES[2], PRIMES[3], "Rocket City Engineering", "Tennessee Valley Systems"], blurb: "The second largest research park in the country. Every defense prime has an office." },
+      { id: "hsv_venue", name: "Space Camp Hall", kind: "venue", at: [4, 3, 1], blurb: "Defense industry mixers Tuesday and Thursday, 5 to 10 PM." }
+    ]
+  });
+  add({
+    id: "ric",
+    name: "Richmond",
+    state: "VA",
+    label: "Richmond, Virginia",
+    blurb: "The state capital. Virginia buys IT, and DLA Aviation runs out of Defense Supply Center Richmond.",
+    perks: "Virginia state government, DLA Aviation.",
+    flightH: 0.75,
+    fare: 0,
+    hotel: 159,
+    condo: 41e4,
+    riverCol: 3,
+    bridges: [1, 3, 5],
+    rows: ["RRMWMBBP", "RMDWDMBB", "RMGWGDMR", "RRMWMMRR", "RRPWRRRR"],
+    places: [
+      ...common("ric", { airport: [6, 3, 0], hotel: [4, 1, 1], gym: [2, 1, 0], food: [5, 2, 2], realty: [1, 3, 0] }, { airport: "Richmond International", hotel: "The Jefferson House", gym: "River City Gym", food: "Shockoe Slip Grill", realty: "James River Realty" }),
+      { id: "ric_state", name: "Virginia State Capitol", kind: "local", at: [4, 2, 0], offices: ["sled.vita"], blurb: "The Commonwealth's IT agency and procurement office. State contracting runs on its own rules." },
+      { id: "ric_dla", name: "Defense Supply Center Richmond", kind: "agency", at: [6, 0, 0], agencies: ["dla"], offices: ["dla.richmond"], blurb: "DLA Aviation. Badge or escort required." }
+    ]
+  });
+  add({
+    id: "las",
+    name: "Las Vegas",
+    state: "NV",
+    label: "Las Vegas",
+    blurb: "Nellis Air Force Base, trade shows, and casinos where partners blow off steam.",
+    perks: "Nellis AFB, casinos, the biggest trade shows of the year.",
+    flightH: 5,
+    fare: 219,
+    hotel: 189,
+    condo: 52e4,
+    rows: ["RRMSSMRRB", "RRMSSMRBB", "RMDSSMRBB", "RMMSSMRRR", "RRMSSRRPR"],
+    places: [
+      ...common("las", { airport: [5, 0, 0], hotel: [3, 3, 1], gym: [2, 2, 0], food: [4, 1, 0], realty: [1, 4, 0] }, { airport: "Harry Reid International", hotel: "The Desert Palms", gym: "Strip Fitness", food: "Neon Steakhouse", realty: "Summerlin Realty" }),
+      { id: "las_casino", name: "The Golden Mirage Casino", kind: "casino", at: [3, 2, 0], blurb: "Blackjack tables, high-roller rooms, and a few executives who love a game." },
+      { id: "las_nellis", name: "Nellis Air Force Base", kind: "agency", at: [7, 1, 0], agencies: ["usaf"], offices: ["usaf.nellis"], blurb: "Air Force Warfare Center. Badge or escort required." },
+      { id: "las_conv", name: "Convention Center", kind: "venue", at: [4, 3, 3], blurb: "Trade show receptions Tuesday and Thursday, 5 to 10 PM." }
+    ]
+  });
+  add({
+    id: "sea",
+    name: "Seattle",
+    state: "WA",
+    label: "Seattle",
+    blurb: "Cloud giants and the Navy's Puget Sound shipyard.",
+    perks: "Puget Sound Naval Shipyard, cloud partners.",
+    flightH: 5.5,
+    fare: 359,
+    hotel: 309,
+    condo: 86e4,
+    rows: ["WWMMDDRR", "WWMDDDRR", "WWBBMMRR", "WWBBMPRR", "WWRRRRRR"],
+    places: [
+      ...common("sea", { airport: [6, 0, 0], hotel: [4, 1, 1], gym: [5, 2, 0], food: [3, 0, 2], realty: [6, 4, 0] }, { airport: "Sea-Tac Airport", hotel: "The Sound Hotel", gym: "Capitol Hill Climbing Gym", food: "Pike Place Chowder", realty: "Emerald City Homes" }),
+      { id: "sea_psns", name: "Puget Sound Naval Shipyard", kind: "agency", at: [2, 2, 0], agencies: ["navy"], offices: ["navy.psns"], blurb: "Ship maintenance and a huge IT footprint. Badge or escort required." },
+      { id: "sea_tower", name: "Cloud Partners Tower", kind: "tower", at: [4, 0, 0], tenants: [PRIMES[4], "Cascade Cloud Federal", "Rainier Data"], blurb: "Where cloud resellers and federal partners meet." },
+      { id: "sea_marina", name: "Elliott Bay Marina", kind: "marina", at: [2, 4, 0], blurb: "Sailboats and the odd tech billionaire." }
+    ]
+  });
+  add({
+    id: "cle",
+    name: "Cleveland",
+    state: "OH",
+    label: "Cleveland",
+    blurb: "NASA Glenn, a low cost of living, and a growing defense finance hub.",
+    perks: "NASA Glenn Research Center, cheap office space.",
+    flightH: 1.5,
+    fare: 198,
+    hotel: 149,
+    condo: 26e4,
+    rows: ["RRMMMRRB", "RMDDMRBB", "RMDGMMRR", "RRMPMRRR", "WWWWWWWW"],
+    places: [
+      ...common("cle", { airport: [7, 3, 0], hotel: [2, 1, 1], gym: [4, 2, 0], food: [3, 1, 2], realty: [1, 3, 0] }, { airport: "Cleveland Hopkins", hotel: "The Terminal Tower Hotel", gym: "Lakefront Gym", food: "West Side Market Grill", realty: "Lake Erie Realty" }),
+      { id: "cle_glenn", name: "NASA Glenn Research Center", kind: "agency", at: [6, 1, 0], agencies: ["nasa"], offices: ["nasa.grc"], blurb: "Propulsion and power research. Badge or escort required." },
+      { id: "cle_ohio", name: "Ohio Department of Administrative Services", kind: "local", at: [3, 2, 1], offices: ["sled.ohdas"], blurb: "Ohio's state IT buyers." }
+    ]
+  });
+  var CITIES = Object.fromEntries(CITY_LIST.map((c) => [c.id, c]));
+  var CITY_IDS = CITY_LIST.map((c) => c.id);
+  var cityOf = (id) => CITIES[id || "dc"] || CITIES.dc;
+
+  // src/sim/travel.ts
+  var S_2 = () => G.S;
+  var curCity = () => S_2().city || "dc";
+  var away = () => curCity() !== "dc";
+  var ownsIn = (id) => !!S_2().property?.[id];
+  function fly(to, spend2) {
+    const S = S_2(), from = curCity();
+    if (to === from) return "You are already here.";
+    const a = cityOf(from), b = cityOf(to);
+    const hours = Math.max(a.flightH, b.flightH) + 1, fare = to === "dc" ? a.fare : b.fare;
+    if (S.cash < fare) return `Not enough cash for the fare (${money(fare)}).`;
+    const e = spend2(10, hours);
+    if (e) return e;
+    if (fare) post(S, { d: S.day, a: "bd", pl: -fare, cash: -fare, m: `Airfare to ${b.name}` });
+    S.city = to;
+    S.cx = null;
+    S.cy = null;
+    (S.visited || (S.visited = {}))[to] = (S.visited[to] || 0) + 1;
+    log(`${fare ? "You flew" : "You drove"} to ${b.name}.${to !== "dc" && !ownsIn(to) ? ` Your room at the hotel is ${money(b.hotel)} a night.` : ""}`, "good");
+    changed();
+    return "";
+  }
+  function nightAway() {
+    const S = S_2();
+    if (!away() || ownsIn(curCity())) return;
+    const c = cityOf(curCity());
+    post(S, { d: S.day, a: "bd", pl: -c.hotel, cash: -c.hotel, m: `Hotel night in ${c.name}` });
+  }
+  function taxiFare(meters) {
+    return Math.round((3.5 + meters / 1e3 * 2.35 * 6) * 100) / 100;
+  }
+  function payTaxi(meters) {
+    if (!away() || meters < 30) return 0;
+    const f = taxiFare(meters);
+    payPersonal(f, `Taxi in ${cityOf(curCity()).name}`);
+    return f;
+  }
+  var APPRECIATION = 0.035;
+  function condoValue(id) {
+    const S = S_2(), p = S.property?.[id];
+    if (!p) return cityOf(id).condo;
+    return Math.round(p.price * Math.pow(1 + APPRECIATION, (S.day - p.day) / 365));
+  }
+  function buyCondo(id) {
+    const S = S_2(), c = cityOf(id);
+    if (ownsIn(id)) return "You already own a place here.";
+    if (personal() + S.cash < c.condo) return `A condo in ${c.name} is ${money(c.condo)}. You have ${money(personal())} personally and ${money(S.cash)} in the company.`;
+    const fromMe = Math.min(personal(), c.condo), fromCo = c.condo - fromMe;
+    S.personal = Math.round((personal() - fromMe) * 100) / 100;
+    if (fromCo > 0) post(S, { d: S.day, a: "owner", pl: 0, cash: -fromCo, m: `Owner draw for a condo in ${c.name}` });
+    (S.plog || (S.plog = [])).push({ d: S.day, amt: -c.condo, m: `Condo in ${c.name}` });
+    (S.property || (S.property = {}))[id] = { price: c.condo, day: S.day };
+    log(`You bought a condo in ${c.name} for ${money(c.condo)}. No more hotel bills here.`, "big");
+    toast("Keys in hand");
+    changed();
+    return "";
+  }
+  function sellCondo(id) {
+    const S = S_2();
+    if (!ownsIn(id)) return "You do not own a place here.";
+    const v = condoValue(id), fee = Math.round(v * 0.06);
+    delete S.property[id];
+    S.personal = Math.round((personal() + v - fee) * 100) / 100;
+    (S.plog || (S.plog = [])).push({ d: S.day, amt: v - fee, m: `Sold condo in ${cityOf(id).name}` });
+    log(`You sold your ${cityOf(id).name} condo for ${money(v)} (${money(fee)} in fees).`, "good");
+    changed();
+    return "";
+  }
+  function portfolio() {
+    const S = S_2();
+    return Object.keys(S.property || {}).map((id) => ({ id, name: cityOf(id).name, paid: S.property[id].price, value: condoValue(id) }));
+  }
+  function casinoSettle(net) {
+    const S = S_2();
+    S.personal = Math.round((personal() + net) * 100) / 100;
+    (S.plog || (S.plog = [])).push({ d: S.day, amt: net, m: net >= 0 ? "Blackjack winnings" : "Blackjack losses" });
+    S.casinoNet = (S.casinoNet || 0) + net;
+    changed();
+  }
+  var ALL_CITIES = () => Object.values(CITIES);
+
+  // src/sim/time.ts
+  function dailyTick() {
+    const S = G.S, E = BALANCE.energy;
+    dailyFinance(S.day - 1);
+    dailyBids();
+    dailyCapture();
+    dailyPartners();
+    dailyDecisions();
+    dailyReqs();
+    dailyPeople();
+    dailyAcq();
+    if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
+    if (S.lastWorkout != null && S.day - S.lastWorkout > 1) S.streak = 0;
+    updateMaxEnergy();
+  }
+  function sleep(passedOut = false) {
+    const S = G.S, T = BALANCE.time;
+    if (S.gameOver) return;
+    const late = S.hour > T.lateHour;
+    S.busy = void 0;
+    nightAway();
+    S.day++;
+    S.hour = T.dayStart;
+    dailyTick();
+    S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0));
+    if (passedOut) log("You fell asleep at your desk at 2 AM. You wake up wrecked.", "bad");
+    if ((S.day - 1) % T.monthDays === 0) monthClose();
+    checkAchievements();
+    syncSeed();
+    changed();
+  }
+
+  // src/sim/actions.ts
+  var pendingHours = 0;
+  function spend(energy, hours) {
+    const S = G.S;
+    if (S.busy) return `You are busy (${S.busy.label}) until ${clockLabel(S.busy.until)}.`;
+    if (S.energy < energy) return `Not enough energy (need ${energy}). Hit the gym, grab a coffee, or sleep.`;
+    if (S.hour + hours > BALANCE.time.dayEnd + 0.01) return "Not enough hours left tonight. Time to sleep.";
+    S.energy -= energy;
+    pendingHours += hours;
+    return "";
+  }
+  function gainXP(skill, amt) {
+    const p = G.S.player;
+    amt *= p.bg === "grad" ? BALANCE.xp.gradMult : 1;
+    p.xp[skill] += amt;
+    const need = p.skills[skill] * BALANCE.xp.perLevel;
+    if (p.xp[skill] >= need && p.skills[skill] < 10) {
+      p.xp[skill] -= need;
+      p.skills[skill]++;
+      log(`Your ${SKILL_NAMES[skill]} skill rose to ${p.skills[skill]}.`, "good");
+      toast(`${SKILL_NAMES[skill]} up to ${p.skills[skill]}`);
+    }
+  }
+  function updateMaxEnergy() {
+    const S = G.S, before = S.maxEnergy;
+    S.maxEnergy = baseEnergy() + fitnessBonus(S.fitness);
+    if (S.energy > S.maxEnergy) S.energy = S.maxEnergy;
+    return S.maxEnergy - before;
+  }
+  var A = BALANCE.actions;
+  function clubUntil(c) {
+    const S = G.S;
+    return S.clubs?.[c] ?? (c === "dc" ? S.clubUntil : void 0) ?? -1;
+  }
+  function invite(co, days) {
+    const S = G.S;
+    S.invites = (S.invites || []).filter((i) => i.co !== co && i.until >= S.day);
+    S.invites.push({ co, until: S.day + days });
+  }
+  function hasInvite(co) {
+    const S = G.S;
+    return (S.invites || []).some((i) => i.co === co && i.until >= S.day);
+  }
+  function badgeFor(agency3) {
+    const S = G.S;
+    if (agency3 === "sled") return { ok: true, why: "A public building: sign in at the front desk." };
+    if (S.contracts.some((c) => c.agency === agency3)) return { ok: true, why: "Contractor badge: you have work here." };
+    const best = BUYERS.filter((b) => b.agency === agency3).reduce((m, b) => Math.max(m, rel(b.id)), 0);
+    if (best >= BALANCE.capture.meetMinRel) return { ok: true, why: "A program office you know is escorting you in." };
+    return { ok: false, why: `Security needs a badge or an escort. Win work here, or build a relationship of ${BALANCE.capture.meetMinRel}+ with one of its buying offices (your best is ${Math.round(best)}).` };
+  }
+  var charge = (amt, m, a = "bd") => {
+    if (a === "personal") {
+      payPersonal(amt, m);
+      return;
+    }
+    post(G.S, { d: G.S.day, a, pl: -amt, cash: -amt, m });
+  };
+  var ACTIONS = {
+    clubJoin: (city) => {
+      const S = G.S, c = city || curCity(), price = c === "dc" ? 180 : 95;
+      if (S.cash + personal() < price) return `Membership is ${money(price)}.`;
+      charge(price, `Gym membership, ${cityOf(c).name}`, "personal");
+      (S.clubs || (S.clubs = {}))[c] = S.day + 30;
+      if (c === "dc") S.clubUntil = S.day + 30;
+      log(`You joined the gym in ${cityOf(c).name} for 30 days.`, "good");
+      return "";
+    },
+    dayPass: () => {
+      const S = G.S;
+      if (S.cash + personal() < 35) return "A day pass is $35.";
+      charge(35, `Gym day pass, ${cityOf(curCity()).name}`, "personal");
+      (S.passes || (S.passes = {}))[curCity()] = S.day;
+      return "";
+    },
+    clubWorkout: () => {
+      const S = G.S, c = curCity();
+      if (!(clubUntil(c) >= S.day) && S.passes?.[c] !== S.day) return "Members and day-pass holders only.";
+      const f0 = S.fitness, err = ACTIONS.workout();
+      if (err) return err;
+      if (c === "dc") S.fitness = f0 + (S.fitness - f0) * 1.2;
+      return "";
+    },
+    fly: (to) => fly(to, spend),
+    buyCar: (arg) => {
+      const S = G.S, [model, color] = String(arg).split("|"), m = CAR_MODELS[model];
+      if (!m) return "Unknown car.";
+      if (personal() < m.price && S.cash < m.price) return `You need ${money(m.price)} for the ${m.name}.`;
+      charge(m.price, `Bought a ${m.name}`, "personal");
+      S.garage = [...S.garage || [], { model, color }];
+      S.car = { model, color };
+      log(`You drove a new ${m.name} off the lot at Beltway Motors.`, "good");
+      return "";
+    },
+    visit: (office3) => {
+      const S = G.S, b = buyer(office3);
+      const bd = badgeFor(b.agency);
+      if (!bd.ok) return bd.why;
+      const e = spend(A.visit.e, A.visit.h);
+      if (e) return e;
+      addRel(b.id, (BALANCE.capture.researchRel * 1.6 + S.player.skills.bd * 0.6) * Math.max(0, 1 - rel(b.id) / 90));
+      let found = "";
+      if (G.rng.chance(BALANCE.capture.researchForecast * 1.4)) {
+        const o = genOpp({ office: b.id, stage: "forecast", seen: "forecast" });
+        S.opps.push(o);
+        o.capture = 10;
+        found = ` They mentioned ${o.title} is coming.`;
+      }
+      gainXP("bd", 7);
+      log(`You walked the halls at ${b.short} and met the program staff in person.${found}`, "good");
+      return "";
+    },
+    lunch: (office3) => {
+      const S = G.S, b = buyer(office3), cost2 = 92.4;
+      if (rel(b.id) < 15) return `Nobody at ${b.short} knows you well enough for lunch yet (relationship 15 needed).`;
+      if (S.cash < cost2) return "Not enough cash for lunch.";
+      const e = spend(A.lunch.e, A.lunch.h);
+      if (e) return e;
+      charge(cost2, `Lunch with ${b.short}`);
+      addRel(b.id, 5 + S.player.skills.bd * 0.5);
+      S.energy = Math.min(S.maxEnergy, S.energy + 8);
+      gainXP("bd", 6);
+      log(`Lunch with a ${b.short} program manager. You learned what keeps them up at night.`, "good");
+      return "";
+    },
+    eat: () => {
+      const S = G.S, cost2 = 18.75;
+      if (S.cash < cost2) return "Not enough cash.";
+      const e = spend(0, A.eat.h);
+      if (e) return e;
+      charge(cost2, "Meal", "personal");
+      S.energy = Math.min(S.maxEnergy, S.energy + 18);
+      return "";
+    },
+    teaming: (co) => {
+      const S = G.S;
+      if (S.exclusive && S.exclusive.until >= S.day && S.exclusive.co !== co) return `You promised ${S.exclusive.co} exclusivity until ${dateLabel(S.exclusive.until, { month: "short", day: "numeric" })}.`;
+      if (!hasInvite(co)) return `The front desk at ${co} does not have you on the list. Meet their BD people while networking and they will invite you.`;
+      const e = spend(A.teaming.e, A.teaming.h);
+      if (e) return e;
+      S.invites = S.invites.filter((i) => i.co !== co);
+      const o = genOpp({ tier: "sub", seen: "network" });
+      o.prime = co;
+      o.capture = 30;
+      o.tracked = true;
+      o.due = S.day + G.rng.int(14, 24);
+      S.opps.push(o);
+      S.rep = Math.min(100, S.rep + 1);
+      gainXP("bd", 10);
+      addPrel(co, 6);
+      log(`Teaming meeting at ${co}. They want you on ${o.title} as a subcontractor, with a strong head start.`, "good");
+      return "";
+    },
+    mixer: () => {
+      const S = G.S, cost2 = 45;
+      if (S.cash < cost2) return "Tickets are $45.";
+      const e = spend(A.mixer.e, A.mixer.h);
+      if (e) return e;
+      charge(cost2, "Networking night ticket");
+      let met = 0;
+      for (let i = 0; i < 2; i++) {
+        if (G.rng.next() < 0.35 + S.player.skills.bd * 0.04) {
+          const o = genOpp({ tier: "sub", seen: "network" });
+          o.capture = 15;
+          o.tracked = true;
+          o.due = S.day + G.rng.int(12, 20);
+          S.opps.push(o);
+          invite(o.prime, 21);
+          addPrel(o.prime, 4);
+          met++;
+        }
+      }
+      S.contacts += 3;
+      gainXP("bd", 10);
+      log(met ? `Networking night: ${met} prime${met > 1 ? "s" : ""} invited you to their offices to talk teaming.` : "Networking night: three new cards in your pocket, no teaming leads yet.", met ? "good" : "");
+      return "";
+    },
+    partner: (arg) => {
+      const [co, kind] = String(arg).split("|");
+      const r = partnerOuting(co, kind, spend, G.S.player.skills.bd);
+      if (!r) gainXP("bd", 5);
+      return r;
+    },
+    minigame: (id) => {
+      const d = MINIGAMES[id || ""];
+      if (!d) return "Unknown game.";
+      return spend(d.e, d.h);
+    },
+    register: () => {
+      const S = G.S;
+      if (S.registered) return "Already registered.";
+      const e = spend(A.register.e, A.register.h);
+      if (e) return e;
+      S.registered = true;
+      log("You registered in SAM and got your UEI and CAGE code. You can now bid as a prime.", "good");
+      return "";
+    },
+    scan: () => {
+      const S = G.S, e = spend(A.scan.e, A.scan.h);
+      if (e) return e;
+      const n = 1 + (G.rng.chance(0.3 + S.player.skills.bd * 0.07) ? 1 : 0) + (G.rng.chance(0.15) ? 1 : 0);
+      for (let i = 0; i < n; i++) S.opps.push(genOpp({ stage: G.rng.chance(BALANCE.capture.samSourcesShare) ? "sources" : "rfp", seen: "sam" }));
+      gainXP("bd", 6);
+      log(`You scanned SAM and found ${n} new opportunit${n > 1 ? "ies" : "y"}.`);
+      return "";
+    },
+    research: (office3) => {
+      const S = G.S, C2 = BALANCE.capture, e = spend(A.research.e, A.research.h);
+      if (e) return e;
+      const b = buyer(office3);
+      addRel(b.id, (C2.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C2.researchCap));
+      let found = "";
+      if (G.rng.chance(C2.researchForecast)) {
+        const o = genOpp({ office: b.id, stage: "forecast", seen: "forecast" });
+        S.opps.push(o);
+        found = ` Their forecast lists ${o.title}, RFP expected around ${dateLabel(o.rfpDay, { month: "short", day: "numeric" })}.`;
+      }
+      gainXP("bd", 4);
+      log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}`, found ? "good" : "");
+      return "";
+    },
+    writeProp: (pid) => {
+      const S = G.S, p = S.props.find((x) => x.id === pid);
+      if (!p) return "No proposal.";
+      if (p.submitted) return "Already submitted.";
+      const e = spend(A.writeProp.e, A.writeProp.h);
+      if (e) return e;
+      const s = proposalSession(p);
+      addPropWork(p, s.progress.raw(), s.quality.raw());
+      gainXP("prop", 8);
+      return "";
+    },
+    deliver: (cid) => {
+      const S = G.S, c = S.contracts.find((x) => x.id === cid);
+      if (!c) return "No contract.";
+      const used = S.contracts.reduce((a, x) => a + x.selfDays, 0);
+      if (used >= BALANCE.delivery.founderMaxDays) return `You have already billed ${used} days this month. Hire help.`;
+      const e = spend(A.deliver.e, A.deliver.h);
+      if (e) return e;
+      const tech = ["swe", "cyber", "data", "itops"].includes(c.lcats[0].fn);
+      c.selfDays += BALANCE.delivery.founderDaysPerSession * (S.player.bg === "engineer" && tech ? BALANCE.delivery.engineerPerk : 1);
+      gainXP(tech ? "tech" : "lead", 7);
+      log(`You put in a day of delivery on ${c.title}.`);
+      return "";
+    },
+    course: (skill) => {
+      const S = G.S;
+      if (S.cash < A.course.cost) return `Courses cost $${A.course.cost}.`;
+      const e = spend(A.course.e, A.course.h);
+      if (e) return e;
+      post(S, { d: S.day, a: "training", pl: -A.course.cost, cash: -A.course.cost, m: "Course: " + SKILL_NAMES[skill] });
+      gainXP(skill, 18);
+      log(`You took an online course in ${SKILL_NAMES[skill]}.`);
+      return "";
+    },
+    books: () => {
+      const e = spend(A.books.e, A.books.h);
+      if (e) return e;
+      gainXP("fin", 6);
+      log("You reconciled the books. The DCAA auditor in your head is satisfied.");
+      return "";
+    },
+    linkedin: () => {
+      const S = G.S, e = spend(A.linkedin.e, A.linkedin.h);
+      if (e) return e;
+      if (G.rng.chance(0.35 + S.player.skills.bd * 0.05)) {
+        S.contacts++;
+        log("A LinkedIn connection turned into a real conversation. +1 contact.", "good");
+      } else log('You posted about "mission-focused solutions." Crickets.');
+      gainXP("bd", 3);
+      return "";
+    },
+    workout: () => {
+      const S = G.S, E = BALANCE.energy;
+      if (S.lastWorkout === S.day) return "You already worked out today. Rest is part of training.";
+      const e = spend(A.workout.e, A.workout.h);
+      if (e) return e;
+      S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
+      S.lastWorkout = S.day;
+      S.stats.workouts++;
+      S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery("lift")) * (buffActive("pumped") ? 1.3 : 1)).toFixed(2);
+      const up = updateMaxEnergy(), nx = nextEnergyTier(S.fitness);
+      if (up > 0) {
+        log(`Workout streak ${S.streak}. Max energy is now ${S.maxEnergy}.`, "good");
+        if (up >= 5 || S.maxEnergy % 50 === 0) toast(`Max energy ${S.maxEnergy}`);
+      } else log(`Solid workout. Streak ${S.streak} day${S.streak > 1 ? "s" : ""}.${nx ? ` Keep going: ${nx.energy} max energy at fitness ${nx.at}.` : ""}`);
+      S.energy = Math.min(S.maxEnergy, S.energy + E.endorphins);
+      return "";
+    },
+    coffee: () => {
+      const S = G.S, E = BALANCE.energy;
+      if (S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
+      if (S.coffeeDay !== S.day) {
+        S.coffeeDay = S.day;
+        S.coffees = 0;
+      }
+      if ((S.coffees || 0) >= E.coffeeMax) return "Two coffees is your limit. Your hands are shaking.";
+      const e = spend(0, A.coffee.h);
+      if (e) return e;
+      S.coffees = (S.coffees || 0) + 1;
+      payPersonal(E.coffeeCost, "Coffee");
+      S.energy = Math.min(S.maxEnergy, S.energy + E.coffee);
+      return "";
+    },
+    network: () => {
+      const S = G.S, e = spend(A.network.e, A.network.h);
+      if (e) return e;
+      const r = G.rng.next();
+      if (r < 0.25 + S.player.skills.bd * 0.04) {
+        S.contacts++;
+        const o = genOpp({ tier: "sub", seen: "network" });
+        o.capture = 15;
+        o.tracked = true;
+        o.due = S.day + G.rng.int(12, 20);
+        S.opps.push(o);
+        invite(o.prime, 21);
+        addPrel(o.prime, 4);
+        log(`You met a BD lead from ${o.prime}. They want a small business teammate for ${o.title}, and invited you to drop by their office.`, "good");
+      } else if (r < 0.6) {
+        S.contacts++;
+        log("You traded cards with a program manager. +1 contact.", "good");
+      } else log("Lots of small talk, nothing concrete. That is networking.");
+      gainXP("bd", 5);
+      return "";
+    },
+    industryDay: (arg) => {
+      const S = G.S, C2 = BALANCE.capture, e = spend(A.industryDay.e, A.industryDay.h);
+      if (e) return e;
+      const b = BUYERS.find((x) => x.id === arg) || G.rng.pick(officesOf(arg));
+      addRel(b.id, (C2.industryRel + S.player.skills.bd * 0.5) * Math.max(0.1, 1 - rel(b.id) / C2.industryCap));
+      const o = genOpp({ office: b.id, stage: "sources", seen: "forecast" });
+      o.capture = C2.industryCapture;
+      o.tracked = true;
+      S.opps.push(o);
+      gainXP("bd", 8);
+      log(`At the ${b.short} industry day you met the program team behind ${o.title}. It is in your pipeline with a head start.`, "good");
+      return "";
+    },
+    meet: (oid) => {
+      const S = G.S, C2 = BALANCE.capture, o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet (relationship ${Math.round(rel(o.office))} of ${C2.meetMinRel} needed). Research them or go to an industry day first.`;
+      if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
+      const e = spend(A.meet.e, A.meet.h);
+      if (e) return e;
+      const gain = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120);
+      o.capture = Math.min(100, o.capture + gain);
+      o.lastMeet = S.day;
+      o.tracked = true;
+      addRel(o.office, C2.meetRel);
+      gainXP("bd", 6);
+      log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.`, "good");
+      return "";
+    },
+    zoom: (oid) => {
+      const S = G.S, C2 = BALANCE.capture, o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a call yet (relationship ${Math.round(rel(o.office))} of ${C2.meetMinRel} needed).`;
+      if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You talked ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
+      const e = spend(A.zoom.e, A.zoom.h);
+      if (e) return e;
+      const gain = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * 0.5;
+      o.capture = Math.min(100, o.capture + gain);
+      o.lastMeet = S.day;
+      o.tracked = true;
+      addRel(o.office, C2.meetRel * 0.4);
+      gainXP("bd", 3);
+      log(`Video call with ${buyer(o.office).short} about ${o.title}. Capture +${Math.round(gain)}. In person would have landed better.`);
+      return "";
+    },
+    rfi: (oid) => {
+      const S = G.S, C2 = BALANCE.capture, o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (o.stage !== "sources") return "There is no RFI or sources sought open on this one.";
+      if (o.rfiDone) return "You already answered this sources sought.";
+      const e = spend(A.rfi.e, A.rfi.h);
+      if (e) return e;
+      o.rfiDone = true;
+      o.tracked = true;
+      o.capture = Math.min(100, o.capture + C2.rfiBase + S.player.skills.prop);
+      let shaped = "";
+      const mine = S.player.certs.filter((c) => c !== "SB" && hasCert(c));
+      if ((o.setAside === "F&O" || o.setAside === "SB") && o.tier !== "micro" && o.tier !== "sub" && mine.length && rel(o.office) >= C2.rfiShapeMinRel && G.rng.chance(rel(o.office) / 100)) {
+        o.setAside = G.rng.pick(mine);
+        if (o.tier === "fo" || o.tier === "sb") o.tier = "socio";
+        shaped = ` Your capability statement convinced the CO to set it aside for ${o.setAside} firms.`;
+      }
+      gainXP("prop", 6);
+      log(`You answered the sources sought for ${o.title}.${shaped}`, shaped ? "big" : "good");
+      return "";
+    },
+    solution: (oid) => {
+      const S = G.S, C2 = BALANCE.capture, o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (o.lastSolution && S.day - o.lastSolution < C2.solutionCooldown) return "You workshopped this solution recently. Let it breathe.";
+      const e = spend(A.solution.e, A.solution.h);
+      if (e) return e;
+      const gain = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120);
+      o.capture = Math.min(100, o.capture + gain);
+      o.lastSolution = S.day;
+      o.tracked = true;
+      o.qualityBoost = (o.qualityBoost || 0) + C2.solutionQuality;
+      gainXP("prop", 5);
+      log(`You built win themes and a price-to-win for ${o.title}. Capture +${Math.round(gain)}, proposal head start.`);
+      return "";
+    },
+    soleSource: (oid) => {
+      const S = G.S, C2 = BALANCE.capture, o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (!hasCert("8(a)")) return "Sole-source awards need an active 8(a) certification.";
+      if (o.stage === "rfp") return "Too late: the RFP is already out.";
+      if (o.value > C2.soleSourceMax || o.tier === "micro" || o.tier === "sub" || o.tier === "vehicle") return "Only 8(a) awards up to $4.5M can be sole-sourced.";
+      if (rel(o.office) < C2.soleSourceMinRel) return `${buyer(o.office).short} needs to trust you first (relationship ${C2.soleSourceMinRel}+).`;
+      const e = spend(A.solution.e, A.solution.h);
+      if (e) return e;
+      o.sole = true;
+      o.setAside = "8(a)";
+      o.tracked = true;
+      log(`${buyer(o.office).short} agreed to offer ${o.title} to SBA as an 8(a) sole-source award. No competition.`, "big");
+      return "";
+    },
+    vehicleProp: (oid) => ACTIONS.writeProp(oid),
+    interview: (key) => {
+      const S = G.S, [rid, aid] = (key || "").split(":"), r = S.reqs.find((x) => x.id === rid), a = r?.applicants.find((x) => x.id === aid);
+      if (!a) return "That applicant moved on.";
+      if (a.known) return "You already interviewed them.";
+      const e = spend(A.interview.e, A.interview.h);
+      if (e) return e;
+      a.known = true;
+      gainXP("lead", 3);
+      log(`You interviewed ${a.name}. Real skill: ${a.skill}/10. They are asking ${money(a.ask || a.salary)}.`);
+      return "";
+    },
+    talk: (eid) => {
+      const S = G.S, em = S.employees.find((x) => x.id === eid);
+      if (!em) return "";
+      const e = spend(A.talk.e, A.talk.h);
+      if (e) return e;
+      em.morale = clamp(em.morale + 6 + S.player.skills.lead, 0, 100);
+      gainXP("lead", 3);
+      return "";
+    }
+  };
+  var ACTION_LABELS = {
+    register: "Registering in SAM",
+    scan: "Scanning SAM",
+    research: "Researching an office",
+    writeProp: "Writing a proposal",
+    deliver: "Delivering contract work",
+    course: "Taking a course",
+    books: "Doing the books",
+    linkedin: "On LinkedIn",
+    workout: "Working out",
+    coffee: "Coffee break",
+    network: "Networking",
+    partner: "With a partner executive",
+    fly: "Traveling",
+    clubWorkout: "Working out",
+    industryDay: "At an industry day",
+    talk: "One-on-one",
+    meet: "Customer meeting",
+    rfi: "Writing an RFI response",
+    solution: "Solutioning",
+    soleSource: "Pitching a sole source",
+    interview: "Interviewing",
+    minigame: "Taking a break",
+    visit: "Visiting an agency",
+    zoom: "On a video call",
+    lunch: "At lunch",
+    eat: "Eating",
+    teaming: "Teaming meeting",
+    mixer: "At a networking night",
+    vehicleProp: "Writing a vehicle proposal"
+  };
+  function doAction(name, arg) {
+    const S = G.S;
+    if (S.gameOver) return "Game over.";
+    pendingHours = 0;
+    const err = ACTIONS[name](arg);
+    if (err) {
+      toast(err, "bad");
+      return err;
+    }
+    if (pendingHours > 0) {
+      if (G.instant) S.hour += pendingHours;
+      else S.busy = { label: ACTION_LABELS[name] || "Working", from: S.hour, until: S.hour + pendingHours };
+    }
+    checkAchievements();
+    changed();
+    return "";
+  }
+  function advance(mins) {
+    const S = G.S;
+    if (S.gameOver) return;
+    S.hour += mins / 60;
+    if (S.busy && S.hour >= S.busy.until) {
+      S.hour = Math.max(S.hour, S.busy.until);
+      S.busy = void 0;
+      changed();
+    }
+    if (S.hour >= BALANCE.time.dayEnd) sleep(true);
+  }
+
+  // src/sim/minigames.ts
+  var MINIGAMES = {
+    sprint: {
+      id: "sprint",
+      name: "Proposal sprint",
+      where: "At your desk",
+      skill: "prop",
+      e: 6,
+      h: 0.5,
+      perk: "Each mastery level makes proposal writing 2% faster (up to 20%).",
+      buff: { id: "zone", label: "In the zone", days: 2, text: "Proposal sessions 15% faster" }
+    },
+    golf: {
+      id: "golf",
+      name: "Three-hole golf",
+      where: "Potomac Links",
+      skill: "bd",
+      e: 10,
+      h: 1.5,
+      perk: "Each mastery level adds 3% to relationship gains (up to 30%).",
+      buff: { id: "rapport", label: "Good rapport", days: 3, text: "Relationship gains 25% higher" }
+    },
+    lift: {
+      id: "lift",
+      name: "Power lift",
+      where: "At the gym",
+      skill: "lead",
+      e: 8,
+      h: 0.5,
+      perk: "Each mastery level adds 4% to fitness gained per workout (up to 40%).",
+      buff: { id: "pumped", label: "Pumped", days: 1, text: "+20 energy now, workouts count 30% more today" }
+    }
+  };
+  function st(id) {
+    var _a;
+    const S = G.S;
+    S.mg || (S.mg = {});
+    return (_a = S.mg)[id] || (_a[id] = { best: 0, plays: 0, xp: 0, level: 0, day: 0, today: 0 });
+  }
+  var mastery = (id) => st(id).level;
+  var mgState = (id) => st(id);
+  function buffActive(id) {
+    return (G.S.buffs || []).some((b) => b.id === id && b.until >= G.S.day);
+  }
+  function activeBuffs() {
+    return (G.S.buffs || []).filter((b) => b.until >= G.S.day);
+  }
+  var levelNeed = (lvl) => 100 + lvl * 60;
+  function startMinigame(id) {
+    return doAction("minigame", id);
+  }
+  function finishMinigame(id, score, raw2) {
+    const S = G.S, d = MINIGAMES[id], s = st(id);
+    if (s.day !== S.day) {
+      s.day = S.day;
+      s.today = 0;
+    }
+    s.today++;
+    s.plays++;
+    const fresh = s.today <= 3 ? 1 : 0.3;
+    const gain = Math.round((20 + 80 * score) * fresh);
+    s.xp += gain;
+    s.best = Math.max(s.best, raw2);
+    let up = false;
+    while (s.level < 10 && s.xp >= levelNeed(s.level)) {
+      s.xp -= levelNeed(s.level);
+      s.level++;
+      up = true;
+    }
+    gainXP(d.skill, Math.round(gain / 4));
+    let buff = false;
+    if (score >= 0.7) {
+      S.buffs = (S.buffs || []).filter((b) => b.id !== d.buff.id && b.until >= S.day);
+      S.buffs.push({ id: d.buff.id, label: d.buff.label, until: S.day + d.buff.days - 1, text: d.buff.text });
+      buff = true;
+      if (id === "lift") S.energy = Math.min(S.maxEnergy, S.energy + 20);
+    }
+    if (up) {
+      log(`${d.name} mastery ${s.level}. ${d.perk}`, "good");
+      toast(`${d.name} mastery ${s.level}`);
+    }
+    changed();
+    return { gain, up, level: s.level, buff, fresh: fresh === 1 };
+  }
+
+  // src/sim/opps.ts
+  var agency = (id) => AGENCIES.find((a) => a.id === id);
+  var buyer = (id) => BUYERS.find((b) => b.id === id) || BUYERS.find((b) => b.agency === id);
+  var vehicle = (id) => VEHICLES.find((v) => v.id === id);
+  var officesOf = (ag) => BUYERS.filter((b) => b.agency === ag);
+  var rel = (office3) => G.S.relations[office3] || 0;
+  function addRel(office3, d) {
+    if (d > 0) d *= (1 + 0.03 * mastery("golf")) * (buffActive("rapport") ? 1.25 : 1);
+    G.S.relations[office3] = clamp(rel(office3) + d, 0, 100);
+  }
+  var agencyRel = (ag) => Math.max(0, ...officesOf(ag).map((b) => rel(b.id)));
+  function chooseTier() {
+    const pp = pastPerfCount(), r = G.rng.next();
+    if (pp === 0) return r < 0.45 ? "micro" : r < 0.7 ? "sub" : "sb";
+    if (pp < 3) return r < 0.15 ? "micro" : r < 0.35 ? "sub" : r < 0.75 ? "sb" : r < 0.9 ? "socio" : "fo";
+    return r < 0.12 ? "sub" : r < 0.5 ? "sb" : r < 0.72 ? "socio" : "fo";
+  }
+  function genOpp(opts = {}) {
+    if (typeof opts === "string") opts = { tier: opts };
+    const S = G.S, rng = G.rng, C2 = BALANCE.capture;
+    const veh = opts.vehicle ? vehicle(opts.vehicle) : null;
+    const tier = opts.tier || (veh ? "to" : chooseTier());
+    const T = BALANCE.tiers[tier];
+    const domain = rng.pick(Object.keys(SERVICES));
+    const agId = opts.office ? buyer(opts.office).agency : opts.agency || (veh && veh.agencies !== "all" ? rng.pick(veh.agencies) : rng.pick(AGENCIES).id);
+    const office3 = opts.office || rng.pick(officesOf(agId)).id;
+    let value = veh ? Math.round(Math.exp(rng.range(Math.log(veh.toValue[0]), Math.log(veh.toValue[1]))) / 1e3) * 1e3 : Math.round(rng.range(T.val[0], T.val[1]) / 1e3) * 1e3;
+    if (tier === "fo" && S.rep > 60) value *= 3;
+    const months = rng.int(T.months[0], T.months[1]);
+    let setAside = { micro: "Micro", sub: "Sub", sb: "SB", fo: "F&O" }[tier] || rng.pick(["8(a)", "SDVOSB", "WOSB", "HUBZone", "SDVOSB", "WOSB", "8(a)"]);
+    if (tier === "to") setAside = veh.cert || (rng.chance(0.5) ? "SB" : "F&O");
+    if (agId === "sled" && !["micro", "sub"].includes(tier)) setAside = tier === "fo" ? "F&O" : "SB";
+    const title = tier === "micro" ? rng.pick(MICRO_TASKS) : rng.pick(SERVICES[domain]) + (tier === "fo" ? " (Enterprise)" : "");
+    const annual = tier === "micro" ? value * 12 / months : value;
+    const fte = Math.max(0.3, Math.round(annual / BALANCE.delivery.billPerFte * 2) / 2);
+    const lcats = [{ fn: domain, n: tier === "micro" ? 0.3 : Math.max(0.5, Math.round(fte * (fte > 3 ? 0.8 : 1) * 2) / 2) }];
+    if (fte > 3) lcats.push({ fn: "pm", n: Math.max(1, Math.round(fte * 0.2)) });
+    const stage = opts.stage || "rfp";
+    const rfpDay = stage === "rfp" ? S.day : stage === "sources" ? S.day + rng.int(15, C2.sourcesDaysBeforeRfp) : S.day + rng.int(C2.forecastLead[0], C2.forecastLead[1]);
+    return {
+      id: rng.id(),
+      tier,
+      title,
+      agency: agId,
+      office: office3,
+      domain,
+      value: annual,
+      months,
+      setAside,
+      lcats,
+      prime: tier === "sub" ? rng.pick(PRIMES) : null,
+      due: rfpDay + rng.int(T.dueDays[0], T.dueDays[1]),
+      reqPP: T.reqPP + (tier === "fo" && value > 5e7 ? 2 : 0),
+      reqClear: !!agency(agId).defense && tier !== "micro" && rng.chance(0.4),
+      naics: NAICS[domain],
+      effort: T.effort * (tier === "fo" || tier === "to" ? 1 + value / 1e8 : 1),
+      stage,
+      rfpDay,
+      capture: 0,
+      seen: opts.seen || "sam",
+      vehicle: opts.vehicle
+    };
+  }
+  function genVehicleOpp(vid, stage) {
+    const S = G.S, v = vehicle(vid), rng = G.rng;
+    const owner = BUYERS.find((b) => b.short.includes(v.owner) || b.name.includes(v.owner)) || BUYERS.find((b) => b.agency === "gsa");
+    const rfpDay = stage === "rfp" ? S.day : S.day + 30;
+    return {
+      id: rng.id(),
+      tier: "vehicle",
+      title: v.how === "apply" ? `${v.name} offer` : `${v.name} on-ramp`,
+      agency: owner.agency,
+      office: owner.id,
+      domain: "pm",
+      value: 0,
+      months: 0,
+      setAside: v.cert || "Open",
+      lcats: [],
+      prime: null,
+      due: rfpDay + (v.how === "apply" ? 90 : v.windowDays),
+      reqPP: v.minPP,
+      reqClear: false,
+      naics: "541611",
+      effort: v.effort,
+      stage,
+      rfpDay,
+      capture: 0,
+      seen: "vehicle",
+      vehicle: vid
+    };
+  }
+  var isBlueBird = (o) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== "vehicle";
+  function winBreakdown(opp, prop) {
+    const S = G.S, W3 = BALANCE.win, T = BALANCE.tiers[opp.tier], pp = pastPerfCount();
+    const b = new Breakdown("Win chance");
+    const quality = prop ? prop.quality : BALANCE.proposal.startQuality + opp.capture * BALANCE.capture.startQualityPerCapture + 15;
+    if (opp.tier === "vehicle") {
+      const v = vehicle(opp.vehicle);
+      if (v.how === "apply") b.add("GSA reviews your offer against its requirements", W3.vehicleApply);
+      else b.add(`${v.slots} new awards expected among many bidders`, W3.vehicleOffset + W3.vehicleSlotsWeight * Math.log10(v.slots));
+      b.add("Past performance you can cite", Math.min(5, pp) * W3.ppEach);
+      if (pp < v.minPP) b.add(`Below the minimum past performance (${pp} of ${v.minPP})`, -40);
+      b.add("Company reputation", (S.rep - W3.repPivot) * W3.repWeight);
+      const avgC = S.pastPerf.filter((p) => !p.bad).reduce((a, p, _, arr) => a + p.rating / arr.length, 0);
+      if (avgC) b.add(`Average CPARS ${avgC.toFixed(1)}`, (avgC - 3) * 6);
+      b.add("Proposal quality", (quality - W3.qualityPivot) * W3.qualityWeight);
+      b.add("Relationship with " + buyer(opp.office).short, rel(opp.office) * 0.05);
+      return b;
+    }
+    if (opp.tier === "to") b.add(`Task order among ${vehicle(opp.vehicle).name} holders`, T.bonus - W3.toPerLogAwardee * Math.log10(vehicle(opp.vehicle).awardees));
+    else b.add(T.name + " competition", T.bonus);
+    if (opp.sole) b.add("8(a) sole-source award, no competition", W3.soleSource);
+    if (isBlueBird(opp)) b.add("Blue bird: you never met this customer", W3.blueBird);
+    else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W3.captureWeight);
+    b.add("Relationship with " + buyer(opp.office).short, rel(opp.office) * W3.relWeight);
+    b.add("Company reputation", (S.rep - W3.repPivot) * W3.repWeight);
+    b.add("Relevant past performance", Math.min(W3.ppMax, pp) * W3.ppEach);
+    if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W3.ppMissing);
+    b.add("Proposal quality vs. competitors", (quality - W3.qualityPivot) * W3.qualityWeight);
+    const price = prop ? prop.price : "balanced";
+    if (price !== "balanced") b.add("Price strategy", price === "aggressive" ? W3.priceAggressive : W3.pricePremium);
+    if (!["F&O", "Micro", "Sub", "SB", "Open"].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + " set-aside you qualify for", W3.setAside);
+    if (opp.setAside === "SB") b.add("Small business set-aside", W3.setAside);
+    if (opp.setAside === "F&O" && hasCert("HUBZone")) b.add("HUBZone price evaluation preference", W3.hubzonePref);
+    if (opp.tier === "sub" && opp.prime) {
+      const pr = prel(opp.prime);
+      b.add(pr >= 1 ? `Relationship with ${opp.prime} (${tierOf(pr).name.toLowerCase()})` : `Nobody at ${opp.prime} knows you`, pr >= 1 ? pr * 0.22 : -6);
+    }
+    if (opp.rivalPrime) b.add(`Competing against ${opp.rivalPrime}`, -6);
+    if (opp.tier !== "sub" && opp.tier !== "micro" && mentors()) b.add("Mentor-protege past performance from a partner prime", Math.min(2, mentors()) * W3.ppEach);
+    if (opp.tier === "sub") b.add(S.contacts ? `People you know at primes (${S.contacts})` : "No contacts at the prime", S.contacts ? Math.min(W3.contactMax, S.contacts * W3.contactEach) : W3.noContacts);
+    if (opp.reqClear && S.player.clearance === "None" && !S.employees.some((e) => e.clearance !== "None")) b.add("No cleared staff", W3.noClearance);
+    if (S.player.bg === "co") b.add("You know the FAR (background)", W3.coPerk);
+    if (opp.recompete) b.add("Incumbent advantage", W3.incumbent);
+    if (S.intel[opp.agency]) b.add("Lessons from past debriefs", Math.min(W3.intelMax, S.intel[opp.agency] || 0));
+    const bad = S.pastPerf.filter((p) => p.bad).length;
+    if (bad) b.add(`Terminations for default on record (${bad})`, -Math.min(W3.terminationMax, bad * W3.terminationEach));
+    const need = opp.lcats.reduce((a, l) => a + l.n, 0);
+    const ready = S.employees.filter((e) => e.assign === "bench" && opp.lcats.some((l) => l.fn === e.fn)).length + 1 + wsCount("recruit") * W3.recruitFtePerMonth * 3;
+    if (need > ready * 2) b.add(`Staffing plan is thin (${need} FTE needed, about ${Math.round(ready)} you can field quickly)`, -Math.min(W3.staffingMax, W3.staffingEach * Math.log2(need / ready)));
+    const cap = capacity();
+    if (opp.value > cap) b.add("Agency doubts you can handle a job this size", -Math.min(W3.capacityMaxPenalty, W3.capacityBasePenalty + W3.capacityLogPenalty * Math.log2(opp.value / cap)));
+    return b;
+  }
+  var winChance = (opp, prop) => Math.round(winBreakdown(opp, prop).clamped(BALANCE.win.min, BALANCE.win.max));
+  function canBid(opp) {
+    const S = G.S;
+    if (opp.stage !== "rfp") return opp.stage === "forecast" ? "Still a forecast. Do capture work until the RFP drops." : "Sources sought stage. Answer the RFI; the RFP comes later.";
+    if (opp.tier === "vehicle") {
+      const v = vehicle(opp.vehicle);
+      if (S.vehicles[v.id]) return S.vehicles[v.id].status === "held" ? "You already hold this vehicle." : "Your offer is under review.";
+      if (v.cert && !hasCert(v.cert)) return `Only ${v.cert} firms can hold ${v.name}.`;
+      if (!S.registered) return "Register in SAM first";
+      return "";
+    }
+    if (opp.tier === "to" && !(S.vehicles[opp.vehicle]?.status === "held")) return `Only ${vehicle(opp.vehicle).name} holders can bid.`;
+    if (opp.tier !== "sub" && opp.tier !== "micro" && !S.registered) return "Register in SAM first";
+    if (!opp.sole && !eligibleSetAside(opp.setAside)) return `Not eligible for ${opp.setAside}`;
+    return "";
+  }
+
+  // src/sim/delegate.ts
+  var SENIOR = ["manager", "director", "svp", "c"];
+  var FIELD_FNS = ["bd", "mkt", "pm", "ba"];
+  var TRIP_COST = { visit: 34.5, meet: 34.5, lunch: 126.9, teaming: 41.2 };
+  var TRIP_LABEL = { visit: "Office visit", meet: "Customer meeting", lunch: "Client lunch", teaming: "Teaming meeting" };
+  function delegates() {
+    return G.S.employees.filter((e) => FIELD_FNS.includes(e.fn) || SENIOR.includes(e.level));
+  }
+  function busyToday(e) {
+    return e.tripDay === G.S.day;
+  }
+  function fieldSkill(e) {
+    const fnFit = e.fn === "bd" ? 1 : e.fn === "mkt" ? 0.8 : FIELD_FNS.includes(e.fn) ? 0.7 : 0.6;
+    return Math.min(10, e.skill * fnFit + (SENIOR.includes(e.level) ? levelOf(e.level).out * 0.8 : 0));
+  }
+  function sendDelegate(eid, kind, target) {
+    const S = G.S, C2 = BALANCE.capture, e = S.employees.find((x) => x.id === eid);
+    if (!e) return "They no longer work here.";
+    if (busyToday(e)) return `${e.name} is already out today.`;
+    const tb = ["visit", "lunch"].includes(kind) ? buyer(target) : kind === "meet" ? buyer(S.opps.find((x) => x.id === target)?.office || "gsa.tts") : null;
+    const far = tb?.city && tb.city !== "dc" ? cityOf(tb.city) : null;
+    const cost2 = (TRIP_COST[kind] || 0) + (far ? far.fare * 2 + far.hotel : 0);
+    if (S.cash < cost2) return `Not enough cash for the trip (${money(cost2)}).`;
+    const sk = fieldSkill(e);
+    let msg = "";
+    if (kind === "meet") {
+      const o = S.opps.find((x) => x.id === target);
+      if (!o) return "That pursuit is gone.";
+      if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet.`;
+      if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return "Someone met them recently. Give it a few days.";
+      const gain = (C2.meetBase + sk * C2.meetPerBd) * (1 - o.capture / 120) * 0.9;
+      o.capture = Math.min(100, o.capture + gain);
+      o.lastMeet = S.day;
+      o.tracked = true;
+      addRel(o.office, C2.meetRel * 0.8);
+      msg = `${e.name} met the ${buyer(o.office).short} team about ${o.title}. Capture +${Math.round(gain)}.`;
+    } else if (kind === "visit") {
+      const b = buyer(target);
+      const bd = badgeFor(b.agency);
+      if (!bd.ok) return bd.why;
+      addRel(b.id, (C2.researchRel * 1.6 + sk * 0.6) * 0.85 * Math.max(0, 1 - rel(b.id) / 90));
+      let found = "";
+      if (G.rng.chance(C2.researchForecast * 1.2)) {
+        const o = genOpp({ office: b.id, stage: "forecast", seen: "forecast" });
+        o.capture = 8;
+        S.opps.push(o);
+        found = ` They heard ${o.title} is coming.`;
+      }
+      msg = `${e.name} walked the halls at ${b.short}.${found}`;
+    } else if (kind === "lunch") {
+      const b = buyer(target);
+      if (rel(b.id) < 15) return `Nobody at ${b.short} knows your company well enough for lunch yet.`;
+      addRel(b.id, (5 + sk * 0.5) * 0.85);
+      msg = `${e.name} took a ${b.short} program manager to lunch.`;
+    } else if (kind === "teaming") {
+      if (!hasInvite(target)) return `${target} has not invited your company in.`;
+      S.invites = S.invites.filter((i) => i.co !== target);
+      const o = genOpp({ tier: "sub", seen: "network" });
+      o.prime = target;
+      o.capture = 20 + sk * 1.2;
+      o.tracked = true;
+      o.due = S.day + G.rng.int(14, 24);
+      S.opps.push(o);
+      msg = `${e.name} pitched your team at ${target}. They want you on ${o.title} as a subcontractor.`;
+    } else if (kind.startsWith("p:")) {
+      const err = partnerOuting(target, kind.slice(2), () => "", sk, e.name);
+      if (err) return err;
+      e.tripDay = S.day;
+      changed();
+      return "";
+    } else return "Unknown trip.";
+    post(S, { d: S.day, a: "bd", pl: -cost2, cash: -cost2, m: `${TRIP_LABEL[kind]}${far ? " in " + far.name : ""}: ${e.name} (${titleOf(e)}), incl. travel` });
+    e.tripDay = S.day;
+    e.morale = Math.min(100, e.morale + (e.fn === "bd" ? 1 : -1));
+    log(msg, "good");
+    toast(`${e.name} is on it`);
+    changed();
+    return "";
+  }
+
+  // src/core/state.ts
+  var SAVE_VERSION = 5;
+
+  // src/sim/game.ts
+  var SAVE_KEY = "govcon-tycoon-save";
+  var OLD_KEY = "govcon-tycoon-save-v1";
+  function newGame(bgId, player, seed) {
+    const bg = BACKGROUNDS.find((b) => b.id === bgId);
+    const energy = bgId === "grad" ? BALANCE.energy.grad : BALANCE.energy.base;
+    const S = {
+      version: SAVE_VERSION,
+      seed: seed ?? (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+      day: 1,
+      hour: BALANCE.time.dayStart,
+      energy,
+      maxEnergy: energy,
+      fitness: 0,
+      player: { ...player, wosb: false, sdvosb: false, certs: ["SB", ...player.certs || []], eightAEnds: 1 + BALANCE.capture.eightAYears * 360, bg: bgId, clearance: bgId === "military" ? "Secret" : "None", skills: { ...bg.skills }, xp: { bd: 0, prop: 0, tech: 0, fin: 0, lead: 0 } },
+      cash: bg.cash,
+      ar: 0,
+      arq: [],
+      days: [],
+      rep: bg.rep,
+      contacts: bg.contacts,
+      relations: {},
+      intel: {},
+      library: 0,
+      registered: false,
+      opps: [],
+      props: [],
+      reqs: [],
+      vehicles: {},
+      onramps: {},
+      contracts: [],
+      pastPerf: [],
+      employees: [],
+      candidates: [],
+      acqTargets: [],
+      office: "home",
+      achievements: {},
+      log: [],
+      ledger: [],
+      months: [],
+      debtMonths: 0,
+      stats: { bids: 0, wins: 0, losses: 0, workouts: 0, exceptional: 0, acquisitions: 0, terminations: 0, hires: 0, quits: 0 },
+      scene: "apartment",
+      px: 5.5,
+      py: 5.5,
+      gameOver: false
+    };
+    setState(S);
+    for (let i = 0; i < 4; i++) S.opps.push(genOpp({ tier: i < 2 ? "micro" : void 0 }));
+    S.opps.push(genOpp({ tier: "micro", stage: "forecast", seen: "forecast" }));
+    scheduleOnramps();
+    log(`${player.company} is founded. You have ${money(S.cash)} in the bank and a lot to prove.`, "big");
+    log("Tip: blue-bird bids you find cold on SAM almost never win. Research buying offices, read their forecasts, and work capture before the RFP drops.");
+    syncSeed();
+    return S;
+  }
+  function migrate(raw2) {
+    if (!raw2.version || raw2.version < 2) {
+      raw2.version = 2;
+      raw2.seed = Date.now() >>> 0;
+      raw2.ledger = [];
+      raw2.months = (raw2.revHistory || []).map((m) => ({ m: m.m, pl: { revenue: m.rev, overhead: -m.cost }, cash: {}, byContract: {}, endCash: m.cash, ar: 0, heads: m.heads }));
+      delete raw2.revHistory;
+      raw2.ar = raw2.ar || 0;
+      raw2.intel = raw2.intel || {};
+      raw2.library = raw2.library || 0;
+      raw2.debtMonths = raw2.debtMonths || 0;
+      raw2.stats = { terminations: 0, hires: raw2.employees?.length || 0, quits: 0, ...raw2.stats };
+      for (const c of raw2.contracts || []) c.badMonths = c.badMonths || 0;
+      for (const p of raw2.props || []) p.spent = p.spent || 0;
+      delete raw2.monthCosts;
+      delete raw2.booksDone;
+      delete raw2.lateNight;
+    }
+    if (raw2.version < 3) {
+      raw2.version = 3;
+      const p = raw2.player;
+      p.certs = ["SB", ...p.wosb ? ["WOSB"] : [], ...p.sdvosb ? ["SDVOSB"] : []];
+      p.eightAEnds = 1 + BALANCE.capture.eightAYears * 360;
+      const old = raw2.relations || {};
+      raw2.relations = {};
+      for (const b of BUYERS) raw2.relations[b.id] = old[b.agency] || 0;
+      for (const o of raw2.opps || []) Object.assign(o, { office: BUYERS.find((b) => b.agency === o.agency).id, stage: "rfp", rfpDay: raw2.day, capture: 0, seen: "sam" });
+      for (const pr of raw2.props || []) Object.assign(pr.opp, { office: BUYERS.find((b) => b.agency === pr.opp.agency).id, stage: "rfp", rfpDay: raw2.day, capture: 0, seen: "sam" });
+      for (const c of raw2.contracts || []) c.office = BUYERS.find((b) => b.agency === c.agency).id;
+      raw2.reqs = [];
+      raw2.vehicles = {};
+      raw2.onramps = {};
+      raw2.streak = 0;
+      for (const c of raw2.candidates || []) {
+        c.known = true;
+        c.met = true;
+        c.ask = c.salary;
+      }
+      raw2.candidates = (raw2.candidates || []).filter((c) => c.met);
+      raw2.fitness = Math.min(raw2.fitness || 0, 60);
+    }
+    if (raw2.version < 4) {
+      raw2.version = 4;
+      raw2.arq = raw2.ar ? [{ due: raw2.day + 15, amt: raw2.ar, m: "Invoices from last month" }] : [];
+      raw2.days = [];
+    }
+    if (raw2.version < 5) {
+      raw2.version = 5;
+      raw2.personal = raw2.personal || 0;
+      let i = 0;
+      const up = (p) => {
+        if (p) p.look = upgradeLook(p.look, i++ * 0.6180339 % 1 || 0.5);
+      };
+      up(raw2.player);
+      (raw2.employees || []).forEach(up);
+      (raw2.candidates || []).forEach(up);
+      (raw2.reqs || []).forEach((r) => (r.applicants || []).forEach(up));
+    }
+    return raw2;
+  }
+  function save() {
+    try {
+      syncSeed();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(G.S));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function hasSave() {
+    try {
+      return !!(localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY));
+    } catch {
+      return false;
+    }
+  }
+  function load() {
+    try {
+      const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY);
+      if (!t) return false;
+      setState(migrate(JSON.parse(t)));
+      scheduleOnramps();
+      G.S.busy = void 0;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // src/ui/hooks.ts
+  var UI = { afterAction() {
+  }, setMode() {
+  }, confirmSleep() {
+  }, showDialog() {
+  } };
+
+  // src/ui/sprites.ts
+  var META = { w: 176, h: 344, anchor: 304, ppm: 144, perDir: 8, pw: 300, ph: 600, panchor: 572, px: 176 * 16 };
+  var ROOT = "assets/people/";
+  var REF = 196;
+  var raw = /* @__PURE__ */ new Map();
+  var comp = /* @__PURE__ */ new Map();
+  var tops = /* @__PURE__ */ new Map();
+  var waiters = /* @__PURE__ */ new Set();
+  function onSpritesReady(fn) {
+    waiters.add(fn);
+  }
+  function hex(h2) {
+    h2 = String(h2 || "#888").replace("#", "");
+    if (h2.length === 3) h2 = h2.split("").map((c) => c + c).join("");
+    return [parseInt(h2.slice(0, 2), 16), parseInt(h2.slice(2, 4), 16), parseInt(h2.slice(4, 6), 16)];
+  }
+  var mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  var normLook = (l) => l && l.v === 2 ? l : upgradeLook(l, l ? hashLook(l) : 0.5);
+  function hashLook(l) {
+    const s = JSON.stringify(l);
+    let h2 = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h2 ^= s.charCodeAt(i);
+      h2 = Math.imul(h2, 16777619);
+    }
+    return (h2 >>> 0) % 1e5 / 1e5;
+  }
+  function load2(file) {
+    if (raw.has(file)) return raw.get(file);
+    raw.set(file, "loading");
+    const img3 = new Image();
+    img3.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = img3.width;
+      c.height = img3.height;
+      const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(img3, 0, 0);
+      raw.set(file, x.getImageData(0, 0, img3.width, img3.height));
+      const fns = [...waiters];
+      waiters.clear();
+      fns.forEach((f) => f());
+    };
+    img3.onerror = () => {
+      raw.set(file, "missing");
+    };
+    img3.src = ROOT + file;
+    return "loading";
+  }
+  var files = (L2) => [`${L2.body}__o_${L2.outfit}.webp`, L2.hair && L2.hair !== "none" ? `${L2.body}__h_${L2.hair}.webp` : null];
+  var keyOf = (L2) => [L2.body, L2.outfit, L2.hair, L2.skin, L2.hairColor, L2.eye, L2.shoe, ...L2.oc || []].join("|");
+  function lutFor(L2) {
+    const skin = hex(L2.skin), hair = hex(L2.hairColor);
+    const P3 = [];
+    P3[1] = skin;
+    P3[2] = mix(hair, [20, 16, 14], 0.25);
+    P3[3] = hex(L2.eye || "#4a3a2a");
+    (L2.oc || []).forEach((c, i) => P3[5 + i] = hex(c));
+    P3[6] || (P3[6] = P3[5]);
+    P3[7] || (P3[7] = P3[6]);
+    P3[8] = hex(L2.shoe || "#1b1b1d");
+    P3[9] = hair;
+    for (let i = 0; i < 13; i++) P3[i] || (P3[i] = [128, 128, 128]);
+    return P3;
+  }
+  function compose(L2) {
+    const key = keyOf(L2);
+    const hit = comp.get(key);
+    if (hit) return hit;
+    const [fb, fh] = files(L2);
+    const b = load2(fb), h2 = fh ? load2(fh) : null;
+    if (typeof b === "string" || h2 && typeof h2 === "string" && h2 !== "missing") return null;
+    const W3 = b.width, H = b.height, out = new ImageData(W3, H), d = out.data, P3 = lutFor(L2);
+    const paint = (src) => {
+      const s = src.data;
+      for (let i = 0; i < s.length; i += 4) {
+        const a = s[i + 3];
+        if (!a) continue;
+        const col = P3[Math.round(s[i + 1] / 20)] || P3[0], k = s[i] / REF;
+        const r = Math.min(255, col[0] * k), g = Math.min(255, col[1] * k), bl = Math.min(255, col[2] * k);
+        if (a === 255 || !d[i + 3]) {
+          d[i] = r;
+          d[i + 1] = g;
+          d[i + 2] = bl;
+          d[i + 3] = a;
+        } else {
+          const t = a / 255;
+          d[i] = d[i] * (1 - t) + r * t;
+          d[i + 1] = d[i + 1] * (1 - t) + g * t;
+          d[i + 2] = d[i + 2] * (1 - t) + bl * t;
+          d[i + 3] = Math.max(d[i + 3], a);
+        }
+      }
+    };
+    paint(b);
+    if (h2 && typeof h2 !== "string" && h2.width === W3) paint(h2);
+    const c = document.createElement("canvas");
+    c.width = W3;
+    c.height = H;
+    c.getContext("2d").putImageData(out, 0, 0);
+    let top = 40;
+    outer: for (let y = 0; y < META.ph; y++) for (let x = META.px; x < META.px + META.pw; x += 2) if (d[(y * W3 + x) * 4 + 3] > 40) {
+      top = y;
+      break outer;
+    }
+    tops.set(key, top);
+    if (comp.size > 90) comp.delete(comp.keys().next().value);
+    comp.set(key, c);
+    return c;
+  }
+  function drawChar(ctx, look, dir, frame, x, y, scale) {
+    const L2 = normLook(look), sheet = compose(L2);
+    const s = scale, w = META.w, h2 = META.h, ht = L2.ht || 1, wide = L2.body.endsWith("large") ? 1.08 : L2.body.endsWith("heavy") ? 1.04 : 1;
+    ctx.save();
+    ctx.fillStyle = "rgba(20,24,32,0.22)";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 26 * s * wide, 11 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (!sheet) return false;
+    const flip = dir === "sw" || dir === "nw", row = dir === "ne" || dir === "nw" ? 1 : 0;
+    const sx = (row * META.perDir + Math.min(7, frame)) * w;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flip ? -1 : 1, 1);
+    const sxs = s * (1 + (ht - 1) * 0.35), sys = s * ht;
+    ctx.drawImage(sheet, sx, 0, w, h2, -w / 2 * sxs, -META.anchor * sys, w * sxs, h2 * sys);
+    ctx.restore();
+    return true;
+  }
+  function portrait(cv, look, opts = {}) {
+    if (!cv) return;
+    const L2 = normLook(look);
+    const ctx = cv.getContext("2d"), W3 = cv.width, H = cv.height;
+    const sheet = compose(L2);
+    ctx.clearRect(0, 0, W3, H);
+    if (opts.bg) {
+      ctx.fillStyle = opts.bg;
+      ctx.fillRect(0, 0, W3, H);
+    }
+    if (!sheet) {
+      if (raw.get(files(L2)[0]) !== "missing") onSpritesReady(() => {
+        if (cv.isConnected) portrait(cv, look, opts);
+      });
+      return;
+    }
+    const top = tops.get(keyOf(L2)) || 40;
+    if (opts.full) {
+      const ht = L2.ht || 1, span = META.panchor - 30;
+      const s = Math.min(W3 / META.pw, (H - 24) / (span * 1.1));
+      const dw = META.pw * s * (1 + (ht - 1) * 0.35), foot = H - 22;
+      ctx.save();
+      ctx.fillStyle = "rgba(20,24,32,0.18)";
+      ctx.beginPath();
+      ctx.ellipse(W3 / 2, foot + 4, 90 * s, 18 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.drawImage(sheet, META.px, 0, META.pw, META.ph, (W3 - dw) / 2, foot - META.panchor * s * ht, dw, META.ph * s * ht);
+      return;
+    }
+    const cw = 150, ch = cw * (H / W3), cx = META.px + (META.pw - cw) / 2, cy = Math.max(0, top - 14);
+    ctx.drawImage(sheet, cx, cy, cw, ch, 0, 0, W3, H);
+  }
+  function preload(looks) {
+    looks.forEach((l) => {
+      if (!l) return;
+      const L2 = normLook(l);
+      files(L2).forEach((f) => f && load2(f));
+    });
+  }
+
+  // src/ui/city.ts
+  var { G: G2, CAR_MODELS: CAR_MODELS2, CAR_COLORS: CAR_COLORS2, BUYERS: BUYERS2, AGENCIES: AGENCIES2 } = api_exports;
+  var BLOCKS2;
+  var MEGAS2;
+  var PLACES2;
+  var GRID2;
+  var MAP2;
+  var RIVER2;
+  var CUR = null;
+  function useCity(id) {
+    const c = cityOf(id);
+    if (CUR === c && C.places) return c;
+    CUR = c;
+    ({ blocks: BLOCKS2, megas: MEGAS2, places: PLACES2, grid: GRID2, map: MAP2, river: RIVER2 } = c);
+    C.chunks.clear();
+    C.ai = [];
+    C.peds = [];
+    if (C.meta) build();
+    return c;
+  }
+  var ROOT2 = "assets/city/";
+  var C = { meta: null, imgs: /* @__PURE__ */ new Map(), cars: /* @__PURE__ */ new Map(), chunks: /* @__PURE__ */ new Map(), zoom: 0.62, keys: {}, t: 0 };
+  var CITY = C;
+  var S2 = Math.SQRT1_2;
+  var KX = S2;
+  var KY = 0.35355;
+  var KZ = 0.866;
+  var PPM = 20;
+  var P = (x, y, z = 0) => [(x + y) * KX * PPM, (x - y) * KY * PPM - z * KZ * PPM];
+  var hash = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  async function loadCity() {
+    if (C.meta) return C.meta;
+    try {
+      C.meta = await (await fetch(ROOT2 + "city.json")).json();
+    } catch {
+      C.meta = { ppm: 20, buildings: {}, cars: {} };
+    }
+    PPM = C.meta.ppm || 20;
+    useCity(G2.S?.city);
+    if (!C.places) build();
+    return C.meta;
+  }
+  function img(name) {
+    let im = C.imgs.get(name);
+    if (!im) {
+      im = new Image();
+      im.src = ROOT2 + name + ".webp";
+      C.imgs.set(name, im);
+    }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  var bx0 = (i) => 18 + i * GRID2.pitch;
+  var by0 = (j) => 18 + j * GRID2.pitch;
+  var node = (i, j) => [i * GRID2.pitch + 9, j * GRID2.pitch + 9];
+  function megaRect(m) {
+    return [bx0(m.i0), by0(m.j0), bx0(m.i1) + 72, by0(m.j1) + 72];
+  }
+  function lotRect(b, k) {
+    const x0 = bx0(b.i), y0 = by0(b.j);
+    if (k < 0) return [x0, y0, x0 + 72, y0 + 72];
+    if (b.wide) return [x0, y0 + k * 36, x0 + 72, y0 + k * 36 + 36];
+    return [x0 + (k & 1) * 36, y0 + (k >> 1) * 36, x0 + (k & 1) * 36 + 36, y0 + (k >> 1) * 36 + 36];
+  }
+  var blockAt = (i, j) => BLOCKS2.find((b) => b.i === i && b.j === j);
+  var inR = (x, y, r, pad = 0) => x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad;
+  function build() {
+    const wet = (i, j) => i < 0 || j < 0 || i >= GRID2.cols || j >= GRID2.rows || blockAt(i, j)?.kind === "water";
+    C.water = [];
+    for (const b of BLOCKS2) if (b.kind === "water") {
+      const r = lotRect(b, -1), ext = (i, j) => wet(i, j) ? i < 0 || j < 0 || i >= GRID2.cols || j >= GRID2.rows ? 80 : 18 : 0;
+      C.water.push([r[0] - ext(b.i - 1, b.j), r[1] - ext(b.i, b.j - 1), r[2] + ext(b.i + 1, b.j), r[3] + ext(b.i, b.j + 1)]);
+    }
+    for (let i = 0; i <= GRID2.cols; i++) for (let j = 0; j <= GRID2.rows; j++) if (wet(i - 1, j - 1) && wet(i, j - 1) && wet(i - 1, j) && wet(i, j) && [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]].some(([a, b]) => blockAt(a, b)?.kind === "water")) {
+      const [x, y] = node(i, j);
+      C.water.push([x - 10, y - 10, x + 10, y + 10]);
+    }
+    const edges = /* @__PURE__ */ new Map(), adj = /* @__PURE__ */ new Map();
+    const key = (a, b) => a + "|" + b;
+    const blocked = (x, y) => MEGAS2.some((m) => inR(x, y, megaRect(m), -1));
+    for (let i = 0; i <= GRID2.cols; i++) for (let j = 0; j <= GRID2.rows; j++) {
+      const [x, y] = node(i, j);
+      const tryEdge = (i2, j2) => {
+        if (i2 > GRID2.cols || j2 > GRID2.rows) return;
+        const [x2, y2] = node(i2, j2), mx = (x + x2) / 2, my = (y + y2) / 2;
+        if (blocked(mx, my)) return;
+        const river = mx > RIVER2.x0 && mx < RIVER2.x1;
+        if (river && (j2 !== j || !RIVER2.bridges.includes(j))) return;
+        if ([x, x2].some((xx) => xx > RIVER2.x0 && xx < RIVER2.x1) && !river) return;
+        if (!(river && RIVER2.bridges.includes(j)) && C.water.some((r) => inR(mx, my, r, -0.5))) return;
+        const a = i + "," + j, b = i2 + "," + j2;
+        edges.set(key(a, b), { a, b, x, y, x2, y2, bridge: river });
+        (adj.get(a) || adj.set(a, []).get(a)).push(b);
+        (adj.get(b) || adj.set(b, []).get(b)).push(a);
+      };
+      tryEdge(i + 1, j);
+      tryEdge(i, j + 1);
+    }
+    C.edges = [...edges.values()];
+    C.adj = adj;
+    const solids = [], sprites = [];
+    const addB = (model, r, inset = 2) => {
+      const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+      sprites.push({ model, x: cx, y: cy, foot: [r[0] + inset, r[1] + inset, r[2] - inset, r[3] - inset] });
+      solids.push([r[0] + inset + 1, r[1] + inset + 1, r[2] - inset - 1, r[3] - inset - 1]);
+    };
+    const addTree = (x, y, n) => sprites.push({ model: ["tree_a", "tree_b", "tree_c"][n % 3], x, y, foot: [x - 1, y - 1, x + 1, y + 1], tree: true });
+    for (const b of BLOCKS2) {
+      if (b.kind === "water" || b.kind === "beach") continue;
+      if (b.kind === "park") {
+        const n = b.trees || 8, r2 = lotRect(b, -1);
+        for (let t = 0; t < n; t++) {
+          const h1 = hash(b.i * 97 + b.j * 13 + t), h2 = hash(b.i * 31 + b.j * 71 + t * 7);
+          const x = r2[0] + 6 + h1 * 60, y = r2[1] + 6 + h2 * 60;
+          if (Math.abs(x - (r2[0] + 36)) < 5 || Math.abs(y - (r2[1] + 36)) < 5) continue;
+          if (b.name === "The Monument" && Math.hypot(x - r2[0] - 36, y - r2[1] - 36) < 24) continue;
+          if (b.name === "Potomac Links" && b.j === 3 && Math.hypot(x - r2[0] - 36, y - r2[1] - 36) < 22) continue;
+          addTree(x, y, t);
+        }
+        if (b.name === "The Monument") addB("obelisk", [r2[0] + 16, r2[1] + 16, r2[2] - 16, r2[3] - 16], 12);
+        if (b.name === "Potomac Links" && b.j === 3) addB("clubhouse", [r2[0] + 18, r2[1] + 18, r2[2] - 18, r2[3] - 18], 2);
+        continue;
+      }
+      (b.lots || []).forEach((m, k) => {
+        const r2 = lotRect(b, k);
+        if (!m) {
+          for (let t = 0; t < 3; t++) addTree(r2[0] + 8 + hash(b.i + k * 5 + t) * 20, r2[1] + 8 + hash(b.j + k * 3 + t * 9) * 20, t + k);
+          return;
+        }
+        if (m.endsWith("_w")) {
+          addB(m.slice(0, -2), [r2[0], r2[1], r2[0] + 36, r2[3]]);
+          addTree(r2[0] + 50, r2[1] + 12, k);
+          addTree(r2[0] + 62, r2[1] + 24, k + 1);
+          return;
+        }
+        addB(m, r2);
+      });
+      const r = lotRect(b, -1);
+      for (let t = 0; t < 4; t++) addTree(r[0] + 6 + t * 20, r[1] + 1.2, t + b.i);
+    }
+    for (const m of MEGAS2) {
+      const r = megaRect(m), cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, bd = C.meta.buildings[m.model] || { fw: 120, fd: 80 };
+      addB(m.model, [cx - bd.fw / 2, cy - bd.fd / 2, cx + bd.fw / 2, cy + bd.fd / 2], m.id === "pentagon" ? 22 : 12);
+      if (m.id === "capitol") for (let t = 0; t < 14; t++) addTree(r[0] + 4 + hash(t) * 154, r[1] + (t % 2 ? 4 : 158), t);
+    }
+    C.solids = solids;
+    C.sprites = sprites.sort((a, b) => a.x - a.y - (b.x - b.y));
+    C.places = PLACES2.map((p) => {
+      let r, side = "S";
+      if (typeof p.at === "string") {
+        const m = MEGAS2.find((q) => q.id === p.at);
+        r = megaRect(m);
+      } else {
+        const [i, j, k] = p.at, b = blockAt(i, j);
+        r = lotRect(b, k);
+        if (k >= 0) side = b.wide ? k === 0 ? "S" : "E" : k < 2 ? "S" : k === 3 ? "E" : "W";
+      }
+      const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+      const e = side === "S" ? [cx, r[1] - 6] : side === "E" ? [r[2] + 6, cy] : [r[0] - 6, cy];
+      return { ...p, ex: e[0], ey: e[1], cx, cy, side };
+    });
+    buildMinimap();
+  }
+  function solidAt(x, y) {
+    if (x < 1 || y < 1 || x > MAP2.w - 1 || y > MAP2.h - 1) return true;
+    const onBridge = RIVER2.bridges.some((j) => y > j * GRID2.pitch + 1 && y < j * GRID2.pitch + 17) && x > RIVER2.x0 - 20 && x < RIVER2.x1 + 20;
+    if (x > RIVER2.x0 && x < RIVER2.x1 && !onBridge) return true;
+    if (!onBridge && C.water.some((r) => inR(x, y, r))) return true;
+    for (const r of C.solids) if (inR(x, y, r)) return true;
+    return false;
+  }
+  var COL = { grass: "#6f8d55", park: "#78a35b", road: "#4a4e54", walk: "#cbc5b8", pad: "#b9b3a6", water: "#3d6f91", bank: "#a59d86", lane: "#e9e3cf", yellow: "#d9b545", plaza: "#d4cdbd", lot: "#5d6168", bridge: "#8a8f96" };
+  function poly(ctx, pts, fill) {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => {
+      const [sx, sy] = P(x, y);
+      i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
+    });
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  var rect = (ctx, r, fill) => poly(ctx, [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], fill);
+  function paintGround(ctx, view) {
+    const vis = (r) => {
+      const c = [P(r[0], r[1]), P(r[2], r[1]), P(r[2], r[3]), P(r[0], r[3])];
+      const xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
+      return Math.max(...xs) >= view[0] && Math.min(...xs) <= view[2] && Math.max(...ys) >= view[1] && Math.min(...ys) <= view[3];
+    };
+    rect(ctx, [-60, -60, MAP2.w + 60, MAP2.h + 60], COL.grass);
+    const rv = [RIVER2.x0, -60, RIVER2.x1, MAP2.h + 60];
+    if (vis(rv)) {
+      rect(ctx, [RIVER2.x0 - 2, -60, RIVER2.x1 + 2, MAP2.h + 60], COL.bank);
+      rect(ctx, rv, COL.water);
+      ctx.globalAlpha = 0.16;
+      for (let k = 0; k < 40; k++) {
+        const y = k * 37 % (MAP2.h + 100) - 50, x = RIVER2.x0 + 8 + hash(k) * 56;
+        rect(ctx, [x, y, x + 9, y + 1.2], "#d6e6f0");
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (const r of C.water) if (vis(r)) rect(ctx, [r[0] - 2, r[1] - 2, r[2] + 2, r[3] + 2], COL.bank);
+    for (const r of C.water) if (vis(r)) rect(ctx, r, COL.water);
+    ctx.globalAlpha = 0.14;
+    for (const r of C.water) if (vis(r) && r[2] - r[0] > 40) for (let k = 0; k < 6; k++) {
+      const x = r[0] + 6 + hash(r[0] + k) * (r[2] - r[0] - 20), y = r[1] + 6 + hash(r[1] + k * 3) * (r[3] - r[1] - 12);
+      rect(ctx, [x, y, x + 9, y + 1.2], "#d6e6f0");
+    }
+    ctx.globalAlpha = 1;
+    for (const b of BLOCKS2) {
+      if (b.kind === "water") continue;
+      if (b.kind === "beach") {
+        const r2 = lotRect(b, -1);
+        if (!vis(r2)) continue;
+        rect(ctx, [r2[0] - 9, r2[1] - 9, r2[2] + 9, r2[3] + 9], "#e6d6a8");
+        ctx.globalAlpha = 0.25;
+        for (let k = 0; k < 8; k++) {
+          const x = r2[0] + hash(b.i * 7 + k) * 66, y = r2[1] + hash(b.j * 11 + k) * 66;
+          rect(ctx, [x, y, x + 2.5, y + 2.5], k % 2 ? "#d9583d" : "#3f7fb5");
+        }
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      const r = lotRect(b, -1);
+      if (!vis(r)) continue;
+      rect(ctx, r, COL.walk);
+      const inner = [r[0] + 3, r[1] + 3, r[2] - 3, r[3] - 3];
+      if (b.kind === "park") {
+        rect(ctx, inner, b.name === "Potomac Links" ? "#83b062" : COL.park);
+        if (b.name === "Potomac Links") {
+          ctx.globalAlpha = 0.18;
+          for (let s = 0; s < 6; s++) rect(ctx, [inner[0], inner[1] + s * 11, inner[2], inner[1] + s * 11 + 5.5], "#ffffff");
+          ctx.globalAlpha = 1;
+        } else {
+          rect(ctx, [r[0] + 34, inner[1], r[0] + 38, inner[3]], COL.plaza);
+          rect(ctx, [inner[0], r[1] + 34, inner[2], r[1] + 38], COL.plaza);
+        }
+        if (b.name === "The Monument") {
+          ctx.beginPath();
+          for (let a = 0; a <= 24; a++) {
+            const [sx, sy] = P(r[0] + 36 + Math.cos(a / 24 * 6.283) * 22, r[1] + 36 + Math.sin(a / 24 * 6.283) * 22);
+            a ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
+          }
+          ctx.fillStyle = COL.plaza;
+          ctx.fill();
+        }
+      } else {
+        rect(ctx, inner, COL.pad);
+        (b.lots || []).forEach((m, k) => {
+          if (!m) {
+            const q = lotRect(b, k);
+            rect(ctx, [q[0] + 4, q[1] + 4, q[2] - 4, q[3] - 4], COL.park);
+          } else if (m.endsWith("_w")) {
+            const q = lotRect(b, k);
+            rect(ctx, [q[0] + 38, q[1] + 3, q[2] - 3, q[3] - 3], COL.plaza);
+          }
+        });
+      }
+    }
+    for (const m of MEGAS2) {
+      const r = megaRect(m);
+      if (!vis(r)) continue;
+      rect(ctx, r, COL.walk);
+      rect(ctx, [r[0] + 3, r[1] + 3, r[2] - 3, r[3] - 3], m.ground === "lot" ? COL.lot : COL.park);
+      if (m.ground === "lot") {
+        ctx.globalAlpha = 0.35;
+        for (let s = 0; s < 30; s++) rect(ctx, [r[0] + 6 + s * 5.4, r[1] + 6, r[0] + 6.25 + s * 5.4, r[1] + 16], "#e9e3cf");
+        ctx.globalAlpha = 1;
+      } else {
+        rect(ctx, [r[0] + 70, r[1] + 3, r[0] + 92, r[3] - 3], COL.plaza);
+      }
+    }
+    for (const e of C.edges) {
+      const h2 = e.y === e.y2, r = h2 ? [e.x - 9, e.y - 9, e.x2 + 9, e.y + 9] : [e.x - 9, e.y - 9, e.x + 9, e.y2 + 9];
+      if (!vis(r)) continue;
+      if (e.bridge) {
+        rect(ctx, [r[0], r[1] - 1.5, r[2], r[3] + 1.5], COL.bridge);
+      }
+      rect(ctx, r, COL.road);
+    }
+    for (const e of C.edges) {
+      const h2 = e.y === e.y2, r = h2 ? [e.x - 9, e.y - 9, e.x2 + 9, e.y + 9] : [e.x - 9, e.y - 9, e.x + 9, e.y2 + 9];
+      if (!vis(r)) continue;
+      if (h2) {
+        rect(ctx, [e.x + 11, e.y - 0.35, e.x2 - 11, e.y - 0.1], COL.yellow);
+        rect(ctx, [e.x + 11, e.y + 0.1, e.x2 - 11, e.y + 0.35], COL.yellow);
+        for (let x = e.x + 13; x < e.x2 - 13; x += 9) {
+          rect(ctx, [x, e.y - 4.6, x + 3, e.y - 4.4], COL.lane);
+          rect(ctx, [x, e.y + 4.4, x + 3, e.y + 4.6], COL.lane);
+        }
+        for (const xx of [e.x + 10, e.x2 - 13]) for (let s = 0; s < 7; s++) rect(ctx, [xx, e.y - 8 + s * 2.4, xx + 3, e.y - 7 + s * 2.4], COL.lane);
+      } else {
+        rect(ctx, [e.x - 0.35, e.y + 11, e.x - 0.1, e.y2 - 11], COL.yellow);
+        rect(ctx, [e.x + 0.1, e.y + 11, e.x + 0.35, e.y2 - 11], COL.yellow);
+        for (let y = e.y + 13; y < e.y2 - 13; y += 9) {
+          rect(ctx, [e.x - 4.6, y, e.x - 4.4, y + 3], COL.lane);
+          rect(ctx, [e.x + 4.4, y, e.x + 4.6, y + 3], COL.lane);
+        }
+        for (const yy of [e.y + 10, e.y2 - 13]) for (let s = 0; s < 7; s++) rect(ctx, [e.x - 8 + s * 2.4, yy, e.x - 7 + s * 2.4, yy + 3], COL.lane);
+      }
+    }
+  }
+  var CH = 512;
+  function chunk(cx, cy, z) {
+    const k = cx + "," + cy + "," + z;
+    let c = C.chunks.get(k);
+    if (c) {
+      C.chunks.delete(k);
+      C.chunks.set(k, c);
+      return c;
+    }
+    c = document.createElement("canvas");
+    c.width = CH;
+    c.height = CH;
+    const ctx = c.getContext("2d"), s = z;
+    ctx.setTransform(s, 0, 0, s, -cx * CH, -cy * CH);
+    paintGround(ctx, [cx * CH / s - 20, cy * CH / s - 20, (cx + 1) * CH / s + 20, (cy + 1) * CH / s + 20]);
+    C.chunks.set(k, c);
+    while (C.chunks.size > 90) C.chunks.delete(C.chunks.keys().next().value);
+    return c;
+  }
+  function hexc(h2) {
+    h2 = h2.replace("#", "");
+    return [parseInt(h2.slice(0, 2), 16), parseInt(h2.slice(2, 4), 16), parseInt(h2.slice(4, 6), 16)];
+  }
+  function carSheet(model, color) {
+    const k = model + color;
+    let c = C.cars.get(k);
+    if (c) return c === "loading" ? null : c;
+    const im = img("car_" + model);
+    if (!im) return null;
+    const cv = document.createElement("canvas");
+    cv.width = im.width;
+    cv.height = im.height;
+    const x = cv.getContext("2d", { willReadFrequently: true });
+    x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, im.width, im.height), p = d.data, body = hexc(color);
+    const pal = { 5: body, 3: [70, 92, 112], 8: [34, 35, 38], 2: [255, 248, 228], 7: [196, 44, 36], 9: [246, 243, 236] };
+    for (let i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      const id = Math.round(p[i + 1] / 20);
+      if (!id) {
+        p[i] = 18;
+        p[i + 1] = 22;
+        p[i + 2] = 30;
+        continue;
+      }
+      const col = pal[id] || [128, 128, 128], k2 = p[i] / 196;
+      p[i] = Math.min(255, col[0] * k2);
+      p[i + 1] = Math.min(255, col[1] * k2);
+      p[i + 2] = Math.min(255, col[2] * k2);
+    }
+    x.putImageData(d, 0, 0);
+    C.cars.set(k, cv);
+    return cv;
+  }
+  function drawCar(ctx, car, sx, sy, z) {
+    const m = C.meta.cars[car.model];
+    if (!m) return;
+    const sh = carSheet(car.model, car.color);
+    if (!sh) return;
+    const deg = car.a * 180 / Math.PI;
+    const i = (Math.round((-90 - deg) / 22.5) % 16 + 16) % 16;
+    const s = z * PPM / m.ppm;
+    ctx.drawImage(sh, i * m.w, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
+  }
+  var TRAFFIC = ["sedan", "sedan", "suv", "suv", "hatch", "pickup", "van", "coupe", "taxi", "sedan", "bus"];
+  function spawnTraffic(n) {
+    C.ai = [];
+    for (let k = 0; k < n; k++) newAI(true);
+  }
+  function newAI(anywhere) {
+    const near = C.edges.filter((e2) => {
+      const d = Math.hypot((e2.x + e2.x2) / 2 - C.car.x, (e2.y + e2.y2) / 2 - C.car.y);
+      const dp = Math.hypot((e2.x + e2.x2) / 2 - C.car.x, (e2.y + e2.y2) / 2 - C.car.y);
+      return dp > 50 && (anywhere ? d < 520 : d > 260 && d < 520);
+    });
+    const e = near[Math.floor(Math.random() * near.length)];
+    if (!e) return;
+    const fwd = Math.random() < 0.5, model = TRAFFIC[Math.floor(Math.random() * TRAFFIC.length)];
+    C.ai.push({ from: fwd ? e.a : e.b, to: fwd ? e.b : e.a, t: Math.random() * 60, v: 0, vmax: model === "bus" ? 8 : 9 + Math.random() * 4, model, color: model === "taxi" ? "#e0b62e" : model === "bus" ? "#e9e6df" : CAR_COLORS2[Math.floor(Math.random() * CAR_COLORS2.length)] });
+  }
+  var nodeXY = (k) => {
+    const [i, j] = k.split(",").map(Number);
+    return node(i, j);
+  };
+  function aiPos(c) {
+    const [x0, y0] = nodeXY(c.from), [x1, y1] = nodeXY(c.to), L2 = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / L2, dy = (y1 - y0) / L2;
+    return { x: x0 + dx * c.t + dy * 4.5, y: y0 + dy * c.t - dx * 4.5, a: Math.atan2(dy, dx), L: L2, dx, dy };
+  }
+  function updateAI(dt) {
+    for (const c of C.ai) {
+      const p = aiPos(c);
+      let blocked = false;
+      const ahead = (x, y) => {
+        const rx = x - p.x, ry = y - p.y, f = rx * p.dx + ry * p.dy, side = Math.abs(rx * p.dy - ry * p.dx);
+        return f > 0 && f < (c.model === "bus" ? 14 : 9) && side < 2.6;
+      };
+      if (ahead(C.car.x, C.car.y) && Math.hypot(C.car.x - p.x, C.car.y - p.y) > 2.5) blocked = true;
+      else for (const o of C.ai) {
+        if (o === c) continue;
+        const q = o.p || aiPos(o);
+        if (ahead(q.x, q.y)) {
+          blocked = true;
+          break;
+        }
+      }
+      c.wait = blocked ? (c.wait || 0) + dt : 0;
+      if (c.wait > 5) blocked = false;
+      c.v = blocked ? Math.max(0, c.v - 14 * dt) : Math.min(c.vmax, c.v + 4 * dt);
+      c.t += c.v * dt;
+      if (c.t >= p.L) {
+        const opts = (C.adj.get(c.to) || []).filter((n) => n !== c.from);
+        const next = opts.length ? opts[Math.floor(Math.random() * opts.length)] : c.from;
+        c.from = c.to;
+        c.to = next;
+        c.t = 0;
+      }
+      c.p = aiPos(c);
+      if (Math.hypot(c.p.x - C.car.x, c.p.y - C.car.y) > 620) {
+        c.dead = true;
+      }
+    }
+    const before = C.ai.length;
+    C.ai = C.ai.filter((c) => !c.dead);
+    for (let k = C.ai.length; k < before; k++) newAI(false);
+  }
+  function spawnPeds(n) {
+    C.looks = C.looks || Array.from({ length: 10 }, (_, k) => makeLook(() => hash(k * 13.1 + (C.lk = (C.lk || 0) + 1))));
+    preload(C.looks);
+    C.peds = [];
+    for (let k = 0; k < n; k++) newPed(true);
+  }
+  function newPed(anywhere) {
+    const bs = BLOCKS2.filter((b2) => b2.kind !== "water" && Math.hypot(bx0(b2.i) + 36 - C.car.x, by0(b2.j) + 36 - C.car.y) < (anywhere ? 260 : 320));
+    const b = bs[Math.floor(Math.random() * bs.length)];
+    if (!b) return;
+    const r = lotRect(b, -1), side = Math.floor(Math.random() * 4), t = Math.random() * 72;
+    const pts = [[r[0] + t, r[1] + 1.3, 1, 0], [r[2] - 1.3, r[1] + t, 0, 1], [r[0] + t, r[3] - 1.3, -1, 0], [r[0] + 1.3, r[1] + t, 0, -1]][side];
+    const sgn = Math.random() < 0.5 ? 1 : -1;
+    C.peds.push({ x: pts[0], y: pts[1], vx: pts[2] * sgn * 1.3, vy: pts[3] * sgn * 1.3, r, look: C.looks[Math.floor(Math.random() * C.looks.length)], wt: Math.random() * 3 });
+  }
+  function updatePeds(dt) {
+    for (const p of C.peds) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.wt += dt;
+      if (p.x < p.r[0] || p.x > p.r[2] || p.y < p.r[1] || p.y > p.r[3]) {
+        p.vx *= -1;
+        p.vy *= -1;
+        p.x = Math.max(p.r[0], Math.min(p.r[2], p.x));
+        p.y = Math.max(p.r[1], Math.min(p.r[3], p.y));
+      }
+      if (Math.hypot(p.x - C.car.x, p.y - C.car.y) > 340) p.dead = true;
+    }
+    const before = C.peds.length;
+    C.peds = C.peds.filter((p) => !p.dead);
+    for (let k = C.peds.length; k < before; k++) newPed(false);
+  }
+  var pedDir = (p) => Math.abs(p.vx) >= Math.abs(p.vy) ? p.vx > 0 ? "se" : "nw" : p.vy > 0 ? "ne" : "sw";
+  function enterCity(spot) {
+    const S = G2.S;
+    S.car || (S.car = { model: "sedan", color: "#2f4a6b" });
+    S.garage || (S.garage = [{ ...S.car }]);
+    const city = useCity(S.city);
+    const p = (C.places || []).find((q) => q.spot === spot || q.id === spot);
+    if (p) {
+      S.cx = p.ex;
+      S.cy = p.ey;
+      S.ca = p.side === "S" ? Math.PI / 2 * -1 + Math.PI : p.side === "E" ? 0 : Math.PI;
+    }
+    if (S.cx == null) {
+      const h2 = C.places.find((q) => q.id === "home") || C.places.find((q) => q.kind === "airport");
+      S.cx = h2.ex;
+      S.cy = h2.ey;
+      S.ca = 0;
+    }
+    if (p) S.ca = p.side === "S" ? 0 : Math.PI / 2;
+    const away2 = (S.city || "dc") !== "dc";
+    C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away2 ? "taxi" : S.car.model, color: away2 ? "#e0b62e" : S.car.color };
+    C.meter = 0;
+    S.scene = "city";
+    spawnTraffic(34);
+    spawnPeds(30);
+    const pn = document.getElementById("placeName");
+    if (pn) pn.textContent = city.label + (away2 ? "  \xB7  taxi" : "");
+  }
+  function openPlace(p) {
+    const S = G2.S, doA = (n, a) => {
+      const r = doAction(n, a);
+      UI.afterAction();
+      return r;
+    };
+    const dlg = (text, choices = [], role) => UI.showDialog({ name: p.name, role: role || ({ agency: "Federal agency", tower: "Office tower", restaurant: "Restaurant", venue: "Event venue", hotel: "Hotel", golf: "Golf course", club: "Private gym", local: "Local government", landmark: "Landmark", dealer: "Car dealership", fedcenter: "Federal building" }[p.kind] || ""), text, choices });
+    const dow = gameDate(S.day).getDay(), h2 = S.hour;
+    const fare = payTaxi(C.meter || 0);
+    C.meter = 0;
+    if (fare) toast(`Taxi fare ${money(fare)}`);
+    if (p.scene) {
+      UI.enterScene(p.scene, "spawn");
+      return;
+    }
+    const execs = (min) => PRIME_PROFILES.filter((x) => prel(x.co) >= min).sort((a, b) => prel(b.co) - prel(a.co)).slice(0, 3);
+    if (p.kind === "airport") {
+      const here = curCity();
+      return dlg(
+        `${p.blurb}
+
+Where to? Fares are a company travel expense. Away from home you pay for a hotel each night unless you own a place.`,
+        ALL_CITIES().filter((c) => c.id !== here).map((c) => ({ label: `${c.name}: ${c.id === "ric" || here === "ric" && c.id === "dc" ? "drive" : money(c.id === "dc" ? cityOf(here).fare : c.fare)}, ${Math.max(cityOf(here).flightH, c.flightH) + 1}h${ownsIn(c.id) ? ", you own a condo" : ""}  \xB7  ${c.perks}`, fn: () => {
+          if (!doA("fly", c.id)) {
+            UI.enterScene("city", c.id + "_airport");
+          }
+        } })),
+        "Departures"
+      );
+    }
+    if (p.kind === "realty") {
+      const id = curCity(), c = cityOf(id), own = ownsIn(id);
+      return dlg(
+        own ? `You own a condo here, worth about ${money(condoValue(id))} today. You sleep here for free.` : `${p.blurb}
+
+A two-bedroom condo in ${c.name} lists at ${money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${money(c.hotel)} a night for hotels here, and the condo gains value over time.`,
+        own ? [{ label: `Sell it (6% fees)`, fn: () => {
+          const r = sellCondo(id);
+          if (r) toast(r, "bad");
+          UI.afterAction();
+        } }] : [{ label: `Buy it for ${money(c.condo)}`, fn: () => {
+          const r = buyCondo(id);
+          if (r) toast(r, "bad");
+          UI.afterAction();
+        } }]
+      );
+    }
+    if (p.kind === "casino") {
+      return dlg(
+        `${p.blurb}
+
+You have ${money(personal())} in your personal account. The company's money stays out of this.`,
+        [{ label: "Play blackjack", fn: () => UI.openMinigame("blackjack") }, ...execs(15).map((x) => ({ label: `Host ${x.exec} (${x.co}) for a night out, $850`, fn: () => doA("partner", x.co + "|casino") }))]
+      );
+    }
+    if (p.kind === "marina") {
+      const yachts = execs(60), charter = execs(30).filter((x) => !yachts.includes(x));
+      return dlg(
+        `${p.blurb}${yachts.length || charter.length ? "" : "\n\nExecutives bring partners out here once they trust them (relationship 30+ to charter together, 60+ and they invite you on their own yacht)."}`,
+        [...yachts.map((x) => ({ label: `${x.exec} invited you aboard (${x.co})`, fn: () => doA("partner", x.co + "|yacht") })), ...charter.map((x) => ({ label: `Charter a boat with ${x.exec}, ${x.co}: $1,240`, fn: () => doA("partner", x.co + "|charter") }))]
+      );
+    }
+    if (p.kind === "agency") {
+      const offices = p.offices ? BUYERS2.filter((b) => p.offices.includes(b.id)) : BUYERS2.filter((b) => p.agencies.includes(b.agency) && !b.city);
+      const ok = p.agencies.map((a) => badgeFor(a)).find((x) => x.ok);
+      if (dow === 0 || dow === 6) return dlg("The building is closed for the weekend. A guard waves you off.");
+      if (!ok) return dlg(`${p.blurb}
+
+${badgeFor(p.agencies[0]).why}`, [], "Security checkpoint");
+      return dlg(`${p.blurb}
+
+${ok.why} Who are you here to see?`, offices.map((b) => ({ label: `${b.short} (relationship ${Math.round(rel(b.id))})`, fn: () => doA("visit", b.id) })), "Security checkpoint");
+    }
+    if (p.kind === "tower") {
+      return dlg(
+        `${p.blurb}
+
+The lobby directory lists every tenant. The front desk only sends you up if someone expects you.`,
+        p.tenants.map((t) => ({ label: t + (hasInvite(t) ? "  \xB7  you are invited" : ""), fn: () => {
+          if (hasInvite(t)) doA("teaming", t);
+          else UI.showDialog({ name: "Front desk", role: p.name, text: `I don't have you on the list for ${t}. If you meet their people at a networking night or the coffee shop, they can invite you up.` });
+        } })),
+        "Lobby directory"
+      );
+    }
+    if (p.kind === "restaurant") {
+      if (h2 < 11 || h2 > 22) return dlg("Closed. Lunch starts at 11.");
+      const known = BUYERS2.filter((b) => rel(b.id) >= 15).sort((a, b) => rel(b.id) - rel(a.id)).slice(0, 4);
+      return dlg(
+        `${p.blurb}${known.length ? "" : "\n\nNobody in government knows you well enough for lunch yet. Build relationships (15+) first."}`,
+        [
+          ...known.map((b) => ({ label: `Take ${b.short} to lunch ($92.40)`, fn: () => doA("lunch", b.id) })),
+          ...PRIME_PROFILES.filter((x) => prel(x.co) >= 10).slice(0, 3).map((x) => ({ label: `Lunch with ${x.exec}, ${x.co} ($138.60)`, fn: () => doA("partner", x.co + "|lunch") })),
+          { label: "Eat here ($18.75)", fn: () => doA("eat") }
+        ]
+      );
+    }
+    if (p.kind === "venue" || p.kind === "hotel") {
+      if (p.kind === "hotel" && away()) return dlg(ownsIn(curCity()) ? "You own a condo in town, so you sleep there instead." : `${p.blurb}
+
+Tonight costs ${money(cityOf(curCity()).hotel)}, charged when you sleep.`, [{ label: "Go to your room and sleep", fn: () => UI.confirmSleep() }]);
+      const nights = p.kind === "venue" ? [2, 4] : [3];
+      const on = nights.includes(dow) && h2 >= 17 && h2 < 22;
+      return dlg(on ? `${p.blurb}
+
+The networking night is on. Primes, program managers and recruiters, all with name tags.` : `${p.blurb}
+
+Nothing on right now.`, [
+        ...on ? [{ label: "Join the networking night ($45)", fn: () => doA("mixer") }] : [],
+        ...p.kind === "venue" && h2 >= 17 ? PRIME_PROFILES.filter((x) => prel(x.co) >= 30).slice(0, 3).map((x) => ({ label: `Dinner with ${x.exec}, ${x.co} ($312.40)`, fn: () => doA("partner", x.co + "|dinner") })) : []
+      ]);
+    }
+    if (p.kind === "golf") {
+      const execs2 = PRIME_PROFILES.filter((x) => prel(x.co) >= PARTNER_OUTINGS.golf.min).slice(0, 4);
+      return dlg(
+        `${p.blurb}${execs2.length ? "" : "\n\nPartner executives come out here once they trust you (relationship 30+)."}`,
+        [{ label: "Play three holes", fn: () => UI.openMinigame("golf") }, ...execs2.map((x) => ({ label: `Golf with ${x.exec}, ${x.co} ($265)`, fn: () => doA("partner", x.co + "|golf") }))]
+      );
+    }
+    if (p.kind === "club") {
+      const id = curCity(), until = clubUntil(id), member = until >= S.day, pass = S.passes?.[id] === S.day, price = id === "dc" ? 180 : 95;
+      const ok = member || pass;
+      return dlg(
+        member ? `Membership active until ${dateLabel(until, { month: "short", day: "numeric" })}.` : pass ? "Day pass active." : p.blurb,
+        ok ? [{ label: "Work out (90 min)", fn: () => doA("clubWorkout") }, { label: "Power lift challenge", fn: () => UI.openMinigame("lift") }] : [{ label: `Join for 30 days (${money(price)})`, fn: () => doA("clubJoin", id) }, ...id === "dc" ? [] : [{ label: "Day pass ($35)", fn: () => doA("dayPass") }]]
+      );
+    }
+    if (p.kind === "local") {
+      const offs = BUYERS2.filter((b) => (p.offices || []).includes(b.id));
+      return dlg(`${p.blurb}
+
+Public building: sign in at the front desk.`, [...offs.map((b) => ({ label: `Meet ${b.short} procurement staff (relationship ${Math.round(rel(b.id))})`, fn: () => doA("visit", b.id) })), { label: "Network in the lobby", fn: () => doA("network") }]);
+    }
+    if (p.kind === "dealer") {
+      return dlg(
+        `${p.blurb}
+
+You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is yours today.`,
+        [
+          ...Object.entries(CAR_MODELS2).filter(([k]) => !(S.garage || []).some((g) => g.model === k)).map(([k, m]) => ({ label: `${m.name}, ${money(m.price)}`, fn: () => {
+            if (!doA("buyCar", k + "|" + CAR_COLORS2[Math.floor(Math.random() * CAR_COLORS2.length)])) {
+              C.car.model = S.car.model;
+              C.car.color = S.car.color;
+            }
+          } })),
+          ...(S.garage || []).length > 1 ? [{ label: "Switch cars", fn: () => {
+            const g = S.garage, i = g.findIndex((x) => x.model === S.car.model);
+            S.car = { ...g[(i + 1) % g.length] };
+            C.car.model = S.car.model;
+            C.car.color = S.car.color;
+          } }] : []
+        ]
+      );
+    }
+    if (p.kind === "landmark") return dlg(p.blurb);
+    if (p.kind === "fedcenter") {
+      UI.enterScene("agency", "spawn");
+      return;
+    }
+  }
+  function updateCity(dt) {
+    const S = G2.S, car = C.car, k = UI.keys || {};
+    if (UI.dialogOpen()) {
+      car.v *= 0.9;
+      return;
+    }
+    const m = CAR_MODELS2[car.model] || CAR_MODELS2.sedan;
+    const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
+    if (up) car.v += (car.v < 0 ? 18 : m.accel) * dt;
+    else if (dn) car.v -= (car.v > 0 ? 18 : 6) * dt;
+    else car.v *= Math.pow(0.55, dt);
+    car.v = Math.max(-7, Math.min(m.top, car.v));
+    const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
+    car.a += steer * 2.3 * dt * Math.min(1, Math.abs(car.v) / 5) * Math.sign(car.v || 1);
+    const nx = car.x + Math.cos(car.a) * car.v * dt, ny = car.y + Math.sin(car.a) * car.v * dt;
+    const hit = (x, y) => [[2.1, 0], [-2.1, 0], [0, 0.9], [0, -0.9]].some(([f, s]) => solidAt(x + Math.cos(car.a) * f - Math.sin(car.a) * s, y + Math.sin(car.a) * f + Math.cos(car.a) * s));
+    if (!hit(nx, ny)) {
+      C.meter = (C.meter || 0) + Math.hypot(nx - car.x, ny - car.y);
+      car.x = nx;
+      car.y = ny;
+    } else if (!hit(nx, car.y)) {
+      car.x = nx;
+      car.v *= 0.7;
+    } else if (!hit(car.x, ny)) {
+      car.y = ny;
+      car.v *= 0.7;
+    } else {
+      if (Math.abs(car.v) > 8) bump();
+      car.v *= -0.25;
+    }
+    for (const c of C.ai) {
+      const p = c.p;
+      if (!p) continue;
+      const d = Math.hypot(p.x - car.x, p.y - car.y);
+      if (d < 3.6) {
+        const ux = (car.x - p.x) / (d || 1), uy = (car.y - p.y) / (d || 1);
+        car.x += ux * (3.6 - d);
+        car.y += uy * (3.6 - d);
+        if (Math.abs(car.v) > 7) bump();
+        car.v *= 0.4;
+      }
+    }
+    S.cx = car.x;
+    S.cy = car.y;
+    S.ca = car.a;
+    updateAI(dt);
+    updatePeds(dt);
+    let best = null;
+    for (const p of C.places) {
+      const d = Math.hypot(p.ex - car.x, p.ey - car.y);
+      if (d < 11 && (!best || d < best.d)) best = { p, d };
+    }
+    C.near = best ? best.p : null;
+    const pr = document.getElementById("prompt");
+    if (pr) {
+      if (C.near) {
+        pr.hidden = false;
+        pr.querySelector("span").textContent = Math.abs(car.v) > 4 ? `Slow down to stop at ${C.near.name}` : `Go to ${C.near.name}`;
+      } else pr.hidden = true;
+    }
+  }
+  var lastBump = 0;
+  function bump() {
+    const t = performance.now();
+    if (t - lastBump < 1500) return;
+    lastBump = t;
+    UI.toast && UI.toast("Bump. Careful out there.", "bad");
+  }
+  function cityInteract() {
+    if (C.near && Math.abs(C.car.v) <= 4) {
+      C.car.v = 0;
+      openPlace(C.near);
+    }
+  }
+  function cityTarget(id) {
+    C.target = id ? C.places.find((p) => p.id === id) : null;
+  }
+  function cityZoom(d) {
+    C.zoom = Math.max(0.35, Math.min(1.2, C.zoom * (d > 0 ? 1.12 : 1 / 1.12)));
+  }
+  function inFront(c, f) {
+    const ahead = c.x >= f[2] - 0.05 || c.y <= f[1] + 0.05, behind = c.x <= f[0] + 0.05 || c.y >= f[3] - 0.05;
+    if (ahead && !behind) return true;
+    if (behind && !ahead) return false;
+    return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
+  }
+  function drawCity(ctx, cw, ch, dpr) {
+    const z = C.zoom, car = C.car;
+    const [px, py] = P(car.x, car.y);
+    const lead = Math.max(-1, Math.min(1, car.v / 20));
+    const [lx, ly] = P(car.x + Math.cos(car.a) * 30 * lead, car.y + Math.sin(car.a) * 30 * lead);
+    C.camX = C.camX == null ? lx : C.camX + (lx - C.camX) * 0.08;
+    C.camY = C.camY == null ? ly : C.camY + (ly - C.camY) * 0.08;
+    const ox = Math.round(cw / 2 - C.camX * z), oy = Math.round(ch / 2 - C.camY * z);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COL.grass;
+    ctx.fillRect(0, 0, cw, ch);
+    const zk = Math.round(z * 100) / 100;
+    const c0 = Math.floor(-ox / CH), c1 = Math.floor((cw - ox) / CH), r0 = Math.floor(-oy / CH), r1 = Math.floor((ch - oy) / CH);
+    for (let cx = c0; cx <= c1; cx++) for (let cy = r0; cy <= r1; cy++) ctx.drawImage(chunk(cx, cy, zk), ox + cx * CH, oy + cy * CH);
+    const toS = (x, y, zz = 0) => {
+      const [sx, sy] = P(x, y, zz);
+      return [ox + sx * z, oy + sy * z];
+    };
+    for (const p of C.places) {
+      const [sx, sy] = toS(p.ex, p.ey);
+      if (sx < -60 || sy < -60 || sx > cw + 60 || sy > ch + 60) continue;
+      const on = C.near === p, pulse = 0.5 + Math.sin(C.t * 3) * 0.2;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(1, 0.5);
+      ctx.strokeStyle = on ? `rgba(240,200,90,${0.6 + pulse * 0.4})` : "rgba(240,200,90,0.55)";
+      ctx.lineWidth = 3 / 0.5 * Math.min(1, z + 0.2);
+      ctx.beginPath();
+      ctx.arc(0, 0, 6 * PPM * z * 0.5, 0, 7);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const view = [-ox / z - 1400, -oy / z - 900, (cw - ox) / z + 1400, (ch - oy) / z + 1800];
+    const items = [];
+    for (const s of C.sprites) {
+      const [sx, sy] = P(s.x, s.y);
+      if (sx < view[0] || sx > view[2] || sy < view[1] || sy > view[3]) continue;
+      items.push(s);
+    }
+    const movers = [{ car, x: car.x, y: car.y, me: true }];
+    for (const c of C.ai) if (c.p) movers.push({ car: { ...c.p, model: c.model, color: c.color }, x: c.p.x, y: c.p.y });
+    for (const p of C.peds) movers.push({ ped: p, x: p.x, y: p.y });
+    const list = items.slice();
+    for (const mv of movers) {
+      const [sx, sy] = P(mv.x, mv.y);
+      if (sx < view[0] || sx > view[2] || sy < view[1] || sy > view[3]) continue;
+      const X = mv.x + mv.y;
+      let at = 0;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        if (!it.foot) {
+          if (it.x - it.y < mv.x - mv.y) at = i + 1;
+          continue;
+        }
+        const f = it.foot;
+        if (X < f[0] + f[1] - 3 || X > f[2] + f[3] + 3) continue;
+        if (inFront(mv, f)) at = i + 1;
+      }
+      list.splice(at, 0, mv);
+    }
+    const pscale = z * PPM / 144;
+    const [csx, csy] = toS(car.x, car.y);
+    let passed = false;
+    for (const it of list) {
+      if (it.me) passed = true;
+      if (it.model) {
+        const b = C.meta.buildings[it.model], im = b && img("b_" + it.model);
+        if (!im) continue;
+        const [sx, sy] = toS(it.x, it.y), x0 = sx - b.ox * z, y0 = sy - b.oy * z;
+        let fade = 1;
+        if (passed && !it.tree) {
+          const f = it.foot, X = car.x + car.y;
+          if (X > f[0] + f[1] - 4 && X < f[2] + f[3] + 4) {
+            const [, topY] = toS(it.x, it.y, b.top || 20);
+            if (csy > topY - 20 && csy < sy + 40) fade = 0.32;
+          }
+        }
+        if (fade < 1) ctx.globalAlpha = fade;
+        ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
+        ctx.globalAlpha = 1;
+      } else if (it.car) {
+        const [sx, sy] = toS(it.x, it.y);
+        drawCar(ctx, it.car, sx, sy, z);
+      } else if (it.ped) {
+        const [sx, sy] = toS(it.x, it.y);
+        drawChar(ctx, it.ped.look, pedDir(it.ped), 1 + Math.floor(it.ped.wt * 8) % 6, sx, sy, pscale);
+      }
+    }
+    ctx.font = '600 12px "Public Sans", sans-serif';
+    ctx.textAlign = "center";
+    for (const p of C.places) {
+      const [sx, sy] = toS(p.ex, p.ey, 7);
+      if (sx < -80 || sy < -80 || sx > cw + 80 || sy > ch + 80) continue;
+      const d = Math.hypot(p.ex - car.x, p.ey - car.y), on = C.near === p, show = on || d < 70 || z < 0.55 || C.target === p;
+      ctx.fillStyle = on || C.target === p ? "#c9a23a" : "rgba(19,40,74,0.88)";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 7, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (show) {
+        const t = p.name, tw = ctx.measureText(t).width + 14;
+        ctx.fillStyle = "rgba(19,40,74,0.88)";
+        ctx.beginPath();
+        ctx.roundRect(sx - tw / 2, sy - 32, tw, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillText(t, sx, sy - 18);
+      }
+    }
+    if (C.target) {
+      const [tx, ty] = toS(C.target.ex, C.target.ey), [cx, cy] = toS(car.x, car.y);
+      const dx = tx - cx, dy = ty - cy, dist = Math.hypot(C.target.ex - car.x, C.target.ey - car.y);
+      if (dist < 12) C.target = null;
+      else {
+        const a = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.translate(cx + Math.cos(a) * 60, cy - 20 + Math.sin(a) * 60);
+        ctx.rotate(a);
+        ctx.fillStyle = "#c9a23a";
+        ctx.strokeStyle = "#13284a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(16, 0);
+        ctx.lineTo(-8, -10);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-8, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = "rgba(19,40,74,0.88)";
+        const t = `${C.target.name} \xB7 ${Math.round(dist)} m`, tw = ctx.measureText(t).width + 16;
+        ctx.beginPath();
+        ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillText(t, cw / 2, 30);
+      }
+    }
+    drawMinimap(ctx, cw, ch);
+    ctx.textAlign = "left";
+    ctx.font = '700 22px "Public Sans", sans-serif';
+    ctx.fillStyle = "rgba(19,40,74,0.85)";
+    ctx.beginPath();
+    ctx.roundRect(16, ch - 58, 112, 42, 8);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(`${Math.round(Math.abs(car.v) * 2.237)}`, 28, ch - 29);
+    ctx.font = '600 12px "Public Sans", sans-serif';
+    ctx.fillText("mph", 72, ch - 29);
+  }
+  function buildMinimap() {
+    const s = 0.15, W22 = (MAP2.w + MAP2.h) * KX * s + 8, H2 = (MAP2.w + MAP2.h) * KY * s + 8;
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(W22);
+    c.height = Math.ceil(H2);
+    const x = c.getContext("2d");
+    const o = [4, MAP2.h * KY * s + 4];
+    const q = (wx, wy) => [o[0] + (wx + wy) * KX * s, o[1] + (wx - wy) * KY * s];
+    const rr = (r, f) => {
+      x.beginPath();
+      [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].forEach(([a, b], i) => {
+        const [u, v] = q(a, b);
+        i ? x.lineTo(u, v) : x.moveTo(u, v);
+      });
+      x.closePath();
+      x.fillStyle = f;
+      x.fill();
+    };
+    rr([0, 0, MAP2.w, MAP2.h], "#5d7a48");
+    rr([RIVER2.x0, 0, RIVER2.x1, MAP2.h], "#3d6f91");
+    for (const r of C.water) rr([Math.max(0, r[0]), Math.max(0, r[1]), Math.min(MAP2.w, r[2]), Math.min(MAP2.h, r[3])], "#3d6f91");
+    for (const b of BLOCKS2) if (b.kind !== "water") rr(lotRect(b, -1), b.kind === "park" ? "#7aa55c" : b.kind === "beach" ? "#e6d6a8" : "#b9b3a6");
+    for (const m of MEGAS2) rr(megaRect(m), m.ground === "lot" ? "#8a8f96" : "#7aa55c");
+    for (const e of C.edges) rr(e.y === e.y2 ? [e.x - 9, e.y - 9, e.x2 + 9, e.y + 9] : [e.x - 9, e.y - 9, e.x + 9, e.y2 + 9], "#3d4147");
+    C.mini = { c, q, s };
+  }
+  function drawMinimap(ctx, cw, ch) {
+    const M = C.mini;
+    if (!M) return;
+    const w = Math.min(260, cw * 0.3), sc = w / M.c.width, h2 = M.c.height * sc, x0 = cw - w - 14, y0 = ch - h2 - 14;
+    ctx.save();
+    ctx.fillStyle = "rgba(19,40,74,0.85)";
+    ctx.beginPath();
+    ctx.roundRect(x0 - 6, y0 - 6, w + 12, h2 + 12, 10);
+    ctx.fill();
+    ctx.drawImage(M.c, x0, y0, w, h2);
+    for (const p of C.places) {
+      const [u2, v2] = M.q(p.ex, p.ey);
+      ctx.fillStyle = p === C.target ? "#ffd76a" : p.kind === "agency" ? "#f2f1ec" : "#c9a23a";
+      ctx.fillRect(x0 + u2 * sc - 1.5, y0 + v2 * sc - 1.5, 3, 3);
+    }
+    const [u, v] = M.q(C.car.x, C.car.y);
+    ctx.fillStyle = "#ef7d72";
+    ctx.beginPath();
+    ctx.arc(x0 + u * sc, y0 + v * sc, 4, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    C.miniRect = [x0, y0, w, h2];
+  }
+  function tickCity(dt) {
+    C.t += dt;
+  }
+
+  // src/ui/world.ts
+  var { G: G3, gameDate: gameDate2, isWeekend: isWeekend2, FIRST: FIRST2, LAST: LAST2, PRIMES: PRIMES2, LOOK: LOOK2, WORKSTREAMS: WORKSTREAMS2, BUYERS: BUYERS3, AGENCIES: AGENCIES3, genCandidate: genCandidate2, titleOf: titleOf2, clamp: clamp2, hash01: hash012 } = api_exports;
+  var doAction2 = (n, arg) => {
+    const r = doAction(n, arg);
+    UI.afterAction();
+    return r;
+  };
+  var pick2 = (a) => a[Math.floor(Math.random() * a.length)];
+  var toast2 = (t, k) => toast(t, k);
+  var setMode2 = (m) => UI.setMode(m);
+  var confirmSleep = () => UI.confirmSleep();
+  var showDialog = (d) => UI.showDialog(d);
+  var W2 = { scene: null, def: null, keys: {}, t: 0, dir: "se", moving: false, walkT: 0, running: false, last: 0, near: null, dialogOpen: false, fade: 0, data: null, imgs: /* @__PURE__ */ new Map(), ready: false };
+  var SCENE_ROOT = "assets/scenes/";
+  function loadWorldData() {
+    if (W2.data) return Promise.resolve(W2.data);
+    return Promise.all([fetch(SCENE_ROOT + "scenes.json").then((r) => r.json()), loadCity()]).then(([d]) => {
+      W2.data = d;
+      W2.ready = true;
+      return d;
+    });
+  }
+  function img2(name) {
+    let i = W2.imgs.get(name);
+    if (!i) {
+      i = new Image();
+      i.src = SCENE_ROOT + name + ".webp";
+      W2.imgs.set(name, i);
+    }
+    return i;
+  }
+  function preloadScene(d) {
+    img2(d.img);
+    img2(d.atlas);
+  }
+  var hashStr = hash012;
+  function randomNameSeed(n) {
+    return FIRST2[Math.floor(hashStr(n) * FIRST2.length)] + " " + LAST2[Math.floor(hashStr(n + 0.5) * LAST2.length)];
+  }
+  function randomLookSeed(n) {
+    let k = 0;
+    return makeLook(() => hashStr(n + k++ * 7.31));
+  }
+  var weekend = () => isWeekend2(G3.S.day);
+  function todaysOffice() {
+    return BUYERS3[G3.S.day * 7 % BUYERS3.length];
+  }
+  var agencyName = (b) => (AGENCIES3.find((a) => a.id === b.agency) || {}).name || b.agency;
+  var workout = { label: "Work out (90 min)", fn: () => doAction2("workout") };
+  var LOGIC = {
+    apartment: () => ({
+      acts: { bed: { label: "Sleep until morning", fn: () => confirmSleep() }, desk: { label: "Open your laptop", fn: () => setMode2("desk") }, chair: { label: "Open your laptop", fn: () => setMode2("desk") } },
+      npcs: []
+    }),
+    gym: (d) => {
+      const npcs = [{
+        name: "Coach Dre",
+        role: "Trainer",
+        spot: "coach",
+        look: { skin: "#5e3a24", hair: "Buzz", hairColor: "#1c1a19", outfit: "Polo", outfitColor: "#6b2d3a" },
+        talk: () => ({ text: pick2(["Energy is a muscle. Train it every day and your ceiling keeps rising. Skip two days and it starts to slip.", "Founders who skip the gym burn out by year two. Do not be that founder.", "Consistency beats intensity. Show up tomorrow."]) })
+      }];
+      if (G3.S.day % 3 === 0) npcs.push({
+        name: randomNameSeed(G3.S.day * 5),
+        role: "VP of Growth, " + PRIMES2[G3.S.day % PRIMES2.length],
+        spot: "npc",
+        look: randomLookSeed(G3.S.day),
+        talk: () => ({ text: "You run a small business? We always need small business partners for our subcontracting goals. Let us talk.", choices: [{ label: "Pitch your company", fn: () => doAction2("network") }] })
+      });
+      return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: "Squat rack", fn: () => UI.showDialog({ name: "Squat rack", role: "Free weights", text: "A full workout builds fitness. The power lift challenge is a quick timing game that builds lift mastery and can leave you pumped.", choices: [{ label: "Work out (90 min)", fn: () => doAction2("workout") }, { label: "Power lift challenge (30 min)", fn: () => UI.openMinigame("lift") }] }) }, bench: { label: "Bench press (90 min)", fn: () => doAction2("workout") } }, npcs };
+    },
+    coffee: () => {
+      const npcs = [
+        {
+          name: "Mo",
+          role: "Barista",
+          spot: "barista",
+          r: 1.9,
+          look: { skin: "#d39b72", hair: "Bun", hairColor: "#4a2f1d", outfit: "Polo", outfitColor: "#2f5d50" },
+          talk: () => ({ text: "The usual? Half the Beltway runs on our cold brew.", choices: [{ label: "Buy a coffee ($6)", fn: () => doAction2("coffee") }] })
+        },
+        {
+          name: randomNameSeed(G3.S.day + 1),
+          role: "Industry BD lead",
+          spot: "npc",
+          sit: true,
+          look: randomLookSeed(G3.S.day + 1),
+          talk: () => ({ text: "Half of this coffee shop is cleared and the other half is trying to be. Who are you with?", choices: [{ label: "Network", fn: () => doAction2("network") }] })
+        }
+      ];
+      if (G3.S.day % 2 === 1) npcs.push({
+        name: randomNameSeed(G3.S.day + 2),
+        role: "Job seeker",
+        spot: "seeker",
+        look: randomLookSeed(G3.S.day + 2),
+        talk: () => ({ text: "I am looking for my next role. Are you hiring?", choices: [{ label: "Take their resume", fn: () => {
+          if (G3.S.candidates.some((c2) => c2.name === randomNameSeed(G3.S.day + 2))) {
+            toast2("You already have their resume.");
+            return;
+          }
+          const c = genCandidate2();
+          c.name = randomNameSeed(G3.S.day + 2);
+          c.look = randomLookSeed(G3.S.day + 2);
+          c.met = true;
+          c.known = true;
+          G3.S.candidates.unshift(c);
+          toast2(`${c.name} is under People you have met in Hiring`);
+          UI.afterAction();
+        } }] })
+      });
+      return { acts: {}, npcs };
+    },
+    agency: () => {
+      const b = todaysOffice(), closed = weekend();
+      const npcs = [{
+        name: "Officer Hale",
+        role: "Federal Protective Service",
+        spot: "guard",
+        look: { skin: "#b07650", hair: "Buzz", hairColor: "#1c1a19", outfit: "Suit", outfitColor: "#20242c" },
+        talk: () => ({ text: closed ? "Building is closed on weekends. Come back Monday." : `Visitor badge? ${b.short} is hosting today's industry day. Main hall, straight ahead.` })
+      }];
+      if (!closed) npcs.push({
+        name: randomNameSeed(G3.S.day * 3),
+        role: `Contracting Officer, ${b.short}`,
+        spot: "co",
+        look: randomLookSeed(G3.S.day * 3),
+        talk: () => ({
+          text: `I can't talk about active solicitations. What I can tell you is what ${b.name} at ${agencyName(b)} cares about. Read our forecast and come to industry days. Our relationship today: ${Math.round(rel(b.id))}/100.`,
+          choices: [{ label: "Ask about their priorities", fn: () => doAction2("research", b.id) }]
+        })
+      });
+      return {
+        acts: closed ? {} : { podium: { label: `Attend ${b.short} industry day (3h)`, fn: () => {
+          if (G3.S.hour < 9 || G3.S.hour > 15) {
+            toast2("Industry days run 9 AM to 3 PM.", "bad");
+            return;
+          }
+          doAction2("industryDay", b.id);
+        } } },
+        npcs
+      };
+    },
+    office: (d) => {
+      const seats = d.spots.seats || [];
+      const day2 = gameDate2(G3.S.day).getDay();
+      const present = weekend() ? [] : G3.S.employees.filter((e) => e.mode === "onsite" || e.mode === "hybrid" && [2, 3, 4].includes(day2));
+      const npcs = present.slice(0, seats.length).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf2(e), at: seats[i], sit: true, look: e.look, talk: () => empDialog(e) }));
+      return { acts: { mydesk: { label: "Sit at your desk", fn: () => setMode2("desk") }, mychair: { label: "Sit at your desk", fn: () => setMode2("desk") }, bar: { label: "Grab a coffee ($6)", fn: () => doAction2("coffee") } }, npcs };
+    },
+    street: () => {
+      const npcs = [];
+      for (let i = 0; i < 6; i++) {
+        const sd = G3.S.day * 10 + i, far = i % 2 === 1;
+        npcs.push({
+          name: randomNameSeed(sd),
+          role: "Commuter",
+          at: { x: 2 + hashStr(sd) * 30, y: far ? 1.6 + hashStr(sd + 4) * 1.6 : 9.6 + hashStr(sd + 4) * 1.4 },
+          look: randomLookSeed(sd),
+          wander: true,
+          vx: (hashStr(sd + 3) < 0.5 ? -1 : 1) * (0.7 + hashStr(sd + 5) * 0.6),
+          talk: () => ({ text: pick2(["Is it just me, or is every building around here a contractor?", "Did you see the new forecast? Everyone is chasing the same cyber recompete.", "I am on my way to an orals presentation. Wish me luck.", "Continuing resolution again. Nobody is awarding anything until spring."]) })
+        });
+      }
+      return { acts: {}, npcs };
+    }
+  };
+  function empDialog(e) {
+    const mood = e.morale > 75 ? "happy" : e.morale > 50 ? "steady" : e.morale > 30 ? "frustrated" : "about to quit";
+    const lines = {
+      happy: ["Honestly, best job I have had. The team is great.", "Things are moving. I like that you are building something real."],
+      steady: ["Busy week, but it is fine.", "Could use a little more direction on priorities, but I am good."],
+      frustrated: ["I feel like I am on the bench more than I am working.", "I was promised a hybrid schedule, and it is not working for me."],
+      "about to quit": ["Can we talk? I have been getting a lot of recruiter calls.", "I am not sure this is working out."]
+    };
+    const asg = e.assign.startsWith("c:") ? (G3.S.contracts.find((c) => "c:" + c.id === e.assign) || {}).title : WORKSTREAMS2[e.assign]?.name;
+    return { text: `${pick2(lines[mood])}
+
+Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`, choices: [{ label: "Check in", fn: () => doAction2("talk", e.id) }] };
+  }
+  function sceneKey(id) {
+    return id === "office" ? "office_" + G3.S.office : id;
+  }
+  function buildScene(id) {
+    const d = W2.data[sceneKey(id)];
+    const logic = (LOGIC[id] || (() => ({ acts: {}, npcs: [] })))(d);
+    const npcs = logic.npcs.map((n) => {
+      const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
+      return { ...n, x: at.x, y: at.y, dir: at.face || "se", moving: false, t: Math.random() * 3 };
+    });
+    preload([G3.S.player.look, ...npcs.map((n) => n.look)]);
+    preloadScene(d);
+    return { id, d, acts: logic.acts, npcs };
+  }
+  function enterScene(id, sx, sy) {
+    if (id === "street" || id === "city") {
+      if (!CITY.meta) {
+        if (!W2.cityLoading) {
+          W2.cityLoading = true;
+          loadCity().then(() => {
+            W2.cityLoading = false;
+            enterScene(id, sx, sy);
+          });
+        }
+        return;
+      }
+      W2.scene = null;
+      enterCity(typeof sx === "string" ? sx : null);
+      W2.fade = 1;
+      return;
+    }
+    if (!W2.data) {
+      loadWorldData().then(() => enterScene(id, sx, sy));
+      return;
+    }
+    if (id === "office" && (G3.S.office === "home" || !W2.data["office_" + G3.S.office])) {
+      showDialog({ name: "Ballston Tower", role: "Leasing office", text: "Office space is available here. Lease coworking desks or a suite from the Office screen on your laptop, then come back." });
+      return;
+    }
+    G3.S.scene = id;
+    W2.scene = buildScene(id);
+    const d = W2.scene.d;
+    let spot = typeof sx === "string" ? d.spots[sx] : null;
+    if (spot) {
+      G3.S.px = spot.x;
+      G3.S.py = spot.y;
+      W2.dir = spot.face || "se";
+    } else if (typeof sx === "number" && canStand(sx, sy)) {
+      G3.S.px = sx;
+      G3.S.py = sy;
+    } else {
+      const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]];
+      G3.S.px = s.x;
+      G3.S.py = s.y;
+      W2.dir = s.face || "se";
+    }
+    W2.fade = 1;
+    const pn = document.getElementById("placeName");
+    if (pn) pn.textContent = id === "office" ? `${G3.S.player.company}, ${d.name}` : d.name;
+  }
+  function refreshScene() {
+    if (W2.scene && W2.data) {
+      const id = W2.scene.id;
+      const keep = [G3.S.px, G3.S.py];
+      W2.scene = buildScene(id);
+      G3.S.px = keep[0];
+      G3.S.py = keep[1];
+    }
+  }
+  var R = 0.2;
+  function inRect(x, y, r, pad = 0) {
+    return x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad;
+  }
+  function solidAt2(x, y) {
+    const sc = W2.scene, d = sc.d;
+    const inExit = d.exits.some((e) => inRect(x, y, e.rect));
+    if (!d.exterior) {
+      if (!inExit && (x < 0.25 || y < 0.25 || x > d.w - 0.25 || y > d.d - 0.25)) return true;
+    } else if (x < 0.2 || y < 0.2 || x > d.w - 0.2 || y > d.d - 0.05) return true;
+    for (const b of d.blocks) if (!inExit && inRect(x, y, b)) return true;
+    for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.02)) return true;
+    for (const n of sc.npcs) if (!n.wander && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
+    return false;
+  }
+  function canStand(x, y) {
+    if (!W2.scene) return false;
+    return !solidAt2(x, y) && !solidAt2(x - R, y) && !solidAt2(x + R, y) && !solidAt2(x, y - R) && !solidAt2(x, y + R);
+  }
+  function interactables() {
+    const out = [], sc = W2.scene;
+    for (const p of sc.d.props) {
+      const a = sc.acts[p.id];
+      if (!a) continue;
+      const f = p.foot, cx = clamp2(G3.S.px, f[0], f[2]), cy = clamp2(G3.S.py, f[1], f[3]);
+      out.push({ dist: Math.hypot(cx - G3.S.px, cy - G3.S.py), r: 0.75, label: a.label, fn: a.fn });
+    }
+    sc.npcs.forEach((n) => out.push({ dist: Math.hypot(n.x - G3.S.px, n.y - G3.S.py), r: n.r || 1.1, label: "Talk to " + n.name.split(" ")[0], fn: () => {
+      const dd = n.talk();
+      showDialog({ name: n.name, role: n.role, text: dd.text, choices: dd.choices, look: n.look });
+    } }));
+    return out;
+  }
+  function interact() {
+    if (W2.dialogOpen) return;
+    if (G3.S.scene === "city") {
+      cityInteract();
+      return;
+    }
+    if (W2.near) W2.near.fn();
+  }
+  var S22 = Math.SQRT1_2;
+  function updateWorld(dt) {
+    if (W2.dialogOpen || !W2.scene) return;
+    const k = W2.keys;
+    let sx = 0, sy = 0;
+    if (k.ArrowLeft || k.a || k.left) sx -= 1;
+    if (k.ArrowRight || k.d || k.right) sx += 1;
+    if (k.ArrowUp || k.w || k.up) sy -= 1;
+    if (k.ArrowDown || k.s || k.down) sy += 1;
+    W2.moving = !!(sx || sy);
+    if (W2.moving) {
+      let vx = sx * S22 + sy * S22 * 1.4, vy = sx * S22 - sy * S22 * 1.4;
+      const len = Math.hypot(vx, vy), sp = 3.2 * dt;
+      vx = vx / len * sp;
+      vy = vy / len * sp;
+      W2.dir = Math.abs(vx) >= Math.abs(vy) ? vx > 0 ? "se" : "nw" : vy > 0 ? "ne" : "sw";
+      if (canStand(G3.S.px + vx, G3.S.py)) G3.S.px += vx;
+      if (canStand(G3.S.px, G3.S.py + vy)) G3.S.py += vy;
+      W2.walkT += dt;
+      const ex = W2.scene.d.exits.find((e) => inRect(G3.S.px, G3.S.py, e.rect));
+      if (ex) {
+        if (W2.scene.d.exterior) {
+          enterScene(ex.to, "spawn");
+        } else {
+          enterScene(ex.to, ex.spawn);
+        }
+        return;
+      }
+    }
+    for (const n of W2.scene.npcs) {
+      if (!n.wander) continue;
+      const nx = n.x + n.vx * dt;
+      if (nx < 1 || nx > W2.scene.d.w - 1) n.vx *= -1;
+      else n.x = nx;
+      n.dir = n.vx > 0 ? "se" : "nw";
+      n.moving = true;
+      n.t += dt;
+    }
+    let best = null;
+    interactables().forEach((i) => {
+      if (i.dist < i.r && (!best || i.dist < best.dist)) best = i;
+    });
+    W2.near = best;
+    const pr = document.getElementById("prompt");
+    if (pr) {
+      if (best) {
+        pr.hidden = false;
+        pr.querySelector("span").textContent = best.label;
+      } else pr.hidden = true;
+    }
+  }
+  function P2(d, x, y, z = 0) {
+    const m = d.proj;
+    return [m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3], m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3]];
+  }
+  function inFront2(c, p) {
+    const f = p.foot;
+    const ahead = c.x >= f[2] - 0.05 || c.y <= f[1] + 0.05;
+    const behind = c.x <= f[0] + 0.05 || c.y >= f[3] - 0.05;
+    if (ahead && !behind) return true;
+    if (behind && !ahead) return false;
+    return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
+  }
+  function frameOf(moving, t, sit) {
+    return sit ? 7 : moving ? 1 + Math.floor(t * 8) % 6 : 0;
+  }
+  function drawWorld(ctx, cw, ch, dpr) {
+    const sc = W2.scene, d = sc.d;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = d.exterior ? "#9aaab6" : "#17202b";
+    ctx.fillRect(0, 0, cw, ch);
+    const bg = img2(d.img);
+    const fit = Math.min(cw / d.size[0], ch / d.size[1]);
+    const z = clamp2(Math.max(fit, Math.min(d.exterior ? 0.72 : 1.1, ch / (d.exterior ? 1250 : 900))), 0.4, 1.4);
+    const [ppx, ppy] = P2(d, G3.S.px, G3.S.py, 1);
+    const vw = cw / z, vh = ch / z;
+    let cx = ppx - vw / 2, cy = ppy - vh / 2;
+    if (d.size[0] > vw) cx = clamp2(cx, 0, d.size[0] - vw);
+    else cx = (d.size[0] - vw) / 2;
+    if (d.size[1] > vh) cy = clamp2(cy, 0, d.size[1] - vh);
+    else cy = (d.size[1] - vh) / 2;
+    ctx.setTransform(z * dpr, 0, 0, z * dpr, -cx * z * dpr, -cy * z * dpr);
+    ctx.imageSmoothingQuality = "high";
+    if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+    const labels = [];
+    const pulse = 0.55 + 0.25 * Math.sin(W2.t * 2.4);
+    for (const e of d.exits) {
+      const r = e.rect, y0 = d.exterior ? r[1] : 0, y1 = d.exterior ? r[3] : 0.55;
+      const q = [P2(d, r[0], y0), P2(d, r[2], y0), P2(d, r[2], y1), P2(d, r[0], y1)];
+      ctx.fillStyle = `rgba(201,162,58,${(d.exterior ? 0.28 : 0.38) * pulse})`;
+      ctx.beginPath();
+      q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+      if (Math.hypot((r[0] + r[2]) / 2 - G3.S.px, (y0 + y1) / 2 - G3.S.py) < 2.2) labels.push([P2(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
+    }
+    const chars = sc.npcs.map((n) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit) }));
+    chars.push({ c: true, me: true, x: G3.S.px, y: G3.S.py, look: G3.S.player.look, dir: W2.dir, fr: frameOf(W2.moving, W2.walkT, false) });
+    const props = d.props.slice().sort((a, b) => a.foot[0] + a.foot[2] - (a.foot[1] + a.foot[3]) - (b.foot[0] + b.foot[2] - (b.foot[1] + b.foot[3])));
+    chars.sort((a, b) => a.x - a.y - (b.x - b.y));
+    const list = props.map((p) => ({ p }));
+    for (const c of chars) {
+      let at = 0;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        if (it.p ? inFront2(c, it.p) : true) at = i + 1;
+      }
+      list.splice(at, 0, c);
+    }
+    const s = d.ppm / 144;
+    for (const it of list) {
+      if (it.p) {
+        const im = img2(d.atlas), a = it.p.a;
+        if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]);
+        continue;
+      }
+      const [x, y] = P2(d, it.x, it.y, 0);
+      drawChar(ctx, it.look, it.dir, it.fr, x, y, s);
+    }
+    for (const [[lx, ly], label] of labels) {
+      ctx.font = '600 13px "Public Sans", sans-serif';
+      ctx.textAlign = "center";
+      const tw = ctx.measureText(label).width + 16;
+      ctx.fillStyle = "rgba(19,40,74,0.86)";
+      ctx.beginPath();
+      ctx.roundRect(lx - tw / 2, ly + 8, tw, 22, 4);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillText(label, lx, ly + 23);
+    }
+    ctx.font = '600 13px "Public Sans", sans-serif';
+    ctx.textAlign = "center";
+    sc.npcs.forEach((n) => {
+      if (Math.hypot(n.x - G3.S.px, n.y - G3.S.py) > 2.6) return;
+      const [x, y] = P2(d, n.x, n.y, 1.95);
+      const t = n.name, tw = ctx.measureText(t).width + 14;
+      ctx.fillStyle = "rgba(19,40,74,0.86)";
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, y - 22, tw, 20, 4);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillText(t, x, y - 8);
+    });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dayTint(ctx, cw, ch, d.exterior);
+  }
+  function dayTint(ctx, cw, ch, exterior) {
+    const h2 = G3.S.hour;
+    let tint = null;
+    if (exterior) {
+      if (h2 >= 17 && h2 < 19.5) tint = `rgba(255,140,60,${(h2 - 17) / 2.5 * 0.16})`;
+      else if (h2 >= 19.5) tint = `rgba(16,26,70,${Math.min(0.5, 0.2 + (h2 - 19.5) * 0.08)})`;
+      else if (h2 < 8) tint = "rgba(255,190,140,0.10)";
+    } else if (h2 >= 21) tint = `rgba(16,26,70,${Math.min(0.25, (h2 - 21) * 0.06)})`;
+    if (tint) {
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    if (W2.fade > 0) {
+      ctx.fillStyle = `rgba(14,20,30,${W2.fade})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+  }
+  function worldLoop(ts) {
+    if (!W2.running) return;
+    requestAnimationFrame(worldLoop);
+    try {
+      worldFrame(ts);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  function worldFrame(ts) {
+    const dt = Math.min(0.05, (ts - (W2.last || ts)) / 1e3);
+    W2.last = ts;
+    W2.t += dt;
+    if (W2.fade > 0) W2.fade = Math.max(0, W2.fade - dt * 3);
+    const cv = document.getElementById("world"), ctx = cv.getContext("2d");
+    const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+      cv.width = Math.round(cw * dpr);
+      cv.height = Math.round(ch * dpr);
+    }
+    const kh = document.getElementById("keysHint");
+    if (kh) {
+      const t = G3.S && G3.S.scene === "city" ? "WASD to drive \xB7 E to stop at a place \xB7 G for GPS \xB7 scroll to zoom" : "WASD to walk \xB7 E to interact \xB7 Tab for desk \xB7 P to pause";
+      if (kh.textContent !== t) kh.textContent = t;
+    }
+    if (G3.S && G3.S.scene === "city" && CITY.car) {
+      tickCity(dt);
+      updateCity(dt);
+      drawCity(ctx, cw, ch, dpr);
+      dayTint(ctx, cw, ch, true);
+    } else if (W2.scene) {
+      updateWorld(dt);
+      if (W2.scene) drawWorld(ctx, cw, ch, dpr);
+    } else {
+      ctx.fillStyle = "#17202b";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+  }
+
+  // src/ui/minigames.ts
+  var { G: G4, MINIGAMES: MINIGAMES2 } = api_exports;
+  var $ = (s) => document.querySelector(s);
+  var esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var clamp3 = (v, a, b) => Math.max(a, Math.min(b, v));
+  var reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var MG = { open: false };
+  var cur = null;
+  var stopFn = null;
+  function root() {
+    let el = $("#mg");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "mg";
+      el.hidden = true;
+      el.innerHTML = `<div class="mgbox" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><header><div><h2 id="mgTitle"></h2><p id="mgSub"></p></div><button class="mgx" id="mgClose" aria-label="Close">\xD7</button></header><div id="mgBody"></div></div>`;
+      document.body.appendChild(el);
+      $("#mgClose").onclick = closeMinigame;
+    }
+    return el;
+  }
+  function closeMinigame() {
+    if (stopFn) {
+      stopFn();
+      stopFn = null;
+    }
+    root().hidden = true;
+    MG.open = false;
+    cur = null;
+    UI.afterAction && UI.afterAction();
+  }
+  function masteryBar(id) {
+    const s = mgState(id), need = levelNeed(s.level);
+    return `<div class="mgmast"><span>Mastery ${s.level}/10</span><i><b style="width:${s.level >= 10 ? 100 : Math.round(s.xp / need * 100)}%"></b></i></div>`;
+  }
+  function openMinigame(id) {
+    if (id === "blackjack") return openBlackjack();
+    const d = MINIGAMES2[id];
+    if (!d) return;
+    cur = id;
+    MG.open = true;
+    const el = root();
+    el.hidden = false;
+    el.dataset.game = id;
+    $("#mgTitle").textContent = d.name;
+    $("#mgSub").textContent = `${d.where} \xB7 ${d.e} energy \xB7 ${d.h < 1 ? d.h * 60 + " min" : d.h + " h"}`;
+    const s = mgState(id), played = s.day === G4.S.day ? s.today : 0;
+    const best = s.plays ? id === "sprint" ? `${s.best} WPM` : id === "golf" ? `${30 - s.best} strokes` : `${s.best} clean reps` : "Not played yet";
+    $("#mgBody").innerHTML = `<div class="mgintro">
+    <div class="mghero" data-g="${id}">${HERO[id]}</div>
+    <div class="mgtext">
+      <p class="lead">${HOWTO[id]}</p>
+      ${masteryBar(id)}
+      <dl><div><dt>Permanent perk</dt><dd>${esc(d.perk)}</dd></div><div><dt>Great run (70%+)</dt><dd>${esc(d.buff.label)}: ${esc(d.buff.text)} for ${d.buff.days === 1 ? "the rest of today" : d.buff.days + " days"}.</dd></div><div><dt>Personal best</dt><dd>${best}</dd></div></dl>
+      ${played >= 3 ? '<p class="warn">You have played this 3 times today. More runs still count, but earn less mastery.</p>' : ""}
+      <button class="btn gold big" id="mgPlay">Play</button>
+    </div></div>`;
+    $("#mgPlay").onclick = () => play(id);
+    $("#mgPlay").focus();
+  }
+  function play(id) {
+    const err = startMinigame(id);
+    if (err) return;
+    UI.afterAction && UI.afterAction();
+    const body = $("#mgBody");
+    body.innerHTML = "";
+    const run = { sprint, golf, lift }[id];
+    stopFn = run(body, (score, raw2, lines) => {
+      stopFn = null;
+      results(id, score, raw2, lines);
+    });
+  }
+  function results(id, score, raw2, lines) {
+    const r = finishMinigame(id, clamp3(score, 0, 1), raw2), d = MINIGAMES2[id];
+    const pct = Math.round(clamp3(score, 0, 1) * 100);
+    $("#mgBody").innerHTML = `<div class="mgres">
+    <div class="ring" style="--p:${pct}"><strong>${pct}</strong><span>run score</span></div>
+    <div class="mgtext">
+      <h3>${pct >= 90 ? "Outstanding." : pct >= 70 ? "Strong run." : pct >= 40 ? "Decent." : "Rough one."}</h3>
+      <ul class="mglines">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
+      <p>+${r.gain} mastery${r.fresh ? "" : " (reduced, played a lot today)"}${r.up ? ` \xB7 <b>Mastery ${r.level}!</b>` : ""}</p>
+      ${masteryBar(id)}
+      ${r.buff ? `<p class="buff"><b>${esc(d.buff.label)}</b> ${esc(d.buff.text)}.</p>` : `<p class="sub">Score 70 or more for ${esc(d.buff.label.toLowerCase())}.</p>`}
+      <div class="row"><button class="btn gold" id="mgAgain">Play again</button><button class="btn" id="mgDone">Done</button></div>
+    </div></div>`;
+    $("#mgAgain").onclick = () => play(id);
+    $("#mgDone").onclick = closeMinigame;
+    $("#mgDone").focus();
+  }
+  var HOWTO = {
+    sprint: "A rival shop is racing you to the submission portal. Type the passage exactly. Mistakes turn red and must be fixed before you move on.",
+    golf: "Three short holes with a client. Drag back from the ball to aim and set power, release to swing. Watch the wind, stay out of the water.",
+    lift: "Eight reps. A marker sweeps the bar; press Space or tap when it is inside the green band. The band tightens each rep. Three misses and you rack it."
+  };
+  var HERO = {
+    sprint: `<svg viewBox="0 0 200 120"><rect x="28" y="14" width="144" height="92" rx="6" fill="#f6f3ea"/><path d="M44 36h96M44 50h112M44 64h80M44 78h104" stroke="#13284a" stroke-width="5" stroke-linecap="round" opacity=".18"/><path d="M44 36h60" stroke="#1f5fae" stroke-width="5" stroke-linecap="round"/><rect x="106" y="29" width="3" height="14" fill="#c9a23a"/></svg>`,
+    golf: `<svg viewBox="0 0 200 120"><ellipse cx="100" cy="92" rx="88" ry="22" fill="#3f8a4f"/><ellipse cx="128" cy="88" rx="38" ry="11" fill="#6fbf6a"/><ellipse cx="128" cy="88" rx="4" ry="2" fill="#13284a"/><path d="M128 88V34" stroke="#f6f3ea" stroke-width="3"/><path d="M128 34l26 8-26 8z" fill="#c9a23a"/><circle cx="54" cy="96" r="5" fill="#fff"/></svg>`,
+    lift: `<svg viewBox="0 0 200 120"><rect x="20" y="56" width="160" height="8" rx="4" fill="#9aa5b4"/><rect x="34" y="34" width="14" height="52" rx="3" fill="#13284a"/><rect x="50" y="40" width="10" height="40" rx="3" fill="#1f5fae"/><rect x="152" y="34" width="14" height="52" rx="3" fill="#13284a"/><rect x="140" y="40" width="10" height="40" rx="3" fill="#1f5fae"/></svg>`
+  };
+  var PASSAGES = [
+    "Our team will stand up the new case management system in ninety days, migrate every record without downtime, and train each regional office in person.",
+    "We have run this help desk before. Calls get answered in under a minute, tickets close the same day, and the dashboard shows it all in real time.",
+    "The transition plan is simple: our people shadow the incumbent for two weeks, take the keys on day fifteen, and nothing the users see will break.",
+    "Every analyst we propose already holds the clearance, knows the mission, and can start the Monday after award. No ramp, no excuses.",
+    "Our approach puts one accountable lead on site, a small senior team behind them, and a weekly status the program office can read in five minutes.",
+    "We modernized a nearly identical portal for another agency last year. It went live early, came in under budget, and the customer asked us back.",
+    "Security is not a phase at the end. It is built into each sprint, scanned every night, and signed off by the same engineer who wrote the code.",
+    "If the requirement changes, we change with it. Our pricing holds, our staffing flexes, and the contracting officer never hears the word scope creep.",
+    "The data center move happens over one long weekend. Friday at six we start, Monday at six the agency logs in, and nobody notices a thing.",
+    "We are small enough that the founder answers the phone and large enough that the work never stops when someone takes a vacation.",
+    "Quality control is a named person with real authority, a checklist the government can audit, and a habit of catching problems before they ship.",
+    "Our training team turns a thick manual into short videos, quick guides, and a help line staffed by people who have actually used the system."
+  ];
+  var RIVALS = ["Beltway Dynamics", "Capital Sigma Group", "Pentagon Row Partners", "Ironbridge Federal", "Meridian Mission Systems"];
+  function sprint(body, done) {
+    const lvl = mastery("sprint");
+    const text = PASSAGES[Math.floor(Math.random() * PASSAGES.length)];
+    const rival = RIVALS[Math.floor(Math.random() * RIVALS.length)];
+    const rivalWpm = 34 + lvl * 2.2 + G4.S.player.skills.prop * 1.6 + Math.random() * 8;
+    body.innerHTML = `<div class="spr">
+    <div class="lanes">
+      <div class="lane you"><span>${esc(G4.S.player.company)}</span><i><b id="sprYou"></b></i><em id="sprWpm">0 WPM</em></div>
+      <div class="lane rival"><span>${esc(rival)}</span><i><b id="sprRiv"></b></i><em>${Math.round(rivalWpm)} WPM</em></div>
+    </div>
+    <div class="spcount" id="sprCount">3</div>
+    <p class="sptext" id="sprText" aria-live="off"></p>
+    <input id="sprIn" class="spin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the passage here">
+    <p class="sub" id="sprHint">Start typing when the count hits zero. Click the passage if typing stops working.</p>
+  </div>`;
+    let pos = 0, typedWrong = "", keys = 0, errs = 0, t0 = 0, raf = 0, over = false, started = false, rivalAt = 0;
+    const inp = $("#sprIn"), textEl = $("#sprText");
+    const render = () => {
+      const ok = esc(text.slice(0, pos)), bad = esc(text.slice(pos, pos + typedWrong.length)), rest = text.slice(pos + typedWrong.length);
+      textEl.innerHTML = `<span class="ok">${ok}</span><span class="bad">${bad || ""}</span><span class="cur">${esc(rest[0] || "")}</span>${esc(rest.slice(1))}`;
+    };
+    render();
+    textEl.onclick = () => inp.focus();
+    let n = 3;
+    const cd = setInterval(() => {
+      n--;
+      $("#sprCount").textContent = n > 0 ? n : "Go";
+      if (n <= 0) {
+        clearInterval(cd);
+        started = true;
+        t0 = performance.now();
+        inp.focus();
+        setTimeout(() => {
+          const c = $("#sprCount");
+          if (c) c.classList.add("gone");
+        }, 500);
+        raf = requestAnimationFrame(tick);
+      }
+    }, 650);
+    inp.focus();
+    inp.addEventListener("keydown", (e) => {
+      if (!started || over) {
+        e.preventDefault();
+        return;
+      }
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        if (typedWrong) typedWrong = typedWrong.slice(0, -1);
+        render();
+        return;
+      }
+      if (e.key.length !== 1) return;
+      e.preventDefault();
+      keys++;
+      if (!typedWrong && e.key === text[pos]) {
+        pos++;
+        if (pos >= text.length) finish();
+      } else {
+        errs++;
+        if (typedWrong.length < 8) typedWrong += text[pos + typedWrong.length] || " ";
+      }
+      render();
+    });
+    inp.addEventListener("input", () => {
+      inp.value = "";
+    });
+    const wpm = () => {
+      const m = (performance.now() - t0) / 6e4;
+      return m > 0.02 ? pos / 5 / m : 0;
+    };
+    function tick() {
+      if (over) return;
+      const m = (performance.now() - t0) / 6e4;
+      rivalAt = Math.min(1, rivalWpm * 5 * m / text.length);
+      $("#sprRiv").style.width = rivalAt * 100 + "%";
+      $("#sprYou").style.width = pos / text.length * 100 + "%";
+      $("#sprWpm").textContent = Math.round(wpm()) + " WPM";
+      if (m > 1.5) {
+        finish();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    function finish() {
+      if (over) return;
+      over = true;
+      cancelAnimationFrame(raf);
+      const w = Math.round(wpm()), acc = keys ? (keys - errs) / keys : 0, prog = pos / text.length;
+      const beat = prog >= 1 && rivalAt < 1;
+      const score = clamp3(prog * (0.35 + 0.5 * clamp3(w / (rivalWpm * 1.1), 0, 1.2)) * (acc * acc) + (beat ? 0.15 : 0), 0, 1);
+      setTimeout(() => done(score, w, [
+        beat ? `You hit submit before ${esc(rival)}.` : prog >= 1 ? `${esc(rival)} submitted first.` : "Time ran out before you finished.",
+        `${w} words per minute, ${Math.round(acc * 100)}% accuracy.`
+      ]), 500);
+    }
+    return () => {
+      over = true;
+      clearInterval(cd);
+      cancelAnimationFrame(raf);
+    };
+  }
+  var HOLES = [
+    {
+      par: 2,
+      tee: [130, 400],
+      cup: [780, 210],
+      wind: [0.6, -0.2],
+      fair: [[[90, 440], [300, 330], [560, 260], [820, 160], [880, 250], [620, 330], [340, 430], [140, 480]]],
+      green: [[780, 210, 80, 56]],
+      sand: [[650, 300, 54, 26]],
+      water: []
+    },
+    {
+      par: 3,
+      tee: [120, 120],
+      cup: [820, 430],
+      wind: [-0.4, 0.5],
+      fair: [[[80, 80], [380, 70], [520, 180], [560, 320], [760, 380], [900, 470], [780, 520], [520, 420], [400, 260], [110, 170]]],
+      green: [[820, 430, 84, 58]],
+      sand: [[700, 350, 40, 22], [900, 390, 30, 40]],
+      water: [[[400, 330], [520, 300], [560, 380], [520, 500], [380, 520], [330, 430]]]
+    },
+    {
+      par: 3,
+      tee: [480, 500],
+      cup: [470, 90],
+      wind: [0.8, 0.1],
+      fair: [[[400, 540], [560, 540], [610, 380], [560, 230], [560, 120], [400, 110], [360, 260], [420, 400]]],
+      green: [[470, 92, 90, 54]],
+      sand: [[360, 120, 34, 26], [590, 140, 30, 30]],
+      water: [[[180, 220], [330, 200], [380, 300], [330, 400], [200, 410], [140, 320]]]
+    }
+  ];
+  function inPoly(p, poly2) {
+    let c = false;
+    for (let i = 0, j = poly2.length - 1; i < poly2.length; j = i++) {
+      const [xi, yi] = poly2[i], [xj, yj] = poly2[j];
+      if (yi > p[1] !== yj > p[1] && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  var inEll = (p, e) => ((p[0] - e[0]) / e[2]) ** 2 + ((p[1] - e[1]) / e[3]) ** 2 <= 1;
+  function surface(h2, p) {
+    if (p[0] < 10 || p[1] < 10 || p[0] > 950 || p[1] > 550) return "out";
+    if (h2.water.some((w) => inPoly(p, w))) return "water";
+    if (h2.green.some((g) => inEll(p, g))) return "green";
+    if (h2.sand.some((s) => inEll(p, s))) return "sand";
+    if (h2.fair.some((f) => inPoly(p, f))) return "fair";
+    return "rough";
+  }
+  var FRICTION = { green: 0.985, fair: 0.972, rough: 0.94, sand: 0.86, water: 0.9, out: 0.9 };
+  function golf(body, done) {
+    const lvl = mastery("golf");
+    body.innerHTML = `<div class="golf"><div class="ghud"><span id="gHole"></span><span id="gStrokes"></span><span id="gWind"></span><span id="gLie"></span></div><canvas id="gCv" width="960" height="560" aria-label="Golf hole. Drag back from the ball to aim, release to swing."></canvas><p class="sub" id="gMsg">Drag back from the ball. The dotted line shows where you are aiming.</p></div>`;
+    const cv = $("#gCv"), ctx = cv.getContext("2d");
+    let hi = 0, h2 = HOLES[0], ball, last, vel = [0, 0], z = 0, vz = 0, strokes = 0, total2 = 0, perHole = [], drag = null, moving = false, raf = 0, over = false, sunk = 0, msgT = 0;
+    const wind = () => {
+      const s = 1 - lvl * 0.04;
+      return [h2.wind[0] * s, h2.wind[1] * s];
+    };
+    const bg = document.createElement("canvas");
+    bg.width = 960;
+    bg.height = 560;
+    const bx = bg.getContext("2d");
+    function paintHole() {
+      bx.fillStyle = "#2f6b3c";
+      bx.fillRect(0, 0, 960, 560);
+      let seed = hi * 977 + 13;
+      const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 260; i++) {
+        bx.fillStyle = rnd() > 0.5 ? "rgba(20,60,30,.18)" : "rgba(90,150,80,.12)";
+        bx.beginPath();
+        bx.arc(rnd() * 960, rnd() * 560, 6 + rnd() * 18, 0, 7);
+        bx.fill();
+      }
+      for (let i = 0; i < 34; i++) {
+        const x = rnd() * 960, y = rnd() * 560;
+        if (surface(h2, [x, y]) !== "rough") continue;
+        const r = 14 + rnd() * 12;
+        bx.fillStyle = "rgba(0,0,0,.18)";
+        bx.beginPath();
+        bx.ellipse(x + 6, y + 8, r, r * 0.7, 0, 0, 7);
+        bx.fill();
+        const g = bx.createRadialGradient(x - r * 0.3, y - r * 0.4, 2, x, y, r);
+        g.addColorStop(0, "#5f9a4c");
+        g.addColorStop(1, "#1f4f2a");
+        bx.fillStyle = g;
+        bx.beginPath();
+        bx.arc(x, y, r, 0, 7);
+        bx.fill();
+      }
+      const poly2 = (pts, fill) => {
+        bx.beginPath();
+        pts.forEach(([x, y], i) => {
+          const [px, py] = pts[(i - 1 + pts.length) % pts.length];
+          if (!i) bx.moveTo((x + px) / 2, (y + py) / 2);
+          bx.quadraticCurveTo(x, y, (x + pts[(i + 1) % pts.length][0]) / 2, (y + pts[(i + 1) % pts.length][1]) / 2);
+        });
+        bx.closePath();
+        bx.fillStyle = fill;
+        bx.fill();
+      };
+      h2.fair.forEach((f) => {
+        poly2(f, "#4f9a4f");
+        bx.save();
+        bx.clip();
+        bx.globalAlpha = 0.12;
+        bx.fillStyle = "#fff";
+        for (let x = -560; x < 960; x += 44) {
+          bx.beginPath();
+          bx.moveTo(x, 0);
+          bx.lineTo(x + 22, 0);
+          bx.lineTo(x + 22 + 560, 560);
+          bx.lineTo(x + 560, 560);
+          bx.fill();
+        }
+        bx.restore();
+      });
+      h2.water.forEach((w) => {
+        poly2(w, "#2a6f9e");
+        bx.save();
+        bx.clip();
+        const g = bx.createLinearGradient(0, 0, 0, 560);
+        g.addColorStop(0, "rgba(255,255,255,.18)");
+        g.addColorStop(1, "rgba(0,30,60,.25)");
+        bx.fillStyle = g;
+        bx.fillRect(0, 0, 960, 560);
+        bx.restore();
+      });
+      h2.sand.forEach((s) => {
+        bx.fillStyle = "#e2cf9a";
+        bx.beginPath();
+        bx.ellipse(s[0], s[1], s[2], s[3], 0.2, 0, 7);
+        bx.fill();
+        bx.strokeStyle = "rgba(120,90,40,.35)";
+        bx.lineWidth = 2;
+        bx.stroke();
+      });
+      h2.green.forEach((g) => {
+        bx.fillStyle = "#7cc671";
+        bx.beginPath();
+        bx.ellipse(g[0], g[1], g[2], g[3], 0, 0, 7);
+        bx.fill();
+        bx.strokeStyle = "rgba(255,255,255,.25)";
+        bx.lineWidth = 2;
+        bx.stroke();
+      });
+      bx.fillStyle = "#6fb365";
+      bx.fillRect(h2.tee[0] - 22, h2.tee[1] - 14, 44, 28);
+      bx.fillStyle = "#fff";
+      [[-16, 0], [16, 0]].forEach(([dx]) => {
+        bx.beginPath();
+        bx.arc(h2.tee[0] + dx, h2.tee[1] - 10, 3, 0, 7);
+        bx.fill();
+      });
+      bx.fillStyle = "#10202e";
+      bx.beginPath();
+      bx.ellipse(h2.cup[0], h2.cup[1], 7, 5, 0, 0, 7);
+      bx.fill();
+    }
+    function startHole() {
+      h2 = HOLES[hi];
+      ball = [...h2.tee];
+      last = [...ball];
+      vel = [0, 0];
+      z = 0;
+      vz = 0;
+      strokes = 0;
+      moving = false;
+      paintHole();
+      hud();
+    }
+    function hud() {
+      const w = wind(), sp = Math.hypot(...w);
+      $("#gHole").textContent = `Hole ${hi + 1} of 3 \xB7 par ${h2.par}`;
+      $("#gStrokes").textContent = `Strokes ${strokes} \xB7 round ${total2 + strokes}`;
+      $("#gWind").innerHTML = `Wind <svg viewBox="-10 -10 20 20" width="18" height="18" style="vertical-align:-4px"><path transform="rotate(${Math.atan2(w[1], w[0]) * 57.3})" d="M-7 0h12M2-4l4 4-4 4" stroke="currentColor" stroke-width="2.2" fill="none"/></svg> ${Math.round(sp * 10)} mph`;
+      $("#gLie").textContent = { fair: "Fairway", rough: "Rough", sand: "Bunker", green: "Green", water: "Water", out: "Out" }[surface(h2, ball)];
+    }
+    const msg = (t) => {
+      $("#gMsg").textContent = t;
+      msgT = performance.now();
+    };
+    const toLocal = (e) => {
+      const r = cv.getBoundingClientRect();
+      return [(e.clientX - r.left) / r.width * 960, (e.clientY - r.top) / r.height * 560];
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      if (moving || over) return;
+      const p = toLocal(e);
+      if (Math.hypot(p[0] - ball[0], p[1] - ball[1]) > 60) return;
+      drag = { from: p, to: p };
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (drag) drag.to = toLocal(e);
+    });
+    cv.addEventListener("pointerup", () => {
+      if (!drag) return;
+      const dx = drag.from[0] - drag.to[0], dy = drag.from[1] - drag.to[1];
+      drag = null;
+      const pull = Math.min(160, Math.hypot(dx, dy));
+      if (pull < 8) return;
+      const lie = surface(h2, ball), putt = lie === "green";
+      let power = pull / 160 * (putt ? 9 : 17) * (lie === "sand" ? 0.6 : lie === "rough" ? 0.82 : 1);
+      const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * (putt ? 0.02 : 0.09) * (1 - lvl * 0.06);
+      vel = [Math.cos(ang) * power, Math.sin(ang) * power];
+      vz = putt ? 0 : power * 0.55;
+      z = 0.01;
+      last = [...ball];
+      strokes++;
+      moving = true;
+      hud();
+    });
+    function step() {
+      if (!moving) return;
+      if (z > 0) {
+        const w = wind();
+        vel[0] += w[0] * 0.04;
+        vel[1] += w[1] * 0.04;
+        z += vz * 0.3;
+        vz -= 0.55;
+        if (z <= 0) {
+          z = 0;
+          vz = 0;
+          vel[0] *= 0.6;
+          vel[1] *= 0.6;
+        }
+      } else {
+        const s = surface(h2, ball);
+        const f = FRICTION[s] - (s === "rough" ? 0 : 0);
+        vel[0] *= f;
+        vel[1] *= f;
+        const dc = Math.hypot(ball[0] - h2.cup[0], ball[1] - h2.cup[1]), sp = Math.hypot(vel[0], vel[1]);
+        if (dc < 9 && sp < 5.5) {
+          moving = false;
+          holeDone();
+          return;
+        }
+        if (dc < 7 && sp < 8) {
+          vel[0] *= 0.7;
+          vel[1] *= 0.7;
+        }
+        if (s === "water" || s === "out") {
+          moving = false;
+          strokes++;
+          ball = [...last];
+          vel = [0, 0];
+          msg(s === "water" ? "Splash. One stroke penalty, playing from where you were." : "Out of bounds. One stroke penalty.");
+          hud();
+          return;
+        }
+      }
+      ball[0] += vel[0];
+      ball[1] += vel[1];
+      if (z === 0 && Math.hypot(vel[0], vel[1]) < 0.08) {
+        moving = false;
+        vel = [0, 0];
+        hud();
+        if (strokes >= h2.par + 4) {
+          msg("Picking up. Max strokes for this hole.");
+          holeDone();
+        }
+      }
+    }
+    function holeDone() {
+      total2 += strokes;
+      perHole.push(strokes);
+      sunk = performance.now();
+      const d = strokes - h2.par;
+      msg(d <= -2 ? "Eagle!" : d === -1 ? "Birdie!" : d === 0 ? "Par. Solid." : d === 1 ? "Bogey." : `${d} over on that one.`);
+      setTimeout(() => {
+        if (over) return;
+        if (hi < 2) {
+          hi++;
+          startHole();
+        } else finish();
+      }, 1300);
+    }
+    function finish() {
+      over = true;
+      cancelAnimationFrame(raf);
+      const par = HOLES.reduce((a, x) => a + x.par, 0), d = total2 - par;
+      const score = clamp3((5 - d) / 6, 0, 1);
+      done(score, 30 - total2, [`${total2} strokes on a par ${par} (${d === 0 ? "even" : d > 0 ? "+" + d : d}).`, `Holes: ${perHole.map((s, i) => `${s}/${HOLES[i].par}`).join(", ")}.`, score >= 0.7 ? "Your guest is still talking about that round." : "Good conversation, at least."]);
+    }
+    function draw2(ts) {
+      step();
+      ctx.drawImage(bg, 0, 0);
+      const fx = h2.cup[0], fy = h2.cup[1], wv = reduced() ? 0 : Math.sin(ts / 260) * 3;
+      ctx.strokeStyle = "#f6f3ea";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx, fy - 56);
+      ctx.stroke();
+      const w = wind(), dir = Math.sign(w[0]) || 1;
+      ctx.fillStyle = "#c9a23a";
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - 56);
+      ctx.quadraticCurveTo(fx + dir * 14, fy - 52 + wv, fx + dir * 28, fy - 47 + wv);
+      ctx.lineTo(fx, fy - 38);
+      ctx.fill();
+      if (drag) {
+        const dx = drag.from[0] - drag.to[0], dy = drag.from[1] - drag.to[1], pull = Math.min(160, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+        const putt = surface(h2, ball) === "green", reach = pull / 160 * (putt ? 150 : 420);
+        ctx.setLineDash([6, 8]);
+        ctx.strokeStyle = "rgba(255,255,255,.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ball[0], ball[1]);
+        ctx.lineTo(ball[0] + Math.cos(a) * reach, ball[1] + Math.sin(a) * reach);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = pull > 140 ? "#ef7d72" : "#c9a23a";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ball[0], ball[1]);
+        ctx.lineTo(ball[0] - Math.cos(a) * pull * 0.4, ball[1] - Math.sin(a) * pull * 0.4);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(0,0,0,.28)";
+      ctx.beginPath();
+      ctx.ellipse(ball[0] + z * 0.5, ball[1] + 3 + z * 0.3, 6, 3.5, 0, 0, 7);
+      ctx.fill();
+      const r = 6 + z * 0.05;
+      const g = ctx.createRadialGradient(ball[0] - 2, ball[1] - z - 2, 1, ball[0], ball[1] - z, r);
+      g.addColorStop(0, "#fff");
+      g.addColorStop(1, "#cfd6de");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(ball[0], ball[1] - z, r, 0, 7);
+      ctx.fill();
+      if (!moving && !drag && !over && !reduced()) {
+        ctx.strokeStyle = `rgba(255,255,255,${0.35 + Math.sin(ts / 300) * 0.25})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ball[0], ball[1], 16, 0, 7);
+        ctx.stroke();
+      }
+      if (sunk && ts - sunk < 1200) {
+        ctx.globalAlpha = 1 - (ts - sunk) / 1200;
+        ctx.font = '700 44px "Source Serif 4", Georgia, serif';
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.fillText($("#gMsg").textContent, 480, 290);
+        ctx.globalAlpha = 1;
+        ctx.textAlign = "left";
+      }
+      if (!over) raf = requestAnimationFrame(draw2);
+    }
+    startHole();
+    raf = requestAnimationFrame(draw2);
+    return () => {
+      over = true;
+      cancelAnimationFrame(raf);
+    };
+  }
+  function lift(body, done) {
+    const lvl = mastery("lift");
+    body.innerHTML = `<div class="lift"><div class="ghud"><span id="lRep">Rep 1 of 8</span><span id="lMiss">Misses 0 of 3</span><span id="lWeight"></span></div><canvas id="lCv" width="960" height="460" aria-label="Lift meter. Press Space or tap when the marker is in the green band."></canvas><button class="btn gold big" id="lBtn">Lift (Space)</button></div>`;
+    const cv = $("#lCv"), ctx = cv.getContext("2d");
+    const weight = 135 + Math.round(G4.S.fitness || 0) * 2 + lvl * 10;
+    $("#lWeight").textContent = `${weight} lb`;
+    let rep = 0, hits = 0, perfect = 0, miss = 0, t = 0, lastTs2 = 0, raf = 0, over = false, flash = null, lifted = 0, liftT = -9;
+    const band = () => ({ c: 0.5 + Math.sin(rep * 2.3) * 0.25, w: Math.max(0.05, (0.2 - rep * 0.018) * (1 + lvl * 0.05)) });
+    const speed = () => 0.55 + rep * 0.09;
+    const marker = () => (Math.sin(t * speed() * Math.PI) + 1) / 2;
+    function press() {
+      if (over || performance.now() - liftT < 380) return;
+      const m = marker(), b = band(), d = Math.abs(m - b.c);
+      if (d <= b.w / 2) {
+        hits++;
+        rep++;
+        const p = d <= b.w * 0.15;
+        if (p) perfect++;
+        flash = { ok: true, p, at: performance.now() };
+        liftT = performance.now();
+      } else {
+        miss++;
+        flash = { ok: false, at: performance.now() };
+      }
+      $("#lRep").textContent = `Rep ${Math.min(8, rep + 1)} of 8`;
+      $("#lMiss").textContent = `Misses ${miss} of 3`;
+      if (rep >= 8 || miss >= 3) {
+        over = true;
+        setTimeout(finish, 700);
+      }
+    }
+    const onKey = (e) => {
+      if (e.code === "Space" || e.key === "Enter") {
+        e.preventDefault();
+        press();
+      }
+    };
+    addEventListener("keydown", onKey);
+    $("#lBtn").onclick = press;
+    cv.onpointerdown = press;
+    function finish() {
+      cancelAnimationFrame(raf);
+      removeEventListener("keydown", onKey);
+      const score = clamp3(hits / 8 * 0.85 + perfect / 8 * 0.15 - miss * 0.04, 0, 1);
+      done(score, hits, [`${hits} clean reps at ${weight} lb${perfect ? `, ${perfect} perfect` : ""}.`, miss >= 3 ? "You racked it after three misses." : miss ? `${miss} missed timing.` : "Not a single missed rep."]);
+    }
+    function draw2(ts) {
+      const dt = lastTs2 ? Math.min(0.05, (ts - lastTs2) / 1e3) : 0;
+      lastTs2 = ts;
+      if (!over) t += dt;
+      ctx.clearRect(0, 0, 960, 460);
+      const g = ctx.createRadialGradient(480, 240, 40, 480, 240, 520);
+      g.addColorStop(0, "#22324a");
+      g.addColorStop(1, "#0e1726");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 960, 460);
+      ctx.fillStyle = "#18263b";
+      ctx.fillRect(0, 340, 960, 120);
+      const since = (performance.now() - liftT) / 1e3, up = since < 0.9 ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0;
+      const by = 250 - up * 120;
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.beginPath();
+      ctx.ellipse(480, 352, 300 - up * 40, 14, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = "#b8c1cc";
+      ctx.fillRect(150, by - 5, 660, 10);
+      const plate = (x, h2, w, c) => {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.roundRect(x - w / 2, by - h2 / 2, w, h2, 4);
+        ctx.fill();
+      };
+      [[205, 150, 26, "#13284a"], [235, 124, 22, "#1f5fae"], [262, 96, 18, "#c9a23a"]].forEach(([x, h2, w, c]) => {
+        plate(x, h2, w, c);
+        plate(960 - x, h2, w, c);
+      });
+      ctx.fillStyle = "#8c96a3";
+      ctx.fillRect(176, by - 9, 10, 18);
+      ctx.fillRect(774, by - 9, 10, 18);
+      const mx = 180, mw = 600, my = 400, b = band();
+      ctx.fillStyle = "rgba(255,255,255,.1)";
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = "#5cc995";
+      ctx.beginPath();
+      ctx.roundRect(mx + (b.c - b.w / 2) * mw, my, b.w * mw, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = "#c9f2dc";
+      ctx.fillRect(mx + (b.c - b.w * 0.075) * mw, my, b.w * 0.15 * mw, 22);
+      const m = marker();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.roundRect(mx + m * mw - 4, my - 8, 8, 38, 4);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i < hits ? "#c9a23a" : "rgba(255,255,255,.18)";
+        ctx.beginPath();
+        ctx.arc(480 - 7 * 18 / 2 * 2 + i * 36, 40, 9, 0, 7);
+        ctx.fill();
+      }
+      if (flash && performance.now() - flash.at < 700) {
+        const a = 1 - (performance.now() - flash.at) / 700;
+        ctx.globalAlpha = a;
+        ctx.font = '700 40px "Source Serif 4", Georgia, serif';
+        ctx.textAlign = "center";
+        ctx.fillStyle = flash.ok ? flash.p ? "#c9a23a" : "#5cc995" : "#ef7d72";
+        ctx.fillText(flash.ok ? flash.p ? "Perfect" : "Good" : "Miss", 480, 110);
+        ctx.globalAlpha = 1;
+        ctx.textAlign = "left";
+      }
+      raf = requestAnimationFrame(draw2);
+    }
+    raf = requestAnimationFrame(draw2);
+    cv.tabIndex = 0;
+    setTimeout(() => cv.focus(), 0);
+    return () => {
+      over = true;
+      cancelAnimationFrame(raf);
+      removeEventListener("keydown", onKey);
+    };
+  }
+  function minigameCards() {
+    const buffs = activeBuffs();
+    return `<section class="mgcards">${Object.values(MINIGAMES2).map((d) => {
+      const s = mgState(d.id), on = buffs.find((b) => b.id === d.buff.id);
+      return `<article class="mgcard" data-g="${d.id}"><div class="mghero sm">${HERO[d.id]}</div><div><h3>${d.name}</h3><p class="sub">${d.where} \xB7 ${d.e} energy \xB7 ${d.h < 1 ? d.h * 60 + " min" : d.h + " h"}</p>${masteryBar(d.id)}<p class="sub">${esc(d.perk)}</p>${on ? `<p class="buff on">${esc(on.label)} active</p>` : ""}<button class="btn pri" data-act="mg" data-id="${d.id}">Play</button></div></article>`;
+    }).join("")}</section>`;
+  }
+  var SUITS = ["\u2660", "\u2665", "\u2666", "\u2663"];
+  var RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  var BJ = { shoe: [], player: [], dealer: [], bet: 0, state: "bet", msg: "" };
+  var cardVal = (c) => c.r === "A" ? 11 : ["J", "Q", "K"].includes(c.r) ? 10 : +c.r;
+  function total(h2) {
+    let t = h2.reduce((a, c) => a + cardVal(c), 0), aces = h2.filter((c) => c.r === "A").length;
+    while (t > 21 && aces--) t -= 10;
+    return t;
+  }
+  function draw() {
+    if (BJ.shoe.length < 15) {
+      BJ.shoe = [];
+      for (let d = 0; d < 6; d++) for (const s of SUITS) for (const r of RANKS) BJ.shoe.push({ s, r });
+      for (let i = BJ.shoe.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [BJ.shoe[i], BJ.shoe[j]] = [BJ.shoe[j], BJ.shoe[i]];
+      }
+    }
+    return BJ.shoe.pop();
+  }
+  var cardHTML = (c, hide, i) => hide ? `<div class="pcard back" style="--i:${i}"></div>` : `<div class="pcard ${"\u2665\u2666".includes(c.s) ? "red" : ""}" style="--i:${i}"><b>${c.r}</b><span>${c.s}</span><em>${c.r}</em></div>`;
+  function bjRender() {
+    const bank = personal(), hideHole = BJ.state === "play";
+    const dTot = hideHole ? cardVal(BJ.dealer[0] || { r: "2" }) : total(BJ.dealer), pTot = total(BJ.player);
+    const bets = [100, 500, 2500, 1e4].filter((b) => b <= bank);
+    $("#mgBody").innerHTML = `<div class="bj">
+    <div class="felt">
+      <div class="bjrow"><span class="bjlab">Dealer${BJ.dealer.length ? ` \xB7 ${dTot}${hideHole ? "+" : ""}` : ""}</span><div class="hand">${BJ.dealer.map((c, i) => cardHTML(c, hideHole && i === 1, i)).join("")}</div></div>
+      <div class="bjmsg ${BJ.msg.startsWith("You win") || BJ.msg.startsWith("Blackjack") ? "win" : BJ.msg.startsWith("Dealer wins") || BJ.msg.startsWith("Bust") ? "lose" : ""}">${esc(BJ.msg || "Blackjack pays 3 to 2. Dealer stands on 17.")}</div>
+      <div class="bjrow"><span class="bjlab">You${BJ.player.length ? ` \xB7 ${pTot}` : ""}${BJ.bet ? ` \xB7 bet ${money(BJ.bet)}` : ""}</span><div class="hand">${BJ.player.map((c, i) => cardHTML(c, false, i)).join("")}</div></div>
+    </div>
+    <div class="bjside"><p class="bjbank">Personal account<strong>${money(bank)}</strong></p>
+      <p class="sub">Tonight: <b class="${(G4.S.casinoTonight || 0) >= 0 ? "pos" : "neg"}">${(G4.S.casinoTonight || 0) >= 0 ? "+" : ""}${money(G4.S.casinoTonight || 0)}</b></p>
+      ${BJ.state === "play" ? `<div class="bjact"><button class="btn gold big" data-bj="hit">Hit</button><button class="btn big" data-bj="stand">Stand</button>${BJ.player.length === 2 && bank >= BJ.bet ? '<button class="btn big" data-bj="double">Double</button>' : ""}</div>` : bets.length ? `<p class="sub">Place a bet</p><div class="bjact">${bets.map((b) => `<button class="btn ${b >= 2500 ? "gold" : "pri"}" data-bj="bet" data-v="${b}">${money(b)}</button>`).join("")}</div>` : '<p class="warn">Your personal account is empty. Pay yourself from the Founder screen if you want to keep playing.</p>'}
+      <button class="btn ghost" data-bj="leave">Cash out and leave</button></div></div>`;
+    $("#mgBody").onclick = (e) => {
+      const b = e.target.closest("[data-bj]");
+      if (b) bjAct(b.dataset.bj, +b.dataset.v);
+    };
+  }
+  function bjSettle(mult, msg) {
+    const net = BJ.bet * mult;
+    casinoSettle(net);
+    G4.S.casinoTonight = (G4.S.casinoTonight || 0) + net;
+    BJ.msg = msg;
+    BJ.state = "bet";
+  }
+  function dealerPlay() {
+    while (total(BJ.dealer) < 17) BJ.dealer.push(draw());
+    const d = total(BJ.dealer), p = total(BJ.player);
+    if (d > 21 || p > d) bjSettle(1, `You win ${money(BJ.bet)}. Dealer ${d > 21 ? "busts" : "has " + d}.`);
+    else if (p === d) bjSettle(0, `Push at ${p}. Your bet comes back.`);
+    else bjSettle(-1, `Dealer wins with ${d}.`);
+  }
+  function bjAct(a, v) {
+    if (a === "leave") {
+      closeMinigame();
+      return;
+    }
+    if (a === "bet") {
+      if (v > personal()) return;
+      BJ.bet = v;
+      BJ.player = [draw(), draw()];
+      BJ.dealer = [draw(), draw()];
+      BJ.msg = "";
+      BJ.state = "play";
+      const pb = total(BJ.player) === 21, db = total(BJ.dealer) === 21;
+      if (pb || db) {
+        BJ.state = "done";
+        if (pb && db) bjSettle(0, "Both blackjack. Push.");
+        else if (pb) bjSettle(1.5, `Blackjack! You win ${money(BJ.bet * 1.5)}.`);
+        else bjSettle(-1, "Dealer wins with blackjack.");
+      }
+    }
+    if (a === "hit") {
+      BJ.player.push(draw());
+      if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`);
+      else if (total(BJ.player) === 21) dealerPlay();
+    }
+    if (a === "stand") dealerPlay();
+    if (a === "double") {
+      BJ.bet *= 2;
+      BJ.player.push(draw());
+      if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`);
+      else dealerPlay();
+    }
+    bjRender();
+  }
+  function openBlackjack() {
+    cur = "blackjack";
+    MG.open = true;
+    const el = root();
+    el.hidden = false;
+    el.dataset.game = "blackjack";
+    $("#mgTitle").textContent = "Blackjack";
+    $("#mgSub").textContent = "The Golden Mirage \xB7 your personal money only";
+    if (G4.S.casinoDay !== G4.S.day) {
+      G4.S.casinoDay = G4.S.day;
+      G4.S.casinoTonight = 0;
+    }
+    BJ.player = [];
+    BJ.dealer = [];
+    BJ.bet = 0;
+    BJ.state = "bet";
+    BJ.msg = "";
+    bjRender();
+  }
+
+  // src/ui/desk.ts
+  var {
+    G: G5,
+    money: money2,
+    moneyShort: moneyShort2,
+    valueLabel: valueLabel2,
+    dateLabel: dateLabel2,
+    clockLabel: clockLabel2,
+    agency: agency2,
+    buyer: buyer2,
+    vehicle: vehicle2,
+    rel: rel2,
+    winChance: winChance2,
+    winBreakdown: winBreakdown2,
+    canBid: canBid2,
+    eligibleSetAside: eligibleSetAside2,
+    pastPerfCount: pastPerfCount2,
+    seatsUsed: seatsUsed2,
+    office: office2,
+    levelOf: levelOf2,
+    titleOf: titleOf3,
+    coverage: contractCoverage,
+    burn: burn2,
+    monthlyBilling: monthlyRev,
+    creditLimit: creditLimit2,
+    ttm: ttm2,
+    ACHIEVEMENTS: ACHIEVEMENTS2,
+    CPARS: CPARS2,
+    FUNCTIONS: FUNCTIONS2,
+    FN_IDS: FN_IDS2,
+    WORKSTREAMS: WORKSTREAMS3,
+    OFFICES: OFFICES2,
+    LEVELS: LEVELS2,
+    SKILL_NAMES: SKILL_NAMES2,
+    BACKGROUNDS: BACKGROUNDS2,
+    AGENCIES: AGENCIES4,
+    BUYERS: BUYERS4,
+    VEHICLES: VEHICLES2,
+    CERTS: CERTS2,
+    BALANCE: BALANCE2,
+    doAction: doAction3,
+    pursue: pursue2,
+    submitProp: submitProp2,
+    dropProp: dropProp2,
+    setPrice: setPrice2,
+    hire: hire2,
+    fire: fire2,
+    setAssign: setAssign2,
+    setMode: setMode3,
+    leaseOffice: leaseOffice2,
+    acquire: acquire2,
+    isBlueBird: isBlueBird2,
+    hasCert: hasCert2,
+    marketPay: marketPay2,
+    reqRate: reqRate2,
+    openReq: openReq2,
+    closeReq: closeReq2,
+    offer: offer2,
+    acceptChance: acceptChance2,
+    skillGuess: skillGuess2,
+    applyForVehicle: applyForVehicle2,
+    fitnessBonus: fitnessBonus2,
+    nextEnergyTier: nextEnergyTier2,
+    baseEnergy: baseEnergy2
+  } = api_exports;
+  var TIERS2 = BALANCE.tiers;
+  var esc2 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var afterAction = () => UI.afterAction();
+  var ACT = BALANCE2.actions;
+  var cost = (k, extra) => `<small>${ACT[k].e} energy \xB7 ${ACT[k].h}h${extra ? " \xB7 " + extra : ""}</small>`;
+  var day = (d) => dateLabel2(d, { month: "short", day: "numeric" });
+  var APPS = [
+    { g: "Company" },
+    { id: "dash", name: "Dashboard", ic: "M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z" },
+    { id: "fin", name: "Finance", ic: "M4 20V10m6 10V4m6 16v-7m4 7H2" },
+    { g: "Growth" },
+    { id: "pipe", name: "Pipeline", ic: "M3 5h18l-7 8v6l-4 2v-8z" },
+    { id: "props", name: "Proposals", ic: "M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8" },
+    { id: "partners", name: "Partners", ic: "M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z" },
+    { id: "offices", name: "Customers", ic: "M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01" },
+    { id: "vehicles", name: "Vehicles", ic: "M4 6h16v12H4zM4 10h16M8 14h3" },
+    { id: "contracts", name: "Contracts", ic: "M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" },
+    { g: "People" },
+    { id: "team", name: "Team", ic: "M9 11a4 4 0 100-8 4 4 0 000 8zm8 0a3 3 0 100-6 3 3 0 000 6zM1 21c0-4 4-7 8-7s8 3 8 7zm16 0c0-2-1-4-2.5-5.5C19 15 23 17 23 21z" },
+    { id: "hire", name: "Hiring", ic: "M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z" },
+    { id: "office", name: "Office", ic: "M3 21V5l9-3 9 3v16h-7v-5h-4v5zM7 8h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zM7 12h2v2H7zm8 0h2v2h-2z" },
+    { id: "acq", name: "Acquisitions", ic: "M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" },
+    { g: "You" },
+    { id: "me", name: "Founder", ic: "M12 12a5 5 0 100-10 5 5 0 000 10zm-9 10c0-5 4-8 9-8s9 3 9 8z" },
+    { id: "breaks", name: "Breaks", ic: "M12 2a10 10 0 100 20 10 10 0 000-20zm-1 5h2v6h-2zm0 8h2v2h-2z" },
+    { id: "ach", name: "Achievements", ic: "M7 2h10v3h4c0 4-2 7-5 7.5A5 5 0 0113 15v3h4v3H7v-3h4v-3a5 5 0 01-3-2.5C5 12 3 9 3 5h4z" },
+    { id: "log", name: "Activity log", ic: "M4 4h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm0 5h16v2H4z" }
+  ];
+  var APP = "dash";
+  var svgIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  function renderDock() {
+    const S = G5.S;
+    const rfps = S.opps.filter((o) => o.tracked && o.stage === "rfp").length;
+    const apps = S.reqs.reduce((a, r) => a + r.applicants.length, 0);
+    document.getElementById("dock").innerHTML = APPS.map((a) => {
+      if (a.g) return `<div class="dockgrp">${a.g}</div>`;
+      let badge = "", hot = false;
+      if (a.id === "pipe") {
+        badge = S.opps.filter((o) => o.tracked).length || "";
+        hot = rfps > 0;
+      }
+      if (a.id === "props") badge = S.props.filter((p) => !p.submitted).length || "";
+      if (a.id === "hire") {
+        badge = apps || "";
+        hot = apps > 0;
+      }
+      if (a.id === "partners") {
+        const n = openDecisions().length;
+        badge = n || "";
+        hot = n > 0;
+      }
+      if (a.id === "contracts") {
+        const bad = S.contracts.filter((c) => contractCoverage(c).cov < 0.9).length;
+        badge = bad || "";
+        hot = bad > 0;
+      }
+      if (a.id === "acq" && ttm2() < BALANCE2.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
+      return `<button class="app${APP === a.id ? " on" : ""}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? "hot" : ""}">${badge}</b>` : ""}</button>`;
+    }).join("");
+  }
+  function renderDesk() {
+    renderDock();
+    const el = document.getElementById("pane"), y = el.scrollTop;
+    el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
+    el.scrollTop = y;
+    el.querySelectorAll("canvas[data-look]").forEach((cv) => {
+      const id = cv.dataset.look, S = G5.S;
+      if (id.startsWith("exec:")) {
+        const pr = profileOf(id.slice(5));
+        let x = pr.seed;
+        portrait(cv, makeLook(() => (x = x * 16807 % 2147483647) / 2147483647, { business: true }));
+        return;
+      }
+      const p = id === "me" ? { look: S.player.look } : S.employees.find((x) => x.id === id) || S.candidates.find((x) => x.id === id) || S.reqs.flatMap((r) => r.applicants).find((x) => x.id === id);
+      if (p) portrait(cv, p.look);
+    });
+  }
+  var kpi = (label, val, note, cls) => `<div class="fig ${cls || ""}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ""}</div>`;
+  var tag = (t, cls) => `<i class="tag ${cls || ""}">${esc2(t)}</i>`;
+  function sendSel(kind, target, dis) {
+    const ds = delegates();
+    if (!ds.length) return "";
+    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money2(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
+  }
+  var btn = (label, act, id, cls, dis, extra = "") => `<button class="btn ${cls || ""}" data-act="${act}" ${id !== void 0 ? `data-id="${id}"` : ""} ${dis ? "disabled" : ""} ${extra}>${label}</button>`;
+  function chanceCls(c) {
+    return c >= 40 ? "good" : c >= 15 ? "mid" : "bad";
+  }
+  function stageLine(o) {
+    if (o.stage === "forecast") return `Forecast \xB7 RFP expected ${dateLabel2(o.rfpDay, { month: "short", year: "numeric" })}`;
+    if (o.stage === "sources") return `Sources sought \xB7 RFP around ${day(o.rfpDay)}`;
+    return `RFP open \xB7 due ${day(o.due)} (${o.due - G5.S.day} days)`;
+  }
+  function oppTags(o) {
+    const sa = o.sole ? "8(a) sole source" : o.setAside === "F&O" ? "Full and open" : o.setAside;
+    return `${tag(o.vehicle && o.tier === "to" ? vehicle2(o.vehicle).name + " task order" : TIERS2[o.tier].name)} ${o.tier !== "vehicle" ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
+  }
+  function bdHTML(b, summary, total2, totalLabel) {
+    const fmt = (p) => p.kind === "mul" ? "\xD7" + p.value.toFixed(2) : (p.value > 0 ? "+" : "") + (Math.abs(p.value) < 10 ? p.value.toFixed(1).replace(/\.0$/, "") : Math.round(p.value));
+    return `<details class="bd"><summary>${summary}</summary>${b.parts.map((p) => `<div><span>${esc2(p.label)}</span><b>${fmt(p)}</b></div>`).join("")}<div class="tot"><span>${totalLabel}</span><b>${total2}</b></div></details>`;
+  }
+  var valOf = (o) => o.tier === "vehicle" ? "Vehicle" : valueLabel2(o.value, o.months);
+  var FIN = "daily";
+  var FIN_DAY = null;
+  var usd = (v) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var ACC = ACCOUNT_NAMES;
+  function finView() {
+    const S = G5.S, months = S.months, last = months[months.length - 1];
+    const tabs = [["daily", "Daily cash"], ["overview", "Overview"], ["pnl", "Income statement"], ["contracts", "By contract"], ["ledger", "Transactions"]];
+    const head = `<header class="ph"><div><h1>Finance</h1><p>Every cent is a tagged transaction. Contract work is billed every day and the agency pays each day's invoice 30 days later. Payroll goes out daily; rent and insurance on the 1st.</p></div></header>
+    <div class="seg fin-tabs">${tabs.map(([k, n]) => `<button class="${FIN === k ? "on" : ""}" data-act="fin" data-id="${k}">${n}</button>`).join("")}</div>`;
+    if (FIN === "daily") {
+      const today = S.ledger.filter((t) => t.d === S.day && t.cash);
+      const tin = today.filter((t) => t.cash > 0).reduce((a, t) => a + t.cash, 0), tout = -today.filter((t) => t.cash < 0).reduce((a, t) => a + t.cash, 0);
+      const days = (S.days || []).slice(-30).reverse();
+      const dueSoon = (S.arq || []).filter((x) => x.due <= S.day + 7).reduce((a, x) => a + x.amt, 0);
+      const txRows = (list) => list.map((t) => `<tr class="sub"><td></td><td>${esc2(t.m || ACC[t.a])}</td><td class="num">${t.cash > 0 ? usd(t.cash) : ""}</td><td class="num">${t.cash < 0 ? usd(-t.cash) : ""}</td><td></td></tr>`).join("");
+      return head + `<section class="figs">
+      ${kpi("Cash right now", usd(S.cash), S.cash < 0 ? "Drawing on the credit line" : "In the bank", S.cash < 0 ? "neg" : "")}
+      ${kpi("In today", usd(tin), today.length + " transactions so far")}
+      ${kpi("Out today", usd(tout), "Payroll posts when the day closes")}
+      ${kpi("Invoices outstanding", usd(S.ar), usd(dueSoon) + " due in the next 7 days")}
+    </section>
+    <section class="card scroll"><h2>Cash by day</h2><table class="fin daily"><thead><tr><th>Day</th><th>Biggest item</th><th class="num">In</th><th class="num">Out</th><th class="num">Ending balance</th></tr></thead><tbody>
+      ${days.map((d) => {
+        const tx2 = S.ledger.filter((t) => t.d === d.d && t.cash);
+        const big = tx2.slice().sort((a, b) => Math.abs(b.cash) - Math.abs(a.cash))[0];
+        const open = FIN_DAY === d.d;
+        return `<tr class="dayrow ${open ? "open" : ""}" data-act="finday" data-id="${d.d}"><td>${dateLabel2(d.d, { weekday: "short", month: "short", day: "numeric" })}</td><td>${big ? esc2(big.m || ACC[big.a]) : "No cash movement"}</td><td class="num good">${d.in ? usd(d.in) : ""}</td><td class="num">${d.out ? usd(d.out) : ""}</td><td class="num ${d.end < 0 ? "bad" : ""}">${usd(d.end)}</td></tr>${open ? txRows(tx2) : ""}`;
+      }).join("") || '<tr><td colspan="5">Your first day closes when you sleep tonight.</td></tr>'}
+    </tbody></table><p class="sub">Click a day to see every transaction.${S.days && S.days.length > 30 ? " Older days roll into the monthly statements." : ""}</p></section>`;
+    }
+    if (!last) return head + `<p class="empty big">Your first month closes on ${dateLabel2(31, { month: "short", day: "numeric" })}. Financial statements start then.</p>`;
+    const P3 = pnl(last), R2 = rates(last);
+    const t12 = months.slice(-12).map(pnl);
+    const sum = (k) => t12.reduce((a, p) => a + p[k], 0);
+    const pctf = (v) => (v * 100).toFixed(1) + "%";
+    if (FIN === "overview") {
+      const max = Math.max(1, ...t12.map((p) => Math.max(p.revenue, p.revenue - p.net)));
+      return head + `<section class="figs">
+      ${kpi("Cash", moneyShort2(S.cash), S.cash < 0 ? "Drawing on the credit line" : "In the bank", S.cash < 0 ? "neg" : "")}
+      ${kpi("Invoices outstanding", moneyShort2(S.ar), "Paid at next month end")}
+      ${kpi("Credit line available", moneyShort2(Math.max(0, creditLimit2() + Math.min(0, S.cash))), "Limit " + moneyShort2(creditLimit2()) + ", grows with receivables")}
+      ${kpi("Revenue, month " + last.m, moneyShort2(P3.revenue), "Trailing 12 months " + moneyShort2(sum("revenue")))}
+      ${kpi("Operating income", moneyShort2(P3.operating), P3.revenue ? pctf(P3.operating / P3.revenue) + " margin" : "No revenue yet", P3.operating < 0 ? "neg" : "")}
+      ${R2.direct ? kpi("Wrap rate", R2.wrap.toFixed(2) + "x", "Fringe " + pctf(R2.fringeRate) + ", overhead " + pctf(R2.overheadRate) + ", G&A " + pctf(R2.gaRate)) : kpi("Wrap rate", "\u2013", "Needs billable labor on a contract to calculate")}
+    </section>
+    <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money2(p.revenue)}, net ${money2(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
+    <section class="card"><h2>What the wrap rate means</h2><p class="sub">For every $1 of salary on a contract you carry ${"$"}${R2.wrap.toFixed(2)} of total cost once fringe, overhead and G&A are spread over it. Corporate hires and a nicer office raise it; billable growth spreads it thinner. Phase 4 pricing will use these rates to build your bid prices.</p></section>`;
+    }
+    if (FIN === "pnl") {
+      const prev = months.length > 1 ? pnl(months[months.length - 2]) : null;
+      const rows = [["Revenue", "revenue"], ["Direct labor", "direct"], ["Fringe benefits", "fringe"], ["Overhead, rent and bench", "overhead"], ["G&A", "ga"], ["Bid, proposal and BD", "bpbd"], ["Operating income (EBITDA)", "operating"], ["Interest", "interest"], ["Net income", "net"]];
+      const neg = /* @__PURE__ */ new Set(["direct", "fringe", "overhead", "ga", "bpbd", "interest"]);
+      const cell = (v, k) => `<td class="num ${["operating", "net"].includes(k) && v < 0 ? "bad" : ""}">${neg.has(k) && v ? "(" + money2(v) + ")" : money2(v)}</td>`;
+      return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? "Month " + months[months.length - 2].m : "Prior"}</th><th class="num">Last 12 months</th></tr></thead><tbody>
+      ${rows.map(([n, k]) => `<tr class="${["operating", "net", "revenue"].includes(k) ? "strong" : ""}"><td>${n}</td>${cell(P3[k], k)}${cell(prev ? prev[k] : 0, k)}${cell(sum(k), k)}</tr>`).join("")}
+      <tr><td>Operating margin</td><td class="num">${P3.revenue ? pctf(P3.operating / P3.revenue) : "\u2013"}</td><td class="num">${prev && prev.revenue ? pctf(prev.operating / prev.revenue) : "\u2013"}</td><td class="num">${sum("revenue") ? pctf(sum("operating") / sum("revenue")) : "\u2013"}</td></tr>
+    </tbody></table></section>`;
+    }
+    if (FIN === "contracts") {
+      const agg = {};
+      months.slice(-12).forEach((m) => Object.entries(m.byContract).forEach(([id, v]) => {
+        const a = agg[id] || (agg[id] = { title: v.title, rev: 0, cost: 0, lastRev: 0, lastCost: 0 });
+        a.rev += v.rev;
+        a.cost += v.cost;
+        if (m === last) {
+          a.lastRev = v.rev;
+          a.lastCost = v.cost;
+        }
+        if (v.rev) a.title = v.title;
+      }));
+      const list = Object.values(agg).sort((a, b) => b.rev - a.rev);
+      return head + `<section class="card scroll"><p class="sub">Direct cost is the salary and fringe of the people you assigned. Overhead and G&A are not spread here yet.</p><table class="fin"><thead><tr><th>Contract</th><th class="num">Revenue, month ${last.m}</th><th class="num">Direct cost</th><th class="num">Revenue, 12 months</th><th class="num">Direct margin</th></tr></thead><tbody>
+      ${list.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money2(a.lastRev)}</td><td class="num">${money2(a.lastCost)}</td><td class="num">${money2(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
+    </tbody></table></section>`;
+    }
+    const tx = S.ledger.slice(-80).reverse();
+    return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Income statement</th><th class="num">Cash</th></tr></thead><tbody>
+    ${tx.map((t) => `<tr><td>${dateLabel2(t.d, { month: "short", day: "numeric" })}</td><td>${ACC[t.a]}</td><td>${esc2(t.m || "")}</td><td class="num">${t.pl ? usd(t.pl) : ""}</td><td class="num">${t.cash ? usd(t.cash) : ""}</td></tr>`).join("")}
+  </tbody></table></section>`;
+  }
+  var PIPE = "tracked";
+  var HIRE_FORM = null;
+  function pipelineBand() {
+    const S = G5.S;
+    const cols = [
+      { k: "forecast", name: "Forecast", c: "color-mix(in srgb,var(--teal) 45%,transparent)", items: S.opps.filter((o) => o.tracked && o.stage === "forecast") },
+      { k: "sources", name: "Sources sought", c: "color-mix(in srgb,var(--teal) 70%,transparent)", items: S.opps.filter((o) => o.tracked && o.stage === "sources") },
+      { k: "rfp", name: "RFP open", c: "var(--teal)", items: S.opps.filter((o) => o.tracked && o.stage === "rfp") },
+      { k: "writing", name: "Writing", c: "var(--gold)", items: S.props.filter((p) => !p.submitted).map((p) => ({ ...p.opp, _p: p })) },
+      { k: "sub", name: "Submitted", c: "var(--blue)", items: S.props.filter((p) => p.submitted).map((p) => ({ ...p.opp, _p: p })) }
+    ];
+    return `<section class="pipe" aria-label="Capture pipeline">${cols.map((col) => {
+      const total2 = col.items.reduce((a, o) => a + (o.tier === "vehicle" ? 0 : o.value * Math.min(5, o.months / 12 || 1)), 0);
+      const show = col.items.slice(0, 4);
+      return `<div class="stg" style="--c:${col.c}"><header><h3>${col.name}</h3><span>${col.items.length}</span></header>
+      <div class="val">${total2 ? moneyShort2(total2) : "\u2013"}<small>${total2 ? "total value" : ""}</small></div>
+      ${show.map((o) => {
+        const p = o._p, ch = p ? p.submitted ? p.chance : winChance2(o, p) : winChance2(o, null);
+        const meta = col.k === "writing" ? `${Math.round(p.progress)}% \xB7 due ${day(o.due)}` : col.k === "sub" ? `award ~${day(p.awardDay)}` : col.k === "rfp" ? `due ${day(o.due)}` : `RFP ${day(o.rfpDay)}`;
+        return `<button class="pc" data-act="app" data-id="${p ? "props" : "pipe"}"><b>${esc2(o.title)}</b><small><span>${esc2(buyer2(o.office).short)} \xB7 ${meta}</span><span class="${chanceCls(ch)}">${ch}%</span></small>${p ? "" : `<div class="cap"><i style="width:${o.capture}%"></i></div>`}</button>`;
+      }).join("") || `<p class="empty" style="font-size:12.5px">${col.k === "forecast" ? "Research buying offices to find forecasts." : col.k === "rfp" ? "Worked pursuits land here when the RFP drops." : "Nothing here yet."}</p>`}
+      ${col.items.length > 4 ? `<button class="more" data-act="app" data-id="${col.k === "writing" || col.k === "sub" ? "props" : "pipe"}">+${col.items.length - 4} more</button>` : ""}</div>`;
+    }).join("")}</section>`;
+  }
+  function todayStrip() {
+    const S = G5.S;
+    const tips = [];
+    if (!S.registered) tips.push(["Register in SAM", "do", "register"]);
+    const rfp = S.opps.filter((o) => o.tracked && o.stage === "rfp" && !canBid2(o)).sort((a, b) => winChance2(b, null) - winChance2(a, null))[0];
+    if (rfp) tips.push([`Bid on ${rfp.title}`, "pursue", rfp.id]);
+    const writing = S.props.filter((p) => !p.submitted).sort((a, b) => a.opp.due - b.opp.due)[0];
+    if (writing) tips.push([writing.progress >= 100 ? `Submit ${writing.opp.title}` : `Write ${writing.opp.title}`, writing.progress >= 100 ? "submit" : "write", writing.id]);
+    const meet = S.opps.find((o) => o.tracked && o.stage !== "rfp" && rel2(o.office) >= BALANCE2.capture.meetMinRel && (!o.lastMeet || S.day - o.lastMeet >= BALANCE2.capture.meetCooldown));
+    if (meet) tips.push([`Meet ${buyer2(meet.office).short}`, "meet", meet.id]);
+    if (S.lastWorkout !== S.day) tips.push(["Work out", "do", "workout"]);
+    const msg = S.busy ? `<b>${esc2(S.busy.label)}</b> until ${clockLabel2(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
+    return `<div class="today"><p>${msg}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc2(l), a, id, i === 0 ? "gold sm" : "sm", !!S.busy)).join("")}</div>`;
+  }
+  var VIEWS = {
+    fin: finView,
+    breaks() {
+      const b = activeBuffs();
+      return `<header class="ph"><div><h1>Breaks</h1><p>Short games that sharpen you. Each run builds permanent mastery, and a great run gives a buff for a day or two. The first three plays each day earn full mastery.</p></div></header>
+      ${b.length ? `<section class="buffs">${b.map((x) => `<span class="buff on"><b>${esc2(x.label)}</b> ${esc2(x.text)} \xB7 until ${day(x.until)}</span>`).join("")}</section>` : ""}
+      ${minigameCards()}`;
+    },
+    dash() {
+      const S = G5.S;
+      const hist = S.months.slice(-12).map((m) => {
+        const p = pnl(m);
+        return { m: m.m, rev: p.revenue, cost: p.revenue - p.net };
+      });
+      const max = Math.max(1, ...hist.map((m) => Math.max(m.rev, m.cost)));
+      const chart = hist.length ? `<div class="bars">${hist.map((m) => `<div class="bar" title="Month ${m.m}: revenue ${money2(m.rev)}, costs ${money2(m.cost)}"><i class="rev" style="height:${m.rev / max * 100}%"></i><i class="cost" style="height:${m.cost / max * 100}%"></i><em>M${m.m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Costs</p>` : `<p class="empty">Your first month closes on ${day(31)}. Revenue and costs will chart here.</p>`;
+      const runway = burn2() > monthlyRev() ? Math.max(0, S.cash / (burn2() - monthlyRev())) : null;
+      const backlog = S.contracts.reduce((a, c) => a + c.annual / 12 * (c.months - c.monthsDone), 0);
+      const wr = S.stats.bids ? Math.round(S.stats.wins / Math.max(1, S.stats.wins + S.stats.losses) * 100) : null;
+      const fig = (l, v, n, cls) => `<div class="fig ${cls || ""}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
+      const held = Object.entries(S.vehicles).filter(([, v]) => v.status === "held").map(([k]) => vehicle2(k).name);
+      return `
+      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office2().name} \xB7 ${S.player.certs.filter((c) => hasCert2(c)).join(", ")}${held.length ? " \xB7 holds " + held.join(", ") : " \xB7 open market only"}</p></div>
+        <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
+      ${todayStrip()}
+      ${pipelineBand()}
+      <section class="figs">
+        ${fig("Cash", moneyShort2(S.cash), S.cash < 0 ? `Credit line ${moneyShort2(-S.cash)} of ${moneyShort2(creditLimit2())}` : runway === null ? "Cash positive" : `${runway.toFixed(1)} months runway`, S.cash < 0 ? "neg" : "")}
+        ${fig("Backlog", moneyShort2(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? "" : "s"}`)}
+        ${fig("Revenue, 12 months", moneyShort2(ttm2()), `${moneyShort2(monthlyRev())} this month`)}
+        ${fig("Win rate", wr === null ? "\u2013" : wr + "%", `${S.stats.wins} won, ${S.stats.losses} lost`)}
+        ${fig("Reputation", Math.round(S.rep), `${pastPerfCount2()} past performance`)}
+        ${fig("People", S.employees.length + 1, `${moneyShort2(burn2())} monthly burn`)}
+      </section>
+      <div class="cols">
+        <section class="card"><h2>Contracts</h2>${S.contracts.length ? S.contracts.map((c) => {
+        const k = contractCoverage(c);
+        return `<div class="row"><div><b>${esc2(c.title)}</b><small>${esc2(buyer2(c.office || c.agency).short)} \xB7 ${valueLabel2(c.annual, c.months)} \xB7 ${c.months - c.monthsDone} months left</small></div><span class="pill ${k.cov >= 0.9 ? "good" : k.cov >= 0.5 ? "mid" : "bad"}">${Math.round(k.cov * 100)}% staffed</span></div>`;
+      }).join("") : `<p class="empty">No contracts yet. Cold bids almost never win: pick a buying office in Customers, research its forecast, and work capture before the RFP drops.</p>`}
+          <h2 class="mt">Revenue and costs</h2>${chart}</section>
+        <section class="card"><h2>Recent activity</h2>${S.log.slice(0, 9).map(logRow).join("")}</section>
+      </div>`;
+    },
+    pipe() {
+      const S = G5.S;
+      const tracked = S.opps.filter((o) => o.tracked), leads = S.opps.filter((o) => !o.tracked);
+      const list = (PIPE === "tracked" ? tracked : leads).sort((a, b) => (a.stage === "rfp" ? a.due : a.rfpDay) - (b.stage === "rfp" ? b.due : b.rfpDay));
+      const C2 = BALANCE2.capture;
+      return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
+      <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Research offices", "app", "offices", "pri")}</div></header>
+      ${(() => {
+        const inv = (S.invites || []).filter((i) => i.until >= S.day);
+        return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map((i) => `<div class="invrow"><span><b>${esc2(i.co)}</b> invited you in, until ${day(i.until)}. Drive to their tower, or</span>${sendSel("teaming", i.co)}</div>`).join("")}</section>` : "";
+      })()}
+      <div class="tabs"><button class="${PIPE === "tracked" ? "on" : ""}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === "leads" ? "on" : ""}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
+      ${list.length ? `<div class="list">${list.map((o) => {
+        const ch = winChance2(o, null), why = canBid2(o), r = Math.round(rel2(o.office)), v = o.vehicle ? vehicle2(o.vehicle) : null;
+        const meetWhy = r < C2.meetMinRel ? `needs relationship ${C2.meetMinRel}` : o.lastMeet && S.day - o.lastMeet < C2.meetCooldown ? `again ${day(o.lastMeet + C2.meetCooldown)}` : "";
+        const acts = [];
+        if (!o.tracked) acts.push(btn("Track", "track", o.id, "pri sm"));
+        if (o.stage === "rfp" && o.tier !== "vehicle") acts.push(why ? `<em class="why bad">${why}</em>` : btn("Start the proposal", "pursue", o.id, o.tracked ? "gold sm" : "sm"));
+        if (o.tier === "vehicle") {
+          const short = pastPerfCount2() < v.minPP || S.rep < v.minRep;
+          acts.push(o.stage === "rfp" ? why ? `<em class="why bad">${why}</em>` : btn("Start the vehicle proposal", "pursue", o.id, short ? "sm" : "gold sm") : `<em class="why">Final RFP ${day(o.rfpDay)}</em>`);
+        } else if (o.stage !== "rfp") {
+          acts.push(btn("Meet in person " + cost("meet"), "meet", o.id, "sm", !!meetWhy, meetWhy ? `title="${meetWhy}"` : ""));
+          acts.push(btn("Video call " + cost("zoom", "half the effect"), "zoom", o.id, "sm ghost", !!meetWhy, meetWhy ? `title="${meetWhy}"` : ""));
+          acts.push(sendSel("meet", o.id, !!meetWhy));
+          if (o.stage === "sources") acts.push(btn(o.rfiDone ? "RFI answered" : "Answer the sources sought " + cost("rfi"), "rfi", o.id, "sm", o.rfiDone));
+          acts.push(btn("Solution workshop " + cost("solution"), "solution", o.id, "sm"));
+          if (hasCert2("8(a)") && !o.sole && o.value <= C2.soleSourceMax && !["micro", "sub"].includes(o.tier)) acts.push(btn("Pitch 8(a) sole source", "sole", o.id, "sm", r < C2.soleSourceMinRel, `title="Needs relationship ${C2.soleSourceMinRel}+"`));
+        }
+        const stIdx = { forecast: 0, sources: 1, rfp: 2 }[o.stage];
+        return `<article class="opp"><div><h3>${esc2(o.title)}</h3>
+          <p class="sub">${esc2(buyer2(o.office).name)} (${agency2(o.agency).name})${o.prime ? ` \xB7 teaming with ${esc2(o.prime)}` : ""} \xB7 ${stageLine(o)}</p>
+          <p>${oppTags(o)}</p>
+          <div class="stagebar">${[0, 1, 2].map((i) => `<i class="${i <= stIdx ? "on" : ""}"></i>`).join("")}</div>
+          ${o.tier === "vehicle" ? `<p class="sub">${esc2(v.blurb)} Needs ${v.minPP} past performance and reputation ${v.minRep}${v.cert ? ", " + v.cert + " only" : ""}.</p>` : `<p class="sub">Needs ${o.lcats.map((l) => `${l.n} FTE ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(", ")}${o.reqPP ? ` \xB7 ${o.reqPP}+ past performance` : ""} \xB7 relationship with ${esc2(buyer2(o.office).short)}: ${r}</p>`}
+          <div class="acts">${acts.join(" ")}</div></div>
+          <div class="opp-side"><strong>${o.tier === "vehicle" ? "Vehicle" : valueLabel2(o.value, o.months).replace(/(\/yr| total)/, "<small>$1</small>")}${o.months ? `<small> \xB7 ${o.months} mo</small>` : ""}</strong>
+          ${o.tier === "vehicle" ? "" : `<label class="lbl" style="text-align:right">Capture ${Math.round(o.capture)}/100</label><div class="meter big c"><i style="width:${o.capture}%"></i></div>`}
+          ${bdHTML(winBreakdown2(o, null), `<span class="chance ${chanceCls(ch)}">${ch}% win chance</span>`, ch + "%", "Total, if you bid today")}</div></article>`;
+      }).join("")}</div>` : `<p class="empty big">${PIPE === "tracked" ? "No pursuits yet. Track a lead, or research a buying office in Customers to read its forecast." : "No new leads. Scan SAM, research offices, or go to an industry day at the Federal Center."}</p>`}`;
+    },
+    props() {
+      const S = G5.S;
+      return `<header class="ph"><div><h1>Proposals</h1><p>Get each proposal to 100% before its due date, then submit. Capture work gives you a head start on quality.</p></div></header>
+      ${S.props.length ? `<div class="list">${S.props.map((p) => {
+        const o = p.opp, ch = winChance2(o, p), pv = proposalSessionPreview(p).progress;
+        return `<article class="prop ${p.submitted ? "done" : ""}">${oppTags(o)}<h3>${esc2(o.title)}</h3><p class="sub">${esc2(buyer2(o.office).name)} \xB7 ${valOf(o)} \xB7 due ${day(o.due)}</p>
+          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.</p>` : `
+          <label class="lbl">Progress ${Math.round(p.progress)}%</label><div class="meter big"><i style="width:${p.progress}%"></i></div>
+          <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
+          ${o.tier === "vehicle" ? "" : `<div class="seg">${["aggressive", "balanced", "premium"].map((x) => `<button class="${p.price === x ? "on" : ""}" data-act="price" data-id="${p.id}" data-v="${x}">${x[0].toUpperCase() + x.slice(1)} price</button>`).join("")}</div>`}
+          ${bdHTML(winBreakdown2(o, p), `Win chance now <b class="${chanceCls(ch)}">${ch}%</b>. See why`, ch + "%", "Total (kept between 1 and 90)")}
+          ${bdHTML(pv, "Each writing session adds about " + Math.round(pv.raw()) + "% progress", Math.round(pv.raw()) + "%", "Per session")}
+          <div class="acts">${btn("Write " + cost("writeProp"), "write", p.id, "pri", !!S.busy)} ${btn("Submit", "submit", p.id, "gold", p.progress < 100)} ${btn("Drop", "drop", p.id, "ghost")}</div>`}</article>`;
+      }).join("")}</div>` : `<p class="empty big">No proposals in progress. Start one from a pursuit in the Pipeline once its RFP is out.</p>`}`;
+    },
+    offices() {
+      const S = G5.S, C2 = BALANCE2.capture;
+      return `<header class="ph"><div><h1>Customers</h1><p>Relationships are with buying offices, not whole departments. At ${C2.meetMinRel} they take meetings. At ${C2.warmOfficeRel} they start telling you about work before it is public. At ${C2.soleSourceMinRel} an 8(a) firm can ask for a sole-source award.</p></div></header>
+      <div class="agencies">${AGENCIES4.map((a) => `<article class="agency" style="--c:${a.color}"><h3>${a.name}</h3>${BUYERS4.filter((b) => b.agency === a.id).map((b) => {
+        const r = Math.round(rel2(b.id)), n = S.opps.filter((o) => o.office === b.id && o.tracked).length;
+        return `<div class="office"><div><b>${esc2(b.short)} <span class="relnum">${r}</span></b><small>${esc2(b.name)}${b.city ? ` \xB7 in ${cityOf(b.city).name}` : ""}${n ? ` \xB7 ${n} pursuit${n > 1 ? "s" : ""}` : ""}</small><div class="meter" style="width:100%;margin-top:5px"><i style="width:${r}%;background:${r >= C2.warmOfficeRel ? "var(--teal)" : "var(--blue)"}"></i></div></div>
+          <div class="acts" style="margin:0">${btn("Research", "research", b.id, "sm", !!S.busy, `title="${ACT.research.e} energy, ${ACT.research.h}h: read their forecast and org chart"`)}${btn("Industry day", "industry", b.id, "sm", !!S.busy || isWeekend(S.day) || S.hour < 8 || S.hour > 15, `title="${ACT.industryDay.e} energy, ${ACT.industryDay.h}h, weekdays 8 AM to 3 PM"`)}${sendSel("visit", b.id, !badgeFor(b.agency).ok)}${rel2(b.id) >= 15 ? sendSel("lunch", b.id) : ""}</div></div>`;
+      }).join("")}</article>`).join("")}</div>`;
+    },
+    vehicles() {
+      const S = G5.S, pp = pastPerfCount2();
+      return `<header class="ph"><div><h1>Contract vehicles</h1><p>You start on the open market, bidding through SAM against everyone. Vehicles are contracts to compete for task orders: fewer rivals and bigger work. GSA MAS takes applications any time. The others open on-ramps every year or few, and the boutique ones admit only a handful of firms.</p></div></header>
+      <div class="vehs">${VEHICLES2.map((v) => {
+        const h2 = S.vehicles[v.id], ok = pp >= v.minPP, okR = S.rep >= v.minRep, okC = !v.cert || hasCert2(v.cert);
+        const open = S.opps.find((o) => o.vehicle === v.id && o.tier === "vehicle") || S.props.find((p) => p.opp.vehicle === v.id && p.opp.tier === "vehicle");
+        const next = S.onramps[v.id];
+        let status;
+        if (h2?.status === "held") status = `<span class="pill good">Holder since ${dateLabel2(h2.day, { month: "short", year: "numeric" })}</span>`;
+        else if (h2?.status === "pending") status = `<span class="pill mid">Offer under review</span>`;
+        else if (open) status = `<span class="pill teal">${open.opp ? "Proposal in progress" : "Competition open, see Pipeline"}</span>`;
+        else if (v.how === "apply") status = btn("Start an offer", "applyveh", v.id, ok && okR && okC ? "gold" : "", !(okC && S.registered));
+        else status = `<span class="pill">Next on-ramp expected ${next ? dateLabel2(next, { month: "short", year: "numeric" }) : "unknown"}</span>`;
+        return `<article class="veh ${h2?.status === "held" ? "held" : ""}"><h3>${v.name}</h3><p class="sub">${esc2(v.owner)} \xB7 ${v.awardees.toLocaleString()} holders${v.how === "onramp" ? ` \xB7 about ${v.slots} new seats per on-ramp` : ""}</p><p style="margin:2px 0;font-size:13.5px">${esc2(v.blurb)}</p>
+          <dl><dt>Past performance</dt><dd class="${ok ? "req-ok" : "req-no"}">${v.minPP}+ (you have ${pp})</dd><dt>Reputation</dt><dd class="${okR ? "req-ok" : "req-no"}">${v.minRep}+ (you have ${Math.round(S.rep)})</dd>${v.cert ? `<dt>Certification</dt><dd class="${okC ? "req-ok" : "req-no"}">${v.cert}</dd>` : ""}<dt>Task orders</dt><dd>${moneyShort2(v.toValue[0])}\u2013${moneyShort2(v.toValue[1])}, ${v.agencies === "all" ? "any agency" : v.agencies.map((a) => agency2(a).name).join(", ")}</dd></dl>
+          <div>${status}</div></article>`;
+      }).join("")}</div>`;
+    },
+    contracts() {
+      const S = G5.S;
+      return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating.</p></div></header>
+      ${S.contracts.length ? `<div class="list">${S.contracts.map((c) => {
+        const k = contractCoverage(c), staff = S.employees.filter((e) => e.assign === "c:" + c.id), cp = cparsBreakdown(c);
+        return `<article class="ctr"><div class="ctr-head"><div><h3>${esc2(c.title)}</h3><p class="sub">${esc2(buyer2(c.office || c.agency).name)}${c.prime ? ` via ${esc2(c.prime)}` : ""}${c.vehicle ? ` \xB7 ${vehicle2(c.vehicle).name} task order` : ""} \xB7 ${valueLabel2(c.annual, c.months)} \xB7 month ${c.monthsDone + 1} of ${c.months}</p></div>
+          <div>${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? "good" : c.avgCpars >= 3 ? "mid" : "bad"}">CPARS ${CPARS2[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
+          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money2(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
+          <p class="sub">Needs ${c.lcats.map((l) => `${l.n} ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(" and ")}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? "" : "s"} this month (20 days = 1 FTE).</p>
+          ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS2[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + " of 5", "Score (rounded, 1 to 5)")}
+          <div class="chips">${staff.map((e) => `<span class="chip">${esc2(e.name)} \xB7 ${esc2(titleOf3(e))}</span>`).join("") || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
+          <div class="acts">${btn("Deliver work yourself " + cost("deliver"), "deliver", c.id, "pri", !!S.busy)}</div></article>`;
+      }).join("")}</div>` : `<p class="empty big">No contracts yet.</p>`}
+      ${S.pastPerf.length ? `<section class="card"><h2>Past performance</h2>${S.pastPerf.map((p) => `<div class="row"><div><b>${esc2(p.title)}</b><small>${agency2(p.agency).name}</small></div><span class="pill ${p.bad ? "bad" : ""}">${CPARS2[p.rating]}</span></div>`).join("")}</section>` : ""}`;
+    },
+    team() {
+      const S = G5.S;
+      const opts = (e) => Object.entries(WORKSTREAMS3).map(([k, v]) => `<option value="${k}" ${e.assign === k ? "selected" : ""}>${v.name}</option>`).join("") + S.contracts.map((c) => `<option value="c:${c.id}" ${e.assign === "c:" + c.id ? "selected" : ""}>Contract: ${esc2(c.title)}</option>`).join("");
+      const counts = Object.keys(WORKSTREAMS3).map((k) => ({ k, n: S.employees.filter((e) => e.assign === k).length })).filter((x) => x.n);
+      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money2(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
+      ${counts.length ? `<div class="wsum">${counts.map((x) => `<span><b>${x.n}</b> ${WORKSTREAMS3[x.k].name}</span>`).join("")}</div>` : ""}
+      ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
+      ${S.employees.map((e) => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
+        <span><b>${esc2(e.name)}</b><small>${esc2(titleOf3(e))} \xB7 ${money2(e.salary)}${e.clearance !== "None" ? " \xB7 " + e.clearance : ""}${e.hub ? " \xB7 HUBZone" : ""}</small></span>
+        <span>${e.skill}/10</span><span title="${esc2(moraleTarget(e).parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>\u2192 ${Math.round(moraleTarget(e).raw())}</small></span>
+        <span><select data-act="mode" data-id="${e.id}">${["remote", "hybrid", "onsite"].map((m) => `<option ${e.mode === m ? "selected" : ""} value="${m}">${m === "onsite" ? "On-site" : m[0].toUpperCase() + m.slice(1)}</option>`).join("")}</select></span>
+        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
+        <span>${btn("Bonus $2,500", "bonus", e.id + "|2500", "sm")} ${btn("Let go", "fire", e.id, "ghost sm")}</span></div>`).join("")}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
+      <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS3).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join("")}</div></section>`;
+    },
+    hire() {
+      const S = G5.S, o = office2(), free = o.seats - seatsUsed2();
+      const f = HIRE_FORM || (HIRE_FORM = { fn: S.contracts.find((c) => contractCoverage(c).cov < 1)?.lcats[0].fn || "swe", level: "mid", clearance: "None", mode: "remote", posting: "boards", salary: 0 });
+      const mkt = marketPay2(f.fn, f.level, f.clearance);
+      if (!f.salary || f._k !== f.fn + f.level + f.clearance) {
+        f.salary = mkt;
+        f._k = f.fn + f.level + f.clearance;
+      }
+      const rate = reqRate2({ ...f, applicants: [] });
+      const sel = (k, opts) => `<select data-act="reqf" data-id="${k}">${opts.map(([v, l]) => `<option value="${v}" ${f[k] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+      const L2 = levelOf2(f.level), locked = S.rep < L2.rep;
+      return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free} of ${o.seats}${o.seats === 0 ? " (home office, remote only)" : ""}.</p></div></header>
+      <section class="card"><h2>New requisition</h2><div class="reqform">
+        <label>Function${sel("fn", FN_IDS2.map((k) => [k, FUNCTIONS2[k].name]))}</label>
+        <label>Level${sel("level", LEVELS2.map((l) => [l.id, l.name]))}</label>
+        <label>Clearance${sel("clearance", [["None", "None"], ["Secret", "Secret"], ["TS/SCI", "TS/SCI"]])}</label>
+        <label>Work mode${sel("mode", [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]])}</label>
+        <label>Posting${sel("posting", [["free", "Company site and LinkedIn"], ["boards", "Job boards, $400/month"], ["agency", "Recruiting firm, 20% fee"]])}</label>
+        <label>Salary offered<input type="number" step="1000" min="20000" value="${f.salary}" data-act="reqf" data-id="salary"></label>
+        <div class="wide"><p class="payhint">Market for this role: ${money2(mkt)}. About ${(rate * 7).toFixed(1)} applicants a week at this offer.${locked ? ` <b class="bad">${L2.name} candidates want a company with reputation ${L2.rep}+.</b>` : ""}</p></div>
+        <div>${btn("Post requisition", "reqopen", "", "pri", locked)}</div></div></section>
+      ${S.reqs.map((r) => `<article class="req"><div class="req-head"><div><h3>${esc2(titleOf3(r))}</h3><p class="sub">${money2(r.salary)} \xB7 ${r.mode} \xB7 ${r.clearance === "None" ? "no clearance" : r.clearance} \xB7 ${{ free: "company site", boards: "job boards", agency: "recruiting firm" }[r.posting]} \xB7 open since ${day(r.opened)} \xB7 about ${(reqRate2(r) * 7).toFixed(1)} applicants a week</p>${wsCount && wsCount("recruit") >= 1 ? `<p class="sub">${r.auto === false ? "You are running this one yourself." : "Your recruiter screens applicants and makes offers to anyone rated 5 or better."}</p>` : '<p class="sub">Hire a full-time recruiter and they will run requisitions for you.</p>'}</div><span>${wsCount && wsCount("recruit") >= 1 ? btn(r.auto === false ? "Let recruiter run it" : "Run it myself", "reqauto", r.id, "ghost sm") : ""} ${btn("Close", "reqclose", r.id, "ghost sm")}</span></div>
+        ${r.applicants.length ? `<div class="apps">${r.applicants.map((a) => {
+        const ac = Math.round(acceptChance2(r, a) * 100);
+        return `<div class="appl"><canvas width="112" height="112" data-look="${a.id}" class="av big"></canvas><div><h4>${esc2(a.name)}</h4>
+            <p>Skill ${skillGuess2(a)}${a.known ? "" : " (from resume)"} \xB7 asks ${money2(a.ask)} \xB7 wants ${a.wantsMode === "any" ? "any mode" : a.wantsMode}${a.hub ? " \xB7 lives in a HUBZone" : ""}</p>
+            <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE2.people.applicantDays)}</p>
+            <div class="acts" style="margin-top:6px">${a.known ? "" : btn("Interview " + cost("interview"), "interview", r.id + ":" + a.id, "sm", !!S.busy)} ${btn(`Offer (${ac}% yes)`, "offer", r.id + ":" + a.id, "pri sm")}</div></div></div>`;
+      }).join("")}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join("")}
+      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money2(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free <= 0)}</div></div>`).join("")}</section>` : ""}
+      <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
+      <div class="bands">${LEVELS2.map((l) => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort2(l.min)}${l.max !== l.min ? "\u2013" + moneyShort2(l.max) : ""}</small></div>`).join("")}</div></section>`;
+    },
+    office() {
+      const S = G5.S;
+      return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
+      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.style.visibility='hidden'"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money2(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money2(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>`;
+    },
+    acq() {
+      const S = G5.S;
+      if (ttm2() < BALANCE2.acquisitions.unlockTtm) return `<header class="ph"><div><h1>Acquisitions</h1><p>Locked until your trailing 12-month revenue reaches $2M. You are at ${moneyShort2(ttm2())}.</p></div></header>`;
+      return `<header class="ph"><div><h1>Acquisitions</h1><p>Buying a firm brings its people, a contract and past performance at once.</p></div></header>
+      ${S.acqTargets.length ? `<div class="list">${S.acqTargets.map((t) => `<article class="opp"><div><h3>${esc2(t.name)}</h3><p class="sub">${t.size} employees \xB7 ${FUNCTIONS2[t.domain].name} \xB7 mostly ${agency2(t.agency).name}</p><p>${t.cert ? tag(t.cert, "good") : ""}</p></div>
+        <div class="opp-side"><strong>${moneyShort2(t.price)}<small> asking</small></strong><span class="sub">${moneyShort2(t.rev)} revenue \xB7 ${(t.price / t.rev).toFixed(2)}x</span>${btn("Acquire", "acquire", t.id, "gold", S.cash < t.price)}</div></article>`).join("")}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
+    },
+    me() {
+      const S = G5.S, p = S.player, bg = BACKGROUNDS2.find((b) => b.id === p.bg), nx = nextEnergyTier2(S.fitness);
+      const curve = BALANCE2.energy.curve;
+      return `<header class="ph"><div><h1>${esc2(p.name)}</h1><p>Founder and CEO \xB7 ${bg.name} background \xB7 clearance ${p.clearance} \xB7 ${p.certs.map((c) => hasCert2(c) ? c : c + " (expired)").join(", ")}</p></div></header>
+      <section class="card money"><h2>Your money</h2><div class="figs">${kpi("Personal account", usd(personal()), "Yours, separate from the company")}${kpi("Company cash", usd(S.cash), "What the business can spend")}${kpi("Your ownership", Math.round((S.ownership ?? 1) * 100) + "%", S.ownership < 1 ? "Partners own the rest" : "All yours")}</div>
+      ${portfolio().length ? `<h3 class="mini">Real estate</h3>${portfolio().map((r) => `<div class="re"><span>Condo in ${esc2(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join("")}` : ""}
+        <p class="sub">Pay yourself whenever you like. It is an owner distribution: no effect on profit, but the cash leaves the company. Coffee, meals, cars and club dues come out of your personal account first.</p>
+        <div class="row">${[1e3, 5e3, 25e3, 1e5].map((v) => btn("Pay yourself " + moneyShort2(v), "payme", v, "", S.cash < v)).join(" ")}</div>
+        ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map((t) => `<tr><td>${day(t.d)}</td><td>${esc2(t.m)}</td><td class="num ${t.amt < 0 ? "" : "good"}">${usd(t.amt)}</td></tr>`).join("")}</tbody></table>` : ""}</section>
+      <div class="cols"><section class="card me"><canvas width="340" height="440" data-look="me" class="portrait"></canvas>
+        <div><h2>Skills</h2>${Object.keys(SKILL_NAMES2).map((k) => `<div class="skill"><span>${SKILL_NAMES2[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? "on" : ""}"></i>`).join("")}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div>`).join("")}
+        <p class="sub">Perk: ${bg.perk}.</p>
+        <h2 class="mt">Fitness</h2><p class="sub">Max energy ${S.maxEnergy}. Fitness ${S.fitness.toFixed(1)}, workout streak ${S.streak || 0} day${S.streak === 1 ? "" : "s"}. ${nx ? `Reach fitness ${nx.at} for ${nx.energy} max energy.` : "Peak conditioning."} Streaks of 3 and 14 days count extra; two days off and fitness starts to slip.</p>
+        <div class="fitline" aria-hidden="true">${curve.slice(1).map(([f, e]) => `<i class="${S.fitness >= f ? "on" : ""}" style="height:${20 + e / 6}%" title="Fitness ${f}: ${baseEnergy2() + e} energy"></i>`).join("")}</div></div></section>
+      <section class="card"><h2>Things you can do from your desk</h2>
+        <div class="acts col">
+        ${S.registered ? "" : btn("Register in SAM " + cost("register"), "do", "register", "gold")}
+        ${btn("Post on LinkedIn " + cost("linkedin"), "do", "linkedin")}
+        ${btn("Do the bookkeeping " + cost("books"), "do", "books")}
+        ${Object.keys(SKILL_NAMES2).map((k) => btn(`Course: ${SKILL_NAMES2[k]} ` + cost("course", "$300"), "course", k)).join("")}
+        </div><p class="sub">Out in the world: the gym builds max energy, the coffee shop is for networking, the Federal Center hosts industry days on weekdays.</p></section></div>`;
+    },
+    ach() {
+      const S = G5.S, n = Object.keys(S.achievements).length;
+      return `<header class="ph"><div><h1>Achievements</h1><p>${n} of ${ACHIEVEMENTS2.length} unlocked. Each one adds a point of reputation.</p></div></header>
+      <div class="achs">${ACHIEVEMENTS2.map((a) => `<article class="ach ${S.achievements[a.id] ? "on" : ""}"><div class="medal">${svgIc(APPS.find((x) => x.id === "ach").ic)}</div><div><h3>${a.name}</h3><p class="sub">${a.how}${S.achievements[a.id] ? ` \xB7 unlocked ${dateLabel2(S.achievements[a.id], { month: "short", day: "numeric", year: "numeric" })}` : ""}</p></div></article>`).join("")}</div>`;
+    },
+    partners() {
+      const S = G5.S, O = PARTNER_OUTINGS;
+      const rows = PRIME_PROFILES.map((p) => ({ p, r: prel(p.co) })).sort((a, b) => b.r - a.r);
+      return `<header class="ph"><div><h1>Partners</h1><p>The big primes win the large contracts and need small businesses on their teams. Their growth executives decide who gets the work share. Spend time with them: a call keeps you on their radar, a lunch or a round of golf builds real trust. Relationships cool off after three quiet weeks.</p></div></header>
+      ${openDecisions().map((d) => `<section class="card decision"><h2>${esc2(d.title)}</h2><p>${esc2(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? "" : "gold"}" data-act="decide" data-id="${d.id}|${i}"><b>${esc2(o.label)}</b><small>${esc2(o.note)}</small></button>`).join("")}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join("")}
+      <div class="tiers">${TIERS.map((t) => `<div><b>${t.at}+ ${t.name}</b><span>${t.perk}</span></div>`).join("")}</div>
+      <div class="partners">${rows.map(({ p, r }) => {
+        const t = tierOf(r), met = S.partners?.[p.co]?.met || 0, seen = S.partners?.[p.co]?.touch === S.day;
+        const acts = Object.entries(O).filter(([k]) => ["call", "lunch", "golf", "dinner"].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? " " + money2(o.cost) : ""}`, "partner", p.co + "|" + k, k === "call" ? "sm ghost" : "sm", r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? " Needs relationship " + o.min + "." : ""}"`)).join("");
+        return `<article class="partner"><canvas width="96" height="96" data-look="exec:${esc2(p.co)}" class="av big"></canvas>
+          <div class="pinfo"><h3>${esc2(p.exec)}</h3><p class="sub">${esc2(p.title)}, <b>${esc2(p.co)}</b> \xB7 ${p.size}</p><p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === "golf" ? "golf" : p.likes === "dinner" ? "a long dinner" : "a working lunch with real data"}.` : met ? ". Meet once more to learn what they enjoy." : ""}</p>
+          <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> \xB7 relationship ${Math.round(r)}${seen ? " \xB7 seen today" : ""}</p>
+          <div class="acts">${acts}${["call", "lunch", "golf", "dinner"].filter((k) => r >= O[k].min).length ? sendSel("p:" + (r >= 10 ? "lunch" : "call"), p.co, seen) : ""}</div></div></article>`;
+      }).join("")}</div>`;
+    },
+    log() {
+      return `<header class="ph"><div><h1>Activity log</h1></div></header><section class="card">${G5.S.log.map(logRow).join("")}</section>`;
+    }
+  };
+  function logRow(l) {
+    return `<div class="log ${l.kind}"><time>${day(l.day)}</time><p>${esc2(l.text)}</p></div>`;
+  }
+  function onDeskClick(ev) {
+    const b = ev.target.closest("[data-act]");
+    if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
+    const id = b.dataset.id, a = b.dataset.act, S = G5.S;
+    switch (a) {
+      case "app":
+        APP = id;
+        document.getElementById("pane").scrollTop = 0;
+        break;
+      case "do":
+        doAction3(id);
+        break;
+      case "research":
+        doAction3("research", id);
+        break;
+      case "industry":
+        doAction3("industryDay", id);
+        break;
+      case "track": {
+        const o = S.opps.find((x) => x.id === id);
+        if (o) {
+          o.tracked = true;
+          log(`You added ${o.title} to your pursuits.`);
+        }
+        break;
+      }
+      case "pipetab":
+        PIPE = id;
+        break;
+      case "meet":
+        doAction3("meet", id);
+        break;
+      case "zoom":
+        doAction3("zoom", id);
+        break;
+      case "partner":
+        doAction3("partner", id);
+        break;
+      case "decide": {
+        const [i, c] = id.split("|");
+        const r = decide(i, +c);
+        if (r) toast(r, "bad");
+        break;
+      }
+      case "rfi":
+        doAction3("rfi", id);
+        break;
+      case "solution":
+        doAction3("solution", id);
+        break;
+      case "sole":
+        doAction3("soleSource", id);
+        break;
+      case "pursue":
+        pursue2(id);
+        if (S.props.some((p) => p.opp.id === id)) APP = "props";
+        break;
+      case "write":
+        doAction3("writeProp", id);
+        break;
+      case "submit":
+        submitProp2(id);
+        break;
+      case "drop":
+        dropProp2(id);
+        break;
+      case "price":
+        setPrice2(id, b.dataset.v);
+        break;
+      case "deliver":
+        doAction3("deliver", id);
+        break;
+      case "hire": {
+        const [cid, m] = id.split("|");
+        hire2(cid, m);
+        break;
+      }
+      case "fire":
+        fire2(id);
+        break;
+      case "bonus": {
+        const [eid, amt] = id.split("|");
+        bonus(eid, +amt);
+        break;
+      }
+      case "payme":
+        payOwner(+id);
+        break;
+      case "bonusall":
+        bonusEveryone(+id);
+        break;
+      case "lease":
+        leaseOffice2(id);
+        break;
+      case "acquire":
+        acquire2(id);
+        break;
+      case "course":
+        doAction3("course", id);
+        break;
+      case "fin":
+        FIN = id;
+        break;
+      case "mg":
+        openMinigame(id);
+        return;
+      case "finday":
+        FIN_DAY = FIN_DAY === +id ? null : +id;
+        break;
+      case "applyveh":
+        applyForVehicle2(id);
+        APP = "pipe";
+        break;
+      case "reqopen":
+        if (HIRE_FORM) openReq2({ ...HIRE_FORM, salary: Math.max(2e4, +HIRE_FORM.salary || 0) });
+        break;
+      case "reqclose":
+        closeReq2(id);
+        break;
+      case "reqauto": {
+        const r = S.reqs.find((x) => x.id === id);
+        if (r) setReqAuto(id, r.auto === false);
+        break;
+      }
+      case "interview":
+        doAction3("interview", id);
+        break;
+      case "offer": {
+        const [rid, aid] = id.split(":");
+        offer2(rid, aid);
+        break;
+      }
+    }
+    afterAction();
+  }
+  function onDeskChange(ev) {
+    const s = ev.target;
+    if (!s.dataset.act) return;
+    if (s.dataset.act === "assign") setAssign2(s.dataset.id, s.value);
+    if (s.dataset.act === "mode") setMode3(s.dataset.id, s.value);
+    if (s.dataset.act === "send" && s.value) {
+      const [k, t] = s.dataset.id.split("|");
+      const err = sendDelegate(s.value, k, t);
+      if (err) toast(err, "bad");
+    }
+    if (s.dataset.act === "reqf") {
+      HIRE_FORM[s.dataset.id] = s.dataset.id === "salary" ? +s.value : s.value;
+    }
+    afterAction();
+  }
+
+  // src/ui/main.ts
+  var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money3, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
+  var pick3 = (a) => a[Math.floor(Math.random() * a.length)];
+  var esc3 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var $2 = (s) => document.querySelector(s);
+  var MODE = "desk";
+  var setup = { bg: null, look: makeLook(Math.random, { business: true }), name: "", company: "", wosb: false };
+  var titleRun = true;
+  var titleImg = new Image();
+  titleImg.src = "assets/scenes/title.webp";
+  function titleLoop(ts) {
+    if (!titleRun) return;
+    const cv = $2("#titleArt"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h2 = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h2 * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h2 * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#13284a";
+    ctx.fillRect(0, 0, w, h2);
+    if (titleImg.complete && titleImg.naturalWidth) {
+      const iw = titleImg.naturalWidth, ih = titleImg.naturalHeight;
+      const sc = Math.max(w / iw, h2 / ih) * 1.12;
+      const t = ts / 1e3 * 0.012, ph = (Math.sin(t) + 1) / 2;
+      const ox = -(iw * sc - w) * ph, oy = -(ih * sc - h2) * 0.5;
+      ctx.drawImage(titleImg, ox, oy, iw * sc, ih * sc);
+    }
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, "rgba(19,40,74,0.92)");
+    g.addColorStop(0.45, "rgba(19,40,74,0.55)");
+    g.addColorStop(1, "rgba(19,40,74,0.05)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h2);
+    requestAnimationFrame(titleLoop);
+  }
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach((s) => s.hidden = s.id !== id);
+  }
+  function renderBgCards() {
+    $2("#bgCards").innerHTML = BACKGROUNDS3.map((b) => `<button class="bgcard ${setup.bg === b.id ? "on" : ""}" data-bg="${b.id}">
+    <h3>${b.name}</h3><p class="sub">${b.sub}</p><p class="blurb">${b.blurb}</p>
+    <dl><div><dt>Cash</dt><dd>${moneyShort3(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
+    <p class="perk">${b.perk}</p></button>`).join("");
+  }
+  var CT = "body";
+  var WARD = "business";
+  var spinRaf = 0;
+  var gOf = () => setup.look.body[0];
+  function renderCreator() {
+    const L2 = setup.look;
+    const sw = (key, vals, cur2, idx) => `<div class="sws">${vals.map((v) => `<button type="button" class="sw ${cur2 === v ? "on" : ""}" style="--c:${v}" data-k="${key}" data-v="${v}" ${idx !== void 0 ? `data-i="${idx}"` : ""} aria-label="${key} colour ${v}"></button>`).join("")}</div>`;
+    const chip = (key, v, label, on) => `<button type="button" class="txt ${on ? "on" : ""}" data-k="${key}" data-v="${v}">${label}</button>`;
+    const tabs = [["body", "Body"], ["hair", "Hair"], ["wardrobe", "Wardrobe"]];
+    let body = "";
+    if (CT === "body") {
+      body = `<div class="opt"><span>Body</span><div class="sws">${chip("g", "m", "Man", gOf() === "m")}${chip("g", "f", "Woman", gOf() === "f")}</div></div>
+      <div class="opt"><span>Build</span><div class="sws">${BODIES.filter((b) => b.g === gOf()).map((b) => chip("body", b.id, b.label, L2.body === b.id)).join("")}</div></div>
+      <div class="opt"><span>Height <em class="mut">${heightLabel(L2)}</em></span><input type="range" id="htR" min="0.9" max="1.1" step="0.01" value="${L2.ht}" aria-label="Height"></div>
+      <div class="opt"><span>Skin tone</span>${sw("skin", PALETTE.skin, L2.skin)}</div>
+      <div class="opt"><span>Eyes</span>${sw("eye", PALETTE.eye, L2.eye)}</div>`;
+    } else if (CT === "hair") {
+      body = `<div class="opt"><span>Style</span><div class="sws">${Object.entries(HAIRS).sort((a, b) => (b[1].mf.includes(gOf()) ? 1 : 0) - (a[1].mf.includes(gOf()) ? 1 : 0)).map(([k, h2]) => chip("hair", k, h2.label, L2.hair === k)).join("")}</div></div>
+      <div class="opt"><span>Colour</span>${sw("hairColor", PALETTE.hairColor, L2.hairColor)}</div>`;
+    } else {
+      const kinds = [["business", "Business"], ["casual", "Casual"], ["formal", "Evening"], ["active", "Active"]];
+      const o = OUTFITS[L2.outfit];
+      body = `<div class="opt"><div class="seg small">${kinds.map(([k, n]) => `<button type="button" class="${WARD === k ? "on" : ""}" data-k="ward" data-v="${k}">${n}</button>`).join("")}</div>
+      <div class="sws ward">${Object.entries(OUTFITS).filter(([, x]) => x.kind === WARD).map(([k, x]) => chip("outfit", k, x.label, L2.outfit === k)).join("")}</div></div>
+      ${L2.oc.map((c, i) => `<div class="opt"><span>${L2.oc.length === 1 ? "Colour" : ["Main colour", "Second colour", "Accent"][i]}</span>${sw("oc", PALETTE.cloth, c, i)}</div>`).join("")}
+      <div class="opt"><span>Shoes</span>${sw("shoe", PALETTE.shoe, L2.shoe)}</div>`;
+    }
+    $2("#creatorOpts").innerHTML = `<div class="seg ctabs">${tabs.map(([k, n]) => `<button type="button" class="${CT === k ? "on" : ""}" data-k="tab" data-v="${k}">${n}</button>`).join("")}</div><div class="ctbody">${body}</div>`;
+    const r = $2("#htR");
+    if (r) r.oninput = () => {
+      setup.look.ht = +r.value;
+      r.previousElementSibling.querySelector("em").textContent = heightLabel(setup.look);
+      previewLoop();
+    };
+    if (!$2("#certOpts").dataset.done) {
+      $2("#certOpts").dataset.done = "1";
+      $2("#certOpts").innerHTML = CERTS.map((c) => `<label class="cert"><input type="checkbox" value="${c.id}" ${c.id === "SDVOSB" && setup.bg === "military" ? "checked" : ""}><span><b>${c.full}</b>${c.rule}</span></label>`).join("");
+    }
+    const bg = BACKGROUNDS3.find((b) => b.id === setup.bg);
+    $2("#creatorBg").textContent = bg ? `${bg.name} \xB7 ${moneyShort3(bg.cash)} starting cash` : "";
+  }
+  function heightLabel(L2) {
+    const base = L2.body[0] === "m" ? 70 : 64.5, inch = Math.round(base * L2.ht);
+    return `${Math.floor(inch / 12)}\u2032${inch % 12}\u2033`;
+  }
+  function pickLookOpt(k, v, i) {
+    const L2 = setup.look;
+    if (k === "tab") {
+      CT = v;
+      return;
+    }
+    if (k === "ward") {
+      WARD = v;
+      return;
+    }
+    if (k === "g") {
+      const build2 = L2.body.split("_")[1];
+      L2.body = v + "_" + build2;
+      return;
+    }
+    if (k === "outfit") {
+      const prev = L2.oc[0];
+      L2.outfit = v;
+      L2.oc = [...OUTFITS[v].colors];
+      if (prev && L2.oc.length) L2.oc[0] = prev;
+      return;
+    }
+    if (k === "oc") {
+      L2.oc[+i] = v;
+      return;
+    }
+    L2[k] = v;
+  }
+  var DIRS4 = ["se", "sw", "nw", "ne"];
+  function previewLoop() {
+    if ($2("#s-look").hidden) return;
+    portrait($2("#preview"), setup.look, { full: true });
+    const cv = $2("#turn");
+    if (!cv) return;
+    cancelAnimationFrame(spinRaf);
+    const step = (ts) => {
+      if ($2("#s-look").hidden) return;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const t = ts / 1e3, dir = DIRS4[Math.floor(t / 1.6) % 4], fr = 1 + Math.floor(t * 8) % 6;
+      drawChar(ctx, setup.look, dir, fr, cv.width / 2, cv.height - 14, 0.62);
+      spinRaf = requestAnimationFrame(step);
+    };
+    spinRaf = requestAnimationFrame(step);
+  }
+  onSpritesReady(() => {
+    if (!$2("#s-look").hidden) portrait($2("#preview"), setup.look, { full: true });
+  });
+  $2("#btnNew").onclick = () => {
+    showScreen("s-bg");
+    renderBgCards();
+  };
+  $2("#btnContinue").onclick = () => {
+    if (load()) startGame();
+    else toast3("That save could not be loaded", "bad");
+  };
+  $2("#bgCards").onclick = (e) => {
+    const b = e.target.closest("[data-bg]");
+    if (!b) return;
+    setup.bg = b.dataset.bg;
+    renderBgCards();
+    $2("#bgNext").disabled = false;
+  };
+  $2("#bgNext").onclick = () => {
+    showScreen("s-look");
+    renderCreator();
+    if (!$2("#company").value) $2("#company").value = pick3(COMPANY_PREFIX2) + " " + pick3(COMPANY_SUFFIX2);
+    previewLoop();
+  };
+  $2("#lookBack").onclick = () => showScreen("s-bg");
+  $2("#creatorOpts").onclick = (e) => {
+    const b = e.target.closest("[data-k]");
+    if (!b) return;
+    pickLookOpt(b.dataset.k, b.dataset.v, b.dataset.i);
+    renderCreator();
+    previewLoop();
+    onSpritesReady(previewLoop);
+  };
+  $2("#randomize").onclick = () => {
+    setup.look = makeLook(Math.random);
+    renderCreator();
+    previewLoop();
+    onSpritesReady(previewLoop);
+  };
+  $2("#founderForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $2("#fname").value.trim() || "Alex Morgan", company = $2("#company").value.trim() || "Potomac Solutions";
+    newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll("#certOpts input:checked")].map((i) => i.value) });
+    save();
+    startGame();
+    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money3(G6.S.cash)}. Nobody in government knows ${company} exists yet.
+
+Time runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
+  };
+  var SPEED = 1;
+  var lastTs = 0;
+  var hudAcc = 0;
+  var SPEEDS = BALANCE.time.speeds;
+  function renderSpeed() {
+    $2("#speed").innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? "on" : ""}" data-i="${i}" aria-label="${v ? v + "x speed" : "Pause"}" title="${v ? v + "x (key " + (i + 1) + ")" : "Pause (P)"}">${v ? v + "\xD7" : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join("");
+  }
+  function setSpeed(i) {
+    SPEED = i;
+    renderSpeed();
+  }
+  function paused() {
+    return MG.open || !$2("#event").hidden || W2.dialogOpen || $2("#s-game").hidden || G6.S.gameOver;
+  }
+  function clockLoop(ts) {
+    const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1e3 : 0);
+    lastTs = ts;
+    if (G6.S && !paused()) {
+      const rate = G6.S.busy ? Math.max(BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED];
+      if (rate) {
+        const before = G6.S.day;
+        advance(dt * rate);
+        if (G6.S.day !== before) {
+          if (MODE === "world" && G6.S.scene !== "apartment") enterScene("apartment", "sleep");
+          W2.fade = 1;
+          toast3(`Good morning. ${dateLabel3(G6.S.day)}`);
+          save();
+          afterAction2();
+        }
+        hudAcc += dt;
+        if (hudAcc > 0.1 || G6.S.busy) {
+          hudAcc = 0;
+          renderHUD();
+        }
+      }
+    }
+    requestAnimationFrame(clockLoop);
+  }
+  $2("#speed").onclick = (e) => {
+    const b = e.target.closest("[data-i]");
+    if (b) setSpeed(+b.dataset.i);
+  };
+  function startGame() {
+    titleRun = false;
+    showScreen("s-game");
+    W2.scene = null;
+    enterScene(G6.S.scene || "apartment", G6.S.px, G6.S.py);
+    renderHUD.av = 0;
+    setMode4("desk");
+    afterAction2();
+    renderSpeed();
+    if (!clockLoop.on) {
+      clockLoop.on = 1;
+      requestAnimationFrame(clockLoop);
+    }
+  }
+  function setMode4(m) {
+    MODE = m;
+    $2("#s-game").dataset.mode = m;
+    $2("#tabDesk").classList.toggle("on", m === "desk");
+    $2("#tabWorld").classList.toggle("on", m === "world");
+    if (m === "world") {
+      if (!W2.running) {
+        W2.running = true;
+        W2.last = 0;
+        requestAnimationFrame(worldLoop);
+      }
+      $2("#world").focus();
+    } else {
+      W2.running = false;
+      renderDesk();
+    }
+  }
+  function afterAction2() {
+    if (!G6.S) return;
+    renderHUD();
+    if (MODE === "desk") renderDesk();
+    if (W2.scene && G6.S.scene === "office" && MODE === "world") refreshScene();
+  }
+  function renderHUD() {
+    $2("#hudCompany").textContent = G6.S.player.company;
+    $2("#hudDate").textContent = dateLabel3(G6.S.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    $2("#hudClock").textContent = clockLabel3(G6.S.hour);
+    $2("#hudCash").textContent = (G6.S.cash < 0 ? "-$" : "$") + Math.abs(G6.S.cash).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $2("#hudCash").classList.toggle("neg", G6.S.cash < 0);
+    $2("#hudRep").textContent = Math.round(G6.S.rep);
+    const pct = G6.S.energy / G6.S.maxEnergy * 100;
+    $2("#energyBar").style.width = pct + "%";
+    $2("#energyBar").dataset.low = pct < 25 ? "1" : "";
+    $2("#energyTxt").textContent = `${Math.round(G6.S.energy)}/${G6.S.maxEnergy}`;
+    const b = G6.S.busy;
+    $2("#busy").hidden = !b;
+    if (b) {
+      $2("#busyTxt").textContent = b.label;
+      $2("#busyBar").style.setProperty("--p", Math.min(100, (G6.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + "%");
+    }
+    if (!renderHUD.av) {
+      renderHUD.av = 1;
+      portrait($2("#hudAvatar"), G6.S.player.look, {});
+    }
+  }
+  function toast3(text, kind) {
+    const box = $2("#toasts"), last = box.lastElementChild;
+    if (last && last.dataset.text === text && !last.classList.contains("out")) {
+      last.dataset.n = String(+(last.dataset.n || 1) + 1);
+      last.textContent = `${text} (\xD7${last.dataset.n})`;
+      return;
+    }
+    const t = document.createElement("div");
+    t.className = "toast " + (kind || "");
+    t.textContent = text;
+    t.dataset.text = text;
+    box.appendChild(t);
+    while (box.children.length > 4) box.firstElementChild.remove();
+    setTimeout(() => t.classList.add("out"), 2600);
+    setTimeout(() => t.remove(), 3100);
+    if (G6.S) renderHUD();
+  }
+  function showEvent(title, text, celebrate) {
+    $2("#evTitle").textContent = title;
+    $2("#evText").textContent = text;
+    $2("#event").classList.toggle("win", !!celebrate);
+    $2("#event").hidden = false;
+    $2("#evOk").focus();
+  }
+  $2("#evOk").onclick = () => {
+    $2("#event").hidden = true;
+  };
+  function showDialog2(d) {
+    W2.dialogOpen = true;
+    const box = $2("#dialog");
+    $2("#dlgName").textContent = d.name;
+    $2("#dlgRole").textContent = d.role || "";
+    $2("#dlgText").textContent = d.text;
+    $2("#dlgChoices").innerHTML = (d.choices || []).map((c, i) => `<button class="btn pri" data-i="${i}">${esc3(c.label)}</button>`).join("") + `<button class="btn ghost" data-i="x">Leave</button>`;
+    $2("#dlgChoices").onclick = (e) => {
+      const b = e.target.closest("[data-i]");
+      if (!b) return;
+      closeDialog();
+      if (b.dataset.i !== "x") d.choices[+b.dataset.i].fn();
+    };
+    const cv = $2("#dlgFace");
+    cv.hidden = !d.look;
+    if (d.look) portrait(cv, d.look, { bg: "#dfe6ee" });
+    box.hidden = false;
+    setTimeout(() => $2("#dlgChoices button").focus(), 0);
+  }
+  function closeDialog() {
+    $2("#dialog").hidden = true;
+    W2.dialogOpen = false;
+    $2("#world").focus();
+  }
+  function confirmSleep2() {
+    showDialog2({ name: "Bedtime", role: clockLabel3(G6.S.hour), text: G6.S.day % 30 === 0 ? "Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?" : "Call it a day? Energy refills overnight. Going to bed after 11 PM costs 15 energy tomorrow." + (away() && !ownsIn(curCity()) ? ` You are in ${cityOf(curCity()).name}: the hotel charges ${money(cityOf(curCity()).hotel)} tonight.` : ""), choices: [{ label: "Sleep", fn: doSleep }] });
+  }
+  function doSleep() {
+    sleep();
+    save();
+    afterAction2();
+    if (away()) {
+      if (MODE === "world") enterScene("city", curCity() + (ownsIn(curCity()) ? "_realty" : "_hotel"));
+    } else if (G6.S.scene !== "apartment" && MODE === "world") {
+      enterScene("apartment", "sleep");
+    }
+    W2.fade = 1;
+    toast3(`Good morning. ${dateLabel3(G6.S.day)}`);
+    refreshScene();
+  }
+  $2("#btnSleep").onclick = () => {
+    if (G6.S.hour >= 24) {
+      doSleep();
+      return;
+    }
+    setMode4("world");
+    confirmSleep2();
+  };
+  $2("#tabDesk").onclick = () => setMode4("desk");
+  $2("#tabWorld").onclick = () => setMode4("world");
+  $2("#btnMenu").onclick = () => {
+    $2("#menu").hidden = !$2("#menu").hidden;
+  };
+  $2("#mSave").onclick = () => {
+    {
+      const ok = save();
+      toast3(ok ? "Game saved in this browser" : "Could not save in this browser", ok ? "" : "bad");
+    }
+    $2("#menu").hidden = true;
+  };
+  $2("#mHelp").onclick = () => {
+    $2("#menu").hidden = true;
+    showEvent("How to play", "Every day you get energy and hours until midnight. Spend them at your desk (find bids, write proposals, deliver work) or out in the world (gym, coffee shop networking, industry days at the Federal Center).\n\nWin small work first to build past performance and reputation. Then hire people, assign them to contracts and workstreams, lease an office, and grow.\n\nKeys: Tab switches desk and world. WASD or arrows to walk, E or Space to interact. Sleep in your bed or with the moon button.");
+  };
+  $2("#mQuit").onclick = () => {
+    save();
+    location.reload();
+  };
+  $2("#pane").addEventListener("click", onDeskClick);
+  $2("#dock").addEventListener("click", onDeskClick);
+  $2("#pane").addEventListener("change", onDeskChange);
+  var keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1 };
+  addEventListener("keydown", (e) => {
+    if ($2("#s-game").hidden) return;
+    if (e.target.matches("input,select,textarea")) return;
+    if (MG.open) {
+      if (e.key === "Escape") closeMinigame();
+      return;
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      if (W2.dialogOpen) closeDialog();
+      setMode4(MODE === "desk" ? "world" : "desk");
+      return;
+    }
+    if (e.key === "p" || e.key === "P") {
+      setSpeed(SPEED ? 0 : 1);
+      return;
+    }
+    if (["1", "2", "3", "4"].includes(e.key)) {
+      setSpeed(+e.key - 1);
+      return;
+    }
+    if (e.key === "Escape") {
+      if (!$2("#event").hidden) $2("#event").hidden = true;
+      else if (W2.dialogOpen) closeDialog();
+      return;
+    }
+    if (MODE !== "world") return;
+    if (keyMap[e.key]) {
+      W2.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
+      e.preventDefault();
+    }
+    if ((e.key === "e" || e.key === "E" || e.key === " " || e.key === "Enter") && !W2.dialogOpen && $2("#event").hidden) {
+      e.preventDefault();
+      interact();
+    }
+    if (G6.S.scene === "city" && !W2.dialogOpen) {
+      if (e.key === "g" || e.key === "G" || e.key === "m" || e.key === "M") openGps();
+      if (e.key === "+" || e.key === "=") cityZoom(1);
+      if (e.key === "-" || e.key === "_") cityZoom(-1);
+    }
+  });
+  addEventListener("keyup", (e) => {
+    if (keyMap[e.key]) W2.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false;
+  });
+  addEventListener("blur", () => W2.keys = {});
+  document.querySelectorAll("#pad [data-k]").forEach((b) => {
+    const k = b.dataset.k;
+    const on = (e) => {
+      e.preventDefault();
+      W2.keys[k] = true;
+    }, off = (e) => {
+      e.preventDefault();
+      W2.keys[k] = false;
+    };
+    b.addEventListener("pointerdown", on);
+    b.addEventListener("pointerup", off);
+    b.addEventListener("pointerleave", off);
+    b.addEventListener("pointercancel", off);
+  });
+  $2("#padAct").onclick = () => interact();
+  $2("#world").addEventListener("wheel", (e) => {
+    if (G6.S && G6.S.scene === "city") {
+      e.preventDefault();
+      cityZoom(-e.deltaY);
+    }
+  }, { passive: false });
+  $2("#world").addEventListener("click", (e) => {
+    if (!G6.S || G6.S.scene !== "city" || !CITY.miniRect) return;
+    const r = $2("#world").getBoundingClientRect(), [x0, y0, w, h2] = CITY.miniRect, x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x >= x0 && y >= y0 && x <= x0 + w && y <= y0 + h2) openGps();
+  });
+  function openGps() {
+    const groups = { home: "Home", gym: "Gyms", club: "Gyms", coffee: "Food", restaurant: "Food", office: "Offices", tower: "Contractor offices", agency: "Federal agencies", fedcenter: "Federal agencies", local: "Local government", venue: "Events", hotel: "Events", golf: "Sport", landmark: "Sights", dealer: "Cars" };
+    showDialog2({ name: "Where to?", role: "GPS \xB7 press G any time", text: "Pick a destination and follow the gold arrow. The minimap shows every place.", choices: CITY.places.map((p) => ({ label: `${p.name} \xB7 ${groups[p.kind] || ""}`, fn: () => cityTarget(p.id) })) });
+  }
+  $2("#prompt").onclick = () => interact();
+  $2("#btnContinue").hidden = !hasSave();
+  showScreen("s-title");
+  requestAnimationFrame(titleLoop);
+  Object.assign(UI, { afterAction: afterAction2, setMode: setMode4, confirmSleep: confirmSleep2, showDialog: showDialog2, openMinigame, toast: toast3, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W2.dialogOpen || !$2("#event").hidden || MG.open, get keys() {
+    return W2.keys;
+  } });
+  var pendingRender = false;
+  bus.on((e) => {
+    if (e.type === "toast") toast3(e.text, e.kind);
+    else if (e.type === "modal") showEvent(e.title, e.text, e.celebrate);
+    else if (e.type === "changed" && G6.S && !pendingRender) {
+      pendingRender = true;
+      queueMicrotask(() => {
+        pendingRender = false;
+        afterAction2();
+      });
+    }
+  });
+  window.__game = api_exports;
+  window.__ui = { W: W2, enterScene, afterAction: afterAction2 };
+  loadWorldData();
+})();
