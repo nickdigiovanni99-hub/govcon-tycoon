@@ -9891,6 +9891,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     if (!ds.length) return "";
     return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money4(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
   }
+  var GOAL_GO = { sam: ["Register now", "do", "register"], office: ["Open Customers", "app", "offices"], track: ["Open the pipeline", "app", "pipe"], bid: ["Open the pipeline", "app", "pipe"], win: ["See proposals", "app", "props"], hire: ["Open Hiring", "app", "hire"] };
   var btn = (label, act, id, cls, dis, extra = "") => `<button class="btn ${cls || ""}" data-act="${act}" ${id !== void 0 ? `data-id="${id}"` : ""} ${dis ? "disabled" : ""} ${extra}>${label}</button>`;
   function chanceCls(c) {
     return c >= 40 ? "good" : c >= 15 ? "mid" : "bad";
@@ -10077,7 +10078,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const left = goalsLeft();
         if (!left.length || S.day > 400) return "";
         const g = left[0];
-        return `<section class="card goals"><div><h2>Getting started: ${goalsDone()} of ${GOALS.length}</h2><p><b>Next: ${esc2(g.name)}.</b> ${esc2(g.how)}</p></div><ol>${GOALS.map((x) => `<li class="${left.includes(x) ? "" : "ok"}${x === g ? " now" : ""}">${esc2(x.name)}</li>`).join("")}</ol></section>`;
+        return `<section class="card goals"><div><h2>Getting started: ${goalsDone()} of ${GOALS.length}</h2><p><b>Next: ${esc2(g.name)}.</b> ${esc2(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], "sm pri")}</p>` : ""}</div><ol>${GOALS.map((x) => `<li class="${left.includes(x) ? "" : "ok"}${x === g ? " now" : ""}">${esc2(x.name)}</li>`).join("")}</ol></section>`;
       })()}
       ${pipelineBand()}
       ${newsCard()}

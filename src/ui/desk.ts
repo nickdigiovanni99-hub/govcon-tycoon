@@ -98,6 +98,7 @@ function sendSel(kind, target, dis) {
   const ds = A.delegates(); if (!ds.length) return '';
   return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? 'disabled' : ''} title="Send someone in your place. Costs them the day and ${money(A.TRIP_COST[kind] ?? A.PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone…</option>${ds.map(e => `<option value="${e.id}" ${A.busyToday(e) ? 'disabled' : ''}>${esc(e.name)}, ${esc(titleOf(e))} (field ${A.fieldSkill(e).toFixed(1)})${A.busyToday(e) ? ', out today' : ''}</option>`).join('')}</select>`;
 }
+const GOAL_GO = { sam: ['Register now', 'do', 'register'], office: ['Open Customers', 'app', 'offices'], track: ['Open the pipeline', 'app', 'pipe'], bid: ['Open the pipeline', 'app', 'pipe'], win: ['See proposals', 'app', 'props'], hire: ['Open Hiring', 'app', 'hire'] };
 const btn = (label, act, id, cls, dis, extra = '') => `<button class="btn ${cls || ''}" data-act="${act}" ${id !== undefined ? `data-id="${id}"` : ''} ${dis ? 'disabled' : ''} ${extra}>${label}</button>`;
 function chanceCls(c) { return c >= 40 ? 'good' : c >= 15 ? 'mid' : 'bad'; }
 const STAGES = { forecast: 'Forecast', sources: 'Sources sought', rfp: 'RFP open' };
@@ -256,7 +257,7 @@ const VIEWS = {
       ${autoCard()}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
-        return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p></div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
+        return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], 'sm pri')}</p>` : ''}</div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
       ${pipelineBand()}
       ${newsCard()}
       <section class="figs">
