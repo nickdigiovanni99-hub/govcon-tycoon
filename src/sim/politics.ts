@@ -69,7 +69,7 @@ export function weeklyPolitics() {
 }
 
 // ---------- office issues the founder decides ----------
-export interface Issue { id: string; kind: 'feud' | 'promo'; title: string; text: string; until: number; data: any; options: { label: string; note: string }[] }
+export interface Issue { id: string; kind: 'feud' | 'promo' | 'counter'; title: string; text: string; until: number; data: any; options: { label: string; note: string }[] }
 export const issues = (): Issue[] => ((G.S as any).issues ||= []);
 export const openIssues = () => issues().filter(i => i.until >= G.S.day);
 function raiseIssue() {
@@ -92,6 +92,15 @@ function raiseIssue() {
     log(`${amb.name} asked for a promotion. Open Team to answer.`); toast('A promotion request in Team');
   }
 }
+/** A strong performer has an offer from a competitor: the player can counter before they go. */
+export function counterIssue(e: Person, rival: string) {
+  const S = G.S, raise = Math.round(e.salary * 0.12 / 1000) * 1000;
+  (e as any).flight = S.day + 5;
+  issues().push({ id: G.rng.id(), kind: 'counter', until: S.day + 5, data: { eid: e.id, raise }, title: `${e.name.split(' ')[0]} has an offer from ${rival}`,
+    text: `${e.name}, one of your best ${titleOf(e).toLowerCase()}s (skill ${e.skill}/10), told you ${rival} offered them a job. They leave in five days unless you give them a reason to stay.`,
+    options: [{ label: `Counter (+${money(raise)}/yr)`, note: 'They stay and morale jumps. Others may hear about it.' }, { label: 'Wish them well', note: 'They leave now on good terms.' }] });
+  log(`${e.name} has a competing offer from ${rival}. Open Team to answer.`, 'bad'); toast('A counteroffer decision in Team');
+}
 export function resolveIssue(id: string, choice: number): string {
   const S = G.S, i = issues().find(x => x.id === id); if (!i) return 'That has already blown over.';
   (S as any).issues = issues().filter(x => x !== i);
@@ -105,6 +114,11 @@ export function resolveIssue(id: string, choice: number): string {
       log(ok ? `You sat down with ${a.name} and ${b.name}. They shook hands.` : `You tried to mediate between ${a.name} and ${b.name}. It cooled things down, a little.`, ok ? 'good' : '');
     } else if (choice === 1) { bd.v = -20; b.morale -= 6; log(`You split ${a.name} and ${b.name} onto different work. ${b.name} is not thrilled.`); }
     else { bd.v = Math.max(-100, bd.v - 15); for (const e of S.employees) if (e.assign === a.assign) e.morale -= 2; if (G.rng.chance(0.2)) { (b as any).quit = true; log(`${b.name} quit over the feud with ${a.name}.`, 'bad'); } else log('You stayed out of the feud. The team is tense.', 'bad'); }
+  } else if (i.kind === 'counter') {
+    const e = S.employees.find(x => x.id === i.data.eid) as any; if (!e) return '';
+    delete e.flight;
+    if (choice === 0) { e.salary += i.data.raise; e.morale = Math.min(100, Math.max(e.morale, 45) + 25); e.countered = S.day; for (const o of S.employees) if (o !== e && o.fn === e.fn) o.morale -= 1; log(`You countered and ${e.name} is staying.`, 'good'); }
+    else { S.employees = S.employees.filter(x => x !== e); S.stats.quits++; ((S as any).exits ||= []).push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); log(`${e.name} left for a competitor. You parted on good terms.`); }
   } else {
     const e = S.employees.find(x => x.id === i.data.eid); if (!e) return '';
     if (choice === 0) { e.salary += i.data.raise; e.morale = Math.min(100, e.morale + 15); e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0)); log(`You promoted ${e.name}. They are fired up.`, 'good'); }

@@ -151,6 +151,7 @@
     clubUntil: () => clubUntil,
     compact: () => compact,
     condoValue: () => condoValue,
+    counterIssue: () => counterIssue,
     coverage: () => coverage,
     cparsBreakdown: () => cparsBreakdown,
     credBlocker: () => credBlocker,
@@ -972,6 +973,21 @@
       toast("A promotion request in Team");
     }
   }
+  function counterIssue(e, rival) {
+    const S = G.S, raise = Math.round(e.salary * 0.12 / 1e3) * 1e3;
+    e.flight = S.day + 5;
+    issues().push({
+      id: G.rng.id(),
+      kind: "counter",
+      until: S.day + 5,
+      data: { eid: e.id, raise },
+      title: `${e.name.split(" ")[0]} has an offer from ${rival}`,
+      text: `${e.name}, one of your best ${titleOf(e).toLowerCase()}s (skill ${e.skill}/10), told you ${rival} offered them a job. They leave in five days unless you give them a reason to stay.`,
+      options: [{ label: `Counter (+${money(raise)}/yr)`, note: "They stay and morale jumps. Others may hear about it." }, { label: "Wish them well", note: "They leave now on good terms." }]
+    });
+    log(`${e.name} has a competing offer from ${rival}. Open Team to answer.`, "bad");
+    toast("A counteroffer decision in Team");
+  }
   function resolveIssue(id, choice) {
     const S = G.S, i = issues().find((x) => x.id === id);
     if (!i) return "That has already blown over.";
@@ -1000,6 +1016,22 @@
           b.quit = true;
           log(`${b.name} quit over the feud with ${a.name}.`, "bad");
         } else log("You stayed out of the feud. The team is tense.", "bad");
+      }
+    } else if (i.kind === "counter") {
+      const e = S.employees.find((x) => x.id === i.data.eid);
+      if (!e) return "";
+      delete e.flight;
+      if (choice === 0) {
+        e.salary += i.data.raise;
+        e.morale = Math.min(100, Math.max(e.morale, 45) + 25);
+        e.countered = S.day;
+        for (const o of S.employees) if (o !== e && o.fn === e.fn) o.morale -= 1;
+        log(`You countered and ${e.name} is staying.`, "good");
+      } else {
+        S.employees = S.employees.filter((x) => x !== e);
+        S.stats.quits++;
+        (S.exits || (S.exits = [])).push({ d: S.day, why: "Took a competing offer", fn: e.fn });
+        log(`${e.name} left for a competitor. You parted on good terms.`);
       }
     } else {
       const e = S.employees.find((x) => x.id === i.data.eid);
@@ -2059,6 +2091,10 @@
   var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // src/sim/people.ts
+  var rivalName = () => {
+    const r = G.rng.pick(RIVALS);
+    return r.name || r;
+  };
   function randomLook() {
     return makeLook(() => G.rng.next());
   }
@@ -2179,14 +2215,28 @@
     for (const e of S.employees) {
       const target = moraleTarget(e, ctx).raw();
       e.morale = clamp(e.morale + (target - e.morale) * P4.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
+      const ex = e;
+      if (ex.flight && S.day > ex.flight) {
+        delete ex.flight;
+        ex.quit = true;
+        S.stats.quits++;
+        (S.exits || (S.exits = [])).push({ d: S.day, why: "Took a competing offer", fn: e.fn });
+        log(`${e.name} left for a competitor. Nobody countered.`, "bad");
+        continue;
+      }
+      if (ex.flight) continue;
+      if (e.morale < P4.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(P4.quitChance)) {
+        counterIssue(e, rivalName());
+        continue;
+      }
       if (e.morale < P4.quitBelow && G.rng.chance(P4.quitChance)) {
         e.quit = true;
         S.stats.quits++;
         const worst = moraleTarget(e, ctx).parts.filter((p) => p.kind === "add" && p.value < 0).sort((a, b) => a.value - b.value)[0];
         const why = worst ? worst.label : "Pay and growth elsewhere";
-        const ex = S.exits || (S.exits = []);
-        ex.push({ d: S.day, why, fn: e.fn });
-        if (ex.length > 60) ex.shift();
+        const ex2 = S.exits || (S.exits = []);
+        ex2.push({ d: S.day, why, fn: e.fn });
+        if (ex2.length > 60) ex2.shift();
         log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}. Exit interview: ${why.toLowerCase()}.`, "bad");
       }
     }

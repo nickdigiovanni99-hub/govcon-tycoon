@@ -10,6 +10,9 @@ import { clamp } from '../core/modifiers';
 import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, creditLimit, burn } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
+import { counterIssue, openIssues } from './politics';
+import { RIVALS } from '../config/content';
+const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
 export const randomName = () => G.rng.pick(FIRST) + ' ' + G.rng.pick(LAST);
@@ -81,6 +84,10 @@ export function dailyPeople() {
   for (const e of S.employees) {
     const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
+    const ex = e as any;
+    if (ex.flight && S.day > ex.flight) { delete ex.flight; ex.quit = true; S.stats.quits++; ((S as any).exits ||= []).push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); log(`${e.name} left for a competitor. Nobody countered.`, 'bad'); continue; }
+    if (ex.flight) continue;
+    if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(P.quitChance)) { counterIssue(e, rivalName()); continue; }
     if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) {
       (e as any).quit = true; S.stats.quits++;
       const worst = moraleTarget(e, ctx).parts.filter(p => p.kind === 'add' && p.value < 0).sort((a, b) => a.value - b.value)[0];
