@@ -299,6 +299,32 @@ function pipelineBand() {
       ${col.items.length > 4 ? `<button class="more" data-act="app" data-id="${col.k === 'writing' || col.k === 'sub' ? 'props' : 'pipe'}">+${col.items.length - 4} more</button>` : ''}</div>`;
   }).join('')}</section>`;
 }
+// Two weeks ahead: everything with a date on it, so nothing sneaks up on you.
+function comingUp() {
+  const S = G.S, until = S.day + 14, ev: [number, string, string, string][] = [];
+  for (const o of S.opps) if (o.tracked) {
+    if (o.stage !== 'rfp' && o.rfpDay >= S.day && o.rfpDay <= until) ev.push([o.rfpDay, 'RFP expected', o.title, 'pipe']);
+    const p = S.props.find(x => x.opp.id === o.id);
+    if (o.stage === 'rfp' && o.due >= S.day && o.due <= until && (!p || !p.submitted)) ev.push([o.due, p ? `Proposal due (${Math.round(p.progress)}% done)` : 'Proposal due, not started', o.title, p ? 'props' : 'pipe']);
+  }
+  for (const p of S.props) if (p.submitted) {
+    const or = (p as any).orals; if (or && !or.done && or.day >= S.day && or.day <= until) ev.push([or.day, 'Oral presentation', p.opp.title, 'props']);
+    if (p.awardDay >= S.day && p.awardDay <= until) ev.push([p.awardDay, 'Award decision', p.opp.title, 'props']);
+  }
+  const close = S.day + (30 - ((S.day - 1) % 30));
+  if (close <= until) {
+    ev.push([close, 'Month closes', 'Statements, collections and loan payments', 'fin']);
+    for (const c of S.contracts) if (!c.terminated) {
+      const left = c.months - c.monthsDone;
+      if (left <= 1) ev.push([close, 'Contract ends', c.title, 'contracts']);
+      else if ((c.monthsDone + 1) % 12 === 0) ev.push([close, 'Option year decision', c.title, 'contracts']);
+    }
+  }
+  if (ev.length <= 1) return '';
+  ev.sort((a, b) => a[0] - b[0]);
+  const when = d => d === S.day ? 'Today' : d === S.day + 1 ? 'Tomorrow' : dateLabel(d, { weekday: 'short', month: 'short', day: 'numeric' });
+  return `<section class="card soon"><h2>Coming up</h2><ul>${ev.slice(0, 7).map(([d, k, t, app]) => `<li data-act="app" data-id="${app}"><time>${when(d)}</time><span><b>${esc(k)}</b> ${esc(t)}</span></li>`).join('')}</ul>${ev.length > 7 ? `<p class="sub">And ${ev.length - 7} more in the next two weeks.</p>` : ''}</section>`;
+}
 function todayStrip() {
   const S = G.S;
   const tips = [];
@@ -340,6 +366,7 @@ const VIEWS = {
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], 'sm pri')}</p>` : ''}</div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
+      ${comingUp()}
       ${pipelineBand()}
       ${newsCard()}
       ${quarterCard()}
