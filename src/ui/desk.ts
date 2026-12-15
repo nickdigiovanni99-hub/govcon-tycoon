@@ -359,10 +359,11 @@ const VIEWS = {
     const opts = e => Object.entries(WORKSTREAMS).map(([k, v]) => `<option value="${k}" ${e.assign === k ? 'selected' : ''}>${v.name}</option>`).join('') + S.contracts.map(c => `<option value="c:${c.id}" ${e.assign === 'c:' + c.id ? 'selected' : ''}>Contract: ${esc(c.title)}</option>`).join('');
     const counts = Object.keys(WORKSTREAMS).map(k => ({ k, n: S.employees.filter(e => e.assign === k).length })).filter(x => x.n);
     return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
+      ${A.openIssues().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="issue" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
       ${counts.length ? `<div class="wsum">${counts.map(x => `<span><b>${x.n}</b> ${WORKSTREAMS[x.k].name}</span>`).join('')}</div>` : ''}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${S.employees.map(e => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
-        <span><b>${esc(e.name)}</b><small>${esc(titleOf(e))} · ${money(e.salary)}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small></span>
+        <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
         <span>${e.skill}/10</span><span title="${esc(A.moraleTarget(e).parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>→ ${Math.round(A.moraleTarget(e).raw())}</small></span>
         <span><select data-act="mode" data-id="${e.id}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
         <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
@@ -511,6 +512,7 @@ export function onDeskClick(ev) {
     case 'acquire': acquire(id); break;
     case 'course': doAction('course', id); break;
     case 'fin': FIN = id; break;
+    case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }
     case 'mg': openMinigame(id); return;
     case 'finday': FIN_DAY = FIN_DAY === +id ? null : +id; break;

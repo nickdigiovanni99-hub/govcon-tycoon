@@ -1,3 +1,4 @@
+import { politicsMorale, traitOf } from './politics';
 import { hasPerk } from './perks';
 import { G } from './ctx';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
@@ -85,6 +86,8 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const S = G.S, P = B.people, hr = ctx ? ctx.hr : wsCount('hr'), ops = ctx ? ctx.ops : wsCount('ops');
   const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hr * P.moraleHr);
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
+  for (const [l, v] of politicsMorale(e)) b.add(l, v);
+  if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
   if (S.employees.length > 25 && ops < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);

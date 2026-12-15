@@ -1,3 +1,4 @@
+import { weeklyPolitics } from './politics';
 import { G, syncSeed, changed, log } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { dailyBids } from './bids';
@@ -20,7 +21,7 @@ function dailyTick() {
   dailyDecisions();
   dailyReqs();
   dailySled();
-  if (S.day % 7 === 1) weeklyStaffing();
+  if (S.day % 7 === 1) { weeklyStaffing(); weeklyPolitics(); }
   dailyPeople();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
