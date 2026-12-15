@@ -116,6 +116,7 @@ export class City3D {
   st = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, speed: 0 };
   camDist = 12; camPos = new THREE.Vector3(); ready = false;
   places: { id: string; name: string; x: number; z: number; ring: THREE.Mesh }[] = [];
+  seaMat: THREE.MeshStandardMaterial | null = null; sandMat: THREE.MeshStandardMaterial | null = null;
   map: CityMap; water: { x0: number; x1: number; bridges: number[] } | null;
   base = '';
   constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
@@ -137,8 +138,20 @@ export class City3D {
     const M = this.map, Gd = M.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
     const add = (m: THREE.Object3D) => { this.scene.add(m); return m; };
     // asphalt
-    const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(W + 400, H + 400), new THREE.MeshStandardMaterial({ color: '#3b3f45', roughness: 0.95 }));
+    const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ color: '#3b3f45', roughness: 0.95 }));
     asphalt.rotation.x = -Math.PI / 2; asphalt.position.set(W / 2, 0, H / 2); asphalt.receiveShadow = true; add(asphalt);
+    // countryside beyond the map edge, and a skyline of far-off buildings so the city doesn't just stop
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(W + 3000, H + 3000), new THREE.MeshStandardMaterial({ color: '#56744a', roughness: 1 }));
+    field.rotation.x = -Math.PI / 2; field.position.set(W / 2, -0.6, H / 2); add(field);
+    { let r = 4242; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+      const far = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#7d8794', roughness: 0.9 }), 260); let k = 0;
+      const col = new THREE.Color();
+      for (let t = 0; t < 260; t++) {
+        const side = t % 4, u = rnd(), d = 70 + rnd() * 260, w = 18 + rnd() * 30, h = 10 + rnd() * rnd() * 90;
+        const x = side === 0 ? -d : side === 1 ? W + d : u * W, z = side === 2 ? -d : side === 3 ? H + d : u * H;
+        const mm = new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion(), new THREE.Vector3(w, h, w * (0.7 + rnd() * 0.6))); far.setMatrixAt(k, mm); far.setColorAt(k, col.setHSL(0.58, 0.08, 0.42 + rnd() * 0.2)); k++;
+      }
+      add(far); }
     // lane markings: dashed center lines on every road
     const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(3, 0.02, 0.22), new THREE.MeshStandardMaterial({ color: '#e8c560', roughness: 0.6 }), 4000);
     let n = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -152,7 +165,16 @@ export class City3D {
     const lamps: [number, number][] = [];
     for (const b of M.blocks) {
       const x0 = Gd.road + b.i * Gd.pitch, z0 = Gd.road + b.j * Gd.pitch, B = Gd.block;
-      if (b.kind === 'water') continue;
+      if (b.kind === 'water') {
+        // open water grows over the roads between water blocks and past the map edge, like the 2D map
+        const wet = (i: number, j: number) => i < 0 || j < 0 || i >= Gd.cols || j >= Gd.rows || M.blocks.some(o => o.i === i && o.j === j && o.kind === 'water');
+        const ext = (i: number, j: number) => (wet(i, j) ? (i < 0 || j < 0 || i >= Gd.cols || j >= Gd.rows ? 400 : Gd.road) : 0);
+        const r = [x0 - ext(b.i - 1, b.j), z0 - ext(b.i, b.j - 1), x0 + B + ext(b.i + 1, b.j), z0 + B + ext(b.i, b.j + 1)];
+        const wm = new THREE.Mesh(new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]), this.seaMat ||= new THREE.MeshStandardMaterial({ color: '#2f5f7a', roughness: 0.15, metalness: 0.1 }));
+        wm.rotation.x = -Math.PI / 2; wm.position.set((r[0] + r[2]) / 2, 0.1, (r[1] + r[3]) / 2); wm.receiveShadow = true; add(wm);
+        this.colliders.push({ x0: r[0] + 1, z0: r[1] + 1, x1: r[2] - 1, z1: r[3] - 1 });
+        continue;
+      }
       for (const [cx, cz] of [[x0 - 2, z0 - 2], [x0 + B + 2, z0 - 2], [x0 - 2, z0 + B + 2], [x0 + B + 2, z0 + B + 2], [x0 + B / 2, z0 - 2], [x0 + B / 2, z0 + B + 2], [x0 - 2, z0 + B / 2], [x0 + B + 2, z0 + B / 2]]) lamps.push([cx, cz]);
       if (b.kind === 'park') {
         curb(x0, z0, B, B, walk); const g = new THREE.Mesh(new THREE.BoxGeometry(B - 6, 0.25, B - 6), grass); g.position.set(x0 + B / 2, 0.2, z0 + B / 2); g.receiveShadow = true; add(g);
@@ -160,7 +182,7 @@ export class City3D {
         for (let k = 0; k < (b.trees || 8); k++) trees.push([x0 + 6 + rnd() * (B - 12), z0 + 6 + rnd() * (B - 12), 0.8 + rnd() * 0.5]);
         continue;
       }
-      curb(x0, z0, B, B, b.kind === 'plaza' ? plaza : walk);
+      curb(x0, z0, B, B, b.kind === 'plaza' ? plaza : (b.kind as string) === 'beach' ? (this.sandMat ||= new THREE.MeshStandardMaterial({ color: '#e3d3a4', roughness: 1 })) : walk);
       if (b.kind !== 'lots' || !b.lots) continue;
       b.lots.forEach((id, k) => {
         if (!id) return;
@@ -359,6 +381,7 @@ export class City3D {
     if (this.inRiver(nx, nz)) { nx = s.x; nz = s.z; s.vx *= -0.3; s.vz *= -0.3; }
     for (const a of this.ai) { const dx = nx - a.x, dz = nz - a.z, d = Math.hypot(dx, dz); if (d < 3.6 && d > 0.01) { nx = a.x + dx / d * 3.6; nz = a.z + dz / d * 3.6; s.vx *= 0.6; s.vz *= 0.6; } }
     for (const p of this.peds) { if (!p.on) continue; const q = p.o.position, dx = nx - q.x, dz = nz - q.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { nx = q.x + dx / d * 2.4; nz = q.z + dz / d * 2.4; s.vx *= 0.5; s.vz *= 0.5; p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } }
+    { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; if (nx < 2 || nx > W - 2) { nx = Math.max(2, Math.min(W - 2, nx)); s.vx *= -0.2; } if (nz < 2 || nz > H - 2) { nz = Math.max(2, Math.min(H - 2, nz)); s.vz *= -0.2; } }
     s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
     if (this.car) { this.car.position.set(s.x, 0.02, s.z); this.car.rotation.y = -s.h; this.car.rotation.z = Math.max(-0.05, Math.min(0.05, -vs * 0.01)); }
   }
