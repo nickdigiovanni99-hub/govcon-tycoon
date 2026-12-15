@@ -372,6 +372,19 @@ table.fin td.bad{color:var(--red)}
 /* overlays */
 #event{position:fixed;inset:0;background:rgba(5,12,22,.6);display:grid;place-items:center;z-index:50;padding:16px}
 #event[hidden]{display:none}
+#quirk{position:fixed;inset:0;background:rgba(5,12,22,.55);display:grid;place-items:center;z-index:49;padding:16px}
+#quirk[hidden]{display:none}
+.qk{background:var(--card);border-radius:16px;padding:24px;max-width:620px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.4);display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;border-top:6px solid var(--gold);animation:qkin .25s ease-out}
+@keyframes qkin{from{transform:translateY(14px) scale(.98);opacity:0}}
+.qk canvas{width:96px;height:96px;border-radius:50%;background:#dfe6ee}.qk canvas[hidden]{display:none}
+.qkkicker{margin:0;color:var(--gold);font-weight:700;font-size:13px}
+.qk h2{font:700 26px var(--serif);margin:2px 0 2px}.qk #qkText{line-height:1.5;margin:10px 0 16px}
+#qkChoices{display:grid;gap:8px}
+#qkChoices button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer;color:var(--ink);font:inherit}
+#qkChoices button:hover,#qkChoices button:focus-visible{border-color:var(--ink)}
+#qkChoices button b{font-size:15px}#qkChoices button small{color:var(--mut)}
+#qkChoices button.later{background:none;border:0;padding:4px 0;color:var(--mut);font-size:13px}
+@media (max-width:560px){.qk{grid-template-columns:1fr}.qk canvas{width:72px;height:72px}}
 .ev{background:var(--card);border-radius:14px;padding:28px;max-width:520px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.4)}
 .ev h2{font:700 30px var(--serif);margin-bottom:10px}
 .ev p{white-space:pre-line;margin:0 0 20px}
@@ -405,6 +418,7 @@ table.fin td.bad{color:var(--red)}
 .chips.in{animation:chipin .9s ease-out forwards}.chips.out{animation:chipout .9s ease-in forwards}
 @keyframes chipin{from{transform:translate(-50%,-160px);opacity:1}70%{opacity:1}to{transform:translate(-50%,110px);opacity:0}}
 @keyframes chipout{from{transform:translate(-50%,110px);opacity:1}70%{opacity:1}to{transform:translate(-50%,-160px);opacity:0}}
+.quirkc{display:flex;justify-content:space-between;align-items:center;gap:16px;border-left:4px solid var(--gold)}.quirkc h2{margin:0 0 2px}
 .bjhot{margin:0;color:var(--gold);font-weight:700}
 @media (prefers-reduced-motion:reduce){.pcard,.chips{animation:none}.chips{display:none}}
 .bjmsg{text-align:center;color:#e9f3ec;font-weight:600;font-size:15px;padding:6px}.bjmsg.win{color:#f6d36b}.bjmsg.lose{color:#f3b0a8}
@@ -560,6 +574,7 @@ table.fin td.bad{color:var(--red)}
   </div>
 </section>
 
+<div id="quirk" hidden><div class="qk" role="dialog" aria-modal="true" aria-labelledby="qkTitle"><canvas id="qkFace" width="152" height="152"></canvas><div><p class="qkkicker">Meanwhile, at the office</p><h2 id="qkTitle"></h2><p class="sub" id="qkRole"></p><p id="qkText"></p><div id="qkChoices"></div></div></div></div>
 <div id="event" hidden><div class="ev" role="dialog" aria-modal="true"><h2 id="evTitle"></h2><p id="evText"></p><button class="btn pri" id="evOk">Continue</button></div></div>
 <div id="toasts" aria-live="polite"></div>
 

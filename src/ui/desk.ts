@@ -293,6 +293,7 @@ const VIEWS = {
       <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${A.isSmall() ? S.player.certs.filter(c => hasCert(c)).join(', ') : 'Other than small business'}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
         <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
       ${todayStrip()}
+      ${(() => { const q = A.quirkView(); return q ? `<section class="card quirkc"><div><h2>${esc(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn('See what happened', 'quirk', '', 'sm pri')}</section>` : ''; })()}
       ${autoCard()}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
@@ -673,6 +674,7 @@ export function onDeskClick(ev) {
     case 'reqopen': if (HIRE_FORM) openReq({ ...HIRE_FORM, salary: Math.max(20000, +HIRE_FORM.salary || 0) }); break;
     case 'reqclose': closeReq(id); break;
     case 'hiredept': HIRE_DEPT = id; break;
+    case 'quirk': UI.showQuirk && UI.showQuirk(); return;
     case 'pickpos': { const P = A.POSITIONS.find(x => x.id === id); if (P && HIRE_FORM) { Object.assign(HIRE_FORM, { fn: P.fn, level: P.level, title: P.title, salary: 0 }); HIRE_DEPT = (A.DEPARTMENTS.find(d => d.fns.includes(P.fn)) || {}).id || HIRE_DEPT; setTimeout(() => document.getElementById('reqform')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); } break; }
     case 'compIntel': doAction('compIntel', id); break;
     case 'autostaff': A.setAutoStaff((S as any).autoStaff === false); break;

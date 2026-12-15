@@ -202,6 +202,21 @@ function showDialog (d) {
   const cv = $('#dlgFace'); cv.hidden = !d.look; if (d.look) spritePortrait(cv, d.look, { bg: '#dfe6ee' });
   box.hidden = false; setTimeout(() => $('#dlgChoices button').focus(), 0);
 };
+// a funny office moment waiting for your call: shown when nothing else is on screen
+function showQuirk() {
+  const v = A.quirkView(); if (!v) return;
+  if (W.dialogOpen || MG.open || !$('#event').hidden) { setTimeout(showQuirk, 1500); return; }
+  const box = $('#quirk'); $('#qkTitle').textContent = v.title; $('#qkRole').textContent = v.role || ''; $('#qkText').textContent = v.text;
+  const cv = $('#qkFace'); cv.hidden = !v.look; if (v.look) spritePortrait(cv, v.look, { bg: '#dfe6ee' });
+  $('#qkChoices').innerHTML = v.choices.map((c, i) => `<button data-i="${i}"><b>${esc(c.label)}</b><small>${esc(c.note)}</small></button>`).join('') + '<button class="later" data-i="x">Decide later</button>';
+  $('#qkChoices').onclick = e => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    if (b.dataset.i === 'x' || b.dataset.i === 'ok') { box.hidden = true; afterAction(); return; }
+    const r = A.answerQuirk(+b.dataset.i); sfx(/[-]\d|took it hard|forgot|noticed/.test(r) ? 'bad' : 'good');
+    $('#qkText').textContent = r; $('#qkChoices').innerHTML = '<button data-i="ok"><b>Back to work</b></button>'; $('#qkChoices button').focus();
+  };
+  box.hidden = false; setTimeout(() => $('#qkChoices button').focus(), 0);
+}
 function closeDialog() { $('#dialog').hidden = true; W.dialogOpen = false; $('#world').focus(); }
 function confirmSleep () {
   showDialog({ name: 'Bedtime', role: clockLabel(G.S.hour), text: G.S.day % 30 === 0 ? 'Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?' : 'Call it a day? Energy refills overnight. Going to bed after 11 PM costs 15 energy tomorrow.' + (A.away() && !A.ownsIn(A.curCity()) ? ` You are in ${A.cityOf(A.curCity()).name}: the hotel charges ${A.money(A.cityOf(A.curCity()).hotel)} tonight.` : ''), choices: [{ label: 'Sleep', fn: doSleep }] });
@@ -285,11 +300,12 @@ $('#btnSlots').hidden = ![1, 2, 3].some(n => A.slotInfo(n));
 showScreen('s-title'); requestAnimationFrame(titleLoop);
 
 // wire the shell into the sim and the other UI modules
-Object.assign(UI, { afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
+Object.assign(UI, { showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
 let pendingRender = false;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);
   else if (e.type === 'modal') showEvent(e.title, e.text, e.celebrate);
+  else if (e.type === 'quirk') setTimeout(showQuirk, 400);
   else if (e.type === 'changed' && G.S && !pendingRender) { pendingRender = true; queueMicrotask(() => { pendingRender = false; afterAction(); }); }
 });
 // exposed for automated browser tests

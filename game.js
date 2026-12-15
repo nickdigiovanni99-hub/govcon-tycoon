@@ -106,6 +106,7 @@
     amenityBlock: () => amenityBlock,
     amenityList: () => amenityList,
     amenityUpkeep: () => amenityUpkeep,
+    answerQuirk: () => answerQuirk,
     applyForVehicle: () => applyForVehicle,
     applyStateCert: () => applyStateCert,
     askQuestions: () => askQuestions,
@@ -177,6 +178,7 @@
     dailyFiscal: () => dailyFiscal,
     dailyPartners: () => dailyPartners,
     dailyPeople: () => dailyPeople,
+    dailyQuirks: () => dailyQuirks,
     dailyReqs: () => dailyReqs,
     dailySled: () => dailySled,
     dateLabel: () => dateLabel,
@@ -291,6 +293,7 @@
     payTaxi: () => payTaxi,
     payment: () => payment,
     payoffLoan: () => payoffLoan,
+    pendingQuirk: () => pendingQuirk,
     perksFor: () => perksFor,
     personOutput: () => personOutput,
     personal: () => personal,
@@ -310,6 +313,7 @@
     qaReady: () => qaReady,
     quarterClose: () => quarterClose,
     quarters: () => quarters,
+    quirkView: () => quirkView,
     randomLook: () => randomLook,
     randomName: () => randomName,
     rates: () => rates,
@@ -350,7 +354,7 @@
     sledBlock: () => sledBlock,
     sleep: () => sleep,
     slotInfo: () => slotInfo,
-    spend: () => spend,
+    spend: () => spend2,
     staffByContract: () => staffByContract,
     staffChanged: () => staffChanged,
     staffingGaps: () => staffingGaps,
@@ -2374,7 +2378,7 @@
     yacht: { label: "Day on their yacht", cost: 0, e: 12, h: 6, gain: 22, min: 60, why: "They invited you. This is where the real conversations happen." }
   };
   var PARTNER_OUTINGS = OUTINGS;
-  function partnerOuting(co, kind, spend2, bdSkill, delegateName) {
+  function partnerOuting(co, kind, spend3, bdSkill, delegateName) {
     const S = G.S, o = OUTINGS[kind], p = profileOf(co);
     if (!o || !p) return "Unknown.";
     const r = prel(co);
@@ -2383,7 +2387,7 @@
     if (last === S.day) return `You already saw ${p.exec} today.`;
     if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
     if (!delegateName) {
-      const e = spend2(o.e, o.h);
+      const e = spend3(o.e, o.h);
       if (e) return e;
     }
     if (o.cost) post(S, { d: S.day, a: "bd", pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
@@ -2439,7 +2443,7 @@
     const S = G.S, rng = G.rng;
     const warm = PRIMES.filter((c) => prel(c) >= 15);
     if (!warm.length) return null;
-    const co = rng.pick(warm), r = prel(co), p = profileOf(co), first = p.exec.split(" ")[0];
+    const co = rng.pick(warm), r = prel(co), p = profileOf(co), first2 = p.exec.split(" ")[0];
     const kinds = ["poach"];
     const benched = S.employees.filter((x) => x.assign === "bench" && FUNCTIONS[x.fn]?.bill && x.skill >= 4);
     if (benched.length) kinds.push("favor", "favor");
@@ -2486,7 +2490,7 @@
         ...base2,
         title: `${co} wants your seat on ${o.title}`,
         data: { oid: o.id },
-        text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
+        text: `${first2} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
         options: [{ label: "Team with them", note: "Your prime pursuit becomes a sub role with strong capture, at 30% of the value." }, { label: "Compete as a prime", note: "Relationship -8. They will be your competitor." }]
       };
     }
@@ -4786,13 +4790,13 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var curCity = () => S_3().city || "dc";
   var away = () => curCity() !== "dc";
   var ownsIn = (id) => !!S_3().property?.[id];
-  function fly(to, spend2) {
+  function fly(to, spend3) {
     const S = S_3(), from = curCity();
     if (to === from) return "You are already here.";
     const a = cityOf(from), b = cityOf(to);
     const hours = Math.max(a.flightH, b.flightH) + 1, fare = to === "dc" ? a.fare : b.fare;
     if (S.cash < fare) return `Not enough cash for the fare (${money(fare)}).`;
-    const e = spend2(10, hours);
+    const e = spend3(10, hours);
     if (e) return e;
     if (fare) post(S, { d: S.day, a: "bd", pl: -fare, cash: -fare, m: `Airfare to ${b.name}` });
     S.city = to;
@@ -4862,6 +4866,285 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   var ALL_CITIES = () => Object.values(CITIES);
 
+  // src/sim/quirks.ts
+  var S_4 = () => G.S;
+  var first = (p) => (p?.name || "").split(" ")[0];
+  var spend = (amt, m) => {
+    const S = S_4();
+    post(S, { d: S.day, a: "personal", pl: -amt, cash: -amt, m });
+  };
+  var moraleAll = (d) => {
+    for (const e of G.S.employees) e.morale = Math.max(0, Math.min(100, e.morale + d));
+  };
+  var moraleOf = (e, d) => {
+    if (e) e.morale = Math.max(0, Math.min(100, e.morale + d));
+  };
+  var rep = (d) => {
+    G.S.rep = Math.max(0, Math.min(100, G.S.rep + d));
+  };
+  var officeName = (id) => BUYERS.find((b) => b.id === id)?.short || "an agency";
+  var coin = (p) => G.rng.chance(p);
+  var QUIRKS = [
+    {
+      id: "replyall",
+      need: "emp",
+      title: (c) => `${first(c.e)} replied all`,
+      text: (c) => `${c.e.name}, your ${titleOf(c.e)}, replied all to a 4,000-person agency distribution list. The entire message was "lol". Three program managers have already replied all asking people to stop replying all.`,
+      choices: [
+        { label: "Call the CO and apologize", note: "An awkward 20 minutes. Customers respect owning it.", go: () => {
+          rep(1);
+          return 'The CO laughed. "You should see what our deputy sent last week." Reputation +1.';
+        } },
+        { label: "Blame the email server", note: "Bold. Might work.", go: () => coin(0.5) ? "Nobody questioned it. The email server has taken the fall for worse." : (rep(-2), "IT at the agency checked. The email server was fine. Reputation -2.") },
+        { label: "Frame it in the break room", note: "Team morale up, dignity down.", go: (c) => {
+          moraleAll(3);
+          moraleOf(c.e, -4);
+          return `The team loves it. ${first(c.e)} is mortified but will survive. Morale +3.`;
+        } }
+      ]
+    },
+    {
+      id: "covisit",
+      need: "office",
+      title: () => "A CO is in the lobby",
+      text: (c) => `A contracting officer from ${officeName(c.office)} is in your lobby. They were "just in the neighborhood" and "not here officially." They are eyeing the coffee machine.`,
+      choices: [
+        { label: "Give them the grand tour", note: "Costs you an hour. Relationships are built on tours.", go: (c) => {
+          addRel(c.office, 6);
+          S_4().energy = Math.max(0, S_4().energy - 8);
+          return `They loved the whiteboard full of acronyms. Relationship with ${officeName(c.office)} +6.`;
+        } },
+        { label: "Offer the good coffee", note: "$40 of single-origin beans well spent.", go: (c) => {
+          spend(40, "Coffee for a visiting CO");
+          addRel(c.office, 3);
+          return "They said it was the best coffee they have had since the last continuing resolution. Relationship +3.";
+        } },
+        { label: "Hide in the supply closet", note: "You are very busy. With toner.", go: (c) => {
+          addRel(c.office, -2);
+          S_4().energy = Math.min(S_4().maxEnergy, S_4().energy + 5);
+          return 'They left a sticky note: "Stopped by!" The closet was surprisingly restful. Relationship -2, energy +5.';
+        } }
+      ]
+    },
+    {
+      id: "shutdown",
+      need: "staff",
+      title: () => "Shutdown watch",
+      text: () => "Congress is six hours from a government shutdown. Half your staff are refreshing news sites, the other half are explaining to their families what a continuing resolution is.",
+      choices: [
+        { label: "Write a furlough contingency plan", note: "Calms people down. Costs you an evening.", go: () => {
+          moraleAll(3);
+          S_4().energy = Math.max(0, S_4().energy - 10);
+          return "They passed a CR at 11:58 PM, as is tradition. Your plan made everyone feel better. Morale +3.";
+        } },
+        { label: "Order pizza and watch C-SPAN", note: "About $25 a head of democracy.", go: () => {
+          const n = Math.min(G.S.employees.length, 60);
+          spend(25 * n + 40, "Shutdown watch party");
+          moraleAll(5);
+          return "A CR passed during the second pizza. It was the most exciting C-SPAN has ever been. Morale +5.";
+        } },
+        { label: "Tell everyone it will be fine", note: "Statistically true.", go: () => coin(0.7) ? (moraleAll(1), "It was fine. Morale +1.") : (moraleAll(-3), "It was fine, technically, but only after a weekend of nobody knowing. Morale -3.") }
+      ]
+    },
+    {
+      id: "fridge",
+      need: "staff",
+      title: () => "Something is alive in the fridge",
+      text: () => 'Something in the office fridge has achieved sentience. Nobody will admit ownership. A label on it says "DO NOT EAT - K." There is no K on staff.',
+      choices: [
+        { label: "Throw everything out", note: "Scorched earth. Someone loses their lunch.", go: () => {
+          moraleAll(1);
+          return "The fridge is clean. One person mourns their yogurt. Morale +1 overall.";
+        } },
+        { label: "Assign it a CAGE code", note: "It is a vendor now.", go: () => {
+          moraleAll(3);
+          return "It is registered in SAM and has better past performance than some of your competitors. Morale +3.";
+        } },
+        { label: "Call the cleaning service", note: "$150, and someone else deals with it.", go: () => {
+          spend(150, "Deep clean of the office fridge");
+          moraleAll(2);
+          return "The cleaners wore masks. Morale +2.";
+        } }
+      ]
+    },
+    {
+      id: "phish",
+      need: "emp",
+      title: (c) => `${first(c.e)} clicked the phishing test`,
+      text: (c) => `${c.e.name} clicked the quarterly phishing test, entered their password, and then forwarded it to 30 colleagues with "is this legit?" Your security officer is breathing into a paper bag.`,
+      choices: [
+        { label: "Mandatory retraining", note: "Two hours of slides. Effective, joyless.", go: (c) => {
+          moraleOf(c.e, -3);
+          return `${first(c.e)} now hovers over every link for a full minute. Their morale -3.`;
+        } },
+        { label: "Award the Golden Hook trophy", note: "A spray-painted fishing lure, passed on each quarter.", go: (c) => {
+          moraleAll(2);
+          moraleOf(c.e, 2);
+          return `${first(c.e)} accepts the trophy with grace. Nobody will click a link again. Morale +2.`;
+        } },
+        { label: "Pretend you did not see it", note: "Your CMMC assessor would like a word.", go: () => coin(0.75) ? "Nothing came of it this time." : (rep(-2), "It came up in a customer security review. Reputation -2.") }
+      ]
+    },
+    {
+      id: "deck",
+      need: "partner",
+      title: (c) => `${c.co} sent a teaming deck`,
+      text: (c) => `${profileOf(c.co)?.exec || "An executive"} at ${c.co} sent you a 96-slide teaming deck for review by end of day. Slide 71 is just their logo, larger.`,
+      choices: [
+        { label: "Read all 96 slides", note: "Two hours you will not get back.", go: (c) => {
+          addPrel(c.co, 5);
+          S_4().energy = Math.max(0, S_4().energy - 12);
+          return `You found a typo on slide 44 and they were thrilled. Relationship with ${c.co} +5.`;
+        } },
+        { label: "Skim it and send a thumbs up", note: "The universal sign of partnership.", go: (c) => {
+          addPrel(c.co, 1);
+          return "They replied with a thumbs up to your thumbs up. Relationship +1.";
+        } },
+        { label: 'Reply "per my last email"', note: "Satisfying. Possibly career-limiting.", go: (c) => {
+          addPrel(c.co, -3);
+          return `They noticed. Relationship with ${c.co} -3. It felt great, though.`;
+        } }
+      ]
+    },
+    {
+      id: "cake",
+      need: "emp",
+      title: (c) => `It is ${first(c.e)}'s birthday`,
+      text: (c) => `It is ${c.e.name}'s birthday and nobody got a cake. They have walked past the break room four times, casually.`,
+      choices: [
+        { label: "Buy a sheet cake", note: "$60. Grocery store, extra frosting.", go: (c) => {
+          spend(60, "Birthday cake");
+          moraleOf(c.e, 8);
+          moraleAll(1);
+          return `${first(c.e)} pretended to be surprised. Everyone got a corner piece. Their morale +8.`;
+        } },
+        { label: "Lead the team in song", note: "Free, loud, off-key.", go: (c) => {
+          moraleOf(c.e, 4);
+          return "It was not good singing. It was good, though. Their morale +4.";
+        } },
+        { label: "Next week, promise", note: "You will forget.", go: (c) => {
+          moraleOf(c.e, -5);
+          return `You forgot. ${first(c.e)} noticed. Their morale -5.`;
+        } }
+      ]
+    },
+    {
+      id: "swag",
+      need: "staff",
+      title: () => "The stress balls are here",
+      text: (c) => `Five thousand stress balls with your logo just arrived for the next industry day. Your company name is spelled "${misspell(G.S.player.company)}."`,
+      choices: [
+        { label: "Hand them out anyway", note: "Collector's items, really.", go: () => {
+          rep(-1);
+          moraleAll(2);
+          return "People loved them, mostly ironically. Reputation -1, morale +2.";
+        } },
+        { label: "Reorder them", note: "$1,800 for a second batch, spelled right.", go: () => {
+          spend(1800, "Reprinted industry day swag");
+          return "The new batch is perfect. The old ones live in a closet, waiting.";
+        } },
+        { label: "Sell them as a limited edition", note: "Marketing genius or crime?", go: () => {
+          const S = S_4();
+          post(S, { d: S.day, a: "fees", pl: 320, cash: 320, m: "Limited-edition misprint stress balls" });
+          return `You sold 64 of them online for ${money(320)}. One buyer was a competitor.`;
+        } }
+      ]
+    },
+    {
+      id: "linkedin",
+      need: void 0,
+      title: () => "Your post went viral",
+      text: () => 'Your LinkedIn post "Humbled and honored to announce..." went viral. Among 14 contracting officers. Three of them commented "Congrats!" and one commented "Who is this?"',
+      choices: [
+        { label: "Post another one right away", note: "Ride the wave.", go: () => coin(0.5) ? (rep(2), "The sequel did even better. Reputation +2.") : (rep(-1), "The sequel was too much. Someone screenshotted it for a group chat. Reputation -1.") },
+        { label: "Quit while you are ahead", note: "Mysterious. Strategic.", go: () => {
+          rep(1);
+          return "Your silence was interpreted as confidence. Reputation +1.";
+        } }
+      ]
+    },
+    {
+      id: "feuddesk",
+      need: "two",
+      title: (c) => `${first(c.e)} vs. ${first(c.e2)}: the thermostat`,
+      text: (c) => `${c.e.name} keeps setting the thermostat to 68. ${c.e2.name} keeps setting it to 74. There are now passive-aggressive sticky notes. One of them cites a FAR clause.`,
+      choices: [
+        { label: "Split the difference at 71", note: "Nobody is happy, which is fair.", go: (c) => {
+          moraleOf(c.e, -1);
+          moraleOf(c.e2, -1);
+          return "Both are equally unhappy. Peace, of a kind.";
+        } },
+        { label: "Buy a space heater for one desk", note: "$45 diplomacy.", go: (c) => {
+          spend(45, "Space heater");
+          moraleOf(c.e, 2);
+          moraleOf(c.e2, 3);
+          return "Treaty signed. The thermostat stays at 68 and the space heater hums. Both happier.";
+        } },
+        { label: "Install a thermostat lock", note: "You control the climate now.", go: () => {
+          moraleAll(-1);
+          return "Your power is absolute. Everyone is slightly annoyed. Morale -1.";
+        } }
+      ]
+    }
+  ];
+  function misspell(name) {
+    const w = name.split("");
+    const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2)));
+    [w[i], w[i + 1]] = [w[i + 1], w[i]];
+    return w.join("");
+  }
+  var pendingQuirk = () => S_4().quirk || null;
+  function ctxOf(q) {
+    const E = G.S.employees;
+    return { e: E.find((x) => x.id === q.ctx.e), e2: E.find((x) => x.id === q.ctx.e2), office: q.ctx.office, co: q.ctx.co };
+  }
+  function quirkView() {
+    const q = pendingQuirk();
+    if (!q) return null;
+    const d = QUIRKS.find((x) => x.id === q.id);
+    if (!d) return null;
+    const c = ctxOf(q);
+    if (d.need === "emp" && !c.e || d.need === "two" && (!c.e || !c.e2)) {
+      S_4().quirk = null;
+      return null;
+    }
+    return { title: d.title(c), text: d.text(c), look: c.e?.look, role: c.e ? titleOf(c.e) : c.co || "", choices: d.choices.map((x) => ({ label: x.label, note: x.note })) };
+  }
+  function answerQuirk(i) {
+    const q = pendingQuirk();
+    if (!q) return "";
+    const d = QUIRKS.find((x) => x.id === q.id);
+    S_4().quirk = null;
+    if (!d) return "";
+    const ch = d.choices[Math.max(0, Math.min(d.choices.length - 1, i))], r = ch.go(ctxOf(q));
+    log(`${d.title(ctxOf(q))}: ${r}`);
+    if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`);
+    bus.emit({ type: "changed" });
+    return r;
+  }
+  function dailyQuirks() {
+    const S = S_4(), rng = G.rng;
+    const q = pendingQuirk();
+    if (q && S.day > q.day) answerQuirk(99);
+    if (pendingQuirk() || isWeekend(S.day) || S.day < 10 || S.day - (S.quirkLast || -99) < 5 || !rng.chance(0.2)) return;
+    const E = G.S.employees, warm = BUYERS.filter((b) => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter((p) => (S.partners?.[p]?.rel || 0) >= 5);
+    const recent = S.quirkSeen || [];
+    const ok = QUIRKS.filter((d2) => !recent.includes(d2.id) && (!d2.need || d2.need === "emp" && E.length >= 1 || d2.need === "staff" && E.length >= 3 || d2.need === "two" && E.length >= 4 || d2.need === "office" && warm.length || d2.need === "partner" && parts.length));
+    if (!ok.length) return;
+    const d = rng.pick(ok), ctx = {};
+    if (d.need === "emp" || d.need === "two") {
+      const a = rng.pick(E);
+      ctx.e = a.id;
+      if (d.need === "two") ctx.e2 = rng.pick(E.filter((x) => x !== a)).id;
+    }
+    if (d.need === "office") ctx.office = rng.pick(warm).id;
+    if (d.need === "partner") ctx.co = rng.pick(parts);
+    S.quirk = { id: d.id, day: S.day, ctx };
+    S.quirkLast = S.day;
+    S.quirkSeen = [d.id, ...recent].slice(0, 6);
+    bus.emit({ type: "quirk" });
+  }
+
   // src/sim/time.ts
   function dailyTick() {
     const S = G.S, E = BALANCE.energy;
@@ -4870,6 +5153,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyCapture();
     dailyFiscal();
     dailyBidRules();
+    dailyQuirks();
     dailyPartners();
     dailyDecisions();
     dailyReqs();
@@ -4907,7 +5191,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
 
   // src/sim/actions.ts
   var pendingHours = 0;
-  function spend(energy, hours) {
+  function spend2(energy, hours) {
     const S = G.S;
     if (S.busy) return `You are busy (${S.busy.label}) until ${clockLabel(S.busy.until)}.`;
     if (S.energy < energy) return `Not enough energy (need ${energy}). Hit the gym, grab a coffee, or sleep.`;
@@ -4993,7 +5277,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (c === "dc") S.fitness = f0 + (S.fitness - f0) * 1.2;
       return "";
     },
-    fly: (to) => fly(to, spend),
+    fly: (to) => fly(to, spend2),
     buyCar: (arg) => {
       const S = G.S, [model, color] = String(arg).split("|"), m = CAR_MODELS[model];
       if (!m) return "Unknown car.";
@@ -5008,7 +5292,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S, b = buyer(office5);
       const bd = badgeFor(b.agency);
       if (!bd.ok) return bd.why;
-      const e = spend(A.visit.e, A.visit.h);
+      const e = spend2(A.visit.e, A.visit.h);
       if (e) return e;
       addRel(b.id, (BALANCE.capture.researchRel * 1.6 + S.player.skills.bd * 0.6) * Math.max(0, 1 - rel(b.id) / 90));
       let found = "";
@@ -5026,7 +5310,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S, b = buyer(office5), cost2 = 92.4;
       if (rel(b.id) < 15) return `Nobody at ${b.short} knows you well enough for lunch yet (relationship 15 needed).`;
       if (S.cash < cost2) return "Not enough cash for lunch.";
-      const e = spend(A.lunch.e, A.lunch.h);
+      const e = spend2(A.lunch.e, A.lunch.h);
       if (e) return e;
       charge(cost2, `Lunch with ${b.short}`);
       addRel(b.id, 5 + S.player.skills.bd * 0.5);
@@ -5038,7 +5322,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     eat: () => {
       const S = G.S, cost2 = 18.75;
       if (S.cash < cost2) return "Not enough cash.";
-      const e = spend(0, A.eat.h);
+      const e = spend2(0, A.eat.h);
       if (e) return e;
       charge(cost2, "Meal", "personal");
       S.energy = Math.min(S.maxEnergy, S.energy + 18);
@@ -5048,7 +5332,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S;
       if (S.exclusive && S.exclusive.until >= S.day && S.exclusive.co !== co) return `You promised ${S.exclusive.co} exclusivity until ${dateLabel(S.exclusive.until, { month: "short", day: "numeric" })}.`;
       if (!hasInvite(co)) return `The front desk at ${co} does not have you on the list. Meet their BD people while networking and they will invite you.`;
-      const e = spend(A.teaming.e, A.teaming.h);
+      const e = spend2(A.teaming.e, A.teaming.h);
       if (e) return e;
       S.invites = S.invites.filter((i) => i.co !== co);
       const o = genOpp({ tier: "sub", seen: "network" });
@@ -5066,7 +5350,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     mixer: () => {
       const S = G.S, cost2 = 45;
       if (S.cash < cost2) return "Tickets are $45.";
-      const e = spend(A.mixer.e, A.mixer.h);
+      const e = spend2(A.mixer.e, A.mixer.h);
       if (e) return e;
       charge(cost2, "Networking night ticket");
       let met = 0;
@@ -5089,26 +5373,26 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     },
     partner: (arg) => {
       const [co, kind] = String(arg).split("|");
-      const r = partnerOuting(co, kind, spend, G.S.player.skills.bd);
+      const r = partnerOuting(co, kind, spend2, G.S.player.skills.bd);
       if (!r) gainXP("bd", 5);
       return r;
     },
     minigame: (id) => {
       const d = MINIGAMES[id || ""];
       if (!d) return "Unknown game.";
-      return spend(d.e, d.h);
+      return spend2(d.e, d.h);
     },
     register: () => {
       const S = G.S;
       if (S.registered) return "Already registered.";
-      const e = spend(A.register.e, A.register.h);
+      const e = spend2(A.register.e, A.register.h);
       if (e) return e;
       S.registered = true;
       log("You registered in SAM and got your UEI and CAGE code. You can now bid as a prime.", "good");
       return "";
     },
     scan: () => {
-      const S = G.S, e = spend(A.scan.e, A.scan.h);
+      const S = G.S, e = spend2(A.scan.e, A.scan.h);
       if (e) return e;
       const n = 1 + (G.rng.chance(0.3 + S.player.skills.bd * 0.07) ? 1 : 0) + (G.rng.chance(0.15) ? 1 : 0);
       for (let i = 0; i < n; i++) S.opps.push(genOpp({ stage: G.rng.chance(BALANCE.capture.samSourcesShare) ? "sources" : "rfp", seen: "sam" }));
@@ -5117,7 +5401,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       return "";
     },
     research: (office5) => {
-      const S = G.S, C2 = BALANCE.capture, e = spend(A.research.e, A.research.h);
+      const S = G.S, C2 = BALANCE.capture, e = spend2(A.research.e, A.research.h);
       if (e) return e;
       const b = buyer(office5);
       addRel(b.id, (C2.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C2.researchCap));
@@ -5136,7 +5420,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S, p = S.props.find((x) => x.id === pid);
       if (!p) return "No proposal.";
       if (p.submitted) return "Already submitted.";
-      const e = spend(A.writeProp.e, A.writeProp.h);
+      const e = spend2(A.writeProp.e, A.writeProp.h);
       if (e) return e;
       const s = proposalSession(p);
       addPropWork(p, s.progress.raw(), s.quality.raw());
@@ -5146,7 +5430,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     qa: (pid) => {
       const p = G.S.props.find((x) => x.id === pid);
       if (!p || !qaReady(p)) return "The questions period is closed.";
-      const e = spend(A.qa.e, A.qa.h);
+      const e = spend2(A.qa.e, A.qa.h);
       if (e) return e;
       askQuestions(p);
       gainXP("prop", 3);
@@ -5157,7 +5441,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!p) return "No proposal.";
       if (!reviewReady(p, kind)) return `Not ready for a ${REVIEWS[kind]?.name.toLowerCase() || "review"}.`;
       const half = hasPerk("colorTeams") ? 0.5 : 1;
-      const e = spend(Math.round(A.review.e * half), A.review.h);
+      const e = spend2(Math.round(A.review.e * half), A.review.h);
       if (e) return e;
       runReview(p, kind);
       gainXP("prop", 5);
@@ -5168,7 +5452,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!c) return "No contract.";
       const used = S.contracts.reduce((a, x) => a + x.selfDays, 0);
       if (used >= BALANCE.delivery.founderMaxDays) return `You have already billed ${used} days this month. Hire help.`;
-      const e = spend(A.deliver.e, A.deliver.h);
+      const e = spend2(A.deliver.e, A.deliver.h);
       if (e) return e;
       const tech = ["swe", "cyber", "data", "itops"].includes(c.lcats[0].fn);
       c.selfDays += BALANCE.delivery.founderDaysPerSession * (S.player.bg === "engineer" && tech ? BALANCE.delivery.engineerPerk : 1);
@@ -5179,7 +5463,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     course: (skill) => {
       const S = G.S;
       if (S.cash < A.course.cost) return `Courses cost $${A.course.cost}.`;
-      const e = spend(A.course.e, A.course.h);
+      const e = spend2(A.course.e, A.course.h);
       if (e) return e;
       post(S, { d: S.day, a: "training", pl: -A.course.cost, cash: -A.course.cost, m: "Course: " + SKILL_NAMES[skill] });
       gainXP(skill, 18);
@@ -5187,14 +5471,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       return "";
     },
     books: () => {
-      const e = spend(A.books.e, A.books.h);
+      const e = spend2(A.books.e, A.books.h);
       if (e) return e;
       gainXP("fin", 6);
       log("You reconciled the books. The DCAA auditor in your head is satisfied.");
       return "";
     },
     linkedin: () => {
-      const S = G.S, e = spend(A.linkedin.e, A.linkedin.h);
+      const S = G.S, e = spend2(A.linkedin.e, A.linkedin.h);
       if (e) return e;
       if (G.rng.chance(0.35 + S.player.skills.bd * 0.05)) {
         S.contacts++;
@@ -5206,7 +5490,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     workout: () => {
       const S = G.S, E = BALANCE.energy;
       if (S.lastWorkout === S.day) return "You already worked out today. Rest is part of training.";
-      const e = spend(A.workout.e, A.workout.h);
+      const e = spend2(A.workout.e, A.workout.h);
       if (e) return e;
       S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
       S.lastWorkout = S.day;
@@ -5229,7 +5513,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         S.coffees = 0;
       }
       if ((S.coffees || 0) >= E.coffeeMax) return "Two coffees is your limit. Your hands are shaking.";
-      const e = spend(0, A.coffee.h);
+      const e = spend2(0, A.coffee.h);
       if (e) return e;
       S.coffees = (S.coffees || 0) + 1;
       if (!bar) payPersonal(E.coffeeCost, "Coffee");
@@ -5237,7 +5521,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       return "";
     },
     network: () => {
-      const S = G.S, e = spend(A.network.e, A.network.h);
+      const S = G.S, e = spend2(A.network.e, A.network.h);
       if (e) return e;
       const r = G.rng.next();
       if (r < 0.25 + S.player.skills.bd * 0.04) {
@@ -5258,7 +5542,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       return "";
     },
     industryDay: (arg) => {
-      const S = G.S, C2 = BALANCE.capture, e = spend(A.industryDay.e, A.industryDay.h);
+      const S = G.S, C2 = BALANCE.capture, e = spend2(A.industryDay.e, A.industryDay.h);
       if (e) return e;
       const b = BUYERS.find((x) => x.id === arg) || G.rng.pick(officesOf(arg));
       addRel(b.id, (C2.industryRel + S.player.skills.bd * 0.5) * Math.max(0.1, 1 - rel(b.id) / C2.industryCap));
@@ -5276,7 +5560,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!o) return "That pursuit is gone.";
       if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet (relationship ${Math.round(rel(o.office))} of ${C2.meetMinRel} needed). Research them or go to an industry day first.`;
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
-      const e = spend(A.meet.e, A.meet.h);
+      const e = spend2(A.meet.e, A.meet.h);
       if (e) return e;
       const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * (hasPerk("warmIntro") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1);
       o.capture = Math.min(100, o.capture + gain2);
@@ -5299,7 +5583,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S, o = S.opps.find((x) => x.id === oid);
       if (!o) return "That pursuit is gone.";
       if (o.compKnown) return "You already mapped the competition.";
-      const e = spend(A.compIntel.e, A.compIntel.h);
+      const e = spend2(A.compIntel.e, A.compIntel.h);
       if (e) return e;
       const f = field(o);
       o.compKnown = true;
@@ -5315,7 +5599,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.team === co) return `${co} is already on your team.`;
       if (prel(co) < 35) return `${co} won't team with you yet (relationship ${Math.round(prel(co))} of 35). Take their people to lunch first.`;
       if (o.prime === co) return `${co} is the prime on this one.`;
-      const e = spend(A.teamUp.e, A.teamUp.h);
+      const e = spend2(A.teamUp.e, A.teamUp.h);
       if (e) return e;
       o.team = co;
       o.tracked = true;
@@ -5342,7 +5626,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!o) return "That pursuit is gone.";
       if (rel(o.office) < C2.meetMinRel) return `${buyer(o.office).short} won't take a call yet (relationship ${Math.round(rel(o.office))} of ${C2.meetMinRel} needed).`;
       if (o.lastMeet && S.day - o.lastMeet < C2.meetCooldown) return `You talked ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C2.meetCooldown, { month: "short", day: "numeric" })}.`;
-      const e = spend(A.zoom.e, A.zoom.h);
+      const e = spend2(A.zoom.e, A.zoom.h);
       if (e) return e;
       const gain2 = (C2.meetBase + S.player.skills.bd * C2.meetPerBd) * (1 - o.capture / 120) * 0.5;
       o.capture = Math.min(100, o.capture + gain2);
@@ -5359,7 +5643,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!o) return "That pursuit is gone.";
       if (o.stage !== "sources") return "There is no RFI or sources sought open on this one.";
       if (o.rfiDone) return "You already answered this sources sought.";
-      const e = spend(A.rfi.e, A.rfi.h);
+      const e = spend2(A.rfi.e, A.rfi.h);
       if (e) return e;
       o.rfiDone = true;
       o.tracked = true;
@@ -5379,7 +5663,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S, C2 = BALANCE.capture, o = S.opps.find((x) => x.id === oid);
       if (!o) return "That pursuit is gone.";
       if (o.lastSolution && S.day - o.lastSolution < C2.solutionCooldown) return "You workshopped this solution recently. Let it breathe.";
-      const e = spend(A.solution.e, A.solution.h);
+      const e = spend2(A.solution.e, A.solution.h);
       if (e) return e;
       const gain2 = (C2.solutionBase + S.player.skills.prop * C2.solutionPerProp) * (1 - o.capture / 120) * (hasPerk("architect") ? 1.25 : 1) * (hasCap("crm") ? 1.15 : 1);
       o.capture = Math.min(100, o.capture + gain2);
@@ -5397,7 +5681,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (o.stage === "rfp") return "Too late: the RFP is already out.";
       if (o.value > C2.soleSourceMax || o.tier === "micro" || o.tier === "sub" || o.tier === "vehicle") return "Only 8(a) awards up to $4.5M can be sole-sourced.";
       if (rel(o.office) < C2.soleSourceMinRel) return `${buyer(o.office).short} needs to trust you first (relationship ${C2.soleSourceMinRel}+).`;
-      const e = spend(A.solution.e, A.solution.h);
+      const e = spend2(A.solution.e, A.solution.h);
       if (e) return e;
       o.sole = true;
       o.setAside = "8(a)";
@@ -5410,7 +5694,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const S = G.S, [rid, aid] = (key || "").split(":"), r = S.reqs.find((x) => x.id === rid), a = r?.applicants.find((x) => x.id === aid);
       if (!a) return "That applicant moved on.";
       if (a.known) return "You already interviewed them.";
-      const e = spend(A.interview.e, A.interview.h);
+      const e = spend2(A.interview.e, A.interview.h);
       if (e) return e;
       a.known = true;
       gainXP("lead", 3);
@@ -5420,7 +5704,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     talk: (eid) => {
       const S = G.S, em = S.employees.find((x) => x.id === eid);
       if (!em) return "";
-      const e = spend(A.talk.e, A.talk.h);
+      const e = spend2(A.talk.e, A.talk.h);
       if (e) return e;
       em.morale = clamp(em.morale + 6 + S.player.skills.lead, 0, 100);
       gainXP("lead", 3);
@@ -10172,17 +10456,17 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const cv = $("#lCv"), ctx = cv.getContext("2d");
     const weight = 135 + Math.round(Math.min(450, G4.S.fitness || 0) / 2 / 5) * 5 + lvl * 10;
     $("#lWeight").textContent = `${weight} lb`;
-    let rep = 0, hits = 0, perfect = 0, miss = 0, t = 0, lastTs2 = 0, raf = 0, over = false, flash = null, lifted = 0, liftT = -9, chain = 0, goal = 8, pr = 0;
+    let rep2 = 0, hits = 0, perfect = 0, miss = 0, t = 0, lastTs2 = 0, raf = 0, over = false, flash = null, lifted = 0, liftT = -9, chain = 0, goal = 8, pr = 0;
     const fx = makeFx(cv);
-    const band = () => ({ c: 0.5 + Math.sin(rep * 2.3) * 0.25, w: pr === 1 ? 0.045 : Math.max(0.05, (0.2 - rep * 0.018) * (1 + lvl * 0.05)) });
-    const speed = () => 0.55 + rep * 0.09;
+    const band = () => ({ c: 0.5 + Math.sin(rep2 * 2.3) * 0.25, w: pr === 1 ? 0.045 : Math.max(0.05, (0.2 - rep2 * 0.018) * (1 + lvl * 0.05)) });
+    const speed = () => 0.55 + rep2 * 0.09;
     const marker = () => (Math.sin(t * speed() * Math.PI) + 1) / 2;
     function press() {
       if (over || performance.now() - liftT < 380) return;
       const m = marker(), b = band(), d = Math.abs(m - b.c);
       if (d <= b.w / 2) {
         hits++;
-        rep++;
+        rep2++;
         const p = d <= b.w * 0.15;
         if (p) {
           perfect++;
@@ -10193,9 +10477,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         setTimeout(mgThud, 420);
         fx.burst(480, 250, p ? "#f6f3ea" : "rgba(246,243,234,.6)", p ? 26 : 10, p ? 320 : 200);
         fx.shake(p ? 10 : 5);
-        if (p) mgNote(rep % 5, true, rep * 2);
+        if (p) mgNote(rep2 % 5, true, rep2 * 2);
         if (chain >= 2) fx.pop(480, 170, `Perfect \xD7${chain}`, "#c9a23a", 30);
-        if (pr === 1 && rep >= 9) {
+        if (pr === 1 && rep2 >= 9) {
           pr = 2;
           fx.pop(480, 130, "New PR!", "#c9a23a", 48);
           fx.burst(480, 200, "#c9a23a", 40, 420);
@@ -10213,15 +10497,15 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         fx.shake(12);
         mgTick(true);
       }
-      if (rep === 8 && miss <= 1 && !pr) {
+      if (rep2 === 8 && miss <= 1 && !pr) {
         pr = 1;
         goal = 9;
         $("#lWeight").textContent = `${weight + 25} lb \xB7 PR attempt`;
         fx.pop(480, 130, "PR attempt: +25 lb", "#ef7d72", 36);
       }
-      $("#lRep").textContent = pr ? "PR attempt" : `Rep ${Math.min(8, rep + 1)} of 8`;
+      $("#lRep").textContent = pr ? "PR attempt" : `Rep ${Math.min(8, rep2 + 1)} of 8`;
       $("#lMiss").textContent = `Misses ${miss} of 3`;
-      if (rep >= goal || miss >= 3 || pr >= 2) {
+      if (rep2 >= goal || miss >= 3 || pr >= 2) {
         over = true;
         setTimeout(finish, pr >= 2 ? 1100 : 700);
       }
@@ -11131,6 +11415,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office4().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held2.length ? " \xB7 holds " + held2.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
+      ${(() => {
+        const q = quirkView();
+        return q ? `<section class="card quirkc"><div><h2>${esc2(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn("See what happened", "quirk", "", "sm pri")}</section>` : "";
+      })()}
       ${autoCard()}
       ${(() => {
         const a = attention();
@@ -11716,6 +12004,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "hiredept":
         HIRE_DEPT = id;
         break;
+      case "quirk":
+        UI.showQuirk && UI.showQuirk();
+        return;
       case "pickpos": {
         const P4 = POSITIONS.find((x) => x.id === id);
         if (P4 && HIRE_FORM) {
@@ -12248,6 +12539,38 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     box.hidden = false;
     setTimeout(() => $2("#dlgChoices button").focus(), 0);
   }
+  function showQuirk() {
+    const v = quirkView();
+    if (!v) return;
+    if (W2.dialogOpen || MG.open || !$2("#event").hidden) {
+      setTimeout(showQuirk, 1500);
+      return;
+    }
+    const box = $2("#quirk");
+    $2("#qkTitle").textContent = v.title;
+    $2("#qkRole").textContent = v.role || "";
+    $2("#qkText").textContent = v.text;
+    const cv = $2("#qkFace");
+    cv.hidden = !v.look;
+    if (v.look) portrait(cv, v.look, { bg: "#dfe6ee" });
+    $2("#qkChoices").innerHTML = v.choices.map((c, i) => `<button data-i="${i}"><b>${esc4(c.label)}</b><small>${esc4(c.note)}</small></button>`).join("") + '<button class="later" data-i="x">Decide later</button>';
+    $2("#qkChoices").onclick = (e) => {
+      const b = e.target.closest("[data-i]");
+      if (!b) return;
+      if (b.dataset.i === "x" || b.dataset.i === "ok") {
+        box.hidden = true;
+        afterAction2();
+        return;
+      }
+      const r = answerQuirk(+b.dataset.i);
+      sfx(/[-]\d|took it hard|forgot|noticed/.test(r) ? "bad" : "good");
+      $2("#qkText").textContent = r;
+      $2("#qkChoices").innerHTML = '<button data-i="ok"><b>Back to work</b></button>';
+      $2("#qkChoices button").focus();
+    };
+    box.hidden = false;
+    setTimeout(() => $2("#qkChoices button").focus(), 0);
+  }
   function closeDialog() {
     $2("#dialog").hidden = true;
     W2.dialogOpen = false;
@@ -12426,13 +12749,14 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   $2("#btnSlots").hidden = ![1, 2, 3].some((n) => slotInfo(n));
   showScreen("s-title");
   requestAnimationFrame(titleLoop);
-  Object.assign(UI, { afterAction: afterAction2, setMode: setMode4, confirmSleep: confirmSleep2, showDialog: showDialog2, openMinigame, toast: toast3, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W2.dialogOpen || !$2("#event").hidden || MG.open, get keys() {
+  Object.assign(UI, { showQuirk: () => showQuirk(), afterAction: afterAction2, setMode: setMode4, confirmSleep: confirmSleep2, showDialog: showDialog2, openMinigame, toast: toast3, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W2.dialogOpen || !$2("#event").hidden || MG.open, get keys() {
     return W2.keys;
   } });
   var pendingRender = false;
   bus.on((e) => {
     if (e.type === "toast") toast3(e.text, e.kind);
     else if (e.type === "modal") showEvent(e.title, e.text, e.celebrate);
+    else if (e.type === "quirk") setTimeout(showQuirk, 400);
     else if (e.type === "changed" && G7.S && !pendingRender) {
       pendingRender = true;
       queueMicrotask(() => {

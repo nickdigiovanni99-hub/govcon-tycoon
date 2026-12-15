@@ -12,13 +12,14 @@ import { monthClose, dailyFinance } from './finance';
 import { checkAchievements } from './achievements';
 import { dailyPartners, dailyDecisions } from './partners';
 import { nightAway } from './travel';
+import { dailyQuirks } from './quirks';
 import { dailySled } from './sled';
 
 function dailyTick() {
   const S = G.S, E = B.energy;
   dailyFinance(S.day - 1);
   dailyBids();
-  dailyCapture(); dailyFiscal(); dailyBidRules();
+  dailyCapture(); dailyFiscal(); dailyBidRules(); dailyQuirks();
   dailyPartners();
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();

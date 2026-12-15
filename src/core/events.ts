@@ -3,7 +3,8 @@ export type GameEvent =
   | { type: 'log'; text: string; kind?: '' | 'good' | 'bad' | 'big' }
   | { type: 'toast'; text: string; kind?: '' | 'bad' | 'trophy' }
   | { type: 'modal'; title: string; text: string; celebrate?: boolean }
-  | { type: 'changed' };
+  | { type: 'changed' }
+  | { type: 'quirk' };
 type Fn = (e: GameEvent) => void;
 const subs: Fn[] = [];
 export const bus = {
