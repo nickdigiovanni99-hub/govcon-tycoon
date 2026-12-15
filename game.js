@@ -9549,9 +9549,30 @@ ${lines}`, choices: ch });
       "about to quit": ["Can we talk? I have been getting a lot of recruiter calls.", "I am not sure this is working out."]
     };
     const asg = e.assign.startsWith("c:") ? (G3.S.contracts.find((c) => "c:" + c.id === e.assign) || {}).title : WORKSTREAMS2[e.assign]?.name;
-    return { text: `${pick3(lines[mood])}
+    const tr = traitOf(e), TL = {
+      teamPlayer: ["I organized a lunch for the team on Thursday. You should come.", "Whatever the team needs, I am in."],
+      ambitious: ["I have been thinking about where I want to be in two years. Hint: your office.", "Any chance I can lead the next proposal?"],
+      gossip: ["Did you hear who is feuding in accounting? Never mind. You will hear.", "I am not saying anything. But I am saying something."],
+      loner: ["Headphones on means I am in the zone.", "Mm-hm."],
+      hothead: ["If one more person schedules a 4:30 PM meeting, I swear...", "I am calm. I am very calm."],
+      mentor: ["I have been helping the new folks get up to speed. They are good.", "Remember to take a real lunch break sometimes."],
+      perfectionist: ["I rewrote the status report. Twice. It needed it.", "Someone used Comic Sans in a deliverable. I handled it."]
+    }[tr] || [];
+    const say = Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick3(TL) : pick3(lines[mood]);
+    const tk = G3.S.day + ":" + e.id, joked = (W2.joked || (W2.joked = {}))[tk];
+    const choices = [{ label: "Check in", fn: () => doAction2("talk", e.id) }];
+    if (!joked) choices.push({ label: "Tell a dad joke", fn: () => {
+      W2.joked[tk] = 1;
+      const J = ["Why did the contracting officer bring a ladder? To reach the ceiling price.", "I would tell you a joke about the FAR, but it has 53 parts.", "What do you call a proposal with no win themes? A Tuesday.", "Why do program managers love trains? Critical path."];
+      const j = pick3(J), hit = Math.random() < (tr === "hothead" ? 0.35 : tr === "teamPlayer" || tr === "mentor" ? 0.85 : 0.6);
+      e.morale = clamp2(e.morale + (hit ? 2 : -1), 0, 100);
+      UI.showDialog({ name: e.name, role: titleOf2(e), look: e.look, text: `You: "${j}"
 
-Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`, choices: [{ label: "Check in", fn: () => doAction2("talk", e.id) }] };
+${hit ? pick3(["They laughed. A real laugh, not a polite one. Morale +2.", "They groaned, then laughed anyway. Morale +2."]) : pick3(["They stared at you for a long time. Morale -1.", 'A single "ha." Morale -1.'])}` });
+    } });
+    return { text: `"${say}"
+
+${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 working on ${asg || "nothing yet"}.`, choices };
   }
   function sceneKey(id) {
     return id === "office" ? "office_" + G3.S.office : id;

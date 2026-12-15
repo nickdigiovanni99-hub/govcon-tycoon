@@ -6,7 +6,7 @@ import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
 import { sfx, audioTick } from './audio';
 import { drawWeather, weatherLabel } from './weather';
-import { initOfficeLife, tickOfficeLife, drawActivity, dirOf } from './officelife';
+import { initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights } from './city';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
 const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
@@ -125,7 +125,26 @@ function empDialog(e) {
     'about to quit': ['Can we talk? I have been getting a lot of recruiter calls.', 'I am not sure this is working out.'],
   };
   const asg = e.assign.startsWith('c:') ? (G.S.contracts.find(c => 'c:' + c.id === e.assign) || {}).title : WORKSTREAMS[e.assign]?.name;
-  return { text: `${pick(lines[mood])}\n\nMorale ${Math.round(e.morale)} (${mood}). Working on: ${asg || 'nothing yet'}.`, choices: [{ label: 'Check in', fn: () => doAction('talk', e.id) }] };
+  // their personality colors what they say
+  const tr = A.traitOf(e), TL = {
+    teamPlayer: ['I organized a lunch for the team on Thursday. You should come.', 'Whatever the team needs, I am in.'],
+    ambitious: ['I have been thinking about where I want to be in two years. Hint: your office.', 'Any chance I can lead the next proposal?'],
+    gossip: ['Did you hear who is feuding in accounting? Never mind. You will hear.', 'I am not saying anything. But I am saying something.'],
+    loner: ['Headphones on means I am in the zone.', 'Mm-hm.'],
+    hothead: ['If one more person schedules a 4:30 PM meeting, I swear...', 'I am calm. I am very calm.'],
+    mentor: ['I have been helping the new folks get up to speed. They are good.', 'Remember to take a real lunch break sometimes.'],
+    perfectionist: ['I rewrote the status report. Twice. It needed it.', 'Someone used Comic Sans in a deliverable. I handled it.'],
+  }[tr] || [];
+  const say = Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
+  const tk = G.S.day + ':' + e.id, joked = (W.joked ||= {})[tk];
+  const choices = [{ label: 'Check in', fn: () => doAction('talk', e.id) }];
+  if (!joked) choices.push({ label: 'Tell a dad joke', fn: () => {
+    W.joked[tk] = 1; const J = ['Why did the contracting officer bring a ladder? To reach the ceiling price.', 'I would tell you a joke about the FAR, but it has 53 parts.', 'What do you call a proposal with no win themes? A Tuesday.', 'Why do program managers love trains? Critical path.'];
+    const j = pick(J), hit = Math.random() < (tr === 'hothead' ? 0.35 : tr === 'teamPlayer' || tr === 'mentor' ? 0.85 : 0.6);
+    e.morale = clamp(e.morale + (hit ? 2 : -1), 0, 100);
+    UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: `You: "${j}"\n\n${hit ? pick(['They laughed. A real laugh, not a polite one. Morale +2.', 'They groaned, then laughed anyway. Morale +2.']) : pick(['They stared at you for a long time. Morale -1.', 'A single "ha." Morale -1.'])}` });
+  } });
+  return { text: `"${say}"\n\n${A.TRAITS[tr]?.name || ''} · morale ${Math.round(e.morale)} (${mood}) · working on ${asg || 'nothing yet'}.`, choices };
 }
 
 // ---------- entering scenes ----------

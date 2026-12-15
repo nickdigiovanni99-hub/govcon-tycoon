@@ -152,7 +152,7 @@ const QUIPS_FN = {
   fso: ['Phones go in the lockbox.', 'Who propped the SCIF door open?!'],
   admin: ['Who keeps taking the good stapler?', 'The fridge gets cleaned Friday. Everything goes.'],
 };
-function pickQuip(n) { const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
+export function pickQuip(n) { const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
 
 // Per-frame update for office staff.
 export function tickOfficeLife(sc, dt, hour) {
