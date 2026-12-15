@@ -357,6 +357,7 @@
     valuation: () => valuation,
     valueLabel: () => valueLabel,
     vehicle: () => vehicle,
+    weeklyNews: () => weeklyNews,
     weeklyPolitics: () => weeklyPolitics,
     weeklyStaffing: () => weeklyStaffing,
     winBreakdown: () => winBreakdown,
@@ -1283,14 +1284,14 @@
     return h2;
   }
   var cache = {};
-  function officeProfile(office4) {
-    if (cache[office4]) return cache[office4];
-    const b = BUYERS.find((x) => x.id === office4), ag = b?.agency || office4, h2 = hash(office4, 5381), h22 = hash(office4, 977);
+  function officeProfile(office5) {
+    if (cache[office5]) return cache[office5];
+    const b = BUYERS.find((x) => x.id === office5), ag = b?.agency || office5, h2 = hash(office5, 5381), h22 = hash(office5, 977);
     const vs = VEHICLES.filter((v) => v.agencies === "all" || v.agencies.includes(ag));
     const own = vs.filter((v) => v.agencies !== "all");
     const pool = own.length && h22 % 3 ? own : vs;
     const leans = ["lpta", "tradeoff", "tradeoff", "tech"];
-    return cache[office4] = {
+    return cache[office5] = {
       lean: ag === "sled" ? h2 % 2 ? "lpta" : "tradeoff" : leans[h2 % leans.length],
       peeve: Object.keys(PEEVES)[(h2 >>> 4) % 5],
       vehicle: pool.length ? pool[(h22 >>> 3) % pool.length].id : "mas",
@@ -1301,25 +1302,25 @@
     var _a;
     return (_a = G.S).officeIntel || (_a.officeIntel = {});
   };
-  var intelKnown = (office4) => store()[office4] || 0;
-  var knows = (office4, fact) => intelKnown(office4) > FACTS.indexOf(fact);
-  function learnIntel(office4) {
-    const n = intelKnown(office4);
+  var intelKnown = (office5) => store()[office5] || 0;
+  var knows = (office5, fact) => intelKnown(office5) > FACTS.indexOf(fact);
+  function learnIntel(office5) {
+    const n = intelKnown(office5);
     if (n >= FACTS.length) return "";
-    store()[office4] = n + 1;
-    const p = officeProfile(office4), f = FACTS[n];
+    store()[office5] = n + 1;
+    const p = officeProfile(office5), f = FACTS[n];
     if (f === "lean") return ` You learned they usually buy on ${LEAN_NAME[p.lean]}.`;
     if (f === "peeve") return ` You learned what they hate most: ${PEEVES[p.peeve].name}. ${PEEVES[p.peeve].text}`;
     if (f === "vehicle") return ` You learned their favorite contract vehicle is ${VEHICLES.find((v) => v.id === p.vehicle)?.name}.`;
     return ` You learned they are ${p.sb === "high" ? "very friendly to small businesses" : p.sb === "low" ? "cool toward small businesses" : "neutral on small businesses"}.`;
   }
-  function intelLines(office4) {
-    const p = officeProfile(office4), v = VEHICLES.find((x) => x.id === p.vehicle);
+  function intelLines(office5) {
+    const p = officeProfile(office5), v = VEHICLES.find((x) => x.id === p.vehicle);
     return [
-      ["Usually buys on", knows(office4, "lean") ? LEAN_NAME[p.lean] : null],
-      ["Hates", knows(office4, "peeve") ? PEEVES[p.peeve].name : null],
-      ["Favorite vehicle", knows(office4, "vehicle") ? v?.name || "" : null],
-      ["Small business", knows(office4, "sb") ? p.sb === "high" ? "very friendly" : p.sb === "low" ? "cool" : "neutral" : null]
+      ["Usually buys on", knows(office5, "lean") ? LEAN_NAME[p.lean] : null],
+      ["Hates", knows(office5, "peeve") ? PEEVES[p.peeve].name : null],
+      ["Favorite vehicle", knows(office5, "vehicle") ? v?.name || "" : null],
+      ["Small business", knows(office5, "sb") ? p.sb === "high" ? "very friendly" : p.sb === "low" ? "cool" : "neutral" : null]
     ];
   }
   function intelEffects(o) {
@@ -3218,14 +3219,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const hold = S.vehicles[v.id];
       if (hold?.status === "held" && rng.chance(v.toPerMonth / 30)) {
         const warm = v.agencies === "all" ? BUYERS.filter((b) => rel(b.id) >= 15) : BUYERS.filter((b) => v.agencies.includes(b.agency) && rel(b.id) >= 15);
-        const office4 = warm.length && rng.chance(0.6) ? rng.pick(warm).id : void 0;
-        const o = genOpp({ vehicle: v.id, office: office4, stage: office4 ? "forecast" : "rfp", seen: "vehicle" });
-        if (office4) {
+        const office5 = warm.length && rng.chance(0.6) ? rng.pick(warm).id : void 0;
+        const o = genOpp({ vehicle: v.id, office: office5, stage: office5 ? "forecast" : "rfp", seen: "vehicle" });
+        if (office5) {
           o.rfpDay = S.day + rng.int(20, 50);
           o.due = o.rfpDay + rng.int(10, 25);
         }
         S.opps.push(o);
-        log(`${v.name} task order ${office4 ? "coming" : "released"}: ${o.title} for ${buyer(o.office).short}.`, "good");
+        log(`${v.name} task order ${office5 ? "coming" : "released"}: ${o.title} for ${buyer(o.office).short}.`, "good");
       }
     }
     const p = S.player;
@@ -3951,7 +3952,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     var _a;
     return (_a = G.S).stateReg || (_a.stateReg = {});
   };
-  var stateOf = (office4) => BUYERS.find((b) => b.id === office4)?.state;
+  var stateOf = (office5) => BUYERS.find((b) => b.id === office5)?.state;
   var stateReg = (st2) => regs()[st2];
   var stateActive = (st2) => !!st2 && regs()[st2]?.status === "active";
   var stateCert = (st2) => !!st2 && regs()[st2]?.cert === "active";
@@ -4001,12 +4002,12 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const R2 = STATES[st2];
     return regs()[st2] ? `Your ${R2.portal} registration is still in review.` : `Register on ${R2.portal} to bid ${R2.name} work (State and local app).`;
   }
-  var netDaysFor = (office4) => {
-    const st2 = stateOf(office4);
+  var netDaysFor = (office5) => {
+    const st2 = stateOf(office5);
     return st2 ? STATES[st2].netDays : 0;
   };
-  var txFeeFor = (office4) => {
-    const st2 = stateOf(office4);
+  var txFeeFor = (office5) => {
+    const st2 = stateOf(office5);
     return st2 ? STATES[st2].txFee || 0 : 0;
   };
 
@@ -4435,8 +4436,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`You drove a new ${m.name} off the lot at Beltway Motors.`, "good");
       return "";
     },
-    visit: (office4) => {
-      const S = G.S, b = buyer(office4);
+    visit: (office5) => {
+      const S = G.S, b = buyer(office5);
       const bd = badgeFor(b.agency);
       if (!bd.ok) return bd.why;
       const e = spend(A.visit.e, A.visit.h);
@@ -4453,8 +4454,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`You walked the halls at ${b.short} and met the program staff in person.${found}`, "good");
       return "";
     },
-    lunch: (office4) => {
-      const S = G.S, b = buyer(office4), cost2 = 92.4;
+    lunch: (office5) => {
+      const S = G.S, b = buyer(office5), cost2 = 92.4;
       if (rel(b.id) < 15) return `Nobody at ${b.short} knows you well enough for lunch yet (relationship 15 needed).`;
       if (S.cash < cost2) return "Not enough cash for lunch.";
       const e = spend(A.lunch.e, A.lunch.h);
@@ -4547,10 +4548,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       log(`You scanned SAM and found ${n} new opportunit${n > 1 ? "ies" : "y"}.`);
       return "";
     },
-    research: (office4) => {
+    research: (office5) => {
       const S = G.S, C2 = BALANCE.capture, e = spend(A.research.e, A.research.h);
       if (e) return e;
-      const b = buyer(office4);
+      const b = buyer(office5);
       addRel(b.id, (C2.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C2.researchCap));
       let found = "";
       if (G.rng.chance(C2.researchForecast)) {
@@ -5014,10 +5015,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var buyer = (id) => BUYERS.find((b) => b.id === id) || BUYERS.find((b) => b.agency === id);
   var vehicle = (id) => VEHICLES.find((v) => v.id === id);
   var officesOf = (ag) => BUYERS.filter((b) => b.agency === ag);
-  var rel = (office4) => G.S.relations[office4] || 0;
-  function addRel(office4, d) {
+  var rel = (office5) => G.S.relations[office5] || 0;
+  function addRel(office5, d) {
     if (d > 0) d *= (1 + 0.03 * mastery("golf")) * (buffActive("rapport") ? 1.25 : 1);
-    G.S.relations[office4] = clamp(rel(office4) + d, 0, 100);
+    G.S.relations[office5] = clamp(rel(office5) + d, 0, 100);
   }
   var agencyRel = (ag) => Math.max(0, ...officesOf(ag).map((b) => rel(b.id)));
   function chooseTier() {
@@ -5034,7 +5035,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const T = BALANCE.tiers[tier];
     const domain = rng.pick(Object.keys(SERVICES));
     const agId = opts.office ? buyer(opts.office).agency : opts.agency || (veh && veh.agencies !== "all" ? rng.pick(veh.agencies) : rng.pick(AGENCIES).id);
-    const office4 = opts.office || rng.pick(officesOf(agId)).id;
+    const office5 = opts.office || rng.pick(officesOf(agId)).id;
     let value = veh ? Math.round(Math.exp(rng.range(Math.log(veh.toValue[0]), Math.log(veh.toValue[1]))) / 1e3) * 1e3 : Math.round(rng.range(T.val[0], T.val[1]) / 1e3) * 1e3;
     if (tier === "fo" && S.rep > 60) value *= 3;
     const months = rng.int(T.months[0], T.months[1]);
@@ -5053,7 +5054,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       tier,
       title,
       agency: agId,
-      office: office4,
+      office: office5,
       domain,
       value: annual,
       months,
@@ -5552,6 +5553,40 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P4.moraleWrongMode);
     if (e.wantsMode !== "any" && e.wantsMode !== e.mode && !(e.mode === "remote" && e.wantsMode === "onsite")) b.add("Not their preferred work mode", -4);
     return b;
+  }
+
+  // src/sim/news.ts
+  var QUIPS = [
+    (w) => w > 5 ? "Industry watchers say the firm keeps building momentum." : "Industry watchers call it one to watch.",
+    () => "Rivals had expected the incumbent to hold on.",
+    () => "The program office praised the team's transition plan.",
+    (w) => `It is the company's ${w}${w % 10 === 1 && w !== 11 ? "st" : w % 10 === 2 && w !== 12 ? "nd" : w % 10 === 3 && w !== 13 ? "rd" : "th"} win.`,
+    () => "Recruiters are already calling around for cleared talent."
+  ];
+  var agencyName = (id) => AGENCIES.find((a) => a.id === id)?.name || id;
+  var office3 = (id) => BUYERS.find((b) => b.id === id)?.short || "";
+  function weeklyNews() {
+    const S = G.S, from = S.day - 7, co = S.player.company;
+    const recent = S.log.filter((l) => l.day > from);
+    const out = [];
+    const wins = S.contracts.filter((c) => c.startDay > from && c.tier !== "micro").sort((a, b) => b.annual - a.annual);
+    for (const c of wins.slice(0, 2)) out.push({
+      kind: "you",
+      head: `${co} lands ${c.title} at ${office3(c.office) || agencyName(c.agency)}`,
+      body: `The ${c.months}-month award is worth about ${moneyShort(c.annual)} a year${c.prime ? `, as a subcontractor to ${c.prime}` : ""}. ${QUIPS[(c.id.charCodeAt(c.id.length - 1) + c.id.length) % QUIPS.length](S.stats.wins)}`
+    });
+    for (const l of recent.filter((l2) => /terminated .* for default/.test(l2.text)).slice(0, 1)) out.push({ kind: "bad", head: `Contract pulled from ${co}`, body: l.text.replace("That will follow you.", "Sources say the agency had lost patience with staffing.") });
+    for (const l of recent.filter((l2) => l2.text.startsWith("Market news:")).slice(0, 2)) out.push({ kind: "market", head: "Consolidation continues in the mid-tier", body: l.text.replace("Market news: ", "") });
+    const top = [...rivals()].sort((a, b) => b.str - a.str)[0];
+    if (top && S.day % 14 < 7) out.push({ kind: "market", head: `${top.name} tightens its grip on ${agencyName(top.focus)}`, body: `With roughly ${moneyShort(top.rev)} in revenue and ${top.wins} recent awards, ${top.name} is the firm to beat at ${agencyName(top.focus)}.${top.beatYou ? ` It has beaten ${co} ${top.beatYou} time${top.beatYou === 1 ? "" : "s"}.` : ""}` });
+    for (const l of recent.filter((l2) => /resigned|can't stand each other|asked for a promotion|feuding|became friends|have become friends/.test(l2.text)).slice(0, 2))
+      out.push({ kind: "people", head: /resigned/.test(l.text) ? `Departure at ${co}` : /friends/.test(l.text) ? `Team spirit at ${co}` : `Tension inside ${co}`, body: l.text.replace("Open Team to step in.", "").replace("Open Team to answer.", "Leadership has not said how it will respond.") });
+    const t = ttm(), n = S.employees.length;
+    if (n >= 10 && S.day % 30 < 7) out.push({ kind: "you", head: `${co} now ${n} strong`, body: `The firm has grown to ${n} employees and about ${moneyShort(t)} in trailing revenue${S.office === "hq" ? ", run from its own headquarters building" : ""}.` });
+    if (!out.length) out.push({ kind: "market", head: "A quiet week inside the Beltway", body: `Contracting officers are working through the forecast. Firms that put in capture work now will see it when the RFPs drop.` });
+    const rank = { bad: 0, you: 1, market: 2, people: 3 };
+    out.sort((a, b) => rank[a.kind] - rank[b.kind]);
+    return { week: Math.floor((S.day - 1) / 7) + 1, lead: out[0], briefs: out.slice(1, 5) };
   }
 
   // src/sim/branches.ts
@@ -8082,7 +8117,7 @@ ${lines}`, choices: ch });
   function todaysOffice() {
     return BUYERS3[G3.S.day * 7 % BUYERS3.length];
   }
-  var agencyName = (b) => (AGENCIES3.find((a) => a.id === b.agency) || {}).name || b.agency;
+  var agencyName2 = (b) => (AGENCIES3.find((a) => a.id === b.agency) || {}).name || b.agency;
   var workout = { label: "Work out (90 min)", fn: () => doAction2("workout") };
   var LOGIC = {
     apartment: () => ({
@@ -8162,7 +8197,7 @@ ${lines}`, choices: ch });
         spot: "co",
         look: randomLookSeed(G3.S.day * 3),
         talk: () => ({
-          text: `I can't talk about active solicitations. What I can tell you is what ${b.name} at ${agencyName(b)} cares about. Read our forecast and come to industry days. Our relationship today: ${Math.round(rel(b.id))}/100.`,
+          text: `I can't talk about active solicitations. What I can tell you is what ${b.name} at ${agencyName2(b)} cares about. Read our forecast and come to industry days. Our relationship today: ${Math.round(rel(b.id))}/100.`,
           choices: [{ label: "Ask about their priorities", fn: () => doAction2("research", b.id) }]
         })
       });
@@ -9581,7 +9616,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     eligibleSetAside: eligibleSetAside2,
     pastPerfCount: pastPerfCount2,
     seatsUsed: seatsUsed2,
-    office: office3,
+    office: office4,
     levelOf: levelOf2,
     titleOf: titleOf3,
     coverage: contractCoverage,
@@ -9948,7 +9983,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const fig = (l, v, n, cls) => `<div class="fig ${cls || ""}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`;
       const held2 = Object.entries(S.vehicles).filter(([, v]) => v.status === "held").map(([k]) => vehicle2(k).name);
       return `
-      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office3().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held2.length ? " \xB7 holds " + held2.join(", ") : " \xB7 open market only"}</p></div>
+      <header class="ph"><div><h1>${esc2(S.player.company)}</h1><p>${dateLabel2(S.day)} \xB7 ${office4().name} \xB7 ${isSmall() ? S.player.certs.filter((c) => hasCert2(c)).join(", ") : "Other than small business"}${held2.length ? " \xB7 holds " + held2.join(", ") : " \xB7 open market only"}</p></div>
         <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Open the pipeline", "app", "pipe", "pri")}</div></header>
       ${todayStrip()}
       ${autoCard()}
@@ -9963,6 +9998,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         return `<section class="card goals"><div><h2>Getting started: ${goalsDone()} of ${GOALS.length}</h2><p><b>Next: ${esc2(g.name)}.</b> ${esc2(g.how)}</p></div><ol>${GOALS.map((x) => `<li class="${left.includes(x) ? "" : "ok"}${x === g ? " now" : ""}">${esc2(x.name)}</li>`).join("")}</ol></section>`;
       })()}
       ${pipelineBand()}
+      ${newsCard()}
       <section class="figs">
         ${fig("Cash", moneyShort2(S.cash), S.cash < 0 ? `Credit line ${moneyShort2(-S.cash)} of ${moneyShort2(creditLimit2())}` : runway === null ? "Cash positive" : `${runway.toFixed(1)} months runway`, S.cash < 0 ? "neg" : "")}
         ${fig("Backlog", moneyShort2(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? "" : "s"}`)}
@@ -10193,7 +10229,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       }).join("")}</div>`;
     },
     hire() {
-      const S = G5.S, o = { ...office3(), seats: totalSeats() }, free2 = o.seats - seatsUsed2();
+      const S = G5.S, o = { ...office4(), seats: totalSeats() }, free2 = o.seats - seatsUsed2();
       const f = HIRE_FORM || (HIRE_FORM = { fn: S.contracts.find((c) => contractCoverage(c).cov < 1)?.lcats[0].fn || "swe", level: "mid", clearance: "None", mode: "remote", posting: "boards", salary: 0 });
       const mkt = marketPay2(f.fn, f.level, f.clearance);
       if (!f.salary || f._k !== f.fn + f.level + f.clearance) {
@@ -10561,6 +10597,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     ${step(!!o.team, o.team ? `Teamed with ${esc2(o.team)}` : "Line up a teaming partner", teamSel)}
     ${step(!!kp, kp ? `Key personnel: ${esc2(kp.name)}` : "Name key personnel", kpSel)}
   </ul>`;
+  }
+  function newsCard() {
+    if (G5.S.day < 8) return "";
+    const n = weeklyNews();
+    if (!n.lead) return "";
+    return `<section class="card paper"><header><b>The Beltway Ledger</b><small>Week ${n.week} \xB7 ${dateLabel2(G5.S.day, { month: "long", day: "numeric", year: "numeric" })}</small></header>
+    <article class="lead ${n.lead.kind}"><h2>${esc2(n.lead.head)}</h2><p>${esc2(n.lead.body)}</p></article>
+    ${n.briefs.length ? `<div class="briefs">${n.briefs.map((s) => `<article class="${s.kind}"><h3>${esc2(s.head)}</h3><p>${esc2(s.body)}</p></article>`).join("")}</div>` : ""}</section>`;
   }
   function autoCard() {
     const a = autopilot(), nx = nextAutoAction();

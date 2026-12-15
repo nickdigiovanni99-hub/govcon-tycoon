@@ -253,6 +253,7 @@ const VIEWS = {
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p></div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
       ${pipelineBand()}
+      ${newsCard()}
       <section class="figs">
         ${fig('Cash', moneyShort(S.cash), S.cash < 0 ? `Credit line ${moneyShort(-S.cash)} of ${moneyShort(creditLimit())}` : runway === null ? 'Cash positive' : `${runway.toFixed(1)} months runway`, S.cash < 0 ? 'neg' : '')}
         ${fig('Backlog', moneyShort(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? '' : 's'}`)}
@@ -645,6 +646,13 @@ function capPlan(o) {
   </ul>`;
 }
 
+function newsCard() {
+  if (G.S.day < 8) return '';
+  const n = A.weeklyNews(); if (!n.lead) return '';
+  return `<section class="card paper"><header><b>The Beltway Ledger</b><small>Week ${n.week} · ${dateLabel(G.S.day, { month: 'long', day: 'numeric', year: 'numeric' })}</small></header>
+    <article class="lead ${n.lead.kind}"><h2>${esc(n.lead.head)}</h2><p>${esc(n.lead.body)}</p></article>
+    ${n.briefs.length ? `<div class="briefs">${n.briefs.map(s => `<article class="${s.kind}"><h3>${esc(s.head)}</h3><p>${esc(s.body)}</p></article>`).join('')}</div>` : ''}</section>`;
+}
 function autoCard() {
   const a = A.autopilot(), nx = A.nextAutoAction();
   const box = (k, l) => `<label><input type="checkbox" data-act="auto" data-id="${k}" ${a[k] ? 'checked' : ''}> ${l}</label>`;
