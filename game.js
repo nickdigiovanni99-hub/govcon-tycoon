@@ -67,6 +67,7 @@
     TRIP_COST: () => TRIP_COST,
     TRIP_LABEL: () => TRIP_LABEL,
     VEHICLES: () => VEHICLES,
+    WARDROBE: () => WARDROBE,
     WORKSTREAMS: () => WORKSTREAMS,
     acceptChance: () => acceptChance,
     acquire: () => acquire,
@@ -230,6 +231,7 @@
     stateReg: () => stateReg,
     submitProp: () => submitProp,
     summarize: () => summarize,
+    swapGender: () => swapGender,
     syncSeed: () => syncSeed,
     taxiFare: () => taxiFare,
     tierOf: () => tierOf,
@@ -1765,6 +1767,249 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
   }
 
+  // src/config/wardrobe.ts
+  var WARDROBE = {
+    "outfits": {
+      "m_suit": {
+        "g": "m",
+        "label": "Business suit",
+        "kind": "business",
+        "colors": {
+          "7": "#494f5a",
+          "5": "#21282e",
+          "6": "#b4b4b4"
+        }
+      },
+      "m_shirt": {
+        "g": "m",
+        "label": "Shirt and slacks",
+        "kind": "business",
+        "colors": {
+          "6": "#969083",
+          "5": "#e7e7e7"
+        }
+      },
+      "m_tee": {
+        "g": "m",
+        "label": "Tee and jeans",
+        "kind": "casual",
+        "colors": {
+          "5": "#969083",
+          "6": "#e7e7e7",
+          "7": "#b4b4b4"
+        }
+      },
+      "m_hoodie": {
+        "g": "m",
+        "label": "Hoodie and jeans",
+        "kind": "casual",
+        "colors": {
+          "5": "#47375b",
+          "6": "#e7e7e7",
+          "7": "#b4b4b4"
+        }
+      },
+      "m_vest": {
+        "g": "m",
+        "label": "Vest and jeans",
+        "kind": "casual",
+        "colors": {
+          "6": "#b4b4b4",
+          "5": "#242424",
+          "7": "#e7e7e7"
+        }
+      },
+      "m_field": {
+        "g": "m",
+        "label": "Field jacket",
+        "kind": "casual",
+        "colors": {
+          "5": "#464025",
+          "6": "#585236",
+          "7": "#756440"
+        }
+      },
+      "m_beach": {
+        "g": "m",
+        "label": "Tank and shorts",
+        "kind": "active",
+        "colors": {
+          "5": "#969083",
+          "6": "#7d2734",
+          "7": "#b4b4b4"
+        }
+      },
+      "m_gym": {
+        "g": "m",
+        "label": "Hoodie and shorts",
+        "kind": "active",
+        "colors": {
+          "5": "#47375b",
+          "6": "#333f47",
+          "7": "#b4b4b4"
+        }
+      },
+      "m_worker": {
+        "g": "m",
+        "label": "Hi-vis workwear",
+        "kind": "casual",
+        "colors": {
+          "6": "#b49413",
+          "5": "#b9642a",
+          "7": "#969083"
+        }
+      },
+      "m_overalls": {
+        "g": "m",
+        "label": "Overalls",
+        "kind": "casual",
+        "colors": {
+          "5": "#333f47",
+          "7": "#756440",
+          "6": "#9c977c"
+        }
+      },
+      "f_suit": {
+        "g": "f",
+        "label": "Pantsuit",
+        "kind": "business",
+        "colors": {
+          "5": "#312e2b",
+          "6": "#b4b4b4"
+        }
+      },
+      "f_blouse": {
+        "g": "f",
+        "label": "Blouse and slacks",
+        "kind": "business",
+        "colors": {
+          "6": "#b4b4b4",
+          "5": "#312e2b"
+        }
+      },
+      "f_dress": {
+        "g": "f",
+        "label": "Sundress",
+        "kind": "formal",
+        "colors": {
+          "5": "#466843",
+          "7": "#af8749"
+        }
+      },
+      "f_casual": {
+        "g": "f",
+        "label": "Tee and pants",
+        "kind": "casual",
+        "colors": {
+          "5": "#b4b4b4",
+          "6": "#9e6238"
+        }
+      },
+      "f_jeans": {
+        "g": "f",
+        "label": "Tee and jeans",
+        "kind": "casual",
+        "colors": {
+          "5": "#b4b4b4",
+          "6": "#312e2b"
+        }
+      },
+      "f_punk": {
+        "g": "f",
+        "label": "Crop top",
+        "kind": "active",
+        "colors": {
+          "5": "#681d65",
+          "6": "#312e2b"
+        }
+      },
+      "f_field": {
+        "g": "f",
+        "label": "Field gear",
+        "kind": "active",
+        "colors": {
+          "6": "#b4b4b4",
+          "7": "#5c4e32",
+          "5": "#585236"
+        }
+      },
+      "f_worker": {
+        "g": "f",
+        "label": "Hi-vis workwear",
+        "kind": "casual",
+        "colors": {
+          "5": "#b9642a",
+          "7": "#b4b4b4",
+          "6": "#b49413"
+        }
+      },
+      "f_tactical": {
+        "g": "f",
+        "label": "Tactical",
+        "kind": "casual",
+        "colors": {
+          "6": "#312e2b",
+          "5": "#4f535a",
+          "7": "#3f3f3f"
+        }
+      }
+    },
+    "hairs": {
+      "m_side": {
+        "g": "m",
+        "label": "Side part"
+      },
+      "m_tousled": {
+        "g": "m",
+        "label": "Tousled"
+      },
+      "m_crop": {
+        "g": "m",
+        "label": "Short crop"
+      },
+      "m_beard": {
+        "g": "m",
+        "label": "Hair and beard"
+      },
+      "m_surf": {
+        "g": "m",
+        "label": "Surfer"
+      },
+      "m_spikes": {
+        "g": "m",
+        "label": "Spikes"
+      },
+      "f_bob": {
+        "g": "f",
+        "label": "Bob"
+      },
+      "f_bangs": {
+        "g": "f",
+        "label": "Bangs"
+      },
+      "f_updo": {
+        "g": "f",
+        "label": "Updo"
+      },
+      "f_pony": {
+        "g": "f",
+        "label": "Ponytail"
+      },
+      "f_side": {
+        "g": "f",
+        "label": "Side sweep"
+      },
+      "f_long": {
+        "g": "f",
+        "label": "Long"
+      },
+      "f_sleek": {
+        "g": "f",
+        "label": "Sleek"
+      }
+    }
+  };
+
   // src/config/looks.ts
   var BODIES = [
     { id: "m_slim", g: "m", label: "Slim" },
@@ -1776,47 +2021,24 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     { id: "f_heavy", g: "f", label: "Curvy" },
     { id: "f_large", g: "f", label: "Plus size" }
   ];
-  var OUTFITS = {
-    male_elegantsuit01: { label: "Classic suit", kind: "business", mf: "m", colors: ["#292929"] },
-    "toigo_male_double-breasted_suit": { label: "Double-breasted suit", kind: "business", mf: "m", colors: ["#34364d", "#c7d9bf"] },
-    toigo_suit_with_jacket_and_bowtie: { label: "Bow tie suit", kind: "formal", mf: "m", colors: ["#3e3f41", "#bfc2ca", "#63597d"] },
-    toigo_suit_with_dinner_jacket: { label: "Dinner jacket", kind: "formal", mf: "m", colors: ["#262729", "#eeedeb", "#b69a38"] },
-    toigo_female_suit: { label: "Skirt suit", kind: "business", mf: "f", colors: ["#333333", "#f2ebdd", "#000000"] },
-    "toigo_female_double-breasted_suit": { label: "Pantsuit", kind: "business", mf: "f", colors: ["#474249", "#d4d4d4"] },
-    female_elegantsuit01: { label: "Blouse and slacks", kind: "business", mf: "f", colors: ["#444843", "#261b1c", "#63343f"] },
-    male_casualsuit03: { label: "Button-down and chinos", kind: "business", mf: "m", colors: ["#3f5f7b", "#271b1d", "#613640"] },
-    male_casualsuit05: { label: "Sweater and jeans", kind: "casual", mf: "m", colors: ["#3f423d", "#3a5a78", "#5f798d"] },
-    male_casualsuit06: { label: "Polo and jeans", kind: "casual", mf: "m", colors: ["#cfcfcf", "#3a5a78", "#60798d"] },
-    male_casualsuit01: { label: "Henley and jeans", kind: "casual", mf: "m", colors: ["#40495e"] },
-    male_casualsuit02: { label: "Tee and jeans", kind: "casual", mf: "mf", colors: ["#41607b", "#2d558c"] },
-    male_casualsuit04: { label: "Tank and jeans", kind: "active", mf: "m", colors: ["#41607b", "#2c558b"] },
-    female_casualsuit01: { label: "Casual top and jeans", kind: "casual", mf: "f", colors: ["#2c558b", "#42617b"] },
-    female_casualsuit02: { label: "Cardigan and jeans", kind: "casual", mf: "f", colors: ["#2d558b", "#617195"] },
-    female_sportsuit01: { label: "Gym wear", kind: "active", mf: "mf", colors: ["#333333", "#2d568e", "#ce8d8b"] },
-    toigo_halter_dress_midi: { label: "Halter dress", kind: "formal", mf: "f", colors: ["#5d1623"] },
-    toigo_dress_with_tiered_skirt: { label: "Tiered dress", kind: "casual", mf: "f", colors: ["#d8aab3", "#cdcfc8", "#bacb98"] },
-    toigo_cut_out_dress: { label: "Cocktail dress", kind: "formal", mf: "f", colors: ["#4d2e18", "#6a5541", "#97856c"] },
-    male_worksuit01: { label: "Work overalls", kind: "casual", mf: "m", colors: ["#6491ce", "#ffffff", "#1c1b21"] }
-  };
+  var OUTFITS = Object.fromEntries(
+    Object.entries(WARDROBE.outfits).map(([k, o]) => {
+      const c = o.colors;
+      const c5 = c["5"] || "#3a3f48", c6 = c["6"] || c5, c7 = c["7"] || c6;
+      return [k, { label: o.label, kind: o.kind, mf: o.g, colors: [c5, c6, c7] }];
+    })
+  );
   var HAIRS = {
-    none: { label: "Bald", mf: "m" },
-    short01: { label: "Crew cut", mf: "m" },
-    short02: { label: "Side part", mf: "m" },
-    short03: { label: "Textured", mf: "mf" },
-    short04: { label: "Buzz", mf: "m" },
-    afro01: { label: "Afro", mf: "mf" },
-    bob01: { label: "Bob", mf: "f" },
-    bob02: { label: "Long bob", mf: "f" },
-    long01: { label: "Long", mf: "f" },
-    ponytail01: { label: "Ponytail", mf: "f" },
-    braid01: { label: "Braid", mf: "f" },
-    rehmanpolanski_hair_bun_brown: { label: "Bun", mf: "f" },
-    toigo_blunt_bob_with_bangs: { label: "Bangs", mf: "f" },
-    toigo_curled_under_bob: { label: "Curled bob", mf: "f" },
-    culturalibre_hair_01: { label: "Waves", mf: "f" },
-    culturalibre_hair_02: { label: "Cropped", mf: "mf" },
-    elvs_reverse_french_braid_bun: { label: "Braided bun", mf: "f" }
+    ...Object.fromEntries(Object.entries(WARDROBE.hairs).map(([k, h2]) => [k, { label: h2.label, mf: h2.g }]))
   };
+  var forG = (rec, g) => Object.keys(rec).filter((k) => rec[k].mf.includes(g));
+  function swapGender(L2, g) {
+    const o = OUTFITS[L2.outfit];
+    const outfit = o && o.mf.includes(g) ? L2.outfit : forG(OUTFITS, g).find((k) => OUTFITS[k].kind === (o?.kind || "business")) || forG(OUTFITS, g)[0];
+    const hair = HAIRS[L2.hair] && HAIRS[L2.hair].mf.includes(g) ? L2.hair : forG(HAIRS, g).filter((k) => k !== "none")[0];
+    const oc = outfit === L2.outfit ? L2.oc : [L2.oc[0] || OUTFITS[outfit].colors[0], ...OUTFITS[outfit].colors.slice(1)];
+    return { ...L2, body: g + L2.body.slice(1), outfit, oc, hair };
+  }
   var PALETTE = {
     skin: ["#f8dcc4", "#f0c8a6", "#e2b08a", "#cf9a70", "#b97f56", "#a06a45", "#85543a", "#6d432c", "#553322", "#3f261a"],
     hairColor: ["#151313", "#2b1d14", "#47301f", "#6b4126", "#8e5a32", "#b78450", "#d8b884", "#e8d8b4", "#9a9a98", "#d9d7d2", "#8a3a22", "#7b2840", "#2f4f7a"],
@@ -1834,20 +2056,30 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function makeLook(r, opts = {}) {
     const g = r() < 0.5 ? "m" : "f";
     const build2 = pickW(r, [["slim", 26], ["avg", 40], ["heavy", 22], ["large", 12]]);
-    const fits = (mf, w) => mf.includes(g) ? w : w * 0.06;
+    const fits = (mf, w) => mf.includes(g) ? w : 0;
     const outfits = Object.entries(OUTFITS).map(([k, o]) => [k, fits(o.mf, opts.business === false ? o.kind === "casual" ? 3 : 1 : o.kind === "business" ? 4 : o.kind === "casual" ? 1.2 : 0.3)]);
     const outfit = pickW(r, outfits);
-    const hair = pickW(r, Object.entries(HAIRS).map(([k, h2]) => [k, h2.mf.includes(g) ? 1 : 0.05]));
+    const hair = pickW(r, Object.entries(HAIRS).map(([k, h2]) => [k, h2.mf.includes(g) ? 1 : 0]));
     const pc = (a) => a[Math.floor(r() * a.length)];
     const skin = pc(PALETTE.skin);
     const age = r();
     const hc = age > 0.85 ? pc(["#9a9a98", "#d9d7d2"]) : pc(PALETTE.hairColor.slice(0, 8));
     const base = OUTFITS[outfit].colors;
-    const oc = base.map((c, i) => i === 0 && r() < 0.7 ? pc(PALETTE.cloth) : c);
-    return { v: 2, body: `${g}_${build2}`, ht: Math.round((0.92 + r() * 0.16 + (g === "m" ? 0.02 : -0.02)) * 100) / 100, outfit, oc, shoe: base.length && OUTFITS[outfit].kind === "active" ? "#e9e6df" : pc(PALETTE.shoe.slice(0, 3)), hair, hairColor: hc, skin, eye: pc(PALETTE.eye) };
+    const oc = base.map((c, i) => i === 0 && r() < 0.7 && OUTFITS[outfit].kind !== "active" ? pc(PALETTE.cloth) : c);
+    return { v: 3, body: `${g}_${build2}`, ht: Math.round((0.92 + r() * 0.16 + (g === "m" ? 0.02 : -0.02)) * 100) / 100, outfit, oc, shoe: base.length && OUTFITS[outfit].kind === "active" ? "#e9e6df" : pc(PALETTE.shoe.slice(0, 3)), hair, hairColor: hc, skin, eye: pc(PALETTE.eye) };
   }
   function upgradeLook(l, seed = 0.5) {
-    if (l && l.v === 2) return l;
+    if (l && l.v === 3) return l;
+    if (l && l.v === 2) {
+      const g2 = (l.body || "m")[0], kind = { business: "business", casual: "casual", formal: "formal", active: "active" }[OLD_KIND[l.outfit] || "business"];
+      const pool = Object.keys(OUTFITS).filter((k) => OUTFITS[k].mf === g2);
+      const same = pool.filter((k) => OUTFITS[k].kind === kind);
+      const outfit2 = (same.length ? same : pool)[Math.floor((seed || 0.5) * 997) % (same.length || pool.length)];
+      const hairs = Object.keys(HAIRS).filter((k) => k !== "none" && HAIRS[k].mf === g2);
+      const hair2 = hairs[Math.floor((seed || 0.5) * 7919) % hairs.length];
+      const oc = [l.oc && l.oc[0] || OUTFITS[outfit2].colors[0], ...OUTFITS[outfit2].colors.slice(1)];
+      return { ...l, v: 3, outfit: outfit2, oc, hair: hair2 };
+    }
     let s = Math.floor((seed || 0.37) * 2147483646) + 1;
     const r = () => (s = s * 16807 % 2147483647) / 2147483647;
     const base = makeLook(r);
@@ -1856,10 +2088,31 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const g = fem ? "f" : "m";
     const hair = { Short: fem ? "bob01" : "short01", Buzz: "short04", "Side part": fem ? "bob02" : "short02", Long: "long01", Bun: "rehmanpolanski_hair_bun_brown", Curly: "afro01", Bald: "none" }[l.hair] || base.hair;
     const outfit = { Suit: fem ? "toigo_female_suit" : "male_elegantsuit01", Blazer: fem ? "toigo_female_double-breasted_suit" : "toigo_male_double-breasted_suit", Polo: "male_casualsuit06", Hoodie: fem ? "female_casualsuit02" : "male_casualsuit05", Dress: "toigo_halter_dress_midi" }[l.outfit] || base.outfit;
-    const oc = [...OUTFITS[outfit].colors];
-    if (l.outfitColor) oc[0] = l.outfitColor;
-    return { ...base, body: g + base.body.slice(1), outfit, oc, hair, hairColor: l.hairColor || base.hairColor, skin: l.skin || base.skin };
+    const v2 = { ...base, v: 2, body: g + base.body.slice(1), outfit, hair, oc: [l.outfitColor || OUTFITS[base.outfit].colors[0]], hairColor: l.hairColor || base.hairColor, skin: l.skin || base.skin };
+    return upgradeLook(v2, seed);
   }
+  var OLD_KIND = {
+    male_elegantsuit01: "business",
+    "toigo_male_double-breasted_suit": "business",
+    toigo_suit_with_jacket_and_bowtie: "business",
+    toigo_suit_with_dinner_jacket: "formal",
+    toigo_female_suit: "business",
+    "toigo_female_double-breasted_suit": "business",
+    female_elegantsuit01: "business",
+    male_casualsuit03: "business",
+    male_casualsuit05: "casual",
+    male_casualsuit06: "casual",
+    male_casualsuit01: "casual",
+    male_casualsuit02: "casual",
+    male_casualsuit04: "active",
+    female_casualsuit01: "casual",
+    female_casualsuit02: "casual",
+    female_sportsuit01: "active",
+    toigo_halter_dress_midi: "formal",
+    toigo_dress_with_tiered_skirt: "formal",
+    toigo_cut_out_dress: "formal",
+    male_worksuit01: "casual"
+  };
 
   // src/sim/people.ts
   function randomLook() {
@@ -4175,7 +4428,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   } };
 
   // src/ui/sprites.ts
-  var META = { w: 176, h: 344, anchor: 304, ppm: 144, perDir: 8, pw: 300, ph: 600, panchor: 572, px: 176 * 16 };
+  var META = { w: 176, h: 344, anchor: 304, ppm: 156, perDir: 8, pw: 300, ph: 600, panchor: 572, px: 176 * 16 };
   var ROOT = "assets/people/";
   var REF = 196;
   var raw = /* @__PURE__ */ new Map();
@@ -4191,7 +4444,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return [parseInt(h2.slice(0, 2), 16), parseInt(h2.slice(2, 4), 16), parseInt(h2.slice(4, 6), 16)];
   }
   var mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-  var normLook = (l) => l && l.v === 2 ? l : upgradeLook(l, l ? hashLook(l) : 0.5);
+  var normLook = (l) => l && l.v === 3 ? l : upgradeLook(l, l ? hashLook(l) : 0.5);
   function hashLook(l) {
     const s = JSON.stringify(l);
     let h2 = 2166136261;
@@ -4690,12 +4943,6 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (c) return c === "loading" ? null : c;
     const im = img("car_" + model);
     if (!im) return null;
-    const mm = C.meta.cars[model];
-    if (mm && mm.kit) {
-      const kc = kitSheet(im, mm, color);
-      C.cars.set(k, kc);
-      return kc;
-    }
     const cv = document.createElement("canvas");
     cv.width = im.width;
     cv.height = im.height;
@@ -4721,43 +4968,69 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     C.cars.set(k, cv);
     return cv;
   }
-  function kitSheet(im, m, color) {
-    const w = im.width, h2 = m.h;
+  var kitFrames = /* @__PURE__ */ new Map();
+  var kitRef = /* @__PURE__ */ new Map();
+  function kitFrame(im, m, model, color, i) {
+    if (!m.tint) return { src: im, sx: i * m.w };
+    const key = model + color + i;
+    let f = kitFrames.get(key);
+    if (f) {
+      kitFrames.delete(key);
+      kitFrames.set(key, f);
+      return f;
+    }
+    const w = m.w, h2 = m.h;
     const cv = document.createElement("canvas");
     cv.width = w;
-    cv.height = h2;
+    cv.height = h2 * 2;
     const x = cv.getContext("2d", { willReadFrequently: true });
-    x.drawImage(im, 0, 0, w, h2, 0, 0, w, h2);
-    if (!m.tint) return cv;
-    const mk = document.createElement("canvas");
-    mk.width = w;
-    mk.height = h2;
-    const mx = mk.getContext("2d", { willReadFrequently: true });
-    mx.drawImage(im, 0, h2, w, h2, 0, 0, w, h2);
-    const d = x.getImageData(0, 0, w, h2), p = d.data, q = mx.getImageData(0, 0, w, h2).data, body = hexc(color);
-    const ls = [];
-    for (let i = 0; i < p.length; i += 64) if (q[i] > 128 && p[i + 3] > 200) ls.push(Math.max(p[i], p[i + 1], p[i + 2]));
-    ls.sort((a, b) => a - b);
-    const ref = ls.length ? ls[Math.floor(ls.length * 0.8)] : 220;
-    for (let i = 0; i < p.length; i += 4) {
-      const t = q[i] / 255;
-      if (!t || !p[i + 3]) continue;
-      const k2 = Math.max(p[i], p[i + 1], p[i + 2]) / ref;
-      for (let c = 0; c < 3; c++) p[i + c] = p[i + c] * (1 - t) + Math.min(255, body[c] * k2 * 1.04) * t;
+    x.drawImage(im, i * w, 0, w, h2 * 2, 0, 0, w, h2 * 2);
+    const all = x.getImageData(0, 0, w, h2 * 2).data, d = x.getImageData(0, 0, w, h2), p = d.data, off = w * h2 * 4, body = hexc(color);
+    let ref = kitRef.get(model);
+    if (!ref) {
+      const ls = [];
+      for (let j = 0; j < off; j += 16) if (all[off + j] > 128 && p[j + 3] > 200) ls.push(Math.max(p[j], p[j + 1], p[j + 2]));
+      ls.sort((a, b) => a - b);
+      ref = ls.length ? ls[Math.floor(ls.length * 0.8)] : 220;
+      kitRef.set(model, ref);
     }
+    for (let j = 0; j < off; j += 4) {
+      const t = all[off + j] / 255;
+      if (!t || !p[j + 3]) continue;
+      const k2 = Math.max(p[j], p[j + 1], p[j + 2]) / ref;
+      for (let c = 0; c < 3; c++) p[j + c] = p[j + c] * (1 - t) + Math.min(255, body[c] * k2 * 1.04) * t;
+    }
+    cv.height = h2;
     x.putImageData(d, 0, 0);
-    return cv;
+    f = { src: cv, sx: 0 };
+    kitFrames.set(key, f);
+    while (kitFrames.size > 140) kitFrames.delete(kitFrames.keys().next().value);
+    return f;
   }
   var CAR_SCALE = 1.45;
-  function drawCar(ctx, car, sx, sy, z) {
+  function drawCar(ctx, car, sx, sy, z, d = 0) {
     const m = C.meta.cars[car.model];
     if (!m) return;
-    const sh = carSheet(car.model, car.color);
-    if (!sh) return;
     const deg = car.a * 180 / Math.PI;
     const i = (Math.round((-90 - deg) / 22.5) % 16 + 16) % 16;
     const s = z * PPM / m.ppm * CAR_SCALE;
-    ctx.drawImage(sh, i * m.w, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
+    let src, fx;
+    if (m.kit) {
+      const im = img("car_" + car.model);
+      if (!im) return;
+      const f = kitFrame(im, m, car.model, car.color, i);
+      src = f.src;
+      fx = f.sx;
+      if (d) {
+        src = dimmed("c" + car.model + (m.tint ? car.color : "") + i, m.w, m.h, d, (c) => c.drawImage(f.src, f.sx, 0, m.w, m.h, 0, 0, m.w, m.h));
+        fx = 0;
+      }
+    } else {
+      src = carSheet(car.model, car.color);
+      if (!src) return;
+      fx = i * m.w;
+    }
+    ctx.drawImage(src, fx, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
   }
   var TRAFFIC = ["sedan", "sedan", "sedan", "suv", "suv", "lux", "hatch", "pickup", "van", "coupe", "taxi", "taxi", "delivery", "police", "sedan", "suv", "delivery", "hatch", "sedan", "lux", "van", "suv", "garbage", "ambulance", "fire"];
   function spawnTraffic(n) {
@@ -4877,9 +5150,60 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     S.scene = "city";
     spawnTraffic(70);
     spawnPeds(80);
+    startLoading(city.label);
     const pn = document.getElementById("placeName");
     if (pn) pn.textContent = city.label + (away2 ? "  \xB7  taxi" : "");
   }
+  function startLoading(label) {
+    const names = /* @__PURE__ */ new Set();
+    for (const sp of C.sprites || []) if (sp.model) {
+      names.add("b_" + sp.model);
+      if (C.meta.buildings[sp.model]?.night && (G2.S.hour >= 17 || G2.S.hour < 7.5)) names.add("b_" + sp.model + "_n");
+    }
+    for (const c of [C.car, ...C.ai]) names.add("car_" + c.model);
+    const list = [...names], L2 = { label, total: list.length, done: 0, t0: performance.now() };
+    C.loading = L2;
+    for (const n of list) {
+      let im = C.imgs.get(n);
+      if (!im) {
+        im = new Image();
+        im.src = ROOT2 + n + ".webp";
+        C.imgs.set(n, im);
+      }
+      const fin = () => {
+        L2.done++;
+        if (L2.done >= L2.total && C.loading === L2) C.loading = null;
+      };
+      if (im.complete) fin();
+      else {
+        im.addEventListener("load", fin, { once: true });
+        im.addEventListener("error", fin, { once: true });
+      }
+    }
+    preload(C.looks || []);
+    setTimeout(() => {
+      if (C.loading === L2) C.loading = null;
+    }, 25e3);
+  }
+  function drawLoading(ctx, cw, ch) {
+    const L2 = C.loading, f = L2.total ? L2.done / L2.total : 1;
+    ctx.fillStyle = "#121a2a";
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = "#e9e6df";
+    ctx.font = '600 22px "Source Serif 4", Georgia, serif';
+    ctx.textAlign = "center";
+    ctx.fillText(L2.label, cw / 2, ch / 2 - 26);
+    ctx.font = "14px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#9aa6b8";
+    ctx.fillText(`Loading the streets  ${Math.round(f * 100)}%`, cw / 2, ch / 2 + 2);
+    const w = Math.min(320, cw * 0.5);
+    ctx.fillStyle = "#263247";
+    ctx.fillRect(cw / 2 - w / 2, ch / 2 + 18, w, 6);
+    ctx.fillStyle = "#d9a441";
+    ctx.fillRect(cw / 2 - w / 2, ch / 2 + 18, w * f, 6);
+    ctx.textAlign = "start";
+  }
+  var cityLoading = () => !!C.loading;
   function openPlace(p) {
     const S = G2.S, doA = (n, a) => {
       const r = doAction(n, a);
@@ -5040,28 +5364,24 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
   }
   function updateCity(dt) {
     const S = G2.S, car = C.car, k = UI.keys || {};
+    if (C.loading) {
+      car.v = 0;
+      return;
+    }
     if (UI.dialogOpen()) {
       car.v *= 0.9;
       return;
     }
     const m = CAR_MODELS2[car.model] || CAR_MODELS2.sedan;
     const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
-    const sx = (rt ? 1 : 0) - (lf ? 1 : 0), sy = (dn ? 1 : 0) - (up ? 1 : 0);
-    const fwd = Math.cos(car.a), fwdy = Math.sin(car.a);
-    if (sx || sy) {
-      const wx = (sx / KX + sy / KY) / 2, wy = (sx / KX - sy / KY) / 2, wl = Math.hypot(wx, wy), tx = wx / wl, ty = wy / wl;
-      const dot = tx * fwd + ty * fwdy, cross = fwd * ty - fwdy * tx;
-      if (dot < -0.6 && car.v > 3) car.v -= 26 * dt;
-      else {
-        const want = Math.atan2(ty, tx);
-        let d = want - car.a;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        const rate = (2.2 + 1.6 * Math.min(1, Math.abs(car.v) / 10)) * dt;
-        car.a += Math.max(-rate, Math.min(rate, d)) * Math.min(1, 0.35 + Math.abs(car.v) / 6);
-        const aligned = Math.max(0, Math.cos(d));
-        car.v += m.accel * (0.35 + 0.65 * aligned) * dt;
-      }
-    } else car.v *= Math.pow(0.45, dt);
+    const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
+    if (up) car.v += (car.v < 0 ? 22 : m.accel) * dt;
+    else if (dn) car.v -= (car.v > 0.5 ? 22 : m.accel * 0.6) * dt;
+    else car.v *= Math.pow(0.5, dt);
+    if (steer) {
+      const sp = Math.abs(car.v), grip = Math.min(1, sp / 4) * (1 - 0.45 * Math.min(1, sp / m.top));
+      car.a += steer * 2.4 * grip * Math.sign(car.v || 1) * dt;
+    }
     if (k[" "] || k.Shift) car.v *= Math.pow(0.05, dt);
     car.v = Math.max(-7, Math.min(m.top, car.v));
     const nx = car.x + Math.cos(car.a) * car.v * dt, ny = car.y + Math.sin(car.a) * car.v * dt;
@@ -5137,6 +5457,11 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
   }
   function drawCity(ctx, cw, ch, dpr) {
+    if (C.loading) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawLoading(ctx, cw, ch);
+      return;
+    }
     const z = C.zoom, car = C.car;
     const [px, py] = P(car.x, car.y);
     const lead = Math.max(-1, Math.min(1, car.v / 18));
@@ -5156,7 +5481,6 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
       ctx.fillStyle = `rgba(10,16,44,${0.62 * dark})`;
       ctx.fillRect(0, 0, cw, ch);
     }
-    const dim = dark > 0 ? `brightness(${(1 - 0.55 * dark).toFixed(2)}) saturate(${(1 - 0.3 * dark).toFixed(2)})` : "none";
     const toS = (x, y, zz = 0) => {
       const [sx, sy] = P(x, y, zz);
       return [ox + sx * z, oy + sy * z];
@@ -5235,11 +5559,10 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
           }
           ctx.globalAlpha = fade * dark;
           ctx.drawImage(nim, x0, y0, b.w * z, b.h * z);
-        } else {
-          if (dark > 0) ctx.filter = dim;
-          ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
-          ctx.filter = "none";
-        }
+        } else if (dark > 0.1) {
+          const d = dstep(dark);
+          ctx.drawImage(dimmed("b" + it.model, im.width, im.height, d, (c) => c.drawImage(im, 0, 0)), x0, y0, b.w * z, b.h * z);
+        } else ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
         ctx.globalAlpha = 1;
       } else if (it.car) {
         const [sx, sy] = toS(it.x, it.y);
@@ -5254,14 +5577,20 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
           ctx.stroke();
           ctx.restore();
         }
-        if (dark > 0) ctx.filter = dim;
-        drawCar(ctx, it.car, sx, sy, z);
-        ctx.filter = "none";
+        drawCar(ctx, it.car, sx, sy, z, dark > 0.1 ? dstep(dark) : 0);
       } else if (it.ped) {
-        const [sx, sy] = toS(it.x, it.y);
-        if (dark > 0) ctx.filter = dim;
-        drawChar(ctx, it.ped.look, pedDir(it.ped), 1 + Math.floor(it.ped.wt * 8) % 6, sx, sy, pscale);
-        ctx.filter = "none";
+        const [sx, sy] = toS(it.x, it.y), fr = 1 + Math.floor(it.ped.wt * 8) % 6;
+        if (dark > 0.1) {
+          const d = dstep(dark), L2 = it.ped.look, dir = pedDir(it.ped);
+          if (!it.ped.key) it.ped.key = JSON.stringify(L2);
+          try {
+            const cv = dimmed("p" + it.ped.key + dir + fr, 240, 420, d, (c) => {
+              if (!drawChar(c, L2, dir, fr, 120, 380, 1)) throw 0;
+            });
+            ctx.drawImage(cv, sx - 120 * pscale, sy - 380 * pscale, 240 * pscale, 420 * pscale);
+          } catch (e) {
+          }
+        } else drawChar(ctx, it.ped.look, pedDir(it.ped), fr, sx, sy, pscale);
       }
     }
     if (G2.S.hour > 7 && G2.S.hour < 18.5) {
@@ -5424,29 +5753,74 @@ You drive the ${CAR_MODELS2[S.car.model]?.name || "car"}. Pick one and it is you
     }).map((p) => p.id + (solidAt(p.ex, p.ey) ? " (solid)" : ""));
   }
   var darkness = (h2) => h2 >= 18.5 ? Math.min(1, (h2 - 18.5) / 1.5) : h2 < 6 ? 1 : h2 < 7.25 ? (7.25 - h2) / 1.25 : 0;
+  var dimC = /* @__PURE__ */ new Map();
+  var dstep = (d) => Math.round(d * 4) / 4;
+  function dimmed(key, w, h2, d, paint) {
+    const k = key + "@" + d;
+    let c = dimC.get(k);
+    if (c) {
+      dimC.delete(k);
+      dimC.set(k, c);
+      return c;
+    }
+    c = document.createElement("canvas");
+    c.width = Math.ceil(w);
+    c.height = Math.ceil(h2);
+    const x = c.getContext("2d");
+    paint(x);
+    x.globalCompositeOperation = "source-atop";
+    x.fillStyle = `rgba(14,20,46,${(0.55 * d).toFixed(3)})`;
+    x.fillRect(0, 0, c.width, c.height);
+    dimC.set(k, c);
+    while (dimC.size > 420) dimC.delete(dimC.keys().next().value);
+    return c;
+  }
+  var poolImg = null;
+  function poolSprite() {
+    if (poolImg) return poolImg;
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.45)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+    return poolImg = c;
+  }
+  var tinted = /* @__PURE__ */ new Map();
+  function poolTint(col) {
+    let c = tinted.get(col);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    x.drawImage(poolSprite(), 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = `rgb(${col})`;
+    x.fillRect(0, 0, 128, 128);
+    tinted.set(col, c);
+    return c;
+  }
   function groundLights(ctx, cw, ch, dark, ox, oy, z) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    const pool = (x, y, r, a, col) => {
+    const lamp = poolTint("255,178,96"), head = poolTint("255,238,200");
+    const pool = (spr, x, y, r, a) => {
       const [sx, sy] = P(x, y);
       const X = ox + sx * z, Y = oy + sy * z, R2 = r * PPM * z;
       if (X < -R2 || Y < -R2 || X > cw + R2 || Y > ch + R2) return;
-      ctx.setTransform(1, 0, 0, 0.5, 0, Y * 0.5);
-      const g = ctx.createRadialGradient(X, Y, 0, X, Y, R2);
-      g.addColorStop(0, `rgba(${col},${a})`);
-      g.addColorStop(0.45, `rgba(${col},${a * 0.45})`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(X - R2, Y - R2, R2 * 2, R2 * 2);
+      ctx.globalAlpha = a;
+      ctx.drawImage(spr, X - R2, Y - R2 / 2, R2 * 2, R2);
     };
     for (let i = 0; i <= GRID2.cols; i++) for (let j = 0; j <= GRID2.rows; j++) {
       const [x, y] = node(i, j);
-      for (const [dx, dy] of [[9, 9], [-9, -9], [9, -9], [-9, 9]]) pool(x + dx, y + dy, 7, 0.34 * dark, "255,178,96");
+      for (const [dx, dy] of [[9, 9], [-9, -9], [9, -9], [-9, 9]]) pool(lamp, x + dx, y + dy, 7, 0.34 * dark);
     }
     for (const c of [C.car, ...C.ai.map((c2) => c2.p).filter(Boolean)]) {
-      for (const d of [5, 9, 13]) pool(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d, 2.2 + d * 0.22, 0.16 * dark, "255,238,200");
+      for (const d of [5, 9, 13]) pool(head, c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d, 2.2 + d * 0.22, 0.16 * dark);
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.restore();
   }
   function drawCityLights(ctx, cw, ch) {
@@ -5944,7 +6318,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     }
     const kh = document.getElementById("keysHint");
     if (kh) {
-      const t = G3.S && G3.S.scene === "city" ? "WASD to drive \xB7 E to stop at a place \xB7 G for GPS \xB7 scroll to zoom" : "WASD to walk \xB7 E to interact \xB7 Tab for desk \xB7 P to pause";
+      const t = G3.S && G3.S.scene === "city" ? "W gas \xB7 S brake/reverse \xB7 A/D steer \xB7 Space handbrake \xB7 E stop at a place \xB7 G GPS" : "WASD to walk \xB7 E to interact \xB7 Tab for desk \xB7 P to pause";
       if (kh.textContent !== t) kh.textContent = t;
     }
     if (G3.S && G3.S.scene === "city" && CITY.car) {
@@ -7581,14 +7955,16 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <div class="opt"><span>Skin tone</span>${sw("skin", PALETTE.skin, L2.skin)}</div>
       <div class="opt"><span>Eyes</span>${sw("eye", PALETTE.eye, L2.eye)}</div>`;
     } else if (CT === "hair") {
-      body = `<div class="opt"><span>Style</span><div class="sws">${Object.entries(HAIRS).sort((a, b) => (b[1].mf.includes(gOf()) ? 1 : 0) - (a[1].mf.includes(gOf()) ? 1 : 0)).map(([k, h2]) => chip("hair", k, h2.label, L2.hair === k)).join("")}</div></div>
+      body = `<div class="opt"><span>Style</span><div class="sws">${Object.entries(HAIRS).filter(([, h2]) => h2.mf.includes(gOf())).map(([k, h2]) => chip("hair", k, h2.label, L2.hair === k)).join("")}</div></div>
       <div class="opt"><span>Colour</span>${sw("hairColor", PALETTE.hairColor, L2.hairColor)}</div>`;
     } else {
-      const kinds = [["business", "Business"], ["casual", "Casual"], ["formal", "Evening"], ["active", "Active"]];
+      const mine = Object.entries(OUTFITS).filter(([, x]) => x.mf.includes(gOf()));
+      const kinds = [["business", "Business"], ["casual", "Casual"], ["formal", "Evening"], ["active", "Active"]].filter(([k]) => mine.some(([, x]) => x.kind === k));
+      if (!kinds.some(([k]) => k === WARD)) WARD = kinds[0][0];
       const o = OUTFITS[L2.outfit];
       body = `<div class="opt"><div class="seg small">${kinds.map(([k, n]) => `<button type="button" class="${WARD === k ? "on" : ""}" data-k="ward" data-v="${k}">${n}</button>`).join("")}</div>
-      <div class="sws ward">${Object.entries(OUTFITS).filter(([, x]) => x.kind === WARD).map(([k, x]) => chip("outfit", k, x.label, L2.outfit === k)).join("")}</div></div>
-      ${L2.oc.map((c, i) => `<div class="opt"><span>${L2.oc.length === 1 ? "Colour" : ["Main colour", "Second colour", "Accent"][i]}</span>${sw("oc", PALETTE.cloth, c, i)}</div>`).join("")}
+      <div class="sws ward">${mine.filter(([, x]) => x.kind === WARD).map(([k, x]) => chip("outfit", k, x.label, L2.outfit === k)).join("")}</div></div>
+      ${L2.oc.slice(0, regionCount(L2.outfit)).map((c, i) => `<div class="opt"><span>${regionCount(L2.outfit) === 1 ? "Colour" : ["Main colour", "Second colour", "Accent"][i]}</span>${sw("oc", PALETTE.cloth, c, i)}</div>`).join("")}
       <div class="opt"><span>Shoes</span>${sw("shoe", PALETTE.shoe, L2.shoe)}</div>`;
     }
     $2("#creatorOpts").innerHTML = `<div class="seg ctabs">${tabs.map(([k, n]) => `<button type="button" class="${CT === k ? "on" : ""}" data-k="tab" data-v="${k}">${n}</button>`).join("")}</div><div class="ctbody">${body}</div>`;
@@ -7605,6 +7981,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const bg = BACKGROUNDS3.find((b) => b.id === setup.bg);
     $2("#creatorBg").textContent = bg ? `${bg.name} \xB7 ${moneyShort3(bg.cash)} starting cash` : "";
   }
+  function regionCount(o) {
+    const c = (WARDROBE.outfits[o] || {}).colors || {};
+    return Math.max(1, Object.keys(c).length);
+  }
   function heightLabel(L2) {
     const base = L2.body[0] === "m" ? 70 : 64.5, inch = Math.round(base * L2.ht);
     return `${Math.floor(inch / 12)}\u2032${inch % 12}\u2033`;
@@ -7620,8 +8000,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       return;
     }
     if (k === "g") {
-      const build2 = L2.body.split("_")[1];
-      L2.body = v + "_" + build2;
+      setup.look = swapGender(L2, v);
       return;
     }
     if (k === "outfit") {
@@ -7934,7 +8313,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
       W2.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
       e.preventDefault();
     }
-    if ((e.key === "e" || e.key === "E" || e.key === " " || e.key === "Enter") && !W2.dialogOpen && $2("#event").hidden) {
+    if ((e.key === "e" || e.key === "E" || e.key === "Enter" || e.key === " " && G6.S.scene !== "city") && !W2.dialogOpen && $2("#event").hidden) {
       e.preventDefault();
       interact();
     }
@@ -7998,6 +8377,6 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     }
   });
   window.__game = api_exports;
-  window.__ui = { W: W2, enterScene, afterAction: afterAction2, unreachablePlaces, useCity };
+  window.__ui = { W: W2, enterScene, afterAction: afterAction2, unreachablePlaces, useCity, cityLoading };
   loadWorldData();
 })();

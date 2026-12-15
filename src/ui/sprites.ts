@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Blender-rendered people (MakeHuman bodies). Each person is two layered sheets:
+// Blender-rendered people (Quaternius modular characters, see art/qpeople.py). Each person is two layered sheets:
 //   assets/people/{body}__o_{outfit}.webp  body + outfit + shoes
 //   assets/people/{body}__h_{hair}.webp    hair only (rendered with the body as a holdout)
 // Channels: R = shade, G = part id x 20, A = alpha. Parts are tinted from the look's palette at
@@ -8,7 +8,7 @@
 // 300x600 high-res portrait. sw/nw are mirrored.
 import { upgradeLook } from '../config/looks';
 
-export const META = { w: 176, h: 344, anchor: 304, ppm: 144, perDir: 8, pw: 300, ph: 600, panchor: 572, px: 176 * 16 };
+export const META = { w: 176, h: 344, anchor: 304, ppm: 156, perDir: 8, pw: 300, ph: 600, panchor: 572, px: 176 * 16 };
 const ROOT = 'assets/people/';
 const REF = 196;
 const raw = new Map();      // file -> ImageData | 'loading' | 'missing'
@@ -19,7 +19,7 @@ export function onSpritesReady(fn) { waiters.add(fn); }
 
 function hex(h) { h = String(h || '#888').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-export const normLook = l => (l && l.v === 2 ? l : upgradeLook(l, l ? hashLook(l) : 0.5));
+export const normLook = l => (l && l.v === 3 ? l : upgradeLook(l, l ? hashLook(l) : 0.5));
 function hashLook(l) { const s = JSON.stringify(l); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 
 function load(file) {

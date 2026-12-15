@@ -344,9 +344,41 @@ export function enterCity(spot) {
   C.meter = 0;
   S.scene = 'city';
   spawnTraffic(70); spawnPeds(80);
+  startLoading(city.label);
   const pn = document.getElementById('placeName'); if (pn) pn.textContent = city.label + (away ? '  ·  taxi' : '');
 }
 export function placeNear() { return C.near; }
+
+// ---------- loading: fetch every picture this city needs before the first frame ----------
+function startLoading(label) {
+  const names = new Set();
+  for (const sp of C.sprites || []) if (sp.model) { names.add('b_' + sp.model); if (C.meta.buildings[sp.model]?.night && (G.S.hour >= 17 || G.S.hour < 7.5)) names.add('b_' + sp.model + '_n'); }
+  for (const c of [C.car, ...C.ai]) names.add('car_' + c.model);
+  const list = [...names], L = { label, total: list.length, done: 0, t0: performance.now() };
+  C.loading = L;
+  for (const n of list) {
+    let im = C.imgs.get(n);
+    if (!im) { im = new Image(); im.src = ROOT + n + '.webp'; C.imgs.set(n, im); }
+    const fin = () => { L.done++; if (L.done >= L.total && C.loading === L) C.loading = null; };
+    if (im.complete) fin(); else { im.addEventListener('load', fin, { once: true }); im.addEventListener('error', fin, { once: true }); }
+  }
+  // people on the sidewalks load in the background
+  preload(C.looks || []);
+  // never hold the player for more than 25 seconds on a slow connection
+  setTimeout(() => { if (C.loading === L) C.loading = null; }, 25000);
+}
+function drawLoading(ctx, cw, ch) {
+  const L = C.loading, f = L.total ? L.done / L.total : 1;
+  ctx.fillStyle = '#121a2a'; ctx.fillRect(0, 0, cw, ch);
+  ctx.fillStyle = '#e9e6df'; ctx.font = '600 22px "Source Serif 4", Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText(L.label, cw / 2, ch / 2 - 26);
+  ctx.font = '14px Inter, system-ui, sans-serif'; ctx.fillStyle = '#9aa6b8';
+  ctx.fillText(`Loading the streets  ${Math.round(f * 100)}%`, cw / 2, ch / 2 + 2);
+  const w = Math.min(320, cw * 0.5); ctx.fillStyle = '#263247'; ctx.fillRect(cw / 2 - w / 2, ch / 2 + 18, w, 6);
+  ctx.fillStyle = '#d9a441'; ctx.fillRect(cw / 2 - w / 2, ch / 2 + 18, w * f, 6);
+  ctx.textAlign = 'start';
+}
+export const cityLoading = () => !!C.loading;
 
 function openPlace(p) {
   const S = G.S, doA = (n, a) => { const r = A.doAction(n, a); UI.afterAction(); return r; };
@@ -431,6 +463,7 @@ function openPlace(p) {
 // ---------- update ----------
 export function updateCity(dt) {
   const S = G.S, car = C.car, k = UI.keys || {};
+  if (C.loading) { car.v = 0; return; }
   if (UI.dialogOpen()) { car.v *= 0.9; return; }
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
@@ -475,6 +508,7 @@ function inFront(c, f) {
   return c.x - c.y >= (f[0] + f[2]) / 2 - (f[1] + f[3]) / 2;
 }
 export function drawCity(ctx, cw, ch, dpr) {
+  if (C.loading) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawLoading(ctx, cw, ch); return; }
   const z = C.zoom, car = C.car;
   const [px, py] = P(car.x, car.y);
   // camera leads the car a little

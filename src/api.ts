@@ -26,6 +26,7 @@ export * from './core/modifiers';
 export * from './core/events';
 export * from './config/content';
 export * from './config/city';
-export { BODIES, OUTFITS, HAIRS, PALETTE, makeLook, upgradeLook } from './config/looks';
+export { BODIES, OUTFITS, HAIRS, PALETTE, makeLook, upgradeLook, swapGender } from './config/looks';
+export { WARDROBE } from './config/wardrobe';
 export * from './config/balance';
 export type * from './core/state';

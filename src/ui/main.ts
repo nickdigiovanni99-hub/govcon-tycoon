@@ -7,7 +7,7 @@ import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadW
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange } from './desk';
 import { MG, openMinigame, closeMinigame } from './minigames';
-import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity } from './city';
+import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading } from './city';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -62,14 +62,16 @@ function renderCreator() {
       <div class="opt"><span>Skin tone</span>${sw('skin', A.PALETTE.skin, L.skin)}</div>
       <div class="opt"><span>Eyes</span>${sw('eye', A.PALETTE.eye, L.eye)}</div>`;
   } else if (CT === 'hair') {
-    body = `<div class="opt"><span>Style</span><div class="sws">${Object.entries(A.HAIRS).sort((a, b) => (b[1].mf.includes(gOf()) ? 1 : 0) - (a[1].mf.includes(gOf()) ? 1 : 0)).map(([k, h]) => chip('hair', k, h.label, L.hair === k)).join('')}</div></div>
+    body = `<div class="opt"><span>Style</span><div class="sws">${Object.entries(A.HAIRS).filter(([, h]) => h.mf.includes(gOf())).map(([k, h]) => chip('hair', k, h.label, L.hair === k)).join('')}</div></div>
       <div class="opt"><span>Colour</span>${sw('hairColor', A.PALETTE.hairColor, L.hairColor)}</div>`;
   } else {
-    const kinds = [['business', 'Business'], ['casual', 'Casual'], ['formal', 'Evening'], ['active', 'Active']];
+    const mine = Object.entries(A.OUTFITS).filter(([, x]) => x.mf.includes(gOf()));
+    const kinds = [['business', 'Business'], ['casual', 'Casual'], ['formal', 'Evening'], ['active', 'Active']].filter(([k]) => mine.some(([, x]) => x.kind === k));
+    if (!kinds.some(([k]) => k === WARD)) WARD = kinds[0][0];
     const o = A.OUTFITS[L.outfit];
     body = `<div class="opt"><div class="seg small">${kinds.map(([k, n]) => `<button type="button" class="${WARD === k ? 'on' : ''}" data-k="ward" data-v="${k}">${n}</button>`).join('')}</div>
-      <div class="sws ward">${Object.entries(A.OUTFITS).filter(([, x]) => x.kind === WARD).map(([k, x]) => chip('outfit', k, x.label, L.outfit === k)).join('')}</div></div>
-      ${L.oc.map((c, i) => `<div class="opt"><span>${L.oc.length === 1 ? 'Colour' : ['Main colour', 'Second colour', 'Accent'][i]}</span>${sw('oc', A.PALETTE.cloth, c, i)}</div>`).join('')}
+      <div class="sws ward">${mine.filter(([, x]) => x.kind === WARD).map(([k, x]) => chip('outfit', k, x.label, L.outfit === k)).join('')}</div></div>
+      ${L.oc.slice(0, regionCount(L.outfit)).map((c, i) => `<div class="opt"><span>${regionCount(L.outfit) === 1 ? 'Colour' : ['Main colour', 'Second colour', 'Accent'][i]}</span>${sw('oc', A.PALETTE.cloth, c, i)}</div>`).join('')}
       <div class="opt"><span>Shoes</span>${sw('shoe', A.PALETTE.shoe, L.shoe)}</div>`;
   }
   $('#creatorOpts').innerHTML = `<div class="seg ctabs">${tabs.map(([k, n]) => `<button type="button" class="${CT === k ? 'on' : ''}" data-k="tab" data-v="${k}">${n}</button>`).join('')}</div><div class="ctbody">${body}</div>`;
@@ -78,12 +80,13 @@ function renderCreator() {
   const bg = BACKGROUNDS.find(b => b.id === setup.bg);
   $('#creatorBg').textContent = bg ? `${bg.name} · ${moneyShort(bg.cash)} starting cash` : '';
 }
+function regionCount(o) { const c = (A.WARDROBE.outfits[o] || {}).colors || {}; return Math.max(1, Object.keys(c).length); }
 function heightLabel(L) { const base = L.body[0] === 'm' ? 70 : 64.5, inch = Math.round(base * L.ht); return `${Math.floor(inch / 12)}′${inch % 12}″`; }
 function pickLookOpt(k, v, i) {
   const L = setup.look;
   if (k === 'tab') { CT = v; return; }
   if (k === 'ward') { WARD = v; return; }
-  if (k === 'g') { const build = L.body.split('_')[1]; L.body = v + '_' + build; return; }
+  if (k === 'g') { setup.look = A.swapGender(L, v); return; }
   if (k === 'outfit') { const prev = L.oc[0]; L.outfit = v; L.oc = [...A.OUTFITS[v].colors]; if (prev && L.oc.length) L.oc[0] = prev; return; }
   if (k === 'oc') { L.oc[+i] = v; return; }
   L[k] = v;
@@ -265,5 +268,5 @@ A.bus.on(e => {
 });
 // exposed for automated browser tests
 window.__game = A;
-window.__ui = { W, enterScene, afterAction, unreachablePlaces, useCity };
+window.__ui = { W, enterScene, afterAction, unreachablePlaces, useCity, cityLoading };
 loadWorldData();
