@@ -4,6 +4,7 @@
 import * as A from '../api';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
+import { initOfficeLife, tickOfficeLife, drawActivity } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights } from './city';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
 const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
@@ -80,7 +81,7 @@ const LOGIC = {
     const seats = d.spots.seats || [];
     const day = gameDate(G.S.day).getDay();
     const present = weekend() ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
-    const npcs = present.slice(0, seats.length).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf(e), at: seats[i], sit: true, look: e.look, talk: () => empDialog(e) }));
+    const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
     return { acts: { mydesk: { label: 'Sit at your desk', fn: () => setMode('desk') }, mychair: { label: 'Sit at your desk', fn: () => setMode('desk') }, bar: { label: 'Grab a coffee ($6)', fn: () => doAction('coffee') } }, npcs };
   },
   street: () => {
@@ -116,7 +117,9 @@ function buildScene(id) {
   });
   preload([G.S.player.look, ...npcs.map(n => n.look)]);
   preloadScene(d);
-  return { id, d, acts: logic.acts, npcs };
+  const sc = { id, d, acts: logic.acts, npcs };
+  if (id === 'office') initOfficeLife(sc);
+  return sc;
 }
 export function enterScene(id, sx, sy) {
   if (id === 'street' || id === 'city') { if (!C.meta) { if (!W.cityLoading) { W.cityLoading = true; loadCity().then(() => { W.cityLoading = false; enterScene(id, sx, sy); }); } return; } W.scene = null; enterCity(typeof sx === 'string' ? sx : null); W.fade = 1; return; }
@@ -146,7 +149,7 @@ function solidAt(x, y) {
   else if (x < 0.2 || y < 0.2 || x > d.w - 0.2 || y > d.d - 0.05) return true;
   for (const b of d.blocks) if (!inExit && inRect(x, y, b)) return true;
   for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.02)) return true;
-  for (const n of sc.npcs) if (!n.wander && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
+  for (const n of sc.npcs) if (!n.wander && !n.walking && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
   return false;
 }
 function canStand(x, y) {
@@ -190,6 +193,7 @@ function updateWorld(dt) {
       return;
     }
   }
+  tickOfficeLife(W.scene, dt, G.S.hour);
   for (const n of W.scene.npcs) {
     if (!n.wander) continue;
     const nx = n.x + n.vx * dt;
@@ -266,6 +270,8 @@ function drawWorld(ctx, cw, ch, dpr) {
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly + 8, tw, 22, 4); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ly + 23);
   }
+  // what the staff are up to
+  for (const n of sc.npcs) { const [x, y] = P(d, n.x, n.y, n.sit ? 1.45 : 1.85); drawActivity(ctx, n, x, y, W.t); }
   // name tags for nearby people
   ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
   sc.npcs.forEach(n => {
