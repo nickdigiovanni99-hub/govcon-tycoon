@@ -38,6 +38,7 @@
     COMPANY_SUFFIX: () => COMPANY_SUFFIX,
     CPARS: () => CPARS,
     CREDS: () => CREDS,
+    DEPARTMENTS: () => DEPARTMENTS,
     DOWN: () => DOWN,
     EVAL_NAME: () => EVAL_NAME,
     FIRST: () => FIRST,
@@ -50,8 +51,10 @@
     GRID: () => GRID,
     HAIRS: () => HAIRS,
     INTEL_FACTS: () => INTEL_FACTS,
+    LADDERS: () => LADDERS,
     LAST: () => LAST,
     LEVELS: () => LEVELS,
+    LEVEL_IDS: () => LEVEL_IDS,
     LOAN_TYPES: () => LOAN_TYPES,
     LOOK: () => LOOK,
     MAP: () => MAP,
@@ -66,6 +69,7 @@
     PEEVES: () => PEEVES,
     PERKS: () => PERKS,
     PLACES: () => PLACES,
+    POSITIONS: () => POSITIONS,
     PRIMES: () => PRIMES,
     PRIME_PROFILES: () => PRIME_PROFILES,
     PROP_TYPES: () => PROP_TYPES,
@@ -177,6 +181,7 @@
     dailySled: () => dailySled,
     dateLabel: () => dateLabel,
     decide: () => decide,
+    defaultTitle: () => defaultTitle,
     delegates: () => delegates,
     doAction: () => doAction,
     dropProp: () => dropProp,
@@ -265,6 +270,7 @@
     newGame: () => newGame,
     nextAutoAction: () => nextAutoAction,
     nextEnergyTier: () => nextEnergyTier,
+    nextLevel: () => nextLevel,
     nightAway: () => nightAway,
     offer: () => offer,
     office: () => office2,
@@ -364,6 +370,7 @@
     ties: () => ties,
     timeShare: () => timeShare,
     titleOf: () => titleOf,
+    titlesFor: () => titlesFor,
     toast: () => toast,
     totalSeats: () => totalSeats,
     traitOf: () => traitOf,
@@ -846,6 +853,204 @@
     return d === 0 || d === 6;
   }
 
+  // src/config/positions.ts
+  var LEVEL_IDS = ["intern", "junior", "mid", "senior", "manager", "director", "vp", "svp", "c"];
+  var DEPARTMENTS = [
+    { id: "eng", name: "Engineering and IT", fns: ["swe", "cyber", "data", "itops"] },
+    { id: "delivery", name: "Program delivery", fns: ["pm", "ba"] },
+    { id: "growth", name: "Growth", fns: ["bd", "prop", "mkt"] },
+    { id: "corp", name: "Corporate", fns: ["contracts", "fin", "legal", "hr", "recruit", "fso", "admin"] }
+  ];
+  var LADDERS = {
+    swe: {
+      intern: ["Software Engineering Intern"],
+      junior: ["Software Engineer I", "Junior Developer"],
+      mid: ["Software Engineer II", "Full-Stack Developer", "DevSecOps Engineer"],
+      senior: ["Senior Software Engineer", "Lead Developer", "Solutions Architect"],
+      manager: ["Engineering Manager"],
+      director: ["Director of Engineering"],
+      vp: ["VP of Engineering"],
+      svp: ["SVP, Technology"],
+      c: ["Chief Technology Officer"]
+    },
+    cyber: {
+      intern: ["Cybersecurity Intern"],
+      junior: ["SOC Analyst I"],
+      mid: ["Cybersecurity Analyst", "Information System Security Officer"],
+      senior: ["Senior Security Engineer", "Penetration Tester", "Information System Security Manager"],
+      manager: ["SOC Manager"],
+      director: ["Director of Cybersecurity"],
+      vp: ["VP of Cyber Operations"],
+      svp: ["SVP, Cyber"],
+      c: ["Chief Information Security Officer"]
+    },
+    data: {
+      intern: ["Data Science Intern"],
+      junior: ["Data Analyst"],
+      mid: ["Data Scientist", "Data Engineer"],
+      senior: ["Senior Data Scientist", "Machine Learning Engineer"],
+      manager: ["Analytics Manager"],
+      director: ["Director of Data and AI"],
+      vp: ["VP of Data and AI"],
+      svp: ["SVP, Data and Analytics"],
+      c: ["Chief Data Officer"]
+    },
+    itops: {
+      intern: ["IT Help Desk Intern"],
+      junior: ["Help Desk Technician", "IT Specialist"],
+      mid: ["Systems Administrator", "Network Engineer"],
+      senior: ["Senior Cloud Engineer", "Senior Network Engineer"],
+      manager: ["IT Operations Manager"],
+      director: ["Director of IT Operations"],
+      vp: ["VP of IT Services"],
+      svp: ["SVP, Infrastructure"],
+      c: ["Chief Information Officer"]
+    },
+    pm: {
+      intern: ["PMO Intern"],
+      junior: ["Project Coordinator"],
+      mid: ["Project Manager", "Scrum Master"],
+      senior: ["Program Manager", "Senior Project Manager"],
+      manager: ["Senior Program Manager", "Deputy Program Manager"],
+      director: ["Director of Programs"],
+      vp: ["VP of Delivery", "VP of Operations"],
+      svp: ["SVP, Federal Delivery"],
+      c: ["Chief Operating Officer"]
+    },
+    ba: {
+      intern: ["Business Analysis Intern"],
+      junior: ["Junior Business Analyst"],
+      mid: ["Business Analyst", "Requirements Analyst"],
+      senior: ["Senior Business Analyst", "Product Owner"],
+      manager: ["Business Analysis Manager"],
+      director: ["Director of Mission Strategy"],
+      vp: ["VP of Strategy"],
+      svp: ["SVP, Strategy"],
+      c: ["Chief Strategy Officer"]
+    },
+    bd: {
+      intern: ["Business Development Intern"],
+      junior: ["BD Coordinator"],
+      mid: ["Capture Manager", "Business Development Manager"],
+      senior: ["Senior Capture Manager", "Account Executive"],
+      manager: ["Capture Lead"],
+      director: ["Director of Business Development", "Capture Director"],
+      vp: ["VP of Business Development", "VP of Capture"],
+      svp: ["SVP, Growth"],
+      c: ["Chief Growth Officer"]
+    },
+    prop: {
+      intern: ["Proposal Intern"],
+      junior: ["Proposal Coordinator"],
+      mid: ["Proposal Writer", "Proposal Manager"],
+      senior: ["Senior Proposal Manager", "Volume Lead"],
+      manager: ["Proposal Center Manager"],
+      director: ["Director of Proposals"],
+      vp: ["VP of Proposal Operations"],
+      svp: ["SVP, Capture and Proposals"],
+      c: ["Chief Proposal Officer"]
+    },
+    mkt: {
+      intern: ["Marketing Intern"],
+      junior: ["Marketing Coordinator"],
+      mid: ["Marketing Specialist", "Graphic Designer"],
+      senior: ["Senior Marketing Specialist", "Content Strategist"],
+      manager: ["Marketing Manager"],
+      director: ["Director of Marketing"],
+      vp: ["VP of Marketing"],
+      svp: ["SVP, Marketing and Communications"],
+      c: ["Chief Marketing Officer"]
+    },
+    contracts: {
+      intern: ["Contracts Intern"],
+      junior: ["Contracts Specialist I"],
+      mid: ["Contracts Administrator", "Subcontracts Administrator"],
+      senior: ["Senior Contracts Administrator", "Pricing Analyst"],
+      manager: ["Contracts Manager"],
+      director: ["Director of Contracts"],
+      vp: ["VP of Contracts"],
+      svp: ["SVP, Contracts and Pricing"],
+      c: ["Chief Contracts Officer"]
+    },
+    fin: {
+      intern: ["Accounting Intern"],
+      junior: ["Staff Accountant", "Accounts Payable Specialist"],
+      mid: ["Accountant", "Billing Specialist", "Financial Analyst"],
+      senior: ["Senior Accountant", "Cost Accountant"],
+      manager: ["Controller"],
+      director: ["Director of Finance"],
+      vp: ["VP of Finance"],
+      svp: ["SVP, Finance"],
+      c: ["Chief Financial Officer"]
+    },
+    legal: {
+      intern: ["Legal Intern"],
+      junior: ["Paralegal"],
+      mid: ["Associate Counsel"],
+      senior: ["Senior Counsel", "Government Contracts Counsel"],
+      manager: ["Managing Counsel"],
+      director: ["Deputy General Counsel"],
+      vp: ["VP, Legal"],
+      svp: ["SVP and Associate General Counsel"],
+      c: ["General Counsel"]
+    },
+    hr: {
+      intern: ["HR Intern"],
+      junior: ["HR Coordinator"],
+      mid: ["HR Generalist", "Benefits Specialist"],
+      senior: ["Senior HR Business Partner"],
+      manager: ["HR Manager"],
+      director: ["Director of People"],
+      vp: ["VP of Human Resources"],
+      svp: ["SVP, People"],
+      c: ["Chief People Officer"]
+    },
+    recruit: {
+      intern: ["Recruiting Intern"],
+      junior: ["Recruiting Coordinator", "Sourcer"],
+      mid: ["Technical Recruiter", "Cleared Recruiter"],
+      senior: ["Senior Technical Recruiter"],
+      manager: ["Talent Acquisition Manager"],
+      director: ["Director of Talent Acquisition"],
+      vp: ["VP of Talent"],
+      svp: ["SVP, Talent"],
+      c: ["Chief Talent Officer"]
+    },
+    fso: {
+      intern: ["Security Intern"],
+      junior: ["Security Assistant"],
+      mid: ["Facility Security Officer"],
+      senior: ["Senior Facility Security Officer", "Insider Threat Program Lead"],
+      manager: ["Security Manager"],
+      director: ["Director of Security"],
+      vp: ["VP of Security"],
+      svp: ["SVP, Security and Compliance"],
+      c: ["Chief Security Officer"]
+    },
+    admin: {
+      intern: ["Administrative Intern"],
+      junior: ["Receptionist"],
+      mid: ["Office Administrator", "Executive Assistant"],
+      senior: ["Office Manager"],
+      manager: ["Facilities Manager"],
+      director: ["Director of Administration"],
+      vp: ["VP of Administration"],
+      svp: ["SVP, Corporate Services"],
+      c: ["Chief Administrative Officer"]
+    }
+  };
+  var POSITIONS = Object.entries(LADDERS).flatMap(([fn, L2]) => LEVEL_IDS.flatMap((lv) => (L2[lv] || []).map((title, i) => ({ id: `${fn}.${lv}.${i}`, title, fn, level: lv }))));
+  function defaultTitle(fn, level) {
+    return (LADDERS[fn]?.[level] || [])[0] || "";
+  }
+  function titlesFor(fn, level) {
+    return LADDERS[fn]?.[level] || [];
+  }
+  function nextLevel(level) {
+    const i = LEVEL_IDS.indexOf(level);
+    return i >= 0 && i < LEVEL_IDS.length - 1 ? LEVEL_IDS[i + 1] : null;
+  }
+
   // src/sim/politics.ts
   var TRAITS = {
     teamPlayer: { name: "Team player", text: "Makes friends easily." },
@@ -1045,7 +1250,14 @@
         e.salary += i.data.raise;
         e.morale = Math.min(100, e.morale + 15);
         e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0));
-        log(`You promoted ${e.name}. They are fired up.`, "good");
+        const nx = nextLevel(e.level), old = titleOf(e);
+        if (nx && nx !== "c") {
+          e.level = nx;
+          const tl = titlesFor(e.fn, nx);
+          e.title = tl.length ? G.rng.pick(tl) : void 0;
+          staffChanged();
+        }
+        log(`You promoted ${e.name} from ${old} to ${titleOf(e)}. They are fired up.`, "good");
       } else {
         e.morale -= 12;
         log(`You told ${e.name} not yet. They took it hard.`, "bad");
@@ -1672,7 +1884,7 @@
       applicantDays: 14,
       screenDays: 2,
       hubShare: 0.3,
-      reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, svp: 0.2, c: 0.12 },
+      reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, vp: 0.27, svp: 0.2, c: 0.12 },
       quitBelow: 30,
       quitChance: 0.03,
       severanceWeeks: 2,
@@ -1703,6 +1915,7 @@
     { id: "senior", name: "Senior", min: 115e3, max: 15e4, out: 1.4, rep: 10, skill: [5, 8] },
     { id: "manager", name: "Manager", min: 135e3, max: 175e3, out: 1.7, rep: 20, skill: [5, 8] },
     { id: "director", name: "Director", min: 165e3, max: 22e4, out: 2.1, rep: 35, skill: [6, 9] },
+    { id: "vp", name: "Vice President", min: 195e3, max: 265e3, out: 2.35, rep: 45, skill: [7, 9] },
     { id: "svp", name: "Senior VP", min: 23e4, max: 32e4, out: 2.6, rep: 55, skill: [7, 10] },
     { id: "c", name: "C-suite", min: 28e4, max: 45e4, out: 3, rep: 70, skill: [8, 10] }
   ];
@@ -2387,15 +2600,17 @@
     const S = G.S, rng = G.rng, rq = wsCount("recruit");
     const need = neededFunctions();
     const fn = need.length && rng.chance(0.5 + Math.min(0.3, rq * 0.1)) ? rng.pick(need) : rng.pick(FN_IDS);
-    const maxIdx = clamp(2 + Math.floor(S.rep / 12) + Math.floor(rq), 2, 7);
+    const maxIdx = clamp(2 + Math.floor(S.rep / 11) + Math.floor(rq), 2, LEVELS.length - 1);
     const lvIdx = Math.min(maxIdx, Math.floor(Math.pow(rng.next(), 1.6) * (maxIdx + 1)));
     const L2 = LEVELS[lvIdx];
     const clear = rng.chance(0.25 + rq * 0.05) ? rng.chance(0.35) ? "TS/SCI" : "Secret" : "None";
+    const tl = titlesFor(fn, L2.id);
     return {
       id: rng.id(),
       name: randomName(),
       fn,
       level: L2.id,
+      title: tl.length ? rng.pick(tl) : void 0,
       skill: clamp(rng.int(L2.skill[0], L2.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
       salary: salaryFor(fn, L2.id, clear),
       clearance: clear,
@@ -2551,10 +2766,11 @@
       posting: spec.posting || "free",
       opened: S.day,
       applicants: [],
-      acc: 0
+      acc: 0,
+      title: spec.title || defaultTitle(spec.fn, spec.level) || void 0
     };
     S.reqs.push(r);
-    log(`You posted a requisition for ${titleOf({ fn: r.fn, level: r.level })} at ${money(r.salary)}.`);
+    log(`You posted a requisition for ${titleOf(r)} at ${money(r.salary)}.`);
     return r;
   }
   function closeReq(rid) {
@@ -2568,6 +2784,7 @@
       name: randomName(),
       fn: r.fn,
       level: r.level,
+      title: r.title,
       skill,
       salary: r.salary,
       clearance: r.clearance,
@@ -5845,6 +6062,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return (hasCap("erp") ? 0.05 : 0) + (hasCap("shared") ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === "finance" ? f.financePerk : 0), wsCount("finance") * f.financeWsDiscount + (G.S.player.bg === "finance" ? f.financePerk : 0));
   }
   function titleOf(e) {
+    if (e.title) return e.title;
+    const dt = defaultTitle(e.fn, e.level);
+    if (dt) return dt;
     const F = FUNCTIONS[e.fn];
     switch (e.level) {
       case "c":
@@ -10758,6 +10978,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   }
   var PIPE = "tracked";
   var HIRE_FORM = null;
+  var HIRE_DEPT = "";
   function pipelineBand() {
     const S = G5.S;
     const cols = [
@@ -11074,6 +11295,16 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     hire() {
       const S = G5.S, o = { ...office4(), seats: totalSeats() }, free2 = o.seats - seatsUsed2();
       const f = HIRE_FORM || (HIRE_FORM = { fn: S.contracts.find((c) => contractCoverage(c).cov < 1)?.lcats[0].fn || "swe", level: "mid", clearance: "None", mode: "remote", posting: "boards", salary: 0 });
+      if (!f.title) f.title = defaultTitle(f.fn, f.level);
+      const dept = HIRE_DEPT || (DEPARTMENTS.find((d) => d.fns.includes(f.fn)) || DEPARTMENTS[0]).id;
+      const D = DEPARTMENTS.find((d) => d.id === dept);
+      const lvName = (id) => levelOf2(id).name;
+      const catalog = `<section class="card"><h2>Position catalog</h2><p class="sub">Pick a role to post. Pay is the market midpoint with no clearance. Senior roles only apply to companies with enough reputation.</p>
+      <div class="tabs">${DEPARTMENTS.map((d) => `<button class="${d.id === dept ? "on" : ""}" data-act="hiredept" data-id="${d.id}">${d.name}</button>`).join("")}</div>
+      <div class="poscat">${D.fns.map((fn) => `<div class="posfn"><h3>${FUNCTIONS2[fn].name}</h3><ul>${POSITIONS.filter((p) => p.fn === fn).map((p) => {
+        const L3 = levelOf2(p.level), lock = S.rep < L3.rep, on = f.title === p.title && f.fn === p.fn;
+        return `<li class="${on ? "on" : ""} ${lock ? "lock" : ""}"><button data-act="pickpos" data-id="${p.id}" ${lock ? `title="Needs reputation ${L3.rep}"` : ""}><span>${esc2(p.title)}</span><small>${lvName(p.level)} \xB7 ${moneyShort2(marketPay2(p.fn, p.level, "None"))}${lock ? ` \xB7 rep ${L3.rep}` : ""}</small></button></li>`;
+      }).join("")}</ul></div>`).join("")}</div></section>`;
       const mkt = marketPay2(f.fn, f.level, f.clearance);
       if (!f.salary || f._k !== f.fn + f.level + f.clearance) {
         f.salary = mkt;
@@ -11084,9 +11315,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const L2 = levelOf2(f.level), locked = S.rep < L2.rep;
       return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free2} of ${o.seats}${o.seats === 0 ? " (home office, remote only)" : ""}.</p></div></header>
       ${staffPlan()}
-      <section class="card"><h2>New requisition</h2><div class="reqform">
-        <label>Function${sel("fn", FN_IDS2.map((k) => [k, FUNCTIONS2[k].name]))}</label>
-        <label>Level${sel("level", LEVELS2.map((l) => [l.id, l.name]))}</label>
+      ${catalog}
+      <section class="card" id="reqform"><h2>New requisition: ${esc2(f.title)}</h2><p class="sub">${esc2(FUNCTIONS2[f.fn].name)} \xB7 ${lvName(f.level)}</p><div class="reqform">
         <label>Clearance${sel("clearance", [["None", "None"], ["Secret", "Secret"], ["TS/SCI", "TS/SCI"]])}</label>
         <label>Work mode${sel("mode", [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]])}</label>
         <label>Posting${sel("posting", [["free", "Company site and LinkedIn"], ["boards", "Job boards, $400/month"], ["agency", "Recruiting firm, 20% fee"]])}</label>
@@ -11392,6 +11622,18 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "reqclose":
         closeReq2(id);
         break;
+      case "hiredept":
+        HIRE_DEPT = id;
+        break;
+      case "pickpos": {
+        const P4 = POSITIONS.find((x) => x.id === id);
+        if (P4 && HIRE_FORM) {
+          Object.assign(HIRE_FORM, { fn: P4.fn, level: P4.level, title: P4.title, salary: 0 });
+          HIRE_DEPT = (DEPARTMENTS.find((d) => d.fns.includes(P4.fn)) || {}).id || HIRE_DEPT;
+          setTimeout(() => document.getElementById("reqform")?.scrollIntoView({ behavior: "smooth", block: "center" }), 30);
+        }
+        break;
+      }
       case "compIntel":
         doAction3("compIntel", id);
         break;

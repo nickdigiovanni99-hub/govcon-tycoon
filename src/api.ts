@@ -42,5 +42,6 @@ export * from './config/city';
 export { BODIES, OUTFITS, HAIRS, PALETTE, makeLook, upgradeLook, swapGender } from './config/looks';
 export { WARDROBE } from './config/wardrobe';
 export * from './config/balance';
+export * from './config/positions';
 export type * from './core/state';
 export * from './sim/quarter';

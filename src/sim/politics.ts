@@ -2,7 +2,8 @@
 // and now and then the founder has to step in.
 import { G, log, toast, money } from './ctx';
 import type { Person } from '../core/state';
-import { titleOf } from './derived';
+import { titleOf, staffChanged } from './derived';
+import { nextLevel, titlesFor } from '../config/positions';
 
 export type Trait = 'teamPlayer' | 'ambitious' | 'gossip' | 'loner' | 'hothead' | 'mentor' | 'perfectionist';
 export const TRAITS: Record<Trait, { name: string; text: string }> = {
@@ -121,7 +122,13 @@ export function resolveIssue(id: string, choice: number): string {
     else { S.employees = S.employees.filter(x => x !== e); S.stats.quits++; ((S as any).exits ||= []).push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); log(`${e.name} left for a competitor. You parted on good terms.`); }
   } else {
     const e = S.employees.find(x => x.id === i.data.eid); if (!e) return '';
-    if (choice === 0) { e.salary += i.data.raise; e.morale = Math.min(100, e.morale + 15); e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0)); log(`You promoted ${e.name}. They are fired up.`, 'good'); }
+    if (choice === 0) {
+      e.salary += i.data.raise; e.morale = Math.min(100, e.morale + 15); e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0));
+      // a real promotion: up one rung on the ladder (the C-suite is yours to appoint), with the new title
+      const nx = nextLevel(e.level), old = titleOf(e);
+      if (nx && nx !== 'c') { e.level = nx; const tl = titlesFor(e.fn, nx); e.title = tl.length ? G.rng.pick(tl) : undefined; staffChanged(); }
+      log(`You promoted ${e.name} from ${old} to ${titleOf(e)}. They are fired up.`, 'good');
+    }
     else { e.morale -= 12; log(`You told ${e.name} not yet. They took it hard.`, 'bad'); }
   }
   return '';

@@ -5,6 +5,7 @@ import { hasAmenity, amenityList } from './amenities';
 import { hasPerk } from './perks';
 import { G } from './ctx';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
+import { defaultTitle } from '../config/positions';
 import { FUNCTIONS, ADJACENT, type WsId, type FnId } from '../config/content';
 import type { Contract, Person } from '../core/state';
 import { Breakdown } from '../core/modifiers';
@@ -62,6 +63,8 @@ export function overheadSavings() {
   return (hasCap('erp') ? 0.05 : 0) + (hasCap('shared') ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), wsCount('finance') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
 }
 export function titleOf(e: Person) {
+  if (e.title) return e.title;
+  const dt = defaultTitle(e.fn, e.level); if (dt) return dt;
   const F = FUNCTIONS[e.fn];
   switch (e.level) {
     case 'c': return F.c;

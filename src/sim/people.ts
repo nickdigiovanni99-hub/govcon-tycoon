@@ -3,6 +3,7 @@ import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
+import { defaultTitle, titlesFor } from '../config/positions';
 import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
@@ -28,11 +29,12 @@ export function genCandidate(): Person {
   const S = G.S, rng = G.rng, rq = wsCount('recruit');
   const need = neededFunctions();
   const fn = need.length && rng.chance(0.5 + Math.min(0.3, rq * 0.1)) ? rng.pick(need) : rng.pick(FN_IDS);
-  const maxIdx = clamp(2 + Math.floor(S.rep / 12) + Math.floor(rq), 2, 7);
+  const maxIdx = clamp(2 + Math.floor(S.rep / 11) + Math.floor(rq), 2, LEVELS.length - 1);
   const lvIdx = Math.min(maxIdx, Math.floor(Math.pow(rng.next(), 1.6) * (maxIdx + 1)));
   const L = LEVELS[lvIdx];
   const clear = rng.chance(0.25 + rq * 0.05) ? (rng.chance(0.35) ? 'TS/SCI' : 'Secret') : 'None';
-  return { id: rng.id(), name: randomName(), fn, level: L.id, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
+  const tl = titlesFor(fn, L.id);
+  return { id: rng.id(), name: randomName(), fn, level: L.id, title: tl.length ? rng.pick(tl) : undefined, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
     salary: salaryFor(fn, L.id, clear), clearance: clear, look: randomLook(), morale: 70, mode: 'remote', assign: FUNCTIONS[fn].ws,
     wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']) };
 }
@@ -119,20 +121,20 @@ export function reqRate(r: Req) {
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
 export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr);
 export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !(e as any).viaAgency).length;
-export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting'] }) {
+export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting']; title?: string }) {
   const S = G.S, L = levelOf(spec.level);
   if (S.rep < L.rep) { toast(`${L.name} candidates expect a company with reputation ${L.rep}+`, 'bad'); return null; }
   const r: Req = { id: G.rng.id(), fn: spec.fn, level: spec.level, clearance: spec.clearance, mode: spec.mode, salary: spec.salary, seats: spec.seats || 1,
-    posting: spec.posting || 'free', opened: S.day, applicants: [], acc: 0 };
+    posting: spec.posting || 'free', opened: S.day, applicants: [], acc: 0, title: spec.title || defaultTitle(spec.fn, spec.level) || undefined };
   S.reqs.push(r);
-  log(`You posted a requisition for ${titleOf({ fn: r.fn, level: r.level } as Person)} at ${money(r.salary)}.`);
+  log(`You posted a requisition for ${titleOf(r as any)} at ${money(r.salary)}.`);
   return r;
 }
 export function closeReq(rid: string) { G.S.reqs = G.S.reqs.filter(r => r.id !== rid); }
 function genApplicant(r: Req): Person {
   const S = G.S, rng = G.rng, L = levelOf(r.level), mid = marketPay(r.fn, r.level, r.clearance);
   const skill = clamp(rng.int(L.skill[0] - 1, L.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0), 1, 10);
-  return { id: rng.id(), name: randomName(), fn: r.fn, level: r.level, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
+  return { id: rng.id(), name: randomName(), fn: r.fn, level: r.level, title: r.title, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
     assign: FUNCTIONS[r.fn].ws, wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']), hub: rng.chance(B.people.hubShare), known: false,
     ask: Math.round(mid * rng.range(0.9, 1.15) / 1000) * 1000, applied: S.day };
 }

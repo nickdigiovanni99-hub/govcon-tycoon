@@ -54,7 +54,7 @@ export const BALANCE = {
     moraleBase: 68, moraleHr: 3, moraleBigOffice: 4, moraleNoOps: -12, moraleBench: -6, moraleWrongMode: -6, moraleDrift: 0.04,
     reqBaseRate: 0.35, reqSalaryExp: 4, reqRepDiv: 40, reqRecruiter: 0.6, reqBoards: 1.8, reqAgency: 3, reqBoardsMonthly: 400, reqAgencyFee: 0.2, reqsPerRecruiter: 6, onboardFounder: 5, onboardRecruiter: 8, onboardHr: 3,
     reqClearance: { None: 1, Secret: 0.35, 'TS/SCI': 0.15 } as Record<string, number>, applicantDays: 14, screenDays: 2, hubShare: 0.3,
-    reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, svp: 0.2, c: 0.12 } as Record<string, number>,
+    reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, vp: 0.27, svp: 0.2, c: 0.12 } as Record<string, number>,
     quitBelow: 30, quitChance: 0.03, severanceWeeks: 2, candidatesBase: 8, candidatesPerRecruiter: 3, candidatesMax: 16,
   },
   finance: {
@@ -72,6 +72,7 @@ export const LEVELS: LevelDef[] = [
   { id: 'senior',   name: 'Senior',    min: 115000, max: 150000, out: 1.4,  rep: 10, skill: [5, 8] },
   { id: 'manager',  name: 'Manager',   min: 135000, max: 175000, out: 1.7,  rep: 20, skill: [5, 8] },
   { id: 'director', name: 'Director',  min: 165000, max: 220000, out: 2.1,  rep: 35, skill: [6, 9] },
+  { id: 'vp',       name: 'Vice President', min: 195000, max: 265000, out: 2.35, rep: 45, skill: [7, 9] },
   { id: 'svp',      name: 'Senior VP', min: 230000, max: 320000, out: 2.6,  rep: 55, skill: [7, 10] },
   { id: 'c',        name: 'C-suite',   min: 280000, max: 450000, out: 3.0,  rep: 70, skill: [8, 10] },
 ];

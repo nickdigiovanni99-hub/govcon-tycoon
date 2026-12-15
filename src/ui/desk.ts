@@ -234,7 +234,7 @@ function finView() {
   </tbody></table></section>`;
 }
 
-let PIPE = 'tracked', HIRE_FORM = null;
+let PIPE = 'tracked', HIRE_FORM = null, HIRE_DEPT = '';
 function pipelineBand() {
   const S = G.S;
   const cols = [
@@ -497,15 +497,23 @@ const VIEWS = {
   hire() {
     const S = G.S, o = { ...office(), seats: A.totalSeats() }, free = o.seats - seatsUsed();
     const f = HIRE_FORM || (HIRE_FORM = { fn: (S.contracts.find(c => contractCoverage(c).cov < 1)?.lcats[0].fn) || 'swe', level: 'mid', clearance: 'None', mode: 'remote', posting: 'boards', salary: 0 });
+    if (!f.title) f.title = A.defaultTitle(f.fn, f.level);
+    const dept = HIRE_DEPT || (A.DEPARTMENTS.find(d => d.fns.includes(f.fn)) || A.DEPARTMENTS[0]).id;
+    const D = A.DEPARTMENTS.find(d => d.id === dept);
+    const lvName = id => levelOf(id).name;
+    const catalog = `<section class="card"><h2>Position catalog</h2><p class="sub">Pick a role to post. Pay is the market midpoint with no clearance. Senior roles only apply to companies with enough reputation.</p>
+      <div class="tabs">${A.DEPARTMENTS.map(d => `<button class="${d.id === dept ? 'on' : ''}" data-act="hiredept" data-id="${d.id}">${d.name}</button>`).join('')}</div>
+      <div class="poscat">${D.fns.map(fn => `<div class="posfn"><h3>${FUNCTIONS[fn].name}</h3><ul>${A.POSITIONS.filter(p => p.fn === fn).map(p => {
+        const L = levelOf(p.level), lock = S.rep < L.rep, on = f.title === p.title && f.fn === p.fn;
+        return `<li class="${on ? 'on' : ''} ${lock ? 'lock' : ''}"><button data-act="pickpos" data-id="${p.id}" ${lock ? `title="Needs reputation ${L.rep}"` : ''}><span>${esc(p.title)}</span><small>${lvName(p.level)} · ${moneyShort(marketPay(p.fn, p.level, 'None'))}${lock ? ` · rep ${L.rep}` : ''}</small></button></li>`; }).join('')}</ul></div>`).join('')}</div></section>`;
     const mkt = marketPay(f.fn, f.level, f.clearance); if (!f.salary || f._k !== f.fn + f.level + f.clearance) { f.salary = mkt; f._k = f.fn + f.level + f.clearance; }
     const rate = reqRate({ ...f, applicants: [] });
     const sel = (k, opts) => `<select data-act="reqf" data-id="${k}">${opts.map(([v, l]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const L = levelOf(f.level), locked = S.rep < L.rep;
     return `<header class="ph"><div><h1>Hiring</h1><p>Post a requisition and applicants trickle in. Pay above market, a better reputation, job boards and recruiters on staff all bring more of them. Resumes only hint at skill until you interview, or until a recruiter screens them. Seats free: ${free} of ${o.seats}${o.seats === 0 ? ' (home office, remote only)' : ''}.</p></div></header>
       ${staffPlan()}
-      <section class="card"><h2>New requisition</h2><div class="reqform">
-        <label>Function${sel('fn', FN_IDS.map(k => [k, FUNCTIONS[k].name]))}</label>
-        <label>Level${sel('level', LEVELS.map(l => [l.id, l.name]))}</label>
+      ${catalog}
+      <section class="card" id="reqform"><h2>New requisition: ${esc(f.title)}</h2><p class="sub">${esc(FUNCTIONS[f.fn].name)} · ${lvName(f.level)}</p><div class="reqform">
         <label>Clearance${sel('clearance', [['None', 'None'], ['Secret', 'Secret'], ['TS/SCI', 'TS/SCI']])}</label>
         <label>Work mode${sel('mode', [['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onsite', 'On-site']])}</label>
         <label>Posting${sel('posting', [['free', 'Company site and LinkedIn'], ['boards', 'Job boards, $400/month'], ['agency', 'Recruiting firm, 20% fee']])}</label>
@@ -664,6 +672,8 @@ export function onDeskClick(ev) {
     case 'applyveh': applyForVehicle(id); APP = 'pipe'; break;
     case 'reqopen': if (HIRE_FORM) openReq({ ...HIRE_FORM, salary: Math.max(20000, +HIRE_FORM.salary || 0) }); break;
     case 'reqclose': closeReq(id); break;
+    case 'hiredept': HIRE_DEPT = id; break;
+    case 'pickpos': { const P = A.POSITIONS.find(x => x.id === id); if (P && HIRE_FORM) { Object.assign(HIRE_FORM, { fn: P.fn, level: P.level, title: P.title, salary: 0 }); HIRE_DEPT = (A.DEPARTMENTS.find(d => d.fns.includes(P.fn)) || {}).id || HIRE_DEPT; setTimeout(() => document.getElementById('reqform')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); } break; }
     case 'compIntel': doAction('compIntel', id); break;
     case 'autostaff': A.setAutoStaff((S as any).autoStaff === false); break;
     case 'reqauto': { const r = S.reqs.find(x => x.id === id); if (r) A.setReqAuto(id, r.auto === false); break; }

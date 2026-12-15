@@ -26,12 +26,12 @@ export interface PastPerf { title: string; agency: string; rating: number; bad?:
 export interface Person {
   id: string; name: string; fn: FnId; level: string; skill: number; salary: number; clearance: string; look: Look;
   morale: number; mode: 'remote' | 'hybrid' | 'onsite'; assign: string; wantsMode: string; hiredDay?: number; met?: boolean;
-  hub?: boolean; known?: boolean; ask?: number; applied?: number;
+  hub?: boolean; known?: boolean; ask?: number; applied?: number; title?: string;
 }
 export interface AcqTarget { id: string; name: string; size: number; rev: number; price: number; domain: ServiceDomain; agency: string; cert: string | null }
 export interface Req {
   id: string; fn: FnId; level: string; clearance: string; mode: Person['mode']; salary: number; seats: number;
-  posting: 'free' | 'boards' | 'agency'; opened: number; applicants: Person[]; acc: number;
+  posting: 'free' | 'boards' | 'agency'; opened: number; applicants: Person[]; acc: number; title?: string;
 }
 export interface VehicleHold { status: 'held' | 'pending'; day: number }
 export interface LogEntry { day: number; text: string; kind: string }
