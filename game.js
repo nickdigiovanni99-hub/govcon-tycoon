@@ -8564,7 +8564,7 @@ ${lines}`, choices: ch });
       });
       return { acts: {}, npcs };
     },
-    agency: () => {
+    agency: (d) => {
       const b = todaysOffice(), closed = weekend();
       const npcs = [{
         name: "Officer Hale",
@@ -8583,6 +8583,31 @@ ${lines}`, choices: ch });
           choices: [{ label: "Ask about their priorities", fn: () => doAction2("research", b.id) }]
         })
       });
+      if (!closed && G3.S.hour >= 9 && G3.S.hour < 15 && d) {
+        const pod = d.spots.podium;
+        if (pod) npcs.push({
+          name: randomNameSeed(G3.S.day * 9 + 1),
+          role: `Program Manager, ${b.short}`,
+          at: { x: pod.x, y: pod.y - 0.5 },
+          face: "sw",
+          look: randomLookSeed(G3.S.day * 9 + 1),
+          talk: () => ({ text: "Slides will be posted to SAM. Questions in writing, please, by the deadline." })
+        });
+        let k = 0;
+        for (const r of (d.props || []).filter((p) => p.kind === "chair_row")) for (let i = 0; i < 5; i++) {
+          const sd = G3.S.day * 31 + k++ * 7;
+          if (hashStr(sd) > 0.45) continue;
+          npcs.push({
+            name: randomNameSeed(sd),
+            role: "Contractor",
+            at: { x: r.foot[0] + 0.26 + i * 0.53, y: (r.foot[1] + r.foot[3]) / 2 },
+            sit: true,
+            face: "ne",
+            look: randomLookSeed(sd),
+            talk: () => ({ text: pick3(["Do you know if this one is a set-aside?", "We are teaming with a large prime on this. You?", "Here for the free coffee and the attendee list.", "This is the third industry day for the same requirement."]) })
+          });
+        }
+      }
       return {
         acts: closed ? {} : { podium: { label: `Attend ${b.short} industry day (3h)`, fn: () => {
           if (G3.S.hour < 9 || G3.S.hour > 15) {
