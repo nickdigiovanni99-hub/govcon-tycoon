@@ -8207,6 +8207,7 @@ ${lines}`, choices: ch });
         const b = C.meta.buildings[it.model], im = b && img("b_" + it.model);
         if (!im) continue;
         const [sx, sy] = toS(it.x, it.y), x0 = sx - b.ox * z, y0 = sy - b.oy * z;
+        if (x0 > cw || y0 > ch || x0 + b.w * z < 0 || y0 + b.h * z < 0) continue;
         let want = 1;
         if (passed) {
           const f = it.foot, top = it.tree ? 9 : b.top || 20;
@@ -8235,6 +8236,7 @@ ${lines}`, choices: ch });
         ctx.globalAlpha = 1;
       } else if (it.car) {
         const [sx, sy] = toS(it.x, it.y);
+        if (!it.me && (sx < -120 || sx > cw + 120 || sy < -120 || sy > ch + 120)) continue;
         if (it.me) {
           ctx.save();
           ctx.translate(sx, sy);
@@ -8248,7 +8250,9 @@ ${lines}`, choices: ch });
         }
         drawCar(ctx, it.car, sx, sy, z, dark > 0.1 ? dstep(dark) : 0);
       } else if (it.ped) {
-        const [sx, sy] = toS(it.x, it.y), fr = it.ped.stop > 0 ? 0 : 1 + Math.floor(it.ped.wt * 8) % 6;
+        const [sx, sy] = toS(it.x, it.y);
+        if (sx < -60 || sx > cw + 60 || sy < -10 || sy > ch + 140) continue;
+        const fr = it.ped.stop > 0 ? 0 : 1 + Math.floor(it.ped.wt * 8) % 6;
         if (dark > 0.1) {
           const d = dstep(dark), L2 = it.ped.look, dir = pedDir(it.ped);
           if (!it.ped.key) it.ped.key = JSON.stringify(L2);
@@ -8269,13 +8273,12 @@ ${lines}`, choices: ch });
     }
     if (G2.S.hour > 7 && G2.S.hour < 18.5) {
       ctx.save();
-      ctx.globalCompositeOperation = "multiply";
       for (let k = 0; k < 5; k++) {
         const wx = (hash2(k * 7.3) * 2200 + C.t * 6 * (1 + hash2(k) * 0.6)) % 2400 - 300, wy = hash2(k * 3.1) * 1600 - 200;
         const [sx, sy] = [ox + (wx - 900) * z + (C.camX || 0) * z * 0, oy + wy * z];
         const R2 = (380 + hash2(k * 5.7) * 420) * z, g = ctx.createRadialGradient(sx, sy, R2 * 0.15, sx, sy, R2);
-        g.addColorStop(0, "rgba(120,130,150,0.22)");
-        g.addColorStop(1, "rgba(120,130,150,0)");
+        g.addColorStop(0, "rgba(28,38,60,0.13)");
+        g.addColorStop(1, "rgba(28,38,60,0)");
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.ellipse(sx, sy, R2, R2 * 0.55, 0, 0, 7);
