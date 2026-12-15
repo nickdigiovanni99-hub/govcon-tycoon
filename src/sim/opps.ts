@@ -88,6 +88,16 @@ export function field(o: Opp) {
 }
 export const isBlueBird = (o: Opp) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== 'vehicle';
 
+// Section M: how the government will pick a winner. Fixed per opportunity (seeded by its id).
+export type EvalMethod = 'lpta' | 'tradeoff' | 'tech';
+export const EVAL_NAME: Record<EvalMethod, string> = { lpta: 'Lowest price technically acceptable', tradeoff: 'Best value tradeoff', tech: 'Technical factors most important' };
+export function evalOf(o: Opp): EvalMethod {
+  if (o.tier === 'micro') return 'lpta';
+  let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const r = (h % 1000) / 1000, big = o.value >= 5e6;
+  return r < (big ? 0.18 : 0.32) ? 'lpta' : r < (big ? 0.72 : 0.86) ? 'tradeoff' : 'tech';
+}
+export function evalVisible(o: Opp) { return o.stage === 'rfp' || !!o.evKnown || o.tier === 'micro'; }
 export function winBreakdown(opp: Opp, prop: Proposal | null) {
   const S = G.S, W = B.win, T = B.tiers[opp.tier], pp = pastPerfCount();
   const b = new Breakdown('Win chance');
@@ -136,9 +146,14 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   b.add('Company reputation', (S.rep - W.repPivot) * W.repWeight);
   b.add('Relevant past performance', Math.min(W.ppMax, pp) * W.ppEach);
   if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W.ppMissing);
-  b.add('Proposal quality vs. competitors', (quality - W.qualityPivot) * W.qualityWeight);
+  const ev = opp.tier === 'vehicle' ? 'tradeoff' : evalOf(opp);
+  const qw = ev === 'lpta' ? 0.5 : ev === 'tech' ? 1.4 : 1;
+  b.add(ev === 'lpta' ? 'Proposal quality (LPTA: only has to be acceptable)' : 'Proposal quality vs. competitors', (quality - W.qualityPivot) * W.qualityWeight * (quality < W.qualityPivot ? 1 : qw));
   const price = prop ? prop.price : 'balanced';
-  if (price !== 'balanced') b.add('Price strategy', price === 'aggressive' ? W.priceAggressive : W.pricePremium);
+  if (ev === 'lpta') b.add(price === 'aggressive' ? 'Low price on an LPTA buy' : price === 'premium' ? 'Premium price on an LPTA buy: lowest price wins' : 'Middle-of-the-pack price on an LPTA buy', price === 'aggressive' ? W.priceAggressive + 4 : price === 'premium' ? -16 : -4);
+  else if (ev === 'tech') { if (price !== 'balanced') b.add(price === 'aggressive' ? 'Low price on a technical buy reads as risky' : 'Premium price buys a stronger team on a technical buy', price === 'aggressive' ? -2 : 3); }
+  else if (price !== 'balanced') b.add('Price strategy', price === 'aggressive' ? W.priceAggressive : W.pricePremium);
+  if (opp.evKnown && opp.lastSolution && opp.tier !== 'vehicle') b.add('Solution written to the evaluation criteria before the RFP', 3);
   if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);
   if (opp.setAside === 'SB') b.add('Small business set-aside', W.setAside);
   if (opp.setAside === 'F&O' && hasCert('HUBZone')) b.add('HUBZone price evaluation preference', W.hubzonePref);

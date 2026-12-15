@@ -7,7 +7,7 @@ import { openMinigame, minigameCards } from './minigames';
 const { G, money, moneyShort, valueLabel, dateLabel, clockLabel, agency, buyer, vehicle, rel, winChance, winBreakdown, canBid, eligibleSetAside, pastPerfCount, seatsUsed, office, levelOf, titleOf,
   coverage: contractCoverage, burn, monthlyBilling: monthlyRev, creditLimit, ttm, ACHIEVEMENTS, CPARS, FUNCTIONS, FN_IDS, WORKSTREAMS, OFFICES, LEVELS, SKILL_NAMES, BACKGROUNDS,
   AGENCIES, BUYERS, VEHICLES, CERTS, BALANCE, doAction, pursue, submitProp, dropProp, setPrice, hire, fire, setAssign, setMode, leaseOffice, acquire, isBlueBird, hasCert,
-  marketPay, reqRate, openReq, closeReq, offer, acceptChance, skillGuess, applyForVehicle, fitnessBonus, nextEnergyTier, baseEnergy } = A as any;
+  marketPay, reqRate, openReq, closeReq, offer, acceptChance, skillGuess, applyForVehicle, fitnessBonus, nextEnergyTier, baseEnergy, evalOf, evalVisible, EVAL_NAME } = A as any;
 const TIERS = A.BALANCE.tiers;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const afterAction = () => UI.afterAction();
@@ -71,7 +71,7 @@ export function renderDesk() {
   });
 }
 const kpi = (label, val, note, cls) => `<div class="fig ${cls || ''}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
-const tag = (t, cls) => `<i class="tag ${cls || ''}">${esc(t)}</i>`;
+const tag = (t, cls, attr = '') => `<i class="tag ${cls || ''}" ${attr}>${esc(t)}</i>`;
 function sendSel(kind, target, dis) {
   const ds = A.delegates(); if (!ds.length) return '';
   return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? 'disabled' : ''} title="Send someone in your place. Costs them the day and ${money(A.TRIP_COST[kind] ?? A.PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone…</option>${ds.map(e => `<option value="${e.id}" ${A.busyToday(e) ? 'disabled' : ''}>${esc(e.name)}, ${esc(titleOf(e))} (field ${A.fieldSkill(e).toFixed(1)})${A.busyToday(e) ? ', out today' : ''}</option>`).join('')}</select>`;
@@ -87,7 +87,7 @@ function stageLine(o) {
 function oppTags(o) {
   const sa = o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
   const tn = o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name;
-  return `${tag(tn)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
+  return `${tag(tn)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'Technical first' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
 }
 // Generic explainer: any Breakdown renders as an expandable list of named parts.
 function bdHTML(b, summary, total, totalLabel) {
@@ -525,6 +525,7 @@ function capPlan(o) {
   const rfp = o.stage === 'rfp';
   return `<ul class="capplan">
     ${step((o.meets || 0) >= 2, `Learn the customer's pain points: ${Math.min(2, o.meets || 0)} of 2 meetings`)}
+    ${o.tier === 'micro' ? '' : step(evalVisible(o), evalVisible(o) ? `Evaluation: ${EVAL_NAME[evalOf(o)].toLowerCase()}${evalOf(o) === 'lpta' ? ', so price aggressively' : evalOf(o) === 'tech' ? ', so a premium price is fine' : ''}` : 'Learn how they will evaluate (one meeting)')}
     ${o.stage === 'sources' || o.rfiDone ? step(o.rfiDone, 'Answer the sources sought') : ''}
     ${step(o.compKnown, o.compKnown ? `Competition mapped: ${f.n} bidders${f.rival ? `, ${esc(f.rival)} is the incumbent` : ', no incumbent'}` : 'Map the competition', btn('Research ' + cost('compIntel'), 'compIntel', o.id, 'sm ghost'))}
     ${step(!!o.lastSolution, f.rival && o.compKnown ? 'Solution and price-to-win that ghosts the incumbent' : 'Solution and price-to-win')}

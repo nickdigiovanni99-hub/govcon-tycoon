@@ -39,7 +39,7 @@ export function sendDelegate(eid: string, kind: string, target: string): string 
     if (rel(o.office) < C.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet.`;
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return 'Someone met them recently. Give it a few days.';
     const gain = (C.meetBase + sk * C.meetPerBd) * (1 - o.capture / 120) * 0.9;
-    o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; addRel(o.office, C.meetRel * 0.8);
+    o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; addRel(o.office, C.meetRel * 0.8); if (o.stage !== 'rfp') o.evKnown = true;
     msg = `${e.name} met the ${buyer(o.office).short} team about ${o.title}. Capture +${Math.round(gain)}.`;
   } else if (kind === 'visit') {
     const b = buyer(target); const bd = badgeFor(b.agency); if (!bd.ok) return bd.why;

@@ -33,6 +33,7 @@
     COMPANY_SUFFIX: () => COMPANY_SUFFIX,
     CPARS: () => CPARS,
     DOWN: () => DOWN,
+    EVAL_NAME: () => EVAL_NAME,
     FIRST: () => FIRST,
     FN_IDS: () => FN_IDS,
     FN_PAY_MULT: () => FN_PAY_MULT,
@@ -138,6 +139,8 @@
     dropProp: () => dropProp,
     eligibleSetAside: () => eligibleSetAside,
     equity: () => equity,
+    evalOf: () => evalOf,
+    evalVisible: () => evalVisible,
     execLookSeed: () => execLookSeed,
     field: () => field,
     fieldSkill: () => fieldSkill,
@@ -3881,8 +3884,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       o.tracked = true;
       o.meets = (o.meets || 0) + 1;
       addRel(o.office, C2.meetRel);
+      let learned = "";
+      if (!o.evKnown && o.stage !== "rfp") {
+        o.evKnown = true;
+        const ev = evalOf(o);
+        learned = ev === "lpta" ? " They plan to buy on lowest price technically acceptable, so sharpen your rates." : ev === "tech" ? " They care most about the technical approach and the team, more than price." : " They will trade off price against technical quality.";
+      } else if (o.meets === 2) learned = " You now know their pain points.";
       gainXP("bd", 6);
-      log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain2)}.`, "good");
+      log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain2)}.${learned}`, "good");
       return "";
     },
     compIntel: (oid) => {
@@ -4282,6 +4291,17 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return { n: o.comp, rival: o.rival };
   }
   var isBlueBird = (o) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== "vehicle";
+  var EVAL_NAME = { lpta: "Lowest price technically acceptable", tradeoff: "Best value tradeoff", tech: "Technical factors most important" };
+  function evalOf(o) {
+    if (o.tier === "micro") return "lpta";
+    let h2 = 0;
+    for (const ch of o.id) h2 = h2 * 31 + ch.charCodeAt(0) >>> 0;
+    const r = h2 % 1e3 / 1e3, big = o.value >= 5e6;
+    return r < (big ? 0.18 : 0.32) ? "lpta" : r < (big ? 0.72 : 0.86) ? "tradeoff" : "tech";
+  }
+  function evalVisible(o) {
+    return o.stage === "rfp" || !!o.evKnown || o.tier === "micro";
+  }
   function winBreakdown(opp, prop) {
     const S = G.S, W3 = BALANCE.win, T = BALANCE.tiers[opp.tier], pp = pastPerfCount();
     const b = new Breakdown("Win chance");
@@ -4330,9 +4350,15 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     b.add("Company reputation", (S.rep - W3.repPivot) * W3.repWeight);
     b.add("Relevant past performance", Math.min(W3.ppMax, pp) * W3.ppEach);
     if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W3.ppMissing);
-    b.add("Proposal quality vs. competitors", (quality - W3.qualityPivot) * W3.qualityWeight);
+    const ev = opp.tier === "vehicle" ? "tradeoff" : evalOf(opp);
+    const qw = ev === "lpta" ? 0.5 : ev === "tech" ? 1.4 : 1;
+    b.add(ev === "lpta" ? "Proposal quality (LPTA: only has to be acceptable)" : "Proposal quality vs. competitors", (quality - W3.qualityPivot) * W3.qualityWeight * (quality < W3.qualityPivot ? 1 : qw));
     const price = prop ? prop.price : "balanced";
-    if (price !== "balanced") b.add("Price strategy", price === "aggressive" ? W3.priceAggressive : W3.pricePremium);
+    if (ev === "lpta") b.add(price === "aggressive" ? "Low price on an LPTA buy" : price === "premium" ? "Premium price on an LPTA buy: lowest price wins" : "Middle-of-the-pack price on an LPTA buy", price === "aggressive" ? W3.priceAggressive + 4 : price === "premium" ? -16 : -4);
+    else if (ev === "tech") {
+      if (price !== "balanced") b.add(price === "aggressive" ? "Low price on a technical buy reads as risky" : "Premium price buys a stronger team on a technical buy", price === "aggressive" ? -2 : 3);
+    } else if (price !== "balanced") b.add("Price strategy", price === "aggressive" ? W3.priceAggressive : W3.pricePremium);
+    if (opp.evKnown && opp.lastSolution && opp.tier !== "vehicle") b.add("Solution written to the evaluation criteria before the RFP", 3);
     if (!["F&O", "Micro", "Sub", "SB", "Open"].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + " set-aside you qualify for", W3.setAside);
     if (opp.setAside === "SB") b.add("Small business set-aside", W3.setAside);
     if (opp.setAside === "F&O" && hasCert("HUBZone")) b.add("HUBZone price evaluation preference", W3.hubzonePref);
@@ -4450,6 +4476,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       o.lastMeet = S.day;
       o.tracked = true;
       addRel(o.office, C2.meetRel * 0.8);
+      if (o.stage !== "rfp") o.evKnown = true;
       msg = `${e.name} met the ${buyer(o.office).short} team about ${o.title}. Capture +${Math.round(gain2)}.`;
     } else if (kind === "visit") {
       const b = buyer(target);
@@ -8345,7 +8372,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     applyForVehicle: applyForVehicle2,
     fitnessBonus: fitnessBonus2,
     nextEnergyTier: nextEnergyTier2,
-    baseEnergy: baseEnergy2
+    baseEnergy: baseEnergy2,
+    evalOf: evalOf2,
+    evalVisible: evalVisible2,
+    EVAL_NAME: EVAL_NAME2
   } = api_exports;
   var TIERS2 = BALANCE.tiers;
   var esc2 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -8426,7 +8456,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     });
   }
   var kpi = (label, val, note, cls) => `<div class="fig ${cls || ""}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ""}</div>`;
-  var tag = (t, cls) => `<i class="tag ${cls || ""}">${esc2(t)}</i>`;
+  var tag = (t, cls, attr = "") => `<i class="tag ${cls || ""}" ${attr}>${esc2(t)}</i>`;
   function sendSel(kind, target, dis) {
     const ds = delegates();
     if (!ds.length) return "";
@@ -8444,7 +8474,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   function oppTags(o) {
     const sa = o.sole ? "8(a) sole source" : o.setAside === "F&O" ? "Full and open" : o.setAside;
     const tn = o.vehicle && o.tier === "to" ? vehicle2(o.vehicle).name + " task order" : TIERS2[o.tier].name;
-    return `${tag(tn)} ${o.tier !== "vehicle" && sa !== tn ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
+    return `${tag(tn)} ${o.tier !== "vehicle" && sa !== tn ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${o.tier !== "vehicle" && evalVisible2(o) ? tag(evalOf2(o) === "lpta" ? "LPTA" : evalOf2(o) === "tech" ? "Technical first" : "Best value", evalOf2(o) === "lpta" ? "warn" : "", `title="${EVAL_NAME2[evalOf2(o)]}"`) : o.tier !== "vehicle" ? tag("Eval method unknown: meet them", "ghost") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
   }
   function bdHTML(b, summary, total2, totalLabel) {
     const fmt = (p) => p.kind === "mul" ? "\xD7" + p.value.toFixed(2) : (p.value > 0 ? "+" : "") + (Math.abs(p.value) < 10 ? p.value.toFixed(1).replace(/\.0$/, "") : Math.round(p.value));
@@ -9020,6 +9050,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const rfp = o.stage === "rfp";
     return `<ul class="capplan">
     ${step((o.meets || 0) >= 2, `Learn the customer's pain points: ${Math.min(2, o.meets || 0)} of 2 meetings`)}
+    ${o.tier === "micro" ? "" : step(evalVisible2(o), evalVisible2(o) ? `Evaluation: ${EVAL_NAME2[evalOf2(o)].toLowerCase()}${evalOf2(o) === "lpta" ? ", so price aggressively" : evalOf2(o) === "tech" ? ", so a premium price is fine" : ""}` : "Learn how they will evaluate (one meeting)")}
     ${o.stage === "sources" || o.rfiDone ? step(o.rfiDone, "Answer the sources sought") : ""}
     ${step(o.compKnown, o.compKnown ? `Competition mapped: ${f.n} bidders${f.rival ? `, ${esc2(f.rival)} is the incumbent` : ", no incumbent"}` : "Map the competition", btn("Research " + cost("compIntel"), "compIntel", o.id, "sm ghost"))}
     ${step(!!o.lastSolution, f.rival && o.compKnown ? "Solution and price-to-win that ghosts the incumbent" : "Solution and price-to-win")}

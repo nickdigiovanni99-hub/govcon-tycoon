@@ -14,6 +14,7 @@ export interface Opp {
   vehicle?: string; seen: 'sam' | 'forecast' | 'network' | 'vehicle' | 'recompete';
   // capture plan
   comp?: number; rival?: string; compKnown?: boolean; meets?: number; team?: string; kp?: string;
+  evKnown?: boolean; // learned the evaluation method before the RFP
 }
 export interface Proposal { id: string; opp: Opp; progress: number; quality: number; sessions: number; price: 'aggressive' | 'balanced' | 'premium'; submitted: boolean; awardDay: number; chance?: number; spent: number }
 export interface Contract {

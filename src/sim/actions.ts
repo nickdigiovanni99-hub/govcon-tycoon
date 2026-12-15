@@ -4,7 +4,7 @@ import { BALANCE as B } from '../config/balance';
 import { SKILL_NAMES, type SkillId } from '../config/content';
 import { clamp } from '../core/modifiers';
 import { post } from '../core/ledger';
-import { genOpp, buyer, officesOf, rel, addRel, field } from './opps';
+import { genOpp, buyer, officesOf, rel, addRel, field, evalOf } from './opps';
 import { BUYERS } from '../config/content';
 import { CAR_MODELS } from '../config/city';
 import { payPersonal, personal } from './money';
@@ -216,7 +216,10 @@ export const ACTIONS: Record<string, ActionFn> = {
     const e = spend(A.meet.e, A.meet.h); if (e) return e;
     const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120);
     o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 1; addRel(o.office, C.meetRel);
-    gainXP('bd', 6); log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.`, 'good'); return '';
+    let learned = '';
+    if (!o.evKnown && o.stage !== 'rfp') { o.evKnown = true; const ev = evalOf(o); learned = ev === 'lpta' ? ' They plan to buy on lowest price technically acceptable, so sharpen your rates.' : ev === 'tech' ? ' They care most about the technical approach and the team, more than price.' : ' They will trade off price against technical quality.'; }
+    else if (o.meets === 2) learned = ' You now know their pain points.';
+    gainXP('bd', 6); log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.${learned}`, 'good'); return '';
   },
   compIntel: (oid) => {
     const S = G.S, o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
