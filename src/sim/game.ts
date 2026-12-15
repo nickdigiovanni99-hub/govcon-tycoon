@@ -84,3 +84,15 @@ export function load() {
     setState(migrate(JSON.parse(t))); scheduleOnramps(); G.S.busy = undefined; return true;
   } catch { return false; }
 }
+
+// Save slots: three named saves on top of the running autosave.
+const slotKey = (n: number) => `govcon-tycoon-slot-${n}`;
+export function slotInfo(n: number): { company: string; day: number; cash: number; at: number } | null {
+  try { const t = localStorage.getItem(slotKey(n)); if (!t) return null; const d = JSON.parse(t); return d.meta || null; } catch { return null; }
+}
+export function saveSlot(n: number) {
+  try { syncSeed(); const S = G.S; localStorage.setItem(slotKey(n), JSON.stringify({ meta: { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() }, state: S })); return true; } catch { return false; }
+}
+export function loadSlot(n: number) {
+  try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(t).state)); scheduleOnramps(); G.S.busy = undefined; save(); return true; } catch { return false; }
+}

@@ -194,6 +194,7 @@
     listPrice: () => listPrice,
     listings: () => listings,
     load: () => load,
+    loadSlot: () => loadSlot,
     log: () => log,
     makeLook: () => makeLook,
     marketPay: () => marketPay,
@@ -261,6 +262,7 @@
     rivalsMonth: () => rivalsMonth,
     salaryFor: () => salaryFor,
     save: () => save,
+    saveSlot: () => saveSlot,
     scheduleOnramps: () => scheduleOnramps,
     seatsUsed: () => seatsUsed,
     sellCondo: () => sellCondo,
@@ -277,6 +279,7 @@
     skillGuess: () => skillGuess,
     sledBlock: () => sledBlock,
     sleep: () => sleep,
+    slotInfo: () => slotInfo,
     spend: () => spend,
     staffByContract: () => staffByContract,
     staffChanged: () => staffChanged,
@@ -5265,6 +5268,40 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       setState(migrate(JSON.parse(t)));
       scheduleOnramps();
       G.S.busy = void 0;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  var slotKey = (n) => `govcon-tycoon-slot-${n}`;
+  function slotInfo(n) {
+    try {
+      const t = localStorage.getItem(slotKey(n));
+      if (!t) return null;
+      const d = JSON.parse(t);
+      return d.meta || null;
+    } catch {
+      return null;
+    }
+  }
+  function saveSlot(n) {
+    try {
+      syncSeed();
+      const S = G.S;
+      localStorage.setItem(slotKey(n), JSON.stringify({ meta: { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() }, state: S }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function loadSlot(n) {
+    try {
+      const t = localStorage.getItem(slotKey(n));
+      if (!t) return false;
+      setState(migrate(JSON.parse(t).state));
+      scheduleOnramps();
+      G.S.busy = void 0;
+      save();
       return true;
     } catch {
       return false;
@@ -10292,6 +10329,37 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     save();
     location.reload();
   };
+  function showSlots(canSave) {
+    const fmt = (i) => i ? `<b>${i.company}</b><small>${dateLabel(i.day, { month: "short", day: "numeric", year: "numeric" })} \xB7 ${money(i.cash)} \xB7 saved ${new Date(i.at).toLocaleString()}</small>` : "<b>Empty</b><small>Nothing saved here yet</small>";
+    $2("#slotList").innerHTML = [1, 2, 3].map((n) => {
+      const i = slotInfo(n);
+      return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ""}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button>` : ""}</div></div>`;
+    }).join("");
+    $2("#slots").hidden = false;
+  }
+  $2("#mSlots").onclick = () => {
+    $2("#menu").hidden = true;
+    showSlots(true);
+  };
+  $2("#btnSlots").onclick = () => showSlots(false);
+  $2("#slotClose").onclick = () => {
+    $2("#slots").hidden = true;
+  };
+  $2("#slotList").onclick = (ev) => {
+    const t = ev.target.closest("button");
+    if (!t) return;
+    if (t.dataset.slotSave) {
+      const ok = saveSlot(+t.dataset.slotSave);
+      toast3(ok ? `Saved to slot ${t.dataset.slotSave}` : "Could not save", ok ? "" : "bad");
+      showSlots(true);
+    }
+    if (t.dataset.slotLoad) {
+      if (loadSlot(+t.dataset.slotLoad)) {
+        $2("#slots").hidden = true;
+        startGame();
+      } else toast3("That slot could not be loaded", "bad");
+    }
+  };
   $2("#pane").addEventListener("click", onDeskClick);
   $2("#dock").addEventListener("click", onDeskClick);
   $2("#pane").addEventListener("change", onDeskChange);
@@ -10373,6 +10441,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   }
   $2("#prompt").onclick = () => interact();
   $2("#btnContinue").hidden = !hasSave();
+  $2("#btnSlots").hidden = ![1, 2, 3].some((n) => slotInfo(n));
   showScreen("s-title");
   requestAnimationFrame(titleLoop);
   Object.assign(UI, { afterAction: afterAction2, setMode: setMode4, confirmSleep: confirmSleep2, showDialog: showDialog2, openMinigame, toast: toast3, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W2.dialogOpen || !$2("#event").hidden || MG.open, get keys() {

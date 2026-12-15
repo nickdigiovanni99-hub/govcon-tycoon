@@ -224,6 +224,20 @@ addEventListener('click', (e) => { if (e.target.closest && e.target.closest('but
 $('#mSave').onclick = () => { { const ok = A.save(); toast(ok ? 'Game saved in this browser' : 'Could not save in this browser', ok ? '' : 'bad'); } $('#menu').hidden = true; };
 $('#mHelp').onclick = () => { $('#menu').hidden = true; showEvent('How to play', 'Every day you get energy and hours until midnight. Spend them at your desk (find bids, write proposals, deliver work) or out in the world (gym, coffee shop networking, industry days at the Federal Center).\n\nWin small work first to build past performance and reputation. Then hire people, assign them to contracts and workstreams, lease an office, and grow.\n\nKeys: Tab switches desk and world. WASD or arrows to walk, E or Space to interact. Sleep in your bed or with the moon button.'); };
 $('#mQuit').onclick = () => { A.save(); location.reload(); };
+// save slots: from the menu you can save or load; from the title screen, load only
+function showSlots(canSave) {
+  const fmt = i => i ? `<b>${i.company}</b><small>${A.dateLabel(i.day, { month: 'short', day: 'numeric', year: 'numeric' })} · ${A.money(i.cash)} · saved ${new Date(i.at).toLocaleString()}</small>` : '<b>Empty</b><small>Nothing saved here yet</small>';
+  $('#slotList').innerHTML = [1, 2, 3].map(n => { const i = A.slotInfo(n); return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ''}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button>` : ''}</div></div>`; }).join('');
+  $('#slots').hidden = false;
+}
+$('#mSlots').onclick = () => { $('#menu').hidden = true; showSlots(true); };
+$('#btnSlots').onclick = () => showSlots(false);
+$('#slotClose').onclick = () => { $('#slots').hidden = true; };
+$('#slotList').onclick = ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.slotSave) { const ok = A.saveSlot(+t.dataset.slotSave); toast(ok ? `Saved to slot ${t.dataset.slotSave}` : 'Could not save', ok ? '' : 'bad'); showSlots(true); }
+  if (t.dataset.slotLoad) { if (A.loadSlot(+t.dataset.slotLoad)) { $('#slots').hidden = true; startGame(); } else toast('That slot could not be loaded', 'bad'); }
+};
 $('#pane').addEventListener('click', onDeskClick);
 $('#dock').addEventListener('click', onDeskClick);
 $('#pane').addEventListener('change', onDeskChange);
@@ -265,6 +279,7 @@ $('#prompt').onclick = () => interact();
 
 // boot
 $('#btnContinue').hidden = !A.hasSave();
+$('#btnSlots').hidden = ![1, 2, 3].some(n => A.slotInfo(n));
 showScreen('s-title'); requestAnimationFrame(titleLoop);
 
 // wire the shell into the sim and the other UI modules
