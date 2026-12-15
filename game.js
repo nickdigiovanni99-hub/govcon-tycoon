@@ -269,6 +269,8 @@
     openDecisions: () => openDecisions,
     openIssues: () => openIssues,
     openReq: () => openReq,
+    oralsOpen: () => oralsOpen,
+    oralsPending: () => oralsPending,
     overheadSavings: () => overheadSavings,
     ownsIn: () => ownsIn,
     partnerOuting: () => partnerOuting,
@@ -287,6 +289,7 @@
     portfolio: () => portfolio,
     post: () => post,
     prel: () => prel,
+    presentOrals: () => presentOrals,
     priceBuild: () => priceBuild,
     priceToWin: () => priceToWin,
     profileOf: () => profileOf,
@@ -2823,6 +2826,10 @@
   }
   function doSubmit(p, how) {
     p.submitted = true;
+    if (["sb", "socio", "fo"].includes(p.opp.tier) && p.opp.value >= 3e6) {
+      p.orals = { day: p.opp.due + 1 };
+      how += ` The panel wants oral presentations on ${dateLabel(p.opp.due + 1, { month: "short", day: "numeric" })}.`;
+    }
     if (p.opp.tier === "vehicle") {
       p.awardDay = G.S.day + vehicle(p.opp.vehicle).reviewDays;
       G.S.vehicles[p.opp.vehicle] = { status: "pending", day: G.S.day };
@@ -2831,6 +2838,21 @@
     G.S.stats.bids++;
     log(how, "good");
     checkAchievements();
+  }
+  function oralsOpen(p) {
+    const o = p.orals;
+    return !!o && !o.done && G.S.day >= o.day && G.S.day < p.awardDay;
+  }
+  function oralsPending() {
+    return G.S.props.filter(oralsOpen);
+  }
+  function presentOrals(p, score, who = "You") {
+    const o = p.orals, delta = Math.round((score - 0.5) * 16);
+    o.done = true;
+    o.score = Math.round(score * 100);
+    o.delta = delta;
+    p.chance = Math.round(clamp((p.chance || 0) + delta, 1, 90));
+    log(`${who} presented orals on ${p.opp.title}. The panel ${delta >= 4 ? "was impressed" : delta >= 0 ? "nodded along" : "looked unconvinced"} (${delta >= 0 ? "+" : ""}${delta} win chance, now ${p.chance}%).`, delta >= 0 ? "good" : "bad");
   }
   function submitProp(pid) {
     const p = G.S.props.find((x) => x.id === pid);
@@ -2918,6 +2940,14 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       }
     }
     S.props = S.props.filter((p) => !p.dead);
+    for (const p of S.props) if (p.orals && !p.orals.done && !p.orals.told && S.day >= p.orals.day && S.day < p.awardDay) {
+      p.orals.told = true;
+      modal("Orals today", `The evaluation panel for ${p.opp.title} wants to hear from you before ${dateLabel(p.awardDay - 1, { month: "short", day: "numeric" })}. Open Proposals and choose Present orals to play the Orals pitch: a strong run can add up to 8 points of win chance, a weak one can cost as much. If you skip it, your team presents for you.`);
+    }
+    for (const p of S.props) if (p.orals && !p.orals.done && S.day >= p.awardDay) {
+      const staff = S.employees.length > 0;
+      presentOrals(p, staff ? 0.45 + 0.02 * mastery("pitch") + 0.01 * S.player.skills.lead : 0.2, staff ? "Your team (without you)" : "Nobody prepared, so you winged it and");
+    }
     for (const p of S.props.filter((p2) => p2.submitted && S.day >= p2.awardDay)) {
       award(p);
       p.done = true;
@@ -5146,6 +5176,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       S.buffs.push({ id: d.buff.id, label: d.buff.label, until: S.day + d.buff.days - 1, text: d.buff.text });
       buff = true;
       if (id === "lift") S.energy = Math.min(S.maxEnergy, S.energy + 20);
+    }
+    if (id === "pitch") {
+      const pr = oralsPending()[0];
+      if (pr) presentOrals(pr, score);
     }
     if (up) {
       log(`${d.name} mastery ${s.level}. ${d.perk}`, "good");
@@ -8809,6 +8843,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     <div class="mghero" data-g="${id}">${HERO[id]}</div>
     <div class="mgtext">
       <p class="lead">${HOWTO[id]}</p>
+      ${id === "pitch" && oralsPending()[0] ? `<p class="buff"><b>This run is your real orals</b> for ${esc(oralsPending()[0].opp.title)}. Your score moves its win chance by up to 8 points either way.</p>` : ""}
       ${masteryBar(id)}
       <dl><div><dt>Permanent perk</dt><dd>${esc(d.perk)}</dd></div><div><dt>Great run (70%+)</dt><dd>${esc(d.buff.label)}: ${esc(d.buff.text)} for ${d.buff.days === 1 ? "the rest of today" : d.buff.days + " days"}.</dd></div><div><dt>Personal best</dt><dd>${best}</dd></div></dl>
       ${played >= 3 ? '<p class="warn">You have played this 3 times today. More runs still count, but earn less mastery.</p>' : ""}
@@ -10224,7 +10259,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ${S.props.length ? `<div class="list">${S.props.map((p) => {
         const o = p.opp, ch = winChance2(o, p), pv = proposalSessionPreview(p).progress;
         return `<article class="prop ${p.submitted ? "done" : ""}">${oppTags(o)}<h3>${esc2(o.title)}</h3><p class="sub">${esc2(buyer2(o.office).name)} \xB7 ${valOf(o)} \xB7 due ${day(o.due)}</p>
-          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.</p>` : `
+          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.</p>${p.orals ? p.orals.done ? `<p class="sub">Orals presented: ${p.orals.delta >= 0 ? "+" : ""}${p.orals.delta} win chance.</p>` : oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn("Present orals", "mg", "pitch", "gold sm")}</p>` : `<p class="sub">Oral presentation on ${day(p.orals.day)}.</p>` : ""}` : `
           <label class="lbl">Progress ${Math.round(p.progress)}%</label><div class="meter big"><i style="width:${p.progress}%"></i></div>
           <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
           ${o.tier === "vehicle" ? "" : (() => {

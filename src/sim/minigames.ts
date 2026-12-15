@@ -2,6 +2,7 @@
 // grants a short buff. Repeat plays on the same day earn less, so they stay a treat, not a grind.
 import { G, log, toast, changed } from './ctx';
 import { gainXP, doAction } from './actions';
+import { oralsPending, presentOrals } from './bids';
 
 export interface MinigameDef { id: string; name: string; where: string; skill: 'prop' | 'bd' | 'lead' | 'fin' | 'tech'; perk: string; buff: { id: string; label: string; days: number; text: string }; e: number; h: number }
 export const MINIGAMES: Record<string, MinigameDef> = {
@@ -47,6 +48,7 @@ export function finishMinigame(id: string, score: number, raw: number) {
     S.buffs.push({ id: d.buff.id, label: d.buff.label, until: S.day + d.buff.days - 1, text: d.buff.text }); buff = true;
     if (id === 'lift') S.energy = Math.min(S.maxEnergy, S.energy + 20);
   }
+  if (id === 'pitch') { const pr = oralsPending()[0]; if (pr) presentOrals(pr, score); }
   if (up) { log(`${d.name} mastery ${s.level}. ${d.perk}`, 'good'); toast(`${d.name} mastery ${s.level}`); }
   changed();
   return { gain, up, level: s.level, buff, fresh: fresh === 1 };

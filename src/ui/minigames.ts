@@ -45,6 +45,7 @@ export function openMinigame(id) {
     <div class="mghero" data-g="${id}">${HERO[id]}</div>
     <div class="mgtext">
       <p class="lead">${HOWTO[id]}</p>
+      ${id === 'pitch' && A.oralsPending()[0] ? `<p class="buff"><b>This run is your real orals</b> for ${esc(A.oralsPending()[0].opp.title)}. Your score moves its win chance by up to 8 points either way.</p>` : ''}
       ${masteryBar(id)}
       <dl><div><dt>Permanent perk</dt><dd>${esc(d.perk)}</dd></div><div><dt>Great run (70%+)</dt><dd>${esc(d.buff.label)}: ${esc(d.buff.text)} for ${d.buff.days === 1 ? 'the rest of today' : d.buff.days + ' days'}.</dd></div><div><dt>Personal best</dt><dd>${best}</dd></div></dl>
       ${played >= 3 ? '<p class="warn">You have played this 3 times today. More runs still count, but earn less mastery.</p>' : ''}

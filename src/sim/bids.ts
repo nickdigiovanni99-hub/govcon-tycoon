@@ -75,8 +75,18 @@ export function pursue(oid: string) {
 }
 function doSubmit(p: Proposal, how: string) {
   p.submitted = true;
+  if (['sb', 'socio', 'fo'].includes(p.opp.tier) && p.opp.value >= 3e6) { (p as any).orals = { day: p.opp.due + 1 }; how += ` The panel wants oral presentations on ${dateLabel(p.opp.due + 1, { month: 'short', day: 'numeric' })}.`; }
   if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
   log(how, 'good'); checkAchievements();
+}
+/** Orals: a panel presentation between the due date and the award. The founder presents with the Orals pitch game. */
+export function oralsOpen(p: Proposal) { const o = (p as any).orals; return !!o && !o.done && G.S.day >= o.day && G.S.day < p.awardDay; }
+export function oralsPending() { return G.S.props.filter(oralsOpen); }
+export function presentOrals(p: Proposal, score: number, who = 'You') {
+  const o = (p as any).orals, delta = Math.round((score - 0.5) * 16);
+  o.done = true; o.score = Math.round(score * 100); o.delta = delta;
+  p.chance = Math.round(clamp((p.chance || 0) + delta, 1, 90));
+  log(`${who} presented orals on ${p.opp.title}. The panel ${delta >= 4 ? 'was impressed' : delta >= 0 ? 'nodded along' : 'looked unconvinced'} (${delta >= 0 ? '+' : ''}${delta} win chance, now ${p.chance}%).`, delta >= 0 ? 'good' : 'bad');
 }
 export function submitProp(pid: string) {
   const p = G.S.props.find(x => x.id === pid); if (!p || p.progress < 100 || p.submitted) return;
@@ -122,6 +132,14 @@ export function dailyBids() {
     else { log(`Missed the deadline on ${p.opp.title}. Proposal was only ${Math.round(p.progress)}% done.`, 'bad'); (p as any).dead = true; }
   }
   S.props = S.props.filter(p => !(p as any).dead);
+  for (const p of S.props as any[]) if (p.orals && !p.orals.done && !p.orals.told && S.day >= p.orals.day && S.day < p.awardDay) {
+    p.orals.told = true;
+    modal('Orals today', `The evaluation panel for ${p.opp.title} wants to hear from you before ${dateLabel(p.awardDay - 1, { month: 'short', day: 'numeric' })}. Open Proposals and choose Present orals to play the Orals pitch: a strong run can add up to 8 points of win chance, a weak one can cost as much. If you skip it, your team presents for you.`);
+  }
+  for (const p of S.props as any[]) if (p.orals && !p.orals.done && S.day >= p.awardDay) {
+    const staff = S.employees.length > 0;
+    presentOrals(p, staff ? 0.45 + 0.02 * mastery('pitch') + 0.01 * S.player.skills.lead : 0.2, staff ? 'Your team (without you)' : 'Nobody prepared, so you winged it and');
+  }
   for (const p of S.props.filter(p => p.submitted && S.day >= p.awardDay)) { award(p); (p as any).done = true; }
   S.props = S.props.filter(p => !(p as any).done);
   // proposal team writes
