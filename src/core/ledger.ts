@@ -47,10 +47,26 @@ export function summarize(S: GameState, month: number): MonthSummary {
   }
   return sum;
 }
-// Keep three months of line items; older months live on as summaries.
+// Closed months live on as summaries. Keep every line item of the open month, and 45 days of cash
+// movements for the daily cash view; accrual-only lines of closed months are already in the summary.
+// (A 500-person company posted ~20,000 lines a quarter, which pushed saves past browser storage limits.)
 export function compact(S: GameState) {
-  const keepFrom = monthIndex(S.day) - 3;
-  if (keepFrom > 0) S.ledger = S.ledger.filter(t => monthIndex(t.d) >= keepFrom);
+  const open = monthIndex(S.day), from = S.day - 45;
+  const keep: Txn[] = [], merged = new Map<string, Txn & { n: number }>();
+  for (const t of S.ledger) {
+    if (monthIndex(t.d) >= open) { keep.push(t); continue; }
+    if (!t.cash || t.d <= from) continue;
+    // Closed days only need their cash story: fold per-contract lines into one line per account per day.
+    const k = t.d + '|' + t.a + '|' + (t.cash > 0 ? 1 : 0);
+    const m = merged.get(k);
+    if (!m) merged.set(k, { d: t.d, a: t.a, pl: 0, cash: t.cash, m: t.m, n: 1 });
+    else { m.cash = cents(m.cash + t.cash); m.n++; }
+  }
+  const folded: Txn[] = [...merged.values()].map(m => ({ d: m.d, a: m.a, pl: 0, cash: m.cash, m: m.n > 1 ? `${ACCOUNT_NAMES[m.a]} (${m.n} items)` : m.m }));
+  folded.sort((x, y) => x.d - y.d);
+  S.ledger = folded.concat(keep);
+  const old = S.months.length - 24;
+  for (let i = 0; i < old; i++) if (Object.keys(S.months[i].byContract).length) S.months[i].byContract = {};
 }
 
 export function pnl(m: MonthSummary) {

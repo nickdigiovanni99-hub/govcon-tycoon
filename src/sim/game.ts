@@ -1,5 +1,5 @@
 // Game lifecycle: new game, save, load, and migration of older saves.
-import { G, setState, syncSeed, log, money } from './ctx';
+import { G, setState, syncSeed, log, money, toast } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { BACKGROUNDS, type Look } from '../config/content';
 import { upgradeLook } from '../config/looks';
@@ -76,7 +76,14 @@ export function migrate(raw: any): GameState {
 
   return raw as GameState;
 }
-export function save() { try { syncSeed(); localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); return true; } catch { return false; } }
+let saveWarned = 0;
+export function save() {
+  try { syncSeed(); localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); return true; }
+  catch {
+    if (G.S && G.S.day - saveWarned > 30) { saveWarned = G.S.day; toast('Autosave failed: browser storage is full. Clear an old save slot from the menu.', 'bad'); }
+    return false;
+  }
+}
 export function hasSave() { try { return !!(localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY)); } catch { return false; } }
 export function load() {
   try {
@@ -85,13 +92,24 @@ export function load() {
   } catch { return false; }
 }
 
-// Save slots: three named saves on top of the running autosave.
+// Save slots: three named saves on top of the running autosave. Each keeps a small -meta entry so the menu
+// does not have to parse megabytes of save just to show the company name and date.
+export function deleteSlot(n: number) { try { localStorage.removeItem(slotKey(n)); localStorage.removeItem(slotKey(n) + '-meta'); return true; } catch { return false; } }
 const slotKey = (n: number) => `govcon-tycoon-slot-${n}`;
 export function slotInfo(n: number): { company: string; day: number; cash: number; at: number } | null {
-  try { const t = localStorage.getItem(slotKey(n)); if (!t) return null; const d = JSON.parse(t); return d.meta || null; } catch { return null; }
+  try {
+    const m = localStorage.getItem(slotKey(n) + '-meta'); if (m) return JSON.parse(m);
+    const t = localStorage.getItem(slotKey(n)); if (!t) return null; const d = JSON.parse(t);
+    if (d.meta) localStorage.setItem(slotKey(n) + '-meta', JSON.stringify(d.meta));
+    return d.meta || null;
+  } catch { return null; }
 }
 export function saveSlot(n: number) {
-  try { syncSeed(); const S = G.S; localStorage.setItem(slotKey(n), JSON.stringify({ meta: { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() }, state: S })); return true; } catch { return false; }
+  try {
+    syncSeed(); const S = G.S, meta = { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() };
+    localStorage.removeItem(slotKey(n) + '-meta');
+    localStorage.setItem(slotKey(n), JSON.stringify({ meta, state: S })); localStorage.setItem(slotKey(n) + '-meta', JSON.stringify(meta)); return true;
+  } catch { return false; }
 }
 export function loadSlot(n: number) {
   try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(t).state)); scheduleOnramps(); G.S.busy = undefined; save(); return true; } catch { return false; }

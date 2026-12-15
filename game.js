@@ -185,6 +185,7 @@
     decide: () => decide,
     defaultTitle: () => defaultTitle,
     delegates: () => delegates,
+    deleteSlot: () => deleteSlot,
     doAction: () => doAction,
     dropProp: () => dropProp,
     eligibleSetAside: () => eligibleSetAside,
@@ -1391,8 +1392,27 @@
     return sum;
   }
   function compact(S) {
-    const keepFrom = monthIndex(S.day) - 3;
-    if (keepFrom > 0) S.ledger = S.ledger.filter((t) => monthIndex(t.d) >= keepFrom);
+    const open = monthIndex(S.day), from = S.day - 45;
+    const keep = [], merged = /* @__PURE__ */ new Map();
+    for (const t of S.ledger) {
+      if (monthIndex(t.d) >= open) {
+        keep.push(t);
+        continue;
+      }
+      if (!t.cash || t.d <= from) continue;
+      const k = t.d + "|" + t.a + "|" + (t.cash > 0 ? 1 : 0);
+      const m = merged.get(k);
+      if (!m) merged.set(k, { d: t.d, a: t.a, pl: 0, cash: t.cash, m: t.m, n: 1 });
+      else {
+        m.cash = cents(m.cash + t.cash);
+        m.n++;
+      }
+    }
+    const folded = [...merged.values()].map((m) => ({ d: m.d, a: m.a, pl: 0, cash: m.cash, m: m.n > 1 ? `${ACCOUNT_NAMES[m.a]} (${m.n} items)` : m.m }));
+    folded.sort((x, y) => x.d - y.d);
+    S.ledger = folded.concat(keep);
+    const old = S.months.length - 24;
+    for (let i = 0; i < old; i++) if (Object.keys(S.months[i].byContract).length) S.months[i].byContract = {};
   }
   function pnl(m) {
     const g = (a) => -(m.pl[a] || 0);
@@ -7045,12 +7065,17 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     return raw2;
   }
+  var saveWarned = 0;
   function save() {
     try {
       syncSeed();
       localStorage.setItem(SAVE_KEY, JSON.stringify(G.S));
       return true;
     } catch {
+      if (G.S && G.S.day - saveWarned > 30) {
+        saveWarned = G.S.day;
+        toast("Autosave failed: browser storage is full. Clear an old save slot from the menu.", "bad");
+      }
       return false;
     }
   }
@@ -7073,12 +7098,24 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       return false;
     }
   }
+  function deleteSlot(n) {
+    try {
+      localStorage.removeItem(slotKey(n));
+      localStorage.removeItem(slotKey(n) + "-meta");
+      return true;
+    } catch {
+      return false;
+    }
+  }
   var slotKey = (n) => `govcon-tycoon-slot-${n}`;
   function slotInfo(n) {
     try {
+      const m = localStorage.getItem(slotKey(n) + "-meta");
+      if (m) return JSON.parse(m);
       const t = localStorage.getItem(slotKey(n));
       if (!t) return null;
       const d = JSON.parse(t);
+      if (d.meta) localStorage.setItem(slotKey(n) + "-meta", JSON.stringify(d.meta));
       return d.meta || null;
     } catch {
       return null;
@@ -7087,8 +7124,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function saveSlot(n) {
     try {
       syncSeed();
-      const S = G.S;
-      localStorage.setItem(slotKey(n), JSON.stringify({ meta: { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() }, state: S }));
+      const S = G.S, meta = { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() };
+      localStorage.removeItem(slotKey(n) + "-meta");
+      localStorage.setItem(slotKey(n), JSON.stringify({ meta, state: S }));
+      localStorage.setItem(slotKey(n) + "-meta", JSON.stringify(meta));
       return true;
     } catch {
       return false;
@@ -13144,7 +13183,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     const fmt = (i) => i ? `<b>${i.company}</b><small>${dateLabel(i.day, { month: "short", day: "numeric", year: "numeric" })} \xB7 ${money(i.cash)} \xB7 saved ${new Date(i.at).toLocaleString()}</small>` : "<b>Empty</b><small>Nothing saved here yet</small>";
     $2("#slotList").innerHTML = [1, 2, 3].map((n) => {
       const i = slotInfo(n);
-      return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ""}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button>` : ""}</div></div>`;
+      return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ""}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button><button class="btn sm ghost" data-slot-del="${n}" title="Delete this save">Delete</button>` : ""}</div></div>`;
     }).join("");
     $2("#slots").hidden = false;
   }
@@ -13163,6 +13202,17 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
       const ok = saveSlot(+t.dataset.slotSave);
       toast3(ok ? `Saved to slot ${t.dataset.slotSave}` : "Could not save", ok ? "" : "bad");
       showSlots(true);
+    }
+    if (t.dataset.slotDel) {
+      if (t.dataset.armed) {
+        deleteSlot(+t.dataset.slotDel);
+        toast3(`Slot ${t.dataset.slotDel} deleted`);
+        showSlots(!!G7.S);
+      } else {
+        t.dataset.armed = "1";
+        t.textContent = "Really delete?";
+      }
+      return;
     }
     if (t.dataset.slotLoad) {
       if (loadSlot(+t.dataset.slotLoad)) {

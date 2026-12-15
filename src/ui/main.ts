@@ -244,7 +244,7 @@ $('#mQuit').onclick = () => { A.save(); location.reload(); };
 // save slots: from the menu you can save or load; from the title screen, load only
 function showSlots(canSave) {
   const fmt = i => i ? `<b>${i.company}</b><small>${A.dateLabel(i.day, { month: 'short', day: 'numeric', year: 'numeric' })} · ${A.money(i.cash)} · saved ${new Date(i.at).toLocaleString()}</small>` : '<b>Empty</b><small>Nothing saved here yet</small>';
-  $('#slotList').innerHTML = [1, 2, 3].map(n => { const i = A.slotInfo(n); return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ''}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button>` : ''}</div></div>`; }).join('');
+  $('#slotList').innerHTML = [1, 2, 3].map(n => { const i = A.slotInfo(n); return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ''}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button><button class="btn sm ghost" data-slot-del="${n}" title="Delete this save">Delete</button>` : ''}</div></div>`; }).join('');
   $('#slots').hidden = false;
 }
 $('#mSlots').onclick = () => { $('#menu').hidden = true; showSlots(true); };
@@ -253,6 +253,7 @@ $('#slotClose').onclick = () => { $('#slots').hidden = true; };
 $('#slotList').onclick = ev => {
   const t = ev.target.closest('button'); if (!t) return;
   if (t.dataset.slotSave) { const ok = A.saveSlot(+t.dataset.slotSave); toast(ok ? `Saved to slot ${t.dataset.slotSave}` : 'Could not save', ok ? '' : 'bad'); showSlots(true); }
+  if (t.dataset.slotDel) { if (t.dataset.armed) { A.deleteSlot(+t.dataset.slotDel); toast(`Slot ${t.dataset.slotDel} deleted`); showSlots(!!G.S); } else { t.dataset.armed = '1'; t.textContent = 'Really delete?'; } return; }
   if (t.dataset.slotLoad) { if (A.loadSlot(+t.dataset.slotLoad)) { $('#slots').hidden = true; startGame(); } else toast('That slot could not be loaded', 'bad'); }
 };
 $('#pane').addEventListener('click', onDeskClick);
