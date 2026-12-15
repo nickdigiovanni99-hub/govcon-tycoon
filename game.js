@@ -207,6 +207,7 @@
     payment: () => payment,
     personOutput: () => personOutput,
     personal: () => personal,
+    pickRival: () => pickRival,
     pnl: () => pnl,
     portfolio: () => portfolio,
     post: () => post,
@@ -219,11 +220,16 @@
     randomName: () => randomName,
     rates: () => rates,
     realEstateMonth: () => realEstateMonth,
+    recordLoss: () => recordLoss,
+    recordWin: () => recordWin,
     refreshCandidates: () => refreshCandidates,
     registerState: () => registerState,
     rel: () => rel,
     reqCapacity: () => reqCapacity,
     reqRate: () => reqRate,
+    rivalByName: () => rivalByName,
+    rivals: () => rivals,
+    rivalsMonth: () => rivalsMonth,
     salaryFor: () => salaryFor,
     save: () => save,
     scheduleOnramps: () => scheduleOnramps,
@@ -1427,6 +1433,82 @@
     return "";
   }
 
+  // src/sim/rivals.ts
+  var NEW_NAMES = ["Arcadia Federal", "Bluewater Digital", "Cobalt Ridge Partners", "Driftwood Analytics", "Evergreen Mission Group", "Foxhall Systems", "Granite Peak Federal", "Harborline IT", "Juniper Civic", "Lakeshore Data", "Monument Solutions", "Oakmont Federal", "Potomac Signal", "Riverbend Consulting", "Silverline Gov", "Summit Path Federal"];
+  var CERTS2 = ["8(a)", "WOSB", "SDVOSB", "HUBZone"];
+  var hashf = (s, k) => {
+    let h2 = k * 2654435761 >>> 0;
+    for (const c of s) h2 = Math.imul(h2 ^ c.charCodeAt(0), 2246822519) >>> 0;
+    return h2 % 1e5 / 1e5;
+  };
+  function make(name, since, small2 = false) {
+    const fed = AGENCIES.filter((a) => a.id !== "sled");
+    const str = small2 ? 25 + hashf(name, 1) * 25 : 30 + hashf(name, 1) * 50;
+    return { name, since, str: Math.round(str), rev: Math.round((small2 ? 15e5 : 2e6 + str * 3e5) * (0.6 + hashf(name, 2) * 0.8)), focus: fed[Math.floor(hashf(name, 3) * fed.length)].id, wins: 0, beatYou: 0, lostToYou: 0, cert: hashf(name, 4) < 0.45 ? CERTS2[Math.floor(hashf(name, 5) * CERTS2.length)] : void 0 };
+  }
+  function rivals() {
+    const S = G.S;
+    if (!S.rivals) S.rivals = RIVALS.map((n) => make(n, 0));
+    return S.rivals;
+  }
+  var rivalByName = (n) => n ? rivals().find((r) => r.name === n) : void 0;
+  function pickRival(o, h2) {
+    const rs = rivals(), w = rs.map((r) => (r.focus === o.agency ? 3 : 1) * (0.5 + r.str / 100));
+    let x = h2 * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < rs.length; i++) {
+      x -= w[i];
+      if (x <= 0) return rs[i].name;
+    }
+    return rs[rs.length - 1].name;
+  }
+  function recordLoss(o, value) {
+    const rs = rivals();
+    let r = rivalByName(o.rival);
+    if (!r) {
+      const pool = rs.filter((x) => x.focus === o.agency);
+      r = G.rng.pick(pool.length && G.rng.chance(0.7) ? pool : rs);
+    }
+    r.wins++;
+    r.beatYou++;
+    r.rev += Math.min(value, 3e7) * 0.3;
+    r.str = Math.min(95, r.str + 1.5);
+    return r;
+  }
+  function recordWin(o) {
+    const r = rivalByName(o.rival);
+    if (!r) return;
+    r.lostToYou++;
+    r.str = Math.max(10, r.str - (o.recompete ? 2 : 4));
+    r.rev *= o.recompete ? 0.97 : 0.92;
+    log(`${r.name} lost ${o.title} to you${o.recompete ? "" : " and the incumbent revenue that came with it"}.`, "good");
+  }
+  function rivalsMonth() {
+    const S = G.S, rs = rivals();
+    for (const r of rs) {
+      const g = (r.str - 50) / 3e3 + (G.rng.next() - 0.5) * 0.02;
+      r.rev = Math.max(4e5, r.rev * (1 + g));
+      if (G.rng.chance(0.08 + r.str / 900)) {
+        r.wins++;
+        r.str = Math.min(95, r.str + 1);
+      }
+      r.str += (50 - r.str) * 0.01;
+      if (r.cert === "8(a)" && r.rev > 34e6 && G.rng.chance(0.1)) {
+        r.cert = void 0;
+        r.str -= 6;
+        log(`${r.name} outgrew its 8(a) status and has to compete full and open now.`);
+      }
+    }
+    if (G.rng.chance(0.06)) {
+      const cands = rs.filter((r) => r.rev > 25e6);
+      if (cands.length) {
+        const r = G.rng.pick(cands), i = rs.indexOf(r);
+        const used = new Set(rs.map((x) => x.name)), nn = NEW_NAMES.find((n) => !used.has(n)) || `${r.name.split(" ")[0]} Spinout`;
+        rs[i] = make(nn, S.day, true);
+        log(`Market news: a large prime bought ${r.name} for about ${Math.round(r.rev * 1.1 / 1e6)} million dollars. ${nn}, a new small business, is chasing the same customers.`, "big");
+      }
+    }
+  }
+
   // src/sim/partners.ts
   var EXEC_NAMES = ["Dana Whitcombe", "Marcus Feld", "Priya Natarajan", "Colin Ashby", "Renee Castillo", "Walt Brennan", "Simone Achebe", "Greg Halvorsen"];
   var TITLES = ["SVP, Civilian Growth", "VP, Defense Capture", "Chief Growth Officer", "VP, Strategic Partnerships", "SVP, Health Programs", "VP, Small Business Liaison", "President, Federal Group", "VP, Teaming and Alliances"];
@@ -1773,13 +1855,15 @@ Task orders on this vehicle only go to holders, so the competition is far thinne
       addRel(o.office, 4);
       if (o.prime) addPrel(o.prime, 2);
       S.intel[o.agency] = Math.min(BALANCE.win.intelMax, (S.intel[o.agency] || 0) + 2);
-      log(`Lost: ${o.title}. The debrief says your ${G.rng.pick(["price was high", "technical approach was generic", "past performance was thin", "management plan was weak"])}.`, "bad");
-      modal("Not this time", `${buyer(o.office).short} awarded ${o.title} to someone else.
+      const rv = recordLoss(o, o.value);
+      log(`Lost: ${o.title} went to ${rv.name}. The debrief says your ${G.rng.pick(["price was high", "technical approach was generic", "past performance was thin", "management plan was weak"])}.`, "bad");
+      modal("Not this time", `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? "nd" : rv.beatYou === 3 ? "rd" : "th"} time they have beaten you` : ""}.
 
 It still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
       return;
     }
     S.stats.wins++;
+    recordWin(o);
     const c = {
       id: G.rng.id(),
       title: o.title,
@@ -3392,6 +3476,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     for (const r of S.reqs.filter((r2) => r2.posting === "boards")) post(S, { d: day2, a: "recruiting", pl: -BALANCE.people.reqBoardsMonthly, cash: -BALANCE.people.reqBoardsMonthly, m: "Job boards: " + r.fn });
     hubzoneCheck();
     realEstateMonth();
+    rivalsMonth();
     {
       const small2 = isSmall(), was = S.wasSmall ?? true;
       if (was && !small2) {
@@ -4284,8 +4369,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const [lo, hi] = range[o.tier] || [3, 8];
       o.comp = lo + Math.floor(h2(1) * (hi - lo + 1));
       if (!o.recompete && !["micro", "sub", "vehicle"].includes(o.tier) && h2(2) < 0.45) {
-        const pool = o.tier === "fo" && o.value > 2e7 ? PRIMES : RIVALS;
-        o.rival = pool[Math.floor(h2(3) * pool.length)];
+        o.rival = o.tier === "fo" && o.value > 2e7 ? PRIMES[Math.floor(h2(3) * PRIMES.length)] : pickRival(o, h2(3));
       }
     }
     return { n: o.comp, rival: o.rival };
@@ -4337,7 +4421,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (opp.tier !== "vehicle" && !opp.sole) {
       const f = field(opp);
       if (f.n > W3.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W3.fieldMax, (f.n - W3.fieldPivot) * W3.fieldEach));
-      if (f.rival) b.add(opp.compKnown ? `${f.rival} is the incumbent` : "An incumbent is defending this work", W3.rivalIncumbent);
+      if (f.rival) {
+        const rv = rivalByName(f.rival), m = rv ? 0.6 + rv.str / 100 : 1;
+        b.add(opp.compKnown ? `${f.rival} is the incumbent${rv ? ` (strength ${Math.round(rv.str)})` : ""}` : "An incumbent is defending this work", W3.rivalIncumbent * m);
+      }
       if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W3.ghost);
       if ((opp.meets || 0) >= 2) b.add("You know the customer's pain points", W3.painPoints);
       if (opp.team) b.add(`Teamed with ${opp.team}`, W3.teamed + (pp < opp.reqPP ? W3.ppEach : 0));
@@ -7436,11 +7523,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     "Quality control is a named person with real authority, a checklist the government can audit, and a habit of catching problems before they ship.",
     "Our training team turns a thick manual into short videos, quick guides, and a help line staffed by people who have actually used the system."
   ];
-  var RIVALS2 = ["Beltway Dynamics", "Capital Sigma Group", "Pentagon Row Partners", "Ironbridge Federal", "Meridian Mission Systems"];
+  var RIVALS3 = ["Beltway Dynamics", "Capital Sigma Group", "Pentagon Row Partners", "Ironbridge Federal", "Meridian Mission Systems"];
   function sprint(body, done) {
     const lvl = mastery("sprint");
     const text = PASSAGES[Math.floor(Math.random() * PASSAGES.length)];
-    const rival = RIVALS2[Math.floor(Math.random() * RIVALS2.length)];
+    const rival = RIVALS3[Math.floor(Math.random() * RIVALS3.length)];
     const rivalWpm = 34 + lvl * 2.2 + G4.S.player.skills.prop * 1.6 + Math.random() * 8;
     body.innerHTML = `<div class="spr">
     <div class="lanes">
@@ -8347,7 +8434,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     AGENCIES: AGENCIES4,
     BUYERS: BUYERS4,
     VEHICLES: VEHICLES2,
-    CERTS: CERTS2,
+    CERTS: CERTS3,
     BALANCE: BALANCE2,
     doAction: doAction3,
     pursue: pursue2,
@@ -8391,6 +8478,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     { id: "pipe", name: "Pipeline", ic: "M3 5h18l-7 8v6l-4 2v-8z" },
     { id: "props", name: "Proposals", ic: "M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8" },
     { id: "partners", name: "Partners", ic: "M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z" },
+    { id: "rivals", name: "Competitors", ic: "M4 20l5-9 4 5 3-4 4 8zM7 6a2 2 0 104 0 2 2 0 00-4 0z" },
     { id: "offices", name: "Customers", ic: "M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01" },
     { id: "sled", name: "State and local", ic: "M4 21V10l8-6 8 6v11M9 21v-6h6v6M2 21h20" },
     { id: "vehicles", name: "Vehicles", ic: "M4 6h16v12H4zM4 10h16M8 14h3" },
@@ -8860,6 +8948,21 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
           <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> \xB7 relationship ${Math.round(r)}${seen ? " \xB7 seen today" : ""}</p>
           <div class="acts">${acts}${["call", "lunch", "golf", "dinner"].filter((k) => r >= O[k].min).length ? sendSel("p:" + (r >= 10 ? "lunch" : "call"), p.co, seen) : ""}</div></div></article>`;
       }).join("")}</div>`;
+    },
+    rivals() {
+      const S = G5.S, rs = rivals().slice().sort((a, b) => b.rev - a.rev);
+      const mine = ttm2();
+      const rows = rs.map((r) => {
+        const vs = r.beatYou || r.lostToYou ? `${r.lostToYou}\u2013${r.beatYou}` : "";
+        const bucket = r.rev >= 1e8 ? "Over $100M" : r.rev >= 3e7 ? "$30M\u2013$100M" : r.rev >= 1e7 ? "$10M\u2013$30M" : r.rev >= 3e6 ? "$3M\u2013$10M" : "Under $3M";
+        return `<tr><td><b>${esc2(r.name)}</b>${r.since ? ' <i class="tag good">New</i>' : ""}${r.cert ? ` <i class="tag">${esc2(r.cert)}</i>` : ""}</td><td>${esc2(agency2(r.focus).name)}</td><td>${bucket}</td>
+        <td><div class="meter"><i style="width:${Math.round(r.str)}%"></i></div><small>${Math.round(r.str)}</small></td><td>${r.wins}</td><td>${vs ? `<b class="${r.lostToYou >= r.beatYou ? "good" : "bad"}">${vs}</b>` : "<small>never met</small>"}</td></tr>`;
+      }).join("");
+      const nem = rs.filter((r) => r.beatYou).sort((a, b) => b.beatYou - a.beatYou)[0];
+      return `<header class="ph"><div><h1>Competitors</h1><p>The firms you keep running into. Strong ones defend their incumbent work harder, and they get stronger every time they beat you. Beating an incumbent takes its revenue and knocks its strength down. Revenue is an estimate from public award data.</p></div></header>
+      ${nem ? `<section class="card"><h2>Your nemesis: ${esc2(nem.name)}</h2><p>They have beaten you ${nem.beatYou} time${nem.beatYou > 1 ? "s" : ""}${nem.lostToYou ? ` and lost to you ${nem.lostToYou}` : ""}. They mostly work ${esc2(agency2(nem.focus).name)}. Map the competition on a pursuit and do a solution workshop to ghost them.</p></section>` : ""}
+      <section class="card"><table class="fin rivals"><thead><tr><th>Firm</th><th>Main customer</th><th>Revenue</th><th>Strength</th><th>Awards</th><th>You vs. them</th></tr></thead><tbody>
+      <tr class="you"><td><b>${esc2(S.player.company)}</b> (you)</td><td>\u2013</td><td>${moneyShort2(mine)}</td><td></td><td>${S.stats.wins}</td><td></td></tr>${rows}</tbody></table></section>`;
     },
     log() {
       return `<header class="ph"><div><h1>Activity log</h1></div></header><section class="card">${G5.S.log.map(logRow).join("")}</section>`;

@@ -2,6 +2,7 @@ import { G } from './ctx';
 import { mastery, buffActive } from './minigames';
 import { BALANCE as B } from '../config/balance';
 import { prel, tierOf, mentors } from './partners';
+import { pickRival, rivalByName } from './rivals';
 import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, RIVALS, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
 import type { Opp, Proposal } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
@@ -81,7 +82,7 @@ export function field(o: Opp) {
     const [lo, hi] = range[o.tier] || [3, 8];
     o.comp = lo + Math.floor(h(1) * (hi - lo + 1));
     if (!o.recompete && !['micro', 'sub', 'vehicle'].includes(o.tier) && h(2) < 0.45) {
-      const pool = o.tier === 'fo' && o.value > 2e7 ? PRIMES : RIVALS; o.rival = pool[Math.floor(h(3) * pool.length)];
+      o.rival = o.tier === 'fo' && o.value > 2e7 ? PRIMES[Math.floor(h(3) * PRIMES.length)] : pickRival(o, h(3));
     }
   }
   return { n: o.comp, rival: o.rival };
@@ -133,7 +134,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.tier !== 'vehicle' && !opp.sole) {
     const f = field(opp);
     if (f.n > W.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W.fieldMax, (f.n - W.fieldPivot) * W.fieldEach));
-    if (f.rival) b.add(opp.compKnown ? `${f.rival} is the incumbent` : 'An incumbent is defending this work', W.rivalIncumbent);
+    if (f.rival) { const rv = rivalByName(f.rival), m = rv ? 0.6 + rv.str / 100 : 1; b.add(opp.compKnown ? `${f.rival} is the incumbent${rv ? ` (strength ${Math.round(rv.str)})` : ''}` : 'An incumbent is defending this work', W.rivalIncumbent * m); }
     if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W.ghost);
     if ((opp.meets || 0) >= 2) b.add('You know the customer\'s pain points', W.painPoints);
     if (opp.team) b.add(`Teamed with ${opp.team}`, W.teamed + (pp < opp.reqPP ? W.ppEach : 0));

@@ -23,6 +23,7 @@ const APPS = [
   { id: 'pipe', name: 'Pipeline', ic: 'M3 5h18l-7 8v6l-4 2v-8z' },
   { id: 'props', name: 'Proposals', ic: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8' },
   { id: 'partners', name: 'Partners', ic: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z' },
+  { id: 'rivals', name: 'Competitors', ic: 'M4 20l5-9 4 5 3-4 4 8zM7 6a2 2 0 104 0 2 2 0 00-4 0z' },
   { id: 'offices', name: 'Customers', ic: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01' },
   { id: 'sled', name: 'State and local', ic: 'M4 21V10l8-6 8 6v11M9 21v-6h6v6M2 21h20' },
   { id: 'vehicles', name: 'Vehicles', ic: 'M4 6h16v12H4zM4 10h16M8 14h3' },
@@ -452,6 +453,21 @@ const VIEWS = {
           <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> · relationship ${Math.round(r)}${seen ? ' · seen today' : ''}</p>
           <div class="acts">${acts}${['call', 'lunch', 'golf', 'dinner'].filter(k => r >= O[k].min).length ? sendSel('p:' + (r >= 10 ? 'lunch' : 'call'), p.co, seen) : ''}</div></div></article>`;
       }).join('')}</div>`;
+  },
+  rivals() {
+    const S = G.S, rs = A.rivals().slice().sort((a, b) => b.rev - a.rev);
+    const mine = ttm();
+    const rows = rs.map(r => {
+      const vs = r.beatYou || r.lostToYou ? `${r.lostToYou}–${r.beatYou}` : '';
+      const bucket = r.rev >= 1e8 ? 'Over $100M' : r.rev >= 3e7 ? '$30M–$100M' : r.rev >= 1e7 ? '$10M–$30M' : r.rev >= 3e6 ? '$3M–$10M' : 'Under $3M';
+      return `<tr><td><b>${esc(r.name)}</b>${r.since ? ' <i class="tag good">New</i>' : ''}${r.cert ? ` <i class="tag">${esc(r.cert)}</i>` : ''}</td><td>${esc(agency(r.focus).name)}</td><td>${bucket}</td>
+        <td><div class="meter"><i style="width:${Math.round(r.str)}%"></i></div><small>${Math.round(r.str)}</small></td><td>${r.wins}</td><td>${vs ? `<b class="${r.lostToYou >= r.beatYou ? 'good' : 'bad'}">${vs}</b>` : '<small>never met</small>'}</td></tr>`;
+    }).join('');
+    const nem = rs.filter(r => r.beatYou).sort((a, b) => b.beatYou - a.beatYou)[0];
+    return `<header class="ph"><div><h1>Competitors</h1><p>The firms you keep running into. Strong ones defend their incumbent work harder, and they get stronger every time they beat you. Beating an incumbent takes its revenue and knocks its strength down. Revenue is an estimate from public award data.</p></div></header>
+      ${nem ? `<section class="card"><h2>Your nemesis: ${esc(nem.name)}</h2><p>They have beaten you ${nem.beatYou} time${nem.beatYou > 1 ? 's' : ''}${nem.lostToYou ? ` and lost to you ${nem.lostToYou}` : ''}. They mostly work ${esc(agency(nem.focus).name)}. Map the competition on a pursuit and do a solution workshop to ghost them.</p></section>` : ''}
+      <section class="card"><table class="fin rivals"><thead><tr><th>Firm</th><th>Main customer</th><th>Revenue</th><th>Strength</th><th>Awards</th><th>You vs. them</th></tr></thead><tbody>
+      <tr class="you"><td><b>${esc(S.player.company)}</b> (you)</td><td>–</td><td>${moneyShort(mine)}</td><td></td><td>${S.stats.wins}</td><td></td></tr>${rows}</tbody></table></section>`;
   },
   log() { return `<header class="ph"><div><h1>Activity log</h1></div></header><section class="card">${G.S.log.map(logRow).join('')}</section>`; },
 };

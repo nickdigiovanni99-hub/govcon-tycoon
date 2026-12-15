@@ -1,5 +1,6 @@
 import { G, log, modal, money } from './ctx';
 import { realEstateMonth } from './realestate';
+import { rivalsMonth } from './rivals';
 import { BALANCE as B } from '../config/balance';
 import { FUNCTIONS } from '../config/content';
 import type { Contract } from '../core/state';
@@ -142,7 +143,7 @@ export function monthClose() {
   postCosts(day + 1);
   for (const r of S.reqs.filter(r => r.posting === 'boards')) post(S, { d: day, a: 'recruiting', pl: -B.people.reqBoardsMonthly, cash: -B.people.reqBoardsMonthly, m: 'Job boards: ' + r.fn });
   hubzoneCheck();
-  realEstateMonth();
+  realEstateMonth(); rivalsMonth();
   { const small = isSmall(), was = (S as any).wasSmall ?? true;
     if (was && !small) { log(`Your three-year average revenue passed ${money(B_size())}: you are no longer a small business. Set-asides and 8(a) sole-source awards are closed; from here you compete full and open against the large primes. Your current contracts continue.`, 'big'); (S as any).sizeDay = S.day; }
     if (!was && small) log('Revenue dipped under the size standard again: you qualify as a small business once more.', 'good');

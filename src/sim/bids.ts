@@ -1,3 +1,4 @@
+import { recordLoss, recordWin } from './rivals';
 import { addPrel } from './partners';
 import { G, log, toast, modal, money, dateLabel, valueLabel } from './ctx';
 import { BALANCE as B } from '../config/balance';
@@ -67,11 +68,12 @@ function award(p: Proposal) {
   if (!win) {
     S.stats.losses++; addRel(o.office, 4); if (o.prime) addPrel(o.prime, 2);
     S.intel[o.agency] = Math.min(B.win.intelMax, (S.intel[o.agency] || 0) + 2);
-    log(`Lost: ${o.title}. The debrief says your ${G.rng.pick(['price was high', 'technical approach was generic', 'past performance was thin', 'management plan was weak'])}.`, 'bad');
-    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to someone else.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
+    const rv = recordLoss(o, o.value);
+    log(`Lost: ${o.title} went to ${rv.name}. The debrief says your ${G.rng.pick(['price was high', 'technical approach was generic', 'past performance was thin', 'management plan was weak'])}.`, 'bad');
+    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
     return;
   }
-  S.stats.wins++;
+  S.stats.wins++; recordWin(o);
   const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * B.pricing[p.price]), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
   S.contracts.push(c);
