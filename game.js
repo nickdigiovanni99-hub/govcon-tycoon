@@ -60,6 +60,8 @@
     SAVE_KEY: () => SAVE_KEY,
     SERVICES: () => SERVICES,
     SKILL_NAMES: () => SKILL_NAMES,
+    STATES: () => STATES,
+    STATE_IDS: () => STATE_IDS,
     TIERS: () => TIERS,
     TRIP_COST: () => TRIP_COST,
     TRIP_LABEL: () => TRIP_LABEL,
@@ -75,6 +77,7 @@
     agency: () => agency,
     agencyRel: () => agencyRel,
     applyForVehicle: () => applyForVehicle,
+    applyStateCert: () => applyStateCert,
     away: () => away,
     badgeFor: () => badgeFor,
     baseEnergy: () => baseEnergy,
@@ -118,6 +121,7 @@
     dailyPartners: () => dailyPartners,
     dailyPeople: () => dailyPeople,
     dailyReqs: () => dailyReqs,
+    dailySled: () => dailySled,
     dateLabel: () => dateLabel,
     decide: () => decide,
     delegates: () => delegates,
@@ -166,6 +170,7 @@
     monthIndex: () => monthIndex,
     monthlyBilling: () => monthlyBilling,
     moraleTarget: () => moraleTarget,
+    netDaysFor: () => netDaysFor,
     newGame: () => newGame,
     nextEnergyTier: () => nextEnergyTier,
     nightAway: () => nightAway,
@@ -195,6 +200,7 @@
     randomName: () => randomName,
     rates: () => rates,
     refreshCandidates: () => refreshCandidates,
+    registerState: () => registerState,
     rel: () => rel,
     reqCapacity: () => reqCapacity,
     reqRate: () => reqRate,
@@ -211,10 +217,15 @@
     setReqAuto: () => setReqAuto,
     setState: () => setState,
     skillGuess: () => skillGuess,
+    sledBlock: () => sledBlock,
     sleep: () => sleep,
     spend: () => spend,
     staffingGaps: () => staffingGaps,
     startMinigame: () => startMinigame,
+    stateActive: () => stateActive,
+    stateCert: () => stateCert,
+    stateOf: () => stateOf,
+    stateReg: () => stateReg,
     submitProp: () => submitProp,
     summarize: () => summarize,
     syncSeed: () => syncSeed,
@@ -224,6 +235,7 @@
     toast: () => toast,
     totalSeats: () => totalSeats,
     ttm: () => ttm,
+    txFeeFor: () => txFeeFor,
     updateMaxEnergy: () => updateMaxEnergy,
     upgradeLook: () => upgradeLook,
     valuation: () => valuation,
@@ -451,11 +463,17 @@
     { id: "dhs.fema2", agency: "dhs", name: "FEMA Region 2", short: "FEMA R2", city: "nyc" },
     { id: "va.nyh", agency: "va", name: "VA New York Harbor Healthcare", short: "VA NY Harbor", city: "nyc" },
     { id: "dla.richmond", agency: "dla", name: "DLA Aviation, Richmond", short: "DLA Aviation", city: "ric" },
-    { id: "sled.dcocp", agency: "sled", name: "D.C. Office of Contracting and Procurement", short: "D.C. OCP" },
-    { id: "sled.arl", agency: "sled", name: "Arlington County Purchasing", short: "Arlington County" },
-    { id: "sled.vita", agency: "sled", name: "Virginia IT Agency (VITA)", short: "VITA", city: "ric" },
-    { id: "sled.nycoti", agency: "sled", name: "NYC Office of Technology and Innovation", short: "NYC OTI", city: "nyc" },
-    { id: "sled.ohdas", agency: "sled", name: "Ohio Department of Administrative Services", short: "Ohio DAS", city: "cle" },
+    { id: "sled.dcocp", agency: "sled", name: "D.C. Office of Contracting and Procurement", short: "D.C. OCP", state: "DC" },
+    { id: "sled.arl", agency: "sled", name: "Arlington County Purchasing", short: "Arlington County", state: "VA" },
+    { id: "sled.vita", agency: "sled", name: "Virginia IT Agency (VITA)", short: "VITA", city: "ric", state: "VA" },
+    { id: "sled.nycoti", agency: "sled", name: "NYC Office of Technology and Innovation", short: "NYC OTI", city: "nyc", state: "NY" },
+    { id: "sled.ohdas", agency: "sled", name: "Ohio Department of Administrative Services", short: "Ohio DAS", city: "cle", state: "OH" },
+    { id: "sled.lacounty", agency: "sled", name: "Los Angeles County Internal Services", short: "L.A. County ISD", city: "la", state: "CA" },
+    { id: "sled.sdcounty", agency: "sled", name: "San Diego County Purchasing and Contracting", short: "San Diego County", city: "sd", state: "CA" },
+    { id: "sled.miamidade", agency: "sled", name: "Miami-Dade County Information Technology", short: "Miami-Dade ITD", city: "mia", state: "FL" },
+    { id: "sled.hsv", agency: "sled", name: "City of Huntsville Information Technology", short: "City of Huntsville", city: "hsv", state: "AL" },
+    { id: "sled.clark", agency: "sled", name: "Clark County Purchasing", short: "Clark County", city: "las", state: "NV" },
+    { id: "sled.king", agency: "sled", name: "King County Information Technology", short: "King County IT", city: "sea", state: "WA" },
     { id: "usaf.nellis", agency: "usaf", name: "Nellis Air Force Base Contracting", short: "Nellis AFB", city: "las" }
   ];
   var CERTS = [
@@ -731,6 +749,7 @@
     win: {
       localOffice: 6,
       noLocalSled: -6,
+      stateCert: 6,
       repPivot: 20,
       repWeight: 0.2,
       ppEach: 4,
@@ -2314,28 +2333,28 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       mid: ["stucco", "stucco_b", "retail", "glass_mid", "stucco"],
       res: ["stucco", "stucco", "retail", "stucco_b", "apartments"],
       trees: PALMS,
-      models: { la_beach: "pier", la_tower: "glass_mid_b" }
+      models: { la_beach: "pier", la_tower: "glass_mid_b", la_county: "gov_tower" }
     },
     sd: {
       down: ["tower_teal", "tower_blue", "hotel", "stucco_b", "glass_mid"],
       mid: ["stucco", "stucco_b", "retail", "glass_mid"],
       res: ["stucco", "stucco", "stucco_b", "retail"],
       trees: PALMS,
-      models: { sd_marina: "marina", sd_tower: "glass_mid" }
+      models: { sd_marina: "marina", sd_tower: "glass_mid", sd_county: "stucco_b" }
     },
     mia: {
       down: ["tower_teal", "tower_blue", "deco_yellow", "hotel", "tower_teal"],
       mid: ["deco_pink", "deco_mint", "deco_yellow", "retail", "stucco"],
       res: ["deco_mint", "deco_pink", "stucco", "deco_yellow", "retail"],
       trees: PALMS,
-      models: { mia_marina: "marina", mia_beach: "pier", mia_tower: "tower_teal" }
+      models: { mia_marina: "marina", mia_beach: "pier", mia_tower: "tower_teal", mia_county: "gov_tower" }
     },
     hsv: {
       down: ["glass_mid_b", "office_gray", "tower_teal", "hotel"],
       mid: ["glass_mid", "office_gray", "retail", "apartments", "glass_mid"],
       res: ["rowhouses", "apartments", "retail", "stucco"],
       monuments: { "8,0": "rocket" },
-      models: { hsv_park: "glass_mid_b" }
+      models: { hsv_park: "glass_mid_b", hsv_city: "gov_tower" }
     },
     ric: {
       mid: ["office_brick", "rowhouses", "retail", "brownstones", "office_stone"],
@@ -2348,7 +2367,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       mid: ["stucco", "stucco_b", "retail", "garage"],
       res: ["stucco", "stucco", "stucco_b", "retail"],
       trees: PALMS,
-      models: { las_casino: "casino_tower" }
+      models: { las_casino: "casino_tower", las_county: "glass_mid" }
     },
     sea: {
       down: ["tower_dark", "tower_blue", "glass_mid_b", "tower_teal", "glass_mid_b"],
@@ -2356,7 +2375,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       res: ["apartments", "rowhouses", "glass_mid", "apartments"],
       trees: PINES,
       monuments: { "5,3": "obs_tower" },
-      models: { sea_marina: "marina", sea_tower: "glass_mid_b" }
+      models: { sea_marina: "marina", sea_tower: "glass_mid_b", sea_county: "office_gray" }
     },
     cle: {
       down: ["deco_tower_b", "tower_dark", "office_stone", "office_brick"],
@@ -2475,7 +2494,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ...common("la", { airport: [2, 0, 0], hotel: [6, 2, 1], gym: [2, 4, 0], food: [7, 3, 0], realty: [5, 5, 0] }, { airport: "LAX", hotel: "The Bonaventure", gym: "Muscle Beach Club", food: "Sunset Grill", realty: "Westside Properties" }),
       { id: "la_ssc", name: "Los Angeles Air Force Base", kind: "agency", at: [3, 1, 0], agencies: ["usaf"], offices: ["usaf.ssc"], blurb: "Home of Space Systems Command. Badge or escort required." },
       { id: "la_tower", name: "El Segundo Aerospace Center", kind: "tower", at: [5, 2, 0], tenants: [PRIMES[0], PRIMES[6], "Pacific Orbital", "Mesa Ground Systems"], blurb: "The space primes, a block from the base." },
-      { id: "la_beach", name: "Manhattan Beach Pier", kind: "landmark", at: [1, 3, -1], blurb: "Surfers at dawn, satellite engineers at lunch." }
+      { id: "la_beach", name: "Manhattan Beach Pier", kind: "landmark", at: [1, 3, -1], blurb: "Surfers at dawn, satellite engineers at lunch." },
+      { id: "la_county", name: "L.A. County Hall of Administration", kind: "local", at: [6, 3, 1], offices: ["sled.lacounty"], blurb: "The largest county government in the country buys IT, health systems and help desks." }
     ]
   });
   add({
@@ -2494,7 +2514,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ...common("sd", { airport: [5, 3, 1], hotel: [4, 2, 0], gym: [6, 2, 0], food: [5, 2, 2], realty: [6, 5, 0] }, { airport: "San Diego International", hotel: "The Gaslamp Grand", gym: "Coronado Fitness", food: "Harborside Fish House", realty: "Bay Point Realty" }),
       { id: "sd_navy", name: "Naval Base San Diego", kind: "agency", at: [3, 0, 0], agencies: ["navy"], offices: ["navy.niwcpac", "navy.navwar"], blurb: "The Navy's Pacific fleet and its IT buyers. Badge or escort required." },
       { id: "sd_tower", name: "Point Loma Tech Park", kind: "tower", at: [5, 1, 0], tenants: [PRIMES[5], PRIMES[2], "Harbor Cyber", "Pacific Fleet Services"], blurb: "Navy IT contractors around the corner from the base." },
-      { id: "sd_marina", name: "Harbor Island Marina", kind: "marina", at: [3, 3, 2], blurb: "Yachts, sailboats, and executives who invite their partners out on the bay." }
+      { id: "sd_marina", name: "Harbor Island Marina", kind: "marina", at: [3, 3, 2], blurb: "Yachts, sailboats, and executives who invite their partners out on the bay." },
+      { id: "sd_county", name: "San Diego County Operations Center", kind: "local", at: [4, 3, 0], offices: ["sled.sdcounty"], blurb: "County purchasing. California small business rules apply." }
     ]
   });
   add({
@@ -2514,7 +2535,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       { id: "mia_southcom", name: "U.S. Southern Command", kind: "agency", at: [1, 1, 0], agencies: ["army"], offices: ["army.southcom"], blurb: "SOUTHCOM headquarters in Doral. Badge or escort required." },
       { id: "mia_tower", name: "Brickell Financial Center", kind: "tower", at: [4, 0, 0], tenants: [PRIMES[3], PRIMES[7], "Caribe Logistics", "Sunrise Federal"], blurb: "Primes chasing SOUTHCOM and Coast Guard work." },
       { id: "mia_marina", name: "Biscayne Bay Marina", kind: "marina", at: [5, 4, 3], blurb: "Superyachts. If an executive likes you, they will take you out." },
-      { id: "mia_beach", name: "South Beach", kind: "landmark", at: [6, 2, -1], blurb: "Art deco, sand and sunburn." }
+      { id: "mia_beach", name: "South Beach", kind: "landmark", at: [6, 2, -1], blurb: "Art deco, sand and sunburn." },
+      { id: "mia_county", name: "Stephen P. Clark Government Center", kind: "local", at: [4, 2, 0], offices: ["sled.miamidade"], blurb: "Miami-Dade County IT. Payments come through MyFloridaMarketPlace." }
     ]
   });
   add({
@@ -2533,7 +2555,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ...common("hsv", { airport: [0, 0, 0], hotel: [2, 2, 1], gym: [3, 3, 0], food: [3, 2, 2], realty: [6, 4, 0] }, { airport: "Huntsville International", hotel: "The Rocket City Inn", gym: "Redstone Fitness", food: "Big Spring Smokehouse", realty: "Tennessee Valley Homes" }),
       { id: "hsv_redstone", name: "Redstone Arsenal", kind: "agency", at: [5, 1, 0], agencies: ["army", "nasa"], offices: ["army.redstone", "nasa.msfc"], blurb: "Army Contracting Command and NASA Marshall behind one gate. Badge or escort required." },
       { id: "hsv_park", name: "Cummings Research Park Tower", kind: "tower", at: [2, 1, 0], tenants: [PRIMES[0], PRIMES[2], PRIMES[3], "Rocket City Engineering", "Tennessee Valley Systems"], blurb: "The second largest research park in the country. Every defense prime has an office." },
-      { id: "hsv_venue", name: "Space Camp Hall", kind: "venue", at: [4, 3, 1], blurb: "Defense industry mixers Tuesday and Thursday, 5 to 10 PM." }
+      { id: "hsv_venue", name: "Space Camp Hall", kind: "venue", at: [4, 3, 1], blurb: "Defense industry mixers Tuesday and Thursday, 5 to 10 PM." },
+      { id: "hsv_city", name: "Huntsville City Hall", kind: "local", at: [2, 3, 2], offices: ["sled.hsv"], blurb: "The city runs its own IT shop and buys locally when it can." }
     ]
   });
   add({
@@ -2572,7 +2595,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ...common("las", { airport: [5, 0, 0], hotel: [3, 3, 1], gym: [2, 2, 0], food: [4, 1, 0], realty: [1, 4, 0] }, { airport: "Harry Reid International", hotel: "The Desert Palms", gym: "Strip Fitness", food: "Neon Steakhouse", realty: "Summerlin Realty" }),
       { id: "las_casino", name: "The Golden Mirage Casino", kind: "casino", at: [3, 2, 0], blurb: "Blackjack tables, high-roller rooms, and a few executives who love a game." },
       { id: "las_nellis", name: "Nellis Air Force Base", kind: "agency", at: [7, 1, 0], agencies: ["usaf"], offices: ["usaf.nellis"], blurb: "Air Force Warfare Center. Badge or escort required." },
-      { id: "las_conv", name: "Convention Center", kind: "venue", at: [4, 3, 3], blurb: "Trade show receptions Tuesday and Thursday, 5 to 10 PM." }
+      { id: "las_conv", name: "Convention Center", kind: "venue", at: [4, 3, 3], blurb: "Trade show receptions Tuesday and Thursday, 5 to 10 PM." },
+      { id: "las_county", name: "Clark County Government Center", kind: "local", at: [2, 1, 1], offices: ["sled.clark"], blurb: "Clark County buys for the Strip, the airport and two million residents." }
     ]
   });
   add({
@@ -2591,7 +2615,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ...common("sea", { airport: [6, 0, 0], hotel: [4, 1, 1], gym: [5, 2, 0], food: [3, 0, 2], realty: [6, 4, 0] }, { airport: "Sea-Tac Airport", hotel: "The Sound Hotel", gym: "Capitol Hill Climbing Gym", food: "Pike Place Chowder", realty: "Emerald City Homes" }),
       { id: "sea_psns", name: "Puget Sound Naval Shipyard", kind: "agency", at: [2, 2, 0], agencies: ["navy"], offices: ["navy.psns"], blurb: "Ship maintenance and a huge IT footprint. Badge or escort required." },
       { id: "sea_tower", name: "Cloud Partners Tower", kind: "tower", at: [4, 0, 0], tenants: [PRIMES[4], "Cascade Cloud Federal", "Rainier Data"], blurb: "Where cloud resellers and federal partners meet." },
-      { id: "sea_marina", name: "Elliott Bay Marina", kind: "marina", at: [2, 4, 0], blurb: "Sailboats and the odd tech billionaire." }
+      { id: "sea_marina", name: "Elliott Bay Marina", kind: "marina", at: [2, 4, 0], blurb: "Sailboats and the odd tech billionaire." },
+      { id: "sea_county", name: "King County Chinook Building", kind: "local", at: [3, 1, 0], offices: ["sled.king"], blurb: "King County IT: cloud, data and a lot of help desk work." }
     ]
   });
   add({
@@ -2615,6 +2640,149 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   var CITIES = Object.fromEntries(CITY_LIST.map((c) => [c.id, c]));
   var CITY_IDS = CITY_LIST.map((c) => c.id);
   var cityOf = (id) => CITIES[id || "dc"] || CITIES.dc;
+
+  // src/config/states.ts
+  var small = () => true;
+  var STATES = {
+    DC: {
+      id: "DC",
+      name: "District of Columbia",
+      portal: "the D.C. supplier portal",
+      regDays: 5,
+      regFee: 0,
+      netDays: 30,
+      cert: { id: "CBE", name: "Certified Business Enterprise (CBE)", days: 30, who: "Firms with their principal office in D.C.", ok: () => true },
+      note: "D.C. sets aside a large share of its spending for Certified Business Enterprises."
+    },
+    VA: {
+      id: "VA",
+      name: "Virginia",
+      portal: "eVA",
+      regDays: 3,
+      regFee: 0,
+      netDays: 30,
+      cert: { id: "SWaM", name: "SWaM (Small, Women- and Minority-owned)", days: 20, who: "Any small business", ok: small },
+      note: "Virginia agencies have SWaM spending goals, and small purchases often go straight to SWaM firms."
+    },
+    NY: {
+      id: "NY",
+      name: "New York",
+      portal: "PASSPort",
+      regDays: 10,
+      regFee: 0,
+      netDays: 45,
+      cert: { id: "MWBE", name: "M/WBE certification", days: 60, who: "Woman-owned or 8(a) firms", ok: (S) => S.player.wosb || S.player.certs.includes("8(a)") },
+      note: "New York City pays slower than the federal government: count on 45 days."
+    },
+    OH: {
+      id: "OH",
+      name: "Ohio",
+      portal: "OhioBuys",
+      regDays: 5,
+      regFee: 0,
+      netDays: 30,
+      cert: { id: "EDGE", name: "EDGE (Encouraging Diversity, Growth and Equity)", days: 30, who: "Any small business", ok: small },
+      note: "EDGE firms get evaluation credit on state contracts."
+    },
+    CA: {
+      id: "CA",
+      name: "California",
+      portal: "Cal eProcure",
+      regDays: 7,
+      regFee: 0,
+      netDays: 45,
+      cert: { id: "SBDVBE", name: "Small Business / DVBE", days: 30, who: "Any small business (DVBE for disabled veterans)", ok: small },
+      note: "California gives certified small businesses a 5% bid preference."
+    },
+    FL: {
+      id: "FL",
+      name: "Florida",
+      portal: "MyFloridaMarketPlace",
+      regDays: 3,
+      regFee: 0,
+      netDays: 40,
+      txFee: 0.01,
+      cert: { id: "OSD", name: "Florida Certified Business Enterprise", days: 30, who: "Woman-owned or veteran-owned firms", ok: (S) => S.player.wosb || S.player.sdvosb },
+      note: "MyFloridaMarketPlace keeps a 1% transaction fee on every payment."
+    },
+    AL: { id: "AL", name: "Alabama", portal: "STAARS Vendor Self Service", regDays: 3, regFee: 0, netDays: 30, note: "No state certification program for most IT buys. Relationships decide." },
+    NV: { id: "NV", name: "Nevada", portal: "NevadaEPro", regDays: 3, regFee: 0, netDays: 30, note: "Clark County buys on its own, apart from the state." },
+    WA: {
+      id: "WA",
+      name: "Washington",
+      portal: "WEBS",
+      regDays: 3,
+      regFee: 0,
+      netDays: 30,
+      cert: { id: "VOB", name: "Veteran-Owned Business", days: 20, who: "Veteran-owned firms", ok: (S) => S.player.sdvosb },
+      note: "Washington tracks spend with veteran-owned firms on every agency scorecard."
+    }
+  };
+  var STATE_IDS = Object.keys(STATES);
+
+  // src/sim/sled.ts
+  var regs = () => {
+    var _a;
+    return (_a = G.S).stateReg || (_a.stateReg = {});
+  };
+  var stateOf = (office4) => BUYERS.find((b) => b.id === office4)?.state;
+  var stateReg = (st2) => regs()[st2];
+  var stateActive = (st2) => !!st2 && regs()[st2]?.status === "active";
+  var stateCert = (st2) => !!st2 && regs()[st2]?.cert === "active";
+  function registerState(st2) {
+    const S = G.S, R2 = STATES[st2];
+    if (!R2) return "Unknown state.";
+    if (regs()[st2]) return regs()[st2].status === "active" ? "Already registered." : "Registration is in review.";
+    if (!S.registered) return "Register in SAM first: every state portal asks for your UEI.";
+    if (S.cash < R2.regFee) return "Not enough cash.";
+    regs()[st2] = { status: "pending", day: S.day + R2.regDays };
+    log(`You submitted your vendor registration on ${R2.portal} (${R2.name}). Approval in about ${R2.regDays} days.`);
+    changed();
+    return "";
+  }
+  function applyStateCert(st2) {
+    const S = G.S, R2 = STATES[st2], r = regs()[st2];
+    if (!R2?.cert) return "This state has no certification program.";
+    if (!r || r.status !== "active") return `Finish your ${R2.portal} registration first.`;
+    if (r.cert) return r.cert === "active" ? "Already certified." : "Your application is in review.";
+    if (!R2.cert.ok(S)) return `${R2.cert.name} is only for: ${R2.cert.who}.`;
+    r.cert = "pending";
+    r.certDay = S.day + R2.cert.days;
+    log(`You applied for ${R2.cert.name} in ${R2.name}. A decision in about ${R2.cert.days} days.`);
+    changed();
+    return "";
+  }
+  function dailySled() {
+    const S = G.S;
+    for (const [st2, r] of Object.entries(regs())) {
+      const R2 = STATES[st2];
+      if (r.status === "pending" && S.day >= r.day) {
+        r.status = "active";
+        log(`Your ${R2.portal} registration is approved. You can bid on ${R2.name} work.`, "good");
+        toast(`${R2.name} vendor registration approved`);
+      }
+      if (r.cert === "pending" && S.day >= (r.certDay || 0)) {
+        r.cert = "active";
+        log(`You are now certified: ${R2.cert.name}.`, "good");
+        toast(`${R2.cert.name} granted`);
+      }
+    }
+  }
+  function sledBlock(o) {
+    if (o.agency !== "sled") return "";
+    const st2 = stateOf(o.office);
+    if (!st2 || stateActive(st2)) return "";
+    const R2 = STATES[st2];
+    return regs()[st2] ? `Your ${R2.portal} registration is still in review.` : `Register on ${R2.portal} to bid ${R2.name} work (State and local app).`;
+  }
+  var netDaysFor = (office4) => {
+    const st2 = stateOf(office4);
+    return st2 ? STATES[st2].netDays : 0;
+  };
+  var txFeeFor = (office4) => {
+    const st2 = stateOf(office4);
+    return st2 ? STATES[st2].txFee || 0 : 0;
+  };
 
   // src/sim/finance.ts
   var CPARS = ["", "Unsatisfactory", "Marginal", "Satisfactory", "Very Good", "Exceptional"];
@@ -2693,7 +2861,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!rev) continue;
       post(S, { d: day2, a: "revenue", pl: rev, cash: 0, c: c.id, m: c.title });
       c.billedMonth = cents((c.billedMonth || 0) + rev);
-      (S.arq || (S.arq = [])).push({ due: day2 + F.paymentDays, amt: rev, c: c.id, m: c.title });
+      (S.arq || (S.arq = [])).push({ due: day2 + (netDaysFor(c.office) || F.paymentDays), amt: rev, c: c.id, m: c.title });
+      const fee = cents(rev * txFeeFor(c.office));
+      if (fee) post(S, { d: day2, a: "fees", pl: -fee, cash: -fee, c: c.id, m: "State e-procurement fee, " + c.title });
     }
     const pay = {};
     for (const e of S.employees) {
@@ -2870,6 +3040,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyPartners();
     dailyDecisions();
     dailyReqs();
+    dailySled();
     if (S.day % 7 === 1) weeklyStaffing();
     dailyPeople();
     dailyAcq();
@@ -3602,6 +3773,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (S.branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W3.localOffice);
       else if (opp.agency === "sled") b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W3.noLocalSled);
     }
+    const st2 = opp.agency === "sled" ? stateOf(opp.office) : void 0;
+    if (st2 && stateCert(st2)) b.add(STATES[st2].cert.name, W3.stateCert);
     b.add("Company reputation", (S.rep - W3.repPivot) * W3.repWeight);
     b.add("Relevant past performance", Math.min(W3.ppMax, pp) * W3.ppEach);
     if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W3.ppMissing);
@@ -3635,6 +3808,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function canBid(opp) {
     const S = G.S;
     if (opp.stage !== "rfp") return opp.stage === "forecast" ? "Still a forecast. Do capture work until the RFP drops." : "Sources sought stage. Answer the RFI; the RFP comes later.";
+    const sb = sledBlock(opp);
+    if (sb) return sb;
     if (opp.tier === "vehicle") {
       const v = vehicle(opp.vehicle);
       if (S.vehicles[v.id]) return S.vehicles[v.id].status === "held" ? "You already hold this vehicle." : "Your offer is under review.";
@@ -6339,7 +6514,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   // src/ui/desk.ts
   var {
     G: G5,
-    money: money2,
+    money: money3,
     moneyShort: moneyShort2,
     valueLabel: valueLabel2,
     dateLabel: dateLabel2,
@@ -6416,6 +6591,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     { id: "props", name: "Proposals", ic: "M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8" },
     { id: "partners", name: "Partners", ic: "M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z" },
     { id: "offices", name: "Customers", ic: "M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01" },
+    { id: "sled", name: "State and local", ic: "M4 21V10l8-6 8 6v11M9 21v-6h6v6M2 21h20" },
     { id: "vehicles", name: "Vehicles", ic: "M4 6h16v12H4zM4 10h16M8 14h3" },
     { id: "contracts", name: "Contracts", ic: "M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" },
     { g: "People" },
@@ -6483,7 +6659,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   function sendSel(kind, target, dis) {
     const ds = delegates();
     if (!ds.length) return "";
-    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money2(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
+    return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? "disabled" : ""} title="Send someone in your place. Costs them the day and ${money3(TRIP_COST[kind] ?? PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">Send someone\u2026</option>${ds.map((e) => `<option value="${e.id}" ${busyToday(e) ? "disabled" : ""}>${esc2(e.name)}, ${esc2(titleOf3(e))} (field ${fieldSkill(e).toFixed(1)})${busyToday(e) ? ", out today" : ""}</option>`).join("")}</select>`;
   }
   var btn = (label, act, id, cls, dis, extra = "") => `<button class="btn ${cls || ""}" data-act="${act}" ${id !== void 0 ? `data-id="${id}"` : ""} ${dis ? "disabled" : ""} ${extra}>${label}</button>`;
   function chanceCls(c) {
@@ -6548,14 +6724,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ${kpi("Operating income", moneyShort2(P3.operating), P3.revenue ? pctf(P3.operating / P3.revenue) + " margin" : "No revenue yet", P3.operating < 0 ? "neg" : "")}
       ${R2.direct ? kpi("Wrap rate", R2.wrap.toFixed(2) + "x", "Fringe " + pctf(R2.fringeRate) + ", overhead " + pctf(R2.overheadRate) + ", G&A " + pctf(R2.gaRate)) : kpi("Wrap rate", "\u2013", "Needs billable labor on a contract to calculate")}
     </section>
-    <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money2(p.revenue)}, net ${money2(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
+    <section class="card"><h2>Revenue and total costs by month</h2><div class="bars">${t12.map((p, i) => `<div class="bar" title="Month ${months.slice(-12)[i].m}: revenue ${money3(p.revenue)}, net ${money3(p.net)}"><i class="rev" style="height:${p.revenue / max * 100}%"></i><i class="cost" style="height:${(p.revenue - p.net) / max * 100}%"></i><em>M${months.slice(-12)[i].m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Total costs</p></section>
     <section class="card"><h2>What the wrap rate means</h2><p class="sub">For every $1 of salary on a contract you carry ${"$"}${R2.wrap.toFixed(2)} of total cost once fringe, overhead and G&A are spread over it. Corporate hires and a nicer office raise it; billable growth spreads it thinner. Phase 4 pricing will use these rates to build your bid prices.</p></section>`;
     }
     if (FIN === "pnl") {
       const prev = months.length > 1 ? pnl(months[months.length - 2]) : null;
       const rows = [["Revenue", "revenue"], ["Direct labor", "direct"], ["Fringe benefits", "fringe"], ["Overhead, rent and bench", "overhead"], ["G&A", "ga"], ["Bid, proposal and BD", "bpbd"], ["Operating income (EBITDA)", "operating"], ["Interest", "interest"], ["Net income", "net"]];
       const neg = /* @__PURE__ */ new Set(["direct", "fringe", "overhead", "ga", "bpbd", "interest"]);
-      const cell = (v, k) => `<td class="num ${["operating", "net"].includes(k) && v < 0 ? "bad" : ""}">${neg.has(k) && v ? "(" + money2(v) + ")" : money2(v)}</td>`;
+      const cell = (v, k) => `<td class="num ${["operating", "net"].includes(k) && v < 0 ? "bad" : ""}">${neg.has(k) && v ? "(" + money3(v) + ")" : money3(v)}</td>`;
       return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? "Month " + months[months.length - 2].m : "Prior"}</th><th class="num">Last 12 months</th></tr></thead><tbody>
       ${rows.map(([n, k]) => `<tr class="${["operating", "net", "revenue"].includes(k) ? "strong" : ""}"><td>${n}</td>${cell(P3[k], k)}${cell(prev ? prev[k] : 0, k)}${cell(sum(k), k)}</tr>`).join("")}
       <tr><td>Operating margin</td><td class="num">${P3.revenue ? pctf(P3.operating / P3.revenue) : "\u2013"}</td><td class="num">${prev && prev.revenue ? pctf(prev.operating / prev.revenue) : "\u2013"}</td><td class="num">${sum("revenue") ? pctf(sum("operating") / sum("revenue")) : "\u2013"}</td></tr>
@@ -6575,7 +6751,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       }));
       const list = Object.values(agg).sort((a, b) => b.rev - a.rev);
       return head + `<section class="card scroll"><p class="sub">Direct cost is the salary and fringe of the people you assigned. Overhead and G&A are not spread here yet.</p><table class="fin"><thead><tr><th>Contract</th><th class="num">Revenue, month ${last.m}</th><th class="num">Direct cost</th><th class="num">Revenue, 12 months</th><th class="num">Direct margin</th></tr></thead><tbody>
-      ${list.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money2(a.lastRev)}</td><td class="num">${money2(a.lastCost)}</td><td class="num">${money2(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
+      ${list.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money3(a.lastRev)}</td><td class="num">${money3(a.lastCost)}</td><td class="num">${money3(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
     </tbody></table></section>`;
     }
     const tx = S.ledger.slice(-80).reverse();
@@ -6636,7 +6812,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         return { m: m.m, rev: p.revenue, cost: p.revenue - p.net };
       });
       const max = Math.max(1, ...hist.map((m) => Math.max(m.rev, m.cost)));
-      const chart = hist.length ? `<div class="bars">${hist.map((m) => `<div class="bar" title="Month ${m.m}: revenue ${money2(m.rev)}, costs ${money2(m.cost)}"><i class="rev" style="height:${m.rev / max * 100}%"></i><i class="cost" style="height:${m.cost / max * 100}%"></i><em>M${m.m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Costs</p>` : `<p class="empty">Your first month closes on ${day(31)}. Revenue and costs will chart here.</p>`;
+      const chart = hist.length ? `<div class="bars">${hist.map((m) => `<div class="bar" title="Month ${m.m}: revenue ${money3(m.rev)}, costs ${money3(m.cost)}"><i class="rev" style="height:${m.rev / max * 100}%"></i><i class="cost" style="height:${m.cost / max * 100}%"></i><em>M${m.m}</em></div>`).join("")}</div><p class="legend"><i class="sw rev"></i>Revenue <i class="sw cost"></i>Costs</p>` : `<p class="empty">Your first month closes on ${day(31)}. Revenue and costs will chart here.</p>`;
       const runway = burn2() > monthlyRev() ? Math.max(0, S.cash / (burn2() - monthlyRev())) : null;
       const backlog = S.contracts.reduce((a, c) => a + c.annual / 12 * (c.months - c.monthsDone), 0);
       const wr = S.stats.bids ? Math.round(S.stats.wins / Math.max(1, S.stats.wins + S.stats.losses) * 100) : null;
@@ -6729,6 +6905,21 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
           <div class="acts" style="margin:0">${btn("Research", "research", b.id, "sm", !!S.busy, `title="${ACT.research.e} energy, ${ACT.research.h}h: read their forecast and org chart"`)}${btn("Industry day", "industry", b.id, "sm", !!S.busy || isWeekend(S.day) || S.hour < 8 || S.hour > 15, `title="${ACT.industryDay.e} energy, ${ACT.industryDay.h}h, weekdays 8 AM to 3 PM"`)}${sendSel("visit", b.id, !badgeFor(b.agency).ok)}${rel2(b.id) >= 15 ? sendSel("lunch", b.id) : ""}</div></div>`;
       }).join("")}</article>`).join("")}</div>`;
     },
+    sled() {
+      const S = G5.S;
+      const rows = STATE_IDS.map((id) => {
+        const R2 = STATES[id], r = stateReg(id), offs = BUYERS.filter((b) => b.state === id);
+        const opps = S.opps.filter((o) => o.agency === "sled" && offs.some((b) => b.id === o.office)).length;
+        const local = branchList().some((b) => cityOf(b.city).state === id) || id === "DC";
+        const status = !r ? '<span class="pill">Not registered</span>' : r.status === "pending" ? `<span class="pill">In review until ${day(r.day)}</span>` : '<span class="pill good">Registered</span>';
+        const cert = !R2.cert ? '<p class="sub">No state certification program.</p>' : r?.cert === "active" ? `<p class="sub"><b>${esc2(R2.cert.name)}</b>: certified. +win chance on ${esc2(R2.name)} bids.</p>` : r?.cert === "pending" ? `<p class="sub"><b>${esc2(R2.cert.name)}</b>: decision by ${day(r.certDay)}.</p>` : `<p class="sub"><b>${esc2(R2.cert.name)}</b>. Eligible: ${esc2(R2.cert.who)}.</p>`;
+        const acts = !r ? btn(`Register on ${esc2(R2.portal)}`, "stReg", id, "pri sm", !S.registered) : r.status === "active" && R2.cert && !r.cert ? btn("Apply for certification", "stCert", id, "sm", !R2.cert.ok(S)) : "";
+        return `<article class="card st"><div class="req-head"><div><h3>${esc2(R2.name)}</h3><p class="sub">${esc2(offs.map((b) => b.short).join(", "))} \xB7 paid in ${R2.netDays} days${R2.txFee ? `, ${Math.round(R2.txFee * 100)}% portal fee` : ""} \xB7 ${opps} open ${opps === 1 ? "bid" : "bids"}${local ? " \xB7 you have a local office" : ""}</p></div><span>${status}</span></div>
+        ${cert}<p class="sub">${esc2(R2.note)}</p>${acts ? `<div class="acts">${acts}</div>` : ""}</article>`;
+      }).join("");
+      return `<header class="ph"><div><h1>State and local</h1><p>States and counties buy billions in IT, but every state runs its own vendor portal, small business program and payment terms. Register state by state before you bid there. A local branch office and a state certification both raise your odds.${S.registered ? "" : " <b>Register in SAM first: every state portal asks for your UEI.</b>"}</p></div></header>
+      <div class="stgrid">${rows}</div>`;
+    },
     vehicles() {
       const S = G5.S, pp = pastPerfCount2();
       return `<header class="ph"><div><h1>Contract vehicles</h1><p>You start on the open market, bidding through SAM against everyone. Vehicles are contracts to compete for task orders: fewer rivals and bigger work. GSA MAS takes applications any time. The others open on-ramps every year or few, and the boutique ones admit only a handful of firms.</p></div></header>
@@ -6754,7 +6945,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const k = contractCoverage(c), staff = S.employees.filter((e) => e.assign === "c:" + c.id), cp = cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc2(c.title)}</h3><p class="sub">${esc2(buyer2(c.office || c.agency).name)}${c.prime ? ` via ${esc2(c.prime)}` : ""}${c.vehicle ? ` \xB7 ${vehicle2(c.vehicle).name} task order` : ""} \xB7 ${valueLabel2(c.annual, c.months)} \xB7 month ${c.monthsDone + 1} of ${c.months}</p></div>
           <div>${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? "good" : c.avgCpars >= 3 ? "mid" : "bad"}">CPARS ${CPARS2[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
-          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money2(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
+          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money3(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
           <p class="sub">Needs ${c.lcats.map((l) => `${l.n} ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(" and ")}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? "" : "s"} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS2[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + " of 5", "Score (rounded, 1 to 5)")}
           <div class="chips">${staff.map((e) => `<span class="chip">${esc2(e.name)} \xB7 ${esc2(titleOf3(e))}</span>`).join("") || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
@@ -6766,11 +6957,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const S = G5.S;
       const opts = (e) => Object.entries(WORKSTREAMS3).map(([k, v]) => `<option value="${k}" ${e.assign === k ? "selected" : ""}>${v.name}</option>`).join("") + S.contracts.map((c) => `<option value="c:${c.id}" ${e.assign === "c:" + c.id ? "selected" : ""}>Contract: ${esc2(c.title)}</option>`).join("");
       const counts = Object.keys(WORKSTREAMS3).map((k) => ({ k, n: S.employees.filter((e) => e.assign === k).length })).filter((x) => x.n);
-      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money2(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
+      return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees \xB7 payroll ${money3(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert2("HUBZone") ? ` \xB7 ${S.employees.filter((e) => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ""}</p></div><div class="ph-act">${S.employees.length ? btn("Bonus everyone $1,000", "bonusall", 1e3) : ""} ${btn("Open a requisition", "app", "hire", "pri")}</div></header>
       ${counts.length ? `<div class="wsum">${counts.map((x) => `<span><b>${x.n}</b> ${WORKSTREAMS3[x.k].name}</span>`).join("")}</div>` : ""}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${S.employees.map((e) => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
-        <span><b>${esc2(e.name)}</b><small>${esc2(titleOf3(e))} \xB7 ${money2(e.salary)}${e.clearance !== "None" ? " \xB7 " + e.clearance : ""}${e.hub ? " \xB7 HUBZone" : ""}</small></span>
+        <span><b>${esc2(e.name)}</b><small>${esc2(titleOf3(e))} \xB7 ${money3(e.salary)}${e.clearance !== "None" ? " \xB7 " + e.clearance : ""}${e.hub ? " \xB7 HUBZone" : ""}</small></span>
         <span>${e.skill}/10</span><span title="${esc2(moraleTarget(e).parts.map((p) => p.label + " " + (p.value > 0 ? "+" : "") + Math.round(p.value)).join(", "))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>\u2192 ${Math.round(moraleTarget(e).raw())}</small></span>
         <span><select data-act="mode" data-id="${e.id}">${["remote", "hybrid", "onsite"].map((m) => `<option ${e.mode === m ? "selected" : ""} value="${m}">${m === "onsite" ? "On-site" : m[0].toUpperCase() + m.slice(1)}</option>`).join("")}</select></span>
         <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select></span>
@@ -6797,26 +6988,26 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         <label>Work mode${sel("mode", [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]])}</label>
         <label>Posting${sel("posting", [["free", "Company site and LinkedIn"], ["boards", "Job boards, $400/month"], ["agency", "Recruiting firm, 20% fee"]])}</label>
         <label>Salary offered<input type="number" step="1000" min="20000" value="${f.salary}" data-act="reqf" data-id="salary"></label>
-        <div class="wide"><p class="payhint">Market for this role: ${money2(mkt)}. About ${(rate * 7).toFixed(1)} applicants a week at this offer.${locked ? ` <b class="bad">${L2.name} candidates want a company with reputation ${L2.rep}+.</b>` : ""}</p></div>
+        <div class="wide"><p class="payhint">Market for this role: ${money3(mkt)}. About ${(rate * 7).toFixed(1)} applicants a week at this offer.${locked ? ` <b class="bad">${L2.name} candidates want a company with reputation ${L2.rep}+.</b>` : ""}</p></div>
         <div>${btn("Post requisition", "reqopen", "", "pri", locked)}</div></div></section>
-      ${S.reqs.map((r) => `<article class="req"><div class="req-head"><div><h3>${esc2(titleOf3(r))}</h3><p class="sub">${money2(r.salary)} \xB7 ${r.mode} \xB7 ${r.clearance === "None" ? "no clearance" : r.clearance} \xB7 ${{ free: "company site", boards: "job boards", agency: "recruiting firm" }[r.posting]} \xB7 open since ${day(r.opened)} \xB7 about ${(reqRate2(r) * 7).toFixed(1)} applicants a week</p>${wsCount && wsCount("recruit") >= 1 ? `<p class="sub">${r.auto === false ? "You are running this one yourself." : "Your recruiter screens applicants and makes offers to anyone rated 5 or better."}</p>` : '<p class="sub">Hire a full-time recruiter and they will run requisitions for you.</p>'}</div><span>${wsCount && wsCount("recruit") >= 1 ? btn(r.auto === false ? "Let recruiter run it" : "Run it myself", "reqauto", r.id, "ghost sm") : ""} ${btn("Close", "reqclose", r.id, "ghost sm")}</span></div>
+      ${S.reqs.map((r) => `<article class="req"><div class="req-head"><div><h3>${esc2(titleOf3(r))}</h3><p class="sub">${money3(r.salary)} \xB7 ${r.mode} \xB7 ${r.clearance === "None" ? "no clearance" : r.clearance} \xB7 ${{ free: "company site", boards: "job boards", agency: "recruiting firm" }[r.posting]} \xB7 open since ${day(r.opened)} \xB7 about ${(reqRate2(r) * 7).toFixed(1)} applicants a week</p>${wsCount && wsCount("recruit") >= 1 ? `<p class="sub">${r.auto === false ? "You are running this one yourself." : "Your recruiter screens applicants and makes offers to anyone rated 5 or better."}</p>` : '<p class="sub">Hire a full-time recruiter and they will run requisitions for you.</p>'}</div><span>${wsCount && wsCount("recruit") >= 1 ? btn(r.auto === false ? "Let recruiter run it" : "Run it myself", "reqauto", r.id, "ghost sm") : ""} ${btn("Close", "reqclose", r.id, "ghost sm")}</span></div>
         ${r.applicants.length ? `<div class="apps">${r.applicants.map((a) => {
         const ac = Math.round(acceptChance2(r, a) * 100);
         return `<div class="appl"><canvas width="112" height="112" data-look="${a.id}" class="av big"></canvas><div><h4>${esc2(a.name)}</h4>
-            <p>Skill ${skillGuess2(a)}${a.known ? "" : " (from resume)"} \xB7 asks ${money2(a.ask)} \xB7 wants ${a.wantsMode === "any" ? "any mode" : a.wantsMode}${a.hub ? " \xB7 lives in a HUBZone" : ""}</p>
+            <p>Skill ${skillGuess2(a)}${a.known ? "" : " (from resume)"} \xB7 asks ${money3(a.ask)} \xB7 wants ${a.wantsMode === "any" ? "any mode" : a.wantsMode}${a.hub ? " \xB7 lives in a HUBZone" : ""}</p>
             <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE2.people.applicantDays)}</p>
             <div class="acts" style="margin-top:6px">${a.known ? "" : btn("Interview " + cost("interview"), "interview", r.id + ":" + a.id, "sm", !!S.busy)} ${btn(`Offer (${ac}% yes)`, "offer", r.id + ":" + a.id, "pri sm")}</div></div></div>`;
       }).join("")}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join("")}
-      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money2(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free <= 0)}</div></div>`).join("")}</section>` : ""}
+      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map((c) => `<div class="row"><div><b>${esc2(c.name)}</b><small>${esc2(titleOf3(c))} \xB7 skill ${c.skill} \xB7 ${money3(c.salary)}</small></div><div class="acts" style="margin:0">${btn("Hire remote", "hire", c.id + "|remote", "sm")}${btn("On-site", "hire", c.id + "|onsite", "sm", free <= 0)}</div></div>`).join("")}</section>` : ""}
       <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
       <div class="bands">${LEVELS2.map((l) => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort2(l.min)}${l.max !== l.min ? "\u2013" + moneyShort2(l.max) : ""}</small></div>`).join("")}</div></section>`;
     },
     office() {
       const S = G5.S;
       return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
-      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money2(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
-        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money2(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
-      <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money2(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
+      <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" src="art/thumb_${o.id}.jpg" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money3(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money3(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
+      <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money3(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
     },
     acq() {
       const S = G5.S;
@@ -6860,7 +7051,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <div class="tiers">${TIERS.map((t) => `<div><b>${t.at}+ ${t.name}</b><span>${t.perk}</span></div>`).join("")}</div>
       <div class="partners">${rows.map(({ p, r }) => {
         const t = tierOf(r), met = S.partners?.[p.co]?.met || 0, seen = S.partners?.[p.co]?.touch === S.day;
-        const acts = Object.entries(O).filter(([k]) => ["call", "lunch", "golf", "dinner"].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? " " + money2(o.cost) : ""}`, "partner", p.co + "|" + k, k === "call" ? "sm ghost" : "sm", r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? " Needs relationship " + o.min + "." : ""}"`)).join("");
+        const acts = Object.entries(O).filter(([k]) => ["call", "lunch", "golf", "dinner"].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? " " + money3(o.cost) : ""}`, "partner", p.co + "|" + k, k === "call" ? "sm ghost" : "sm", r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? " Needs relationship " + o.min + "." : ""}"`)).join("");
         return `<article class="partner"><canvas width="96" height="96" data-look="exec:${esc2(p.co)}" class="av big"></canvas>
           <div class="pinfo"><h3>${esc2(p.exec)}</h3><p class="sub">${esc2(p.title)}, <b>${esc2(p.co)}</b> \xB7 ${p.size}</p><p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === "golf" ? "golf" : p.likes === "dinner" ? "a long dinner" : "a working lunch with real data"}.` : met ? ". Meet once more to learn what they enjoy." : ""}</p>
           <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> \xB7 relationship ${Math.round(r)}${seen ? " \xB7 seen today" : ""}</p>
@@ -6968,6 +7159,16 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "lease":
         leaseOffice2(id);
         break;
+      case "stReg": {
+        const r = registerState(id);
+        if (r) toast(r, "bad");
+        break;
+      }
+      case "stCert": {
+        const r = applyStateCert(id);
+        if (r) toast(r, "bad");
+        break;
+      }
       case "acquire":
         acquire2(id);
         break;
@@ -7036,7 +7237,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   }
 
   // src/ui/main.ts
-  var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money3, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
+  var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money4, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
   var pick3 = (a) => a[Math.floor(Math.random() * a.length)];
   var esc3 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var $2 = (s) => document.querySelector(s);
@@ -7215,7 +7416,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll("#certOpts input:checked")].map((i) => i.value) });
     save();
     startGame();
-    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money3(G6.S.cash)}. Nobody in government knows ${company} exists yet.
+    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money4(G6.S.cash)}. Nobody in government knows ${company} exists yet.
 
 Time runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
   };

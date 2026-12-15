@@ -24,6 +24,7 @@ const APPS = [
   { id: 'props', name: 'Proposals', ic: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8M9 16h8' },
   { id: 'partners', name: 'Partners', ic: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z' },
   { id: 'offices', name: 'Customers', ic: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01' },
+  { id: 'sled', name: 'State and local', ic: 'M4 21V10l8-6 8 6v11M9 21v-6h6v6M2 21h20' },
   { id: 'vehicles', name: 'Vehicles', ic: 'M4 6h16v12H4zM4 10h16M8 14h3' },
   { id: 'contracts', name: 'Contracts', ic: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
   { g: 'People' },
@@ -297,6 +298,25 @@ const VIEWS = {
           <div class="acts" style="margin:0">${btn('Research', 'research', b.id, 'sm', !!S.busy, `title="${ACT.research.e} energy, ${ACT.research.h}h: read their forecast and org chart"`)}${btn('Industry day', 'industry', b.id, 'sm', !!S.busy || A.isWeekend(S.day) || S.hour < 8 || S.hour > 15, `title="${ACT.industryDay.e} energy, ${ACT.industryDay.h}h, weekdays 8 AM to 3 PM"`)}${sendSel('visit', b.id, !A.badgeFor(b.agency).ok)}${rel(b.id) >= 15 ? sendSel('lunch', b.id) : ''}</div></div>`;
       }).join('')}</article>`).join('')}</div>`;
   },
+  sled() {
+    const S: any = G.S;
+    const rows = A.STATE_IDS.map(id => {
+      const R = A.STATES[id], r = A.stateReg(id), offs = A.BUYERS.filter(b => b.state === id);
+      const opps = S.opps.filter(o => o.agency === 'sled' && offs.some(b => b.id === o.office)).length;
+      const local = A.branchList().some(b => A.cityOf(b.city).state === id) || id === 'DC';
+      const status = !r ? '<span class="pill">Not registered</span>' : r.status === 'pending' ? `<span class="pill">In review until ${day(r.day)}</span>` : '<span class="pill good">Registered</span>';
+      const cert = !R.cert ? '<p class="sub">No state certification program.</p>'
+        : r?.cert === 'active' ? `<p class="sub"><b>${esc(R.cert.name)}</b>: certified. +win chance on ${esc(R.name)} bids.</p>`
+        : r?.cert === 'pending' ? `<p class="sub"><b>${esc(R.cert.name)}</b>: decision by ${day(r.certDay)}.</p>`
+        : `<p class="sub"><b>${esc(R.cert.name)}</b>. Eligible: ${esc(R.cert.who)}.</p>`;
+      const acts = !r ? btn(`Register on ${esc(R.portal)}`, 'stReg', id, 'pri sm', !S.registered)
+        : r.status === 'active' && R.cert && !r.cert ? btn('Apply for certification', 'stCert', id, 'sm', !R.cert.ok(S)) : '';
+      return `<article class="card st"><div class="req-head"><div><h3>${esc(R.name)}</h3><p class="sub">${esc(offs.map(b => b.short).join(', '))} · paid in ${R.netDays} days${R.txFee ? `, ${Math.round(R.txFee * 100)}% portal fee` : ''} · ${opps} open ${opps === 1 ? 'bid' : 'bids'}${local ? ' · you have a local office' : ''}</p></div><span>${status}</span></div>
+        ${cert}<p class="sub">${esc(R.note)}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</article>`;
+    }).join('');
+    return `<header class="ph"><div><h1>State and local</h1><p>States and counties buy billions in IT, but every state runs its own vendor portal, small business program and payment terms. Register state by state before you bid there. A local branch office and a state certification both raise your odds.${S.registered ? '' : ' <b>Register in SAM first: every state portal asks for your UEI.</b>'}</p></div></header>
+      <div class="stgrid">${rows}</div>`;
+  },
   vehicles() {
     const S = G.S, pp = pastPerfCount();
     return `<header class="ph"><div><h1>Contract vehicles</h1><p>You start on the open market, bidding through SAM against everyone. Vehicles are contracts to compete for task orders: fewer rivals and bigger work. GSA MAS takes applications any time. The others open on-ramps every year or few, and the boutique ones admit only a handful of firms.</p></div></header>
@@ -464,6 +484,8 @@ export function onDeskClick(ev) {
     case 'payme': A.payOwner(+id); break;
     case 'bonusall': A.bonusEveryone(+id); break;
     case 'lease': leaseOffice(id); break;
+    case 'stReg': { const r = A.registerState(id); if (r) A.toast(r, 'bad'); break; }
+    case 'stCert': { const r = A.applyStateCert(id); if (r) A.toast(r, 'bad'); break; }
     case 'acquire': acquire(id); break;
     case 'course': doAction('course', id); break;
     case 'fin': FIN = id; break;

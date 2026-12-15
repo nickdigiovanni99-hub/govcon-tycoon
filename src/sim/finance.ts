@@ -6,6 +6,7 @@ import { Breakdown, clamp } from '../core/modifiers';
 import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
 import { branchList, coverage, creditLimit, office, overheadSavings, wsCount } from './derived';
 import { cityOf } from '../config/cities';
+import { netDaysFor, txFeeFor } from './sled';
 import { agency, buyer, addRel, genOpp } from './opps';
 
 export const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Good', 'Exceptional'];
@@ -73,7 +74,9 @@ export function dailyFinance(day: number) {
     if (!rev) continue;
     post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
     c.billedMonth = cents((c.billedMonth || 0) + rev);
-    (S.arq ||= []).push({ due: day + F.paymentDays, amt: rev, c: c.id, m: c.title });
+    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays), amt: rev, c: c.id, m: c.title });
+    const fee = cents(rev * txFeeFor(c.office));
+    if (fee) post(S, { d: day, a: 'fees', pl: -fee, cash: -fee, c: c.id, m: 'State e-procurement fee, ' + c.title });
   }
   // payroll, grouped per account and contract so the day reads like a bank statement
   const pay: Record<string, { a: any; c?: string; m: string; sal: number; fr: number; n: number }> = {};

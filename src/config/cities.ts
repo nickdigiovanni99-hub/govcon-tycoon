@@ -33,19 +33,19 @@ const STYLES: Record<string, Style> = {
     mid: ['brownstones', 'office_brick', 'deco_tower_b', 'apartments', 'retail'], res: ['brownstones', 'brownstones', 'apartments', 'retail', 'brownstones'],
     models: { nyc_tower: 'deco_tower', nyc_fed: 'tower_dark' } },
   la: { down: ['tower_blue', 'tower_teal', 'glass_mid_b', 'hotel', 'stucco_b'], mid: ['stucco', 'stucco_b', 'retail', 'glass_mid', 'stucco'],
-    res: ['stucco', 'stucco', 'retail', 'stucco_b', 'apartments'], trees: PALMS, models: { la_beach: 'pier', la_tower: 'glass_mid_b' } },
+    res: ['stucco', 'stucco', 'retail', 'stucco_b', 'apartments'], trees: PALMS, models: { la_beach: 'pier', la_tower: 'glass_mid_b', la_county: 'gov_tower' } },
   sd: { down: ['tower_teal', 'tower_blue', 'hotel', 'stucco_b', 'glass_mid'], mid: ['stucco', 'stucco_b', 'retail', 'glass_mid'],
-    res: ['stucco', 'stucco', 'stucco_b', 'retail'], trees: PALMS, models: { sd_marina: 'marina', sd_tower: 'glass_mid' } },
+    res: ['stucco', 'stucco', 'stucco_b', 'retail'], trees: PALMS, models: { sd_marina: 'marina', sd_tower: 'glass_mid', sd_county: 'stucco_b' } },
   mia: { down: ['tower_teal', 'tower_blue', 'deco_yellow', 'hotel', 'tower_teal'], mid: ['deco_pink', 'deco_mint', 'deco_yellow', 'retail', 'stucco'],
-    res: ['deco_mint', 'deco_pink', 'stucco', 'deco_yellow', 'retail'], trees: PALMS, models: { mia_marina: 'marina', mia_beach: 'pier', mia_tower: 'tower_teal' } },
+    res: ['deco_mint', 'deco_pink', 'stucco', 'deco_yellow', 'retail'], trees: PALMS, models: { mia_marina: 'marina', mia_beach: 'pier', mia_tower: 'tower_teal', mia_county: 'gov_tower' } },
   hsv: { down: ['glass_mid_b', 'office_gray', 'tower_teal', 'hotel'], mid: ['glass_mid', 'office_gray', 'retail', 'apartments', 'glass_mid'],
-    res: ['rowhouses', 'apartments', 'retail', 'stucco'], monuments: { '8,0': 'rocket' }, models: { hsv_park: 'glass_mid_b' } },
+    res: ['rowhouses', 'apartments', 'retail', 'stucco'], monuments: { '8,0': 'rocket' }, models: { hsv_park: 'glass_mid_b', hsv_city: 'gov_tower' } },
   ric: { mid: ['office_brick', 'rowhouses', 'retail', 'brownstones', 'office_stone'], res: ['rowhouses', 'brownstones', 'rowhouses', 'retail', 'apartments'],
     models: { ric_state: 'state_capitol' } },
   las: { down: ['casino_tower', 'tower_dark', 'hotel', 'tower_teal'], strip: ['hotel', 'deco_yellow', 'tower_dark', 'hotel', 'tower_teal', 'stucco_b'],
-    mid: ['stucco', 'stucco_b', 'retail', 'garage'], res: ['stucco', 'stucco', 'stucco_b', 'retail'], trees: PALMS, models: { las_casino: 'casino_tower' } },
+    mid: ['stucco', 'stucco_b', 'retail', 'garage'], res: ['stucco', 'stucco', 'stucco_b', 'retail'], trees: PALMS, models: { las_casino: 'casino_tower', las_county: 'glass_mid' } },
   sea: { down: ['tower_dark', 'tower_blue', 'glass_mid_b', 'tower_teal', 'glass_mid_b'], mid: ['glass_mid', 'glass_mid_b', 'office_brick', 'apartments', 'retail'],
-    res: ['apartments', 'rowhouses', 'glass_mid', 'apartments'], trees: PINES, monuments: { '5,3': 'obs_tower' }, models: { sea_marina: 'marina', sea_tower: 'glass_mid_b' } },
+    res: ['apartments', 'rowhouses', 'glass_mid', 'apartments'], trees: PINES, monuments: { '5,3': 'obs_tower' }, models: { sea_marina: 'marina', sea_tower: 'glass_mid_b', sea_county: 'office_gray' } },
   cle: { down: ['deco_tower_b', 'tower_dark', 'office_stone', 'office_brick'], mid: ['office_brick', 'brownstones', 'retail', 'garage', 'apartments'],
     res: ['rowhouses', 'brownstones', 'apartments', 'retail'], models: { cle_ohio: 'gov_tower' } },
 };
@@ -131,7 +131,8 @@ add({ id: 'la', name: 'Los Angeles', state: 'CA', label: 'Los Angeles', blurb: '
   places: [...common('la', { airport: [2, 0, 0], hotel: [6, 2, 1], gym: [2, 4, 0], food: [7, 3, 0], realty: [5, 5, 0] }, { airport: 'LAX', hotel: 'The Bonaventure', gym: 'Muscle Beach Club', food: 'Sunset Grill', realty: 'Westside Properties' }),
     { id: 'la_ssc', name: 'Los Angeles Air Force Base', kind: 'agency', at: [3, 1, 0], agencies: ['usaf'], offices: ['usaf.ssc'], blurb: 'Home of Space Systems Command. Badge or escort required.' } as any,
     { id: 'la_tower', name: 'El Segundo Aerospace Center', kind: 'tower', at: [5, 2, 0], tenants: [PRIMES[0], PRIMES[6], 'Pacific Orbital', 'Mesa Ground Systems'], blurb: 'The space primes, a block from the base.' },
-    { id: 'la_beach', name: 'Manhattan Beach Pier', kind: 'landmark', at: [1, 3, -1], blurb: 'Surfers at dawn, satellite engineers at lunch.' }] });
+    { id: 'la_beach', name: 'Manhattan Beach Pier', kind: 'landmark', at: [1, 3, -1], blurb: 'Surfers at dawn, satellite engineers at lunch.' },
+    { id: 'la_county', name: 'L.A. County Hall of Administration', kind: 'local', at: [6, 3, 1], offices: ['sled.lacounty'], blurb: 'The largest county government in the country buys IT, health systems and help desks.' } as any] });
 
 add({ id: 'sd', name: 'San Diego', state: 'CA', label: 'San Diego', blurb: 'A Navy town. NIWC Pacific and the fleet buy IT, cyber and ships here.', perks: 'Naval Base San Diego, NIWC Pacific, the marina and CEO yachts.',
   flightH: 5.5, fare: 398, hotel: 289, condo: 980000,
@@ -139,7 +140,8 @@ add({ id: 'sd', name: 'San Diego', state: 'CA', label: 'San Diego', blurb: 'A Na
   places: [...common('sd', { airport: [5, 3, 1], hotel: [4, 2, 0], gym: [6, 2, 0], food: [5, 2, 2], realty: [6, 5, 0] }, { airport: 'San Diego International', hotel: 'The Gaslamp Grand', gym: 'Coronado Fitness', food: 'Harborside Fish House', realty: 'Bay Point Realty' }),
     { id: 'sd_navy', name: 'Naval Base San Diego', kind: 'agency', at: [3, 0, 0], agencies: ['navy'], offices: ['navy.niwcpac', 'navy.navwar'], blurb: 'The Navy\'s Pacific fleet and its IT buyers. Badge or escort required.' } as any,
     { id: 'sd_tower', name: 'Point Loma Tech Park', kind: 'tower', at: [5, 1, 0], tenants: [PRIMES[5], PRIMES[2], 'Harbor Cyber', 'Pacific Fleet Services'], blurb: 'Navy IT contractors around the corner from the base.' },
-    { id: 'sd_marina', name: 'Harbor Island Marina', kind: 'marina' as any, at: [3, 3, 2], blurb: 'Yachts, sailboats, and executives who invite their partners out on the bay.' }] });
+    { id: 'sd_marina', name: 'Harbor Island Marina', kind: 'marina' as any, at: [3, 3, 2], blurb: 'Yachts, sailboats, and executives who invite their partners out on the bay.' },
+    { id: 'sd_county', name: 'San Diego County Operations Center', kind: 'local', at: [4, 3, 0], offices: ['sled.sdcounty'], blurb: 'County purchasing. California small business rules apply.' } as any] });
 
 add({ id: 'mia', name: 'Miami', state: 'FL', label: 'Miami', blurb: 'SOUTHCOM, the Coast Guard, and deals done on boats.', perks: 'U.S. Southern Command in Doral, beaches, yachts.',
   flightH: 2.5, fare: 268, hotel: 349, condo: 890000,
@@ -148,7 +150,8 @@ add({ id: 'mia', name: 'Miami', state: 'FL', label: 'Miami', blurb: 'SOUTHCOM, t
     { id: 'mia_southcom', name: 'U.S. Southern Command', kind: 'agency', at: [1, 1, 0], agencies: ['army'], offices: ['army.southcom'], blurb: 'SOUTHCOM headquarters in Doral. Badge or escort required.' } as any,
     { id: 'mia_tower', name: 'Brickell Financial Center', kind: 'tower', at: [4, 0, 0], tenants: [PRIMES[3], PRIMES[7], 'Caribe Logistics', 'Sunrise Federal'], blurb: 'Primes chasing SOUTHCOM and Coast Guard work.' },
     { id: 'mia_marina', name: 'Biscayne Bay Marina', kind: 'marina' as any, at: [5, 4, 3], blurb: 'Superyachts. If an executive likes you, they will take you out.' },
-    { id: 'mia_beach', name: 'South Beach', kind: 'landmark', at: [6, 2, -1], blurb: 'Art deco, sand and sunburn.' }] });
+    { id: 'mia_beach', name: 'South Beach', kind: 'landmark', at: [6, 2, -1], blurb: 'Art deco, sand and sunburn.' },
+    { id: 'mia_county', name: 'Stephen P. Clark Government Center', kind: 'local', at: [4, 2, 0], offices: ['sled.miamidade'], blurb: 'Miami-Dade County IT. Payments come through MyFloridaMarketPlace.' } as any] });
 
 add({ id: 'hsv', name: 'Huntsville', state: 'AL', label: 'Huntsville, Alabama', blurb: 'Rocket City. Redstone Arsenal and NASA Marshall buy billions in engineering and IT.', perks: 'Redstone Arsenal, NASA Marshall, Cummings Research Park.',
   flightH: 2, fare: 236, hotel: 169, condo: 340000,
@@ -156,7 +159,8 @@ add({ id: 'hsv', name: 'Huntsville', state: 'AL', label: 'Huntsville, Alabama', 
   places: [...common('hsv', { airport: [0, 0, 0], hotel: [2, 2, 1], gym: [3, 3, 0], food: [3, 2, 2], realty: [6, 4, 0] }, { airport: 'Huntsville International', hotel: 'The Rocket City Inn', gym: 'Redstone Fitness', food: 'Big Spring Smokehouse', realty: 'Tennessee Valley Homes' }),
     { id: 'hsv_redstone', name: 'Redstone Arsenal', kind: 'agency', at: [5, 1, 0], agencies: ['army', 'nasa'], offices: ['army.redstone', 'nasa.msfc'], blurb: 'Army Contracting Command and NASA Marshall behind one gate. Badge or escort required.' } as any,
     { id: 'hsv_park', name: 'Cummings Research Park Tower', kind: 'tower', at: [2, 1, 0], tenants: [PRIMES[0], PRIMES[2], PRIMES[3], 'Rocket City Engineering', 'Tennessee Valley Systems'], blurb: 'The second largest research park in the country. Every defense prime has an office.' },
-    { id: 'hsv_venue', name: 'Space Camp Hall', kind: 'venue', at: [4, 3, 1], blurb: 'Defense industry mixers Tuesday and Thursday, 5 to 10 PM.' }] });
+    { id: 'hsv_venue', name: 'Space Camp Hall', kind: 'venue', at: [4, 3, 1], blurb: 'Defense industry mixers Tuesday and Thursday, 5 to 10 PM.' },
+    { id: 'hsv_city', name: 'Huntsville City Hall', kind: 'local', at: [2, 3, 2], offices: ['sled.hsv'], blurb: 'The city runs its own IT shop and buys locally when it can.' } as any] });
 
 add({ id: 'ric', name: 'Richmond', state: 'VA', label: 'Richmond, Virginia', blurb: 'The state capital. Virginia buys IT, and DLA Aviation runs out of Defense Supply Center Richmond.', perks: 'Virginia state government, DLA Aviation.',
   flightH: 0.75, fare: 0, hotel: 159, condo: 410000, riverCol: 3, bridges: [1, 3, 5],
@@ -171,7 +175,8 @@ add({ id: 'las', name: 'Las Vegas', state: 'NV', label: 'Las Vegas', blurb: 'Nel
   places: [...common('las', { airport: [5, 0, 0], hotel: [3, 3, 1], gym: [2, 2, 0], food: [4, 1, 0], realty: [1, 4, 0] }, { airport: 'Harry Reid International', hotel: 'The Desert Palms', gym: 'Strip Fitness', food: 'Neon Steakhouse', realty: 'Summerlin Realty' }),
     { id: 'las_casino', name: 'The Golden Mirage Casino', kind: 'casino' as any, at: [3, 2, 0], blurb: 'Blackjack tables, high-roller rooms, and a few executives who love a game.' },
     { id: 'las_nellis', name: 'Nellis Air Force Base', kind: 'agency', at: [7, 1, 0], agencies: ['usaf'], offices: ['usaf.nellis'], blurb: 'Air Force Warfare Center. Badge or escort required.' } as any,
-    { id: 'las_conv', name: 'Convention Center', kind: 'venue', at: [4, 3, 3], blurb: 'Trade show receptions Tuesday and Thursday, 5 to 10 PM.' }] });
+    { id: 'las_conv', name: 'Convention Center', kind: 'venue', at: [4, 3, 3], blurb: 'Trade show receptions Tuesday and Thursday, 5 to 10 PM.' },
+    { id: 'las_county', name: 'Clark County Government Center', kind: 'local', at: [2, 1, 1], offices: ['sled.clark'], blurb: 'Clark County buys for the Strip, the airport and two million residents.' } as any] });
 
 add({ id: 'sea', name: 'Seattle', state: 'WA', label: 'Seattle', blurb: 'Cloud giants and the Navy\'s Puget Sound shipyard.', perks: 'Puget Sound Naval Shipyard, cloud partners.',
   flightH: 5.5, fare: 359, hotel: 309, condo: 860000,
@@ -179,7 +184,8 @@ add({ id: 'sea', name: 'Seattle', state: 'WA', label: 'Seattle', blurb: 'Cloud g
   places: [...common('sea', { airport: [6, 0, 0], hotel: [4, 1, 1], gym: [5, 2, 0], food: [3, 0, 2], realty: [6, 4, 0] }, { airport: 'Sea-Tac Airport', hotel: 'The Sound Hotel', gym: 'Capitol Hill Climbing Gym', food: 'Pike Place Chowder', realty: 'Emerald City Homes' }),
     { id: 'sea_psns', name: 'Puget Sound Naval Shipyard', kind: 'agency', at: [2, 2, 0], agencies: ['navy'], offices: ['navy.psns'], blurb: 'Ship maintenance and a huge IT footprint. Badge or escort required.' } as any,
     { id: 'sea_tower', name: 'Cloud Partners Tower', kind: 'tower', at: [4, 0, 0], tenants: [PRIMES[4], 'Cascade Cloud Federal', 'Rainier Data'], blurb: 'Where cloud resellers and federal partners meet.' },
-    { id: 'sea_marina', name: 'Elliott Bay Marina', kind: 'marina' as any, at: [2, 4, 0], blurb: 'Sailboats and the odd tech billionaire.' }] });
+    { id: 'sea_marina', name: 'Elliott Bay Marina', kind: 'marina' as any, at: [2, 4, 0], blurb: 'Sailboats and the odd tech billionaire.' },
+    { id: 'sea_county', name: 'King County Chinook Building', kind: 'local', at: [3, 1, 0], offices: ['sled.king'], blurb: 'King County IT: cloud, data and a lot of help desk work.' } as any] });
 
 add({ id: 'cle', name: 'Cleveland', state: 'OH', label: 'Cleveland', blurb: 'NASA Glenn, a low cost of living, and a growing defense finance hub.', perks: 'NASA Glenn Research Center, cheap office space.',
   flightH: 1.5, fare: 198, hotel: 149, condo: 260000,

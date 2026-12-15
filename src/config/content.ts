@@ -108,7 +108,7 @@ export const LOOK = {
 };
 
 // ---------- Buying offices: relationships are with offices, not whole departments ----------
-export interface BuyingOffice { id: string; agency: string; name: string; short: string; city?: string }
+export interface BuyingOffice { id: string; agency: string; name: string; short: string; city?: string; state?: string }
 export const BUYERS: BuyingOffice[] = [
   { id: 'army.eis', agency: 'army', name: 'PEO Enterprise Information Systems', short: 'PEO EIS' },
   { id: 'army.acc', agency: 'army', name: 'Army Contracting Command, Aberdeen', short: 'ACC-APG' },
@@ -142,11 +142,17 @@ export const BUYERS: BuyingOffice[] = [
   { id: 'dhs.fema2', agency: 'dhs', name: 'FEMA Region 2', short: 'FEMA R2', city: 'nyc' },
   { id: 'va.nyh', agency: 'va', name: 'VA New York Harbor Healthcare', short: 'VA NY Harbor', city: 'nyc' },
   { id: 'dla.richmond', agency: 'dla', name: 'DLA Aviation, Richmond', short: 'DLA Aviation', city: 'ric' },
-  { id: 'sled.dcocp', agency: 'sled', name: 'D.C. Office of Contracting and Procurement', short: 'D.C. OCP' },
-  { id: 'sled.arl', agency: 'sled', name: 'Arlington County Purchasing', short: 'Arlington County' },
-  { id: 'sled.vita', agency: 'sled', name: 'Virginia IT Agency (VITA)', short: 'VITA', city: 'ric' },
-  { id: 'sled.nycoti', agency: 'sled', name: 'NYC Office of Technology and Innovation', short: 'NYC OTI', city: 'nyc' },
-  { id: 'sled.ohdas', agency: 'sled', name: 'Ohio Department of Administrative Services', short: 'Ohio DAS', city: 'cle' },
+  { id: 'sled.dcocp', agency: 'sled', name: 'D.C. Office of Contracting and Procurement', short: 'D.C. OCP', state: 'DC' },
+  { id: 'sled.arl', agency: 'sled', name: 'Arlington County Purchasing', short: 'Arlington County', state: 'VA' },
+  { id: 'sled.vita', agency: 'sled', name: 'Virginia IT Agency (VITA)', short: 'VITA', city: 'ric', state: 'VA' },
+  { id: 'sled.nycoti', agency: 'sled', name: 'NYC Office of Technology and Innovation', short: 'NYC OTI', city: 'nyc', state: 'NY' },
+  { id: 'sled.ohdas', agency: 'sled', name: 'Ohio Department of Administrative Services', short: 'Ohio DAS', city: 'cle', state: 'OH' },
+  { id: 'sled.lacounty', agency: 'sled', name: 'Los Angeles County Internal Services', short: 'L.A. County ISD', city: 'la', state: 'CA' },
+  { id: 'sled.sdcounty', agency: 'sled', name: 'San Diego County Purchasing and Contracting', short: 'San Diego County', city: 'sd', state: 'CA' },
+  { id: 'sled.miamidade', agency: 'sled', name: 'Miami-Dade County Information Technology', short: 'Miami-Dade ITD', city: 'mia', state: 'FL' },
+  { id: 'sled.hsv', agency: 'sled', name: 'City of Huntsville Information Technology', short: 'City of Huntsville', city: 'hsv', state: 'AL' },
+  { id: 'sled.clark', agency: 'sled', name: 'Clark County Purchasing', short: 'Clark County', city: 'las', state: 'NV' },
+  { id: 'sled.king', agency: 'sled', name: 'King County Information Technology', short: 'King County IT', city: 'sea', state: 'WA' },
   { id: 'usaf.nellis', agency: 'usaf', name: 'Nellis Air Force Base Contracting', short: 'Nellis AFB', city: 'las' },
 ];
 

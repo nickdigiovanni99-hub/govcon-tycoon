@@ -9,6 +9,7 @@ import { monthClose, dailyFinance } from './finance';
 import { checkAchievements } from './achievements';
 import { dailyPartners, dailyDecisions } from './partners';
 import { nightAway } from './travel';
+import { dailySled } from './sled';
 
 function dailyTick() {
   const S = G.S, E = B.energy;
@@ -18,6 +19,7 @@ function dailyTick() {
   dailyPartners();
   dailyDecisions();
   dailyReqs();
+  dailySled();
   if (S.day % 7 === 1) weeklyStaffing();
   dailyPeople();
   dailyAcq();

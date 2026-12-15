@@ -24,7 +24,7 @@ export const BALANCE = {
     vehicle: { name: 'Contract vehicle', effort: 200, bonus: 0, reqPP: 0, months: [0, 0], val: [0, 0], dueDays: [30, 60] },
   } as Record<string, { name: string; effort: number; bonus: number; reqPP: number; months: [number, number]; val: [number, number]; dueDays: [number, number] }>,
   win: {
-    localOffice: 6, noLocalSled: -6,
+    localOffice: 6, noLocalSled: -6, stateCert: 6,
     repPivot: 20, repWeight: 0.2, ppEach: 4, ppMax: 3, ppMissing: -15, relWeight: 0.12,
     blueBird: -8, captureWeight: 0.3, toPerLogAwardee: 3, soleSource: 60, hubzonePref: 5,
     qualityPivot: 50, qualityWeight: 0.3, priceAggressive: 6, pricePremium: -6, setAside: 5, noContacts: -10, contactEach: 1.5, contactMax: 8, noClearance: -25,

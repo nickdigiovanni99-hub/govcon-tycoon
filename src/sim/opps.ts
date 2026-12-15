@@ -7,6 +7,8 @@ import type { Opp, Proposal } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert } from './derived';
 import { cityOf } from '../config/cities';
+import { sledBlock, stateCert, stateOf } from './sled';
+import { STATES } from '../config/states';
 
 export const agency = (id: string) => AGENCIES.find(a => a.id === id)!;
 export const buyer = (id: string) => BUYERS.find(b => b.id === id) || BUYERS.find(b => b.agency === id)!;
@@ -101,6 +103,8 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     if ((S as any).branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W.localOffice);
     else if (opp.agency === 'sled') b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W.noLocalSled);
   }
+  const st = opp.agency === 'sled' ? stateOf(opp.office) : undefined;
+  if (st && stateCert(st)) b.add(STATES[st].cert!.name, W.stateCert);
   b.add('Company reputation', (S.rep - W.repPivot) * W.repWeight);
   b.add('Relevant past performance', Math.min(W.ppMax, pp) * W.ppEach);
   if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W.ppMissing);
@@ -131,6 +135,7 @@ export const winChance = (opp: Opp, prop: Proposal | null) => Math.round(winBrea
 export function canBid(opp: Opp) {
   const S = G.S;
   if (opp.stage !== 'rfp') return opp.stage === 'forecast' ? 'Still a forecast. Do capture work until the RFP drops.' : 'Sources sought stage. Answer the RFI; the RFP comes later.';
+  const sb = sledBlock(opp); if (sb) return sb;
   if (opp.tier === 'vehicle') {
     const v = vehicle(opp.vehicle!);
     if (S.vehicles[v.id]) return S.vehicles[v.id].status === 'held' ? 'You already hold this vehicle.' : 'Your offer is under review.';
