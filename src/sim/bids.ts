@@ -1,12 +1,13 @@
-import { recordLoss, recordWin } from './rivals';
+import { recordLoss, recordWin, rivalByName } from './rivals';
+import { marketPay } from './people';
 import { addPrel } from './partners';
 import { G, log, toast, modal, money, dateLabel, valueLabel } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { FUNCTIONS } from '../config/content';
-import type { Proposal } from '../core/state';
+import type { Proposal, Opp } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
-import { agency, buyer, vehicle, addRel, canBid, winChance } from './opps';
-import { personOutput } from './derived';
+import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field } from './opps';
+import { personOutput, bureaucracy } from './derived';
 import { checkAchievements } from './achievements';
 import { mastery, buffActive } from './minigames';
 
@@ -101,4 +102,22 @@ export function dailyBids() {
       if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
     }
   }
+}
+
+// Price build-up for a bid: direct labor at market pay, fringe and overhead, then fee.
+export function priceBuild(o: Opp, price: Proposal['price']) {
+  const fte = o.lcats.reduce((a, l) => a + l.n, 0) || 1;
+  const clr = o.reqClear ? 'Secret' : 'None';
+  const labor = o.lcats.reduce((a, l) => a + l.n * marketPay(l.fn, 'mid', clr), 0);
+  const P = B.people as any, fringe = labor * P.fringe, ovh = fte * P.otherOverheadPerHead * 12 * bureaucracy();
+  const cost = labor + fringe + ovh, bid = o.value * B.pricing[price];
+  return { bid, labor, cost, fte, wrap: bid / Math.max(1, labor), fee: (bid - cost) / bid };
+}
+// What the capture work says the customer will pay for. Only known after a solution workshop.
+export function priceToWin(o: Opp): Proposal['price'] | null {
+  if (!o.lastSolution || o.tier === 'vehicle') return null;
+  const ev = evalOf(o), f = field(o), rv = rivalByName(f.rival);
+  if (ev === 'lpta') return 'aggressive';
+  if (ev === 'tech') return rv && rv.str > 70 ? 'balanced' : 'premium';
+  return rv && rv.str > 60 ? 'aggressive' : 'balanced';
 }

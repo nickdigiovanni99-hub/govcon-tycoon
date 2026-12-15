@@ -212,6 +212,8 @@
     portfolio: () => portfolio,
     post: () => post,
     prel: () => prel,
+    priceBuild: () => priceBuild,
+    priceToWin: () => priceToWin,
     profileOf: () => profileOf,
     proposalSession: () => proposalSession,
     proposalSessionPreview: () => proposalSessionPreview,
@@ -1509,413 +1511,6 @@
     }
   }
 
-  // src/sim/partners.ts
-  var EXEC_NAMES = ["Dana Whitcombe", "Marcus Feld", "Priya Natarajan", "Colin Ashby", "Renee Castillo", "Walt Brennan", "Simone Achebe", "Greg Halvorsen"];
-  var TITLES = ["SVP, Civilian Growth", "VP, Defense Capture", "Chief Growth Officer", "VP, Strategic Partnerships", "SVP, Health Programs", "VP, Small Business Liaison", "President, Federal Group", "VP, Teaming and Alliances"];
-  var FOCUS = ["Army and missile defense", "Civilian IT modernization", "Intelligence community", "Navy and DHS", "Health IT at VA and HHS", "Cyber for DoD", "Space and NASA", "Logistics and DLA"];
-  var PRIME_PROFILES = PRIMES.map((co, i) => ({
-    co,
-    exec: EXEC_NAMES[i % EXEC_NAMES.length],
-    title: TITLES[i % TITLES.length],
-    likes: ["golf", "dinner", "data"][i % 3],
-    focus: FOCUS[i % FOCUS.length],
-    size: ["$9B revenue", "$6B revenue", "$14B revenue", "$7B revenue", "$3B revenue", "$5B revenue", "$6B revenue", "$2B revenue"][i % 8],
-    seed: 9100 + i * 37
-  }));
-  var profileOf = (co) => PRIME_PROFILES.find((p) => p.co === co);
-  var TIERS = [
-    { at: 0, name: "Stranger", perk: "They do not know your company." },
-    { at: 15, name: "Acquaintance", perk: "Takes your calls. Occasional teaming invitations." },
-    { at: 35, name: "Trusted sub", perk: "Invites you onto their bids with a head start and better win odds." },
-    { at: 60, name: "Preferred partner", perk: "Guaranteed work share: you start their pursuits with strong capture." },
-    { at: 80, name: "Mentor", perk: "Mentor-protege: they lend past performance on your own prime bids." }
-  ];
-  function prel(co) {
-    const S = G.S;
-    return S.partners?.[co]?.rel || 0;
-  }
-  function tierOf(r) {
-    let t = TIERS[0];
-    for (const x of TIERS) if (r >= x.at) t = x;
-    return t;
-  }
-  function addPrel(co, amt) {
-    const S = G.S;
-    S.partners = S.partners || {};
-    const p = S.partners[co] = S.partners[co] || { rel: 0, last: S.day, met: 0 };
-    const before = tierOf(p.rel);
-    p.rel = Math.max(0, Math.min(100, p.rel + amt * (amt > 0 ? 1 - p.rel / 115 : 1)));
-    p.last = S.day;
-    const after = tierOf(p.rel);
-    if (after.at > before.at) {
-      log(`${co} now sees you as a ${after.name.toLowerCase()}. ${after.perk}`, "big");
-      toast(`${co}: ${after.name}`);
-    }
-  }
-  function mentors() {
-    return PRIMES.filter((c) => prel(c) >= 80).length;
-  }
-  var OUTINGS = {
-    call: { label: "Video call", cost: 0, e: 6, h: 1, gain: 3, min: 0, why: "A quick call keeps you on their radar." },
-    lunch: { label: "Lunch", cost: 138.6, e: 8, h: 1.5, gain: 8, min: 10, why: "In person lands far better than a call." },
-    golf: { label: "Golf outing", cost: 265, e: 20, h: 4, gain: 15, min: 30, why: "Four hours with an executive away from email." },
-    dinner: { label: "Dinner at the Wharf", cost: 312.4, e: 12, h: 3, gain: 13, min: 30, why: "Steak and a long talk about where they are going next." },
-    casino: { label: "Night at the casino", cost: 850, e: 15, h: 4, gain: 16, min: 15, why: "Blackjack and a late steak. Some executives love it." },
-    charter: { label: "Charter a boat", cost: 1240, e: 14, h: 5, gain: 18, min: 30, why: "An afternoon on the water with nobody else to talk to." },
-    yacht: { label: "Day on their yacht", cost: 0, e: 12, h: 6, gain: 22, min: 60, why: "They invited you. This is where the real conversations happen." }
-  };
-  var PARTNER_OUTINGS = OUTINGS;
-  function partnerOuting(co, kind, spend2, bdSkill, delegateName) {
-    const S = G.S, o = OUTINGS[kind], p = profileOf(co);
-    if (!o || !p) return "Unknown.";
-    const r = prel(co);
-    if (r < o.min) return `${p.exec} does not know you well enough for that yet (relationship ${o.min} needed, you have ${Math.round(r)}).`;
-    const last = S.partners?.[co]?.touch;
-    if (last === S.day) return `You already saw ${p.exec} today.`;
-    if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
-    if (!delegateName) {
-      const e = spend2(o.e, o.h);
-      if (e) return e;
-    }
-    if (o.cost) post(S, { d: S.day, a: "bd", pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
-    const likes = p.likes === "golf" && kind === "golf" || p.likes === "dinner" && (kind === "dinner" || kind === "casino") || p.likes === "data" && kind === "lunch";
-    const gain2 = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
-    addPrel(co, gain2);
-    S.partners[co].touch = S.day;
-    S.partners[co].met = (S.partners[co].met || 0) + 1;
-    let extra = "";
-    if (G.rng.chance(0.12 + prel(co) / 250)) {
-      invite(co, 21);
-      extra = ` ${p.exec.split(" ")[0]} asked you to come by their office to talk about a bid.`;
-    }
-    log(`${delegateName ? delegateName + " had" : "You had"} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain2)}${likes ? " (they love this)" : ""}.${extra}`, "good");
-    changed();
-    return "";
-  }
-  function dailyPartners() {
-    const S = G.S;
-    if (!S.partners) return;
-    for (const co of PRIMES) {
-      const p = S.partners[co];
-      if (!p) continue;
-      if (S.day - p.last > 21) p.rel = Math.max(0, p.rel - 0.15);
-      const r = p.rel;
-      if (S.exclusive && S.exclusive.until >= S.day && S.exclusive.co !== co) continue;
-      if (r >= 35 && G.rng.chance((r - 25) / 1400)) {
-        const o = genOpp({ tier: "sub", seen: "network" });
-        o.prime = co;
-        o.tracked = true;
-        o.capture = r >= 60 ? 55 + r * 0.3 : 30 + r * 0.3;
-        o.due = S.day + G.rng.int(14, 24);
-        S.opps.push(o);
-        log(`${profileOf(co).exec} at ${co} wants you on their team for ${o.title}${r >= 60 ? " with a guaranteed work share" : ""}.`, "good");
-        toast(`${co} invited you to a bid`);
-      }
-    }
-  }
-  function execLookSeed(co) {
-    return profileOf(co)?.seed ?? Math.floor(hash01(co.length) * 1e3);
-  }
-  function valuation() {
-    const S = G.S;
-    const ttm3 = (S.months || []).slice(-12).reduce((a, m) => a + (m.pl?.revenue || 0), 0);
-    return Math.round(ttm3 * 0.9 + Math.max(0, S.cash));
-  }
-  var decisions = () => {
-    var _a;
-    return (_a = G.S).decisions || (_a.decisions = []);
-  };
-  var openDecisions = () => decisions().filter((d) => d.until >= G.S.day);
-  function propose() {
-    const S = G.S, rng = G.rng;
-    const warm = PRIMES.filter((c) => prel(c) >= 15);
-    if (!warm.length) return null;
-    const co = rng.pick(warm), r = prel(co), p = profileOf(co), first = p.exec.split(" ")[0];
-    const kinds = ["poach"];
-    if (r >= 35) kinds.push("exclusive", "drop");
-    if (r >= 60) kinds.push("equity");
-    const kind = rng.pick(kinds);
-    const base2 = { id: rng.id(), co, kind, until: S.day + 10 };
-    if (kind === "poach") {
-      const e = [...S.employees].filter((x) => x.skill >= 6).sort((a, b) => b.skill - a.skill)[0];
-      if (!e) return null;
-      const fee = Math.round(e.salary * 0.25);
-      return {
-        ...base2,
-        title: `${co} wants ${e.name}`,
-        data: { eid: e.id, fee },
-        text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
-        options: [{ label: `Let ${e.name.split(" ")[0]} go for ${money(fee)}`, note: `Relationship +12. You lose a skill ${e.skill} employee.` }, { label: "Keep them", note: "Relationship -4. They hear you fought for them: morale +8." }]
-      };
-    }
-    if (kind === "exclusive") {
-      const rival = rng.pick(PRIMES.filter((c) => c !== co));
-      return {
-        ...base2,
-        title: `${co} asks for exclusivity`,
-        data: { rival },
-        text: `${p.exec} wants you exclusive on their team for the next year, which means no teaming with ${rival}.`,
-        options: [{ label: "Go exclusive", note: `Relationship +14 with ${co}, -20 with ${rival}.` }, { label: "Stay independent", note: "Relationship -5." }]
-      };
-    }
-    if (kind === "drop") {
-      const o = S.opps.find((x) => x.tracked && x.tier !== "sub" && x.tier !== "vehicle" && x.tier !== "micro" && x.value >= 1e6);
-      if (!o) return null;
-      return {
-        ...base2,
-        title: `${co} wants your seat on ${o.title}`,
-        data: { oid: o.id },
-        text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
-        options: [{ label: "Team with them", note: "Your prime pursuit becomes a sub role with strong capture, at 30% of the value." }, { label: "Compete as a prime", note: "Relationship -8. They will be your competitor." }]
-      };
-    }
-    const val = Math.max(5e5, valuation()), amt = Math.round(val * 0.2 / 1e3) * 1e3;
-    return {
-      ...base2,
-      title: `${co} offers to invest`,
-      data: { amt },
-      text: `${p.exec} wants a strategic stake: ${money(amt)} for 20% of your company. Cash in the bank today, a partner who wants you to win, and a smaller slice of the company for you.`,
-      options: [{ label: `Take ${money(amt)}`, note: "Cash goes to the company. Your ownership drops to 80% of what it was." }, { label: "Stay independent", note: "No change." }]
-    };
-  }
-  function dailyDecisions() {
-    const S = G.S;
-    S.decisions = decisions().filter((d2) => d2.until >= S.day);
-    if (openDecisions().length >= 2 || !G.rng.chance(1 / 45)) return;
-    const d = propose();
-    if (!d) return;
-    decisions().push(d);
-    log(`${d.title}. Open Partners to decide.`, "big");
-    toast(d.title);
-  }
-  function decide(id, choice) {
-    const S = G.S, d = decisions().find((x) => x.id === id);
-    if (!d) return "That offer expired.";
-    S.decisions = decisions().filter((x) => x.id !== id);
-    const yes = choice === 0;
-    if (d.kind === "poach") {
-      const e = S.employees.find((x) => x.id === d.data.eid);
-      if (!e) return "They already left.";
-      if (yes) {
-        S.employees = S.employees.filter((x) => x !== e);
-        post(S, { d: S.day, a: "fees", pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` });
-        addPrel(d.co, 12);
-        log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, "good");
-      } else {
-        addPrel(d.co, -4);
-        e.morale = Math.min(100, e.morale + 8);
-        log(`You kept ${e.name}. Word got around that you fought for them.`);
-      }
-    } else if (d.kind === "exclusive") {
-      if (yes) {
-        addPrel(d.co, 14);
-        addPrel(d.data.rival, -20);
-        S.exclusive = { co: d.co, until: S.day + 365 };
-        log(`You are now exclusive with ${d.co} for a year.`, "good");
-      } else {
-        addPrel(d.co, -5);
-        log(`You told ${d.co} you stay independent.`);
-      }
-    } else if (d.kind === "drop") {
-      const o = S.opps.find((x) => x.id === d.data.oid);
-      if (!o) return "That pursuit is gone.";
-      if (yes) {
-        o.tier = "sub";
-        o.prime = d.co;
-        o.value = Math.round(o.value * 0.3);
-        o.capture = Math.max(o.capture, 55);
-        o.setAside = "Sub";
-        o.lcats = o.lcats.map((l) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) }));
-        addPrel(d.co, 8);
-        log(`You joined ${d.co}'s team on ${o.title}.`, "good");
-      } else {
-        addPrel(d.co, -8);
-        o.rivalPrime = d.co;
-        log(`You will compete with ${d.co} on ${o.title}.`);
-      }
-    } else if (d.kind === "equity") {
-      if (yes) {
-        post(S, { d: S.day, a: "equity", pl: 0, cash: d.data.amt, m: `Equity investment from ${d.co} (20%)` });
-        S.ownership = (S.ownership ?? 1) * 0.8;
-        addPrel(d.co, 10);
-        log(`${d.co} invested ${money(d.data.amt)} for 20%. You now own ${Math.round(S.ownership * 100)}% of the company.`, "big");
-      } else log(`You turned down ${d.co}'s investment.`);
-    }
-    changed();
-    return "";
-  }
-
-  // src/sim/achievements.ts
-  var ACHIEVEMENTS = [
-    { id: "sam", name: "Open for business", how: "Register your company in SAM", test: (s) => s.registered },
-    { id: "firstbid", name: "First bid", how: "Submit your first proposal", test: (s) => s.stats.bids >= 1 },
-    { id: "firstwin", name: "Ink on paper", how: "Win your first contract", test: (s) => s.stats.wins >= 1 },
-    { id: "gymrat", name: "Gym rat", how: "Work out 10 times", test: (s) => s.stats.workouts >= 10 },
-    { id: "payroll", name: "Payroll", how: "Make your first hire", test: (s) => s.employees.length >= 1 },
-    { id: "office", name: "Corner office", how: "Lease a real office", test: (s) => ["suite", "floor", "hq"].includes(s.office) },
-    { id: "six", name: "Six figures", how: "Reach $100k trailing revenue", test: () => ttm() >= 1e5 },
-    { id: "exc", name: "Exceptional", how: "Earn an Exceptional CPARS", test: (s) => s.stats.exceptional >= 1 },
-    { id: "seven", name: "Seven figures", how: "Reach $1M trailing revenue", test: () => ttm() >= 1e6 },
-    { id: "deal", name: "Deal maker", how: "Acquire a company", test: (s) => s.stats.acquisitions >= 1 },
-    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 }
-  ];
-  function checkAchievements() {
-    const S = G.S;
-    for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
-      S.achievements[a.id] = S.day;
-      S.rep = clamp(S.rep + 1, 0, 100);
-      log(`Achievement unlocked: ${a.name}.`, "big");
-      toast(`Achievement: ${a.name}`, "ach");
-    }
-  }
-
-  // src/sim/bids.ts
-  function proposalSessionPreview(p) {
-    const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
-    const progress = new Breakdown("Progress per session").add("Base effort", P4.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P4.skillMult);
-    if (S.player.bg === "capture") progress.mul("Capture background", P4.capturePerk);
-    if (mastery("sprint")) progress.mul(`Proposal sprint mastery ${mastery("sprint")}`, 1 + 0.02 * mastery("sprint"));
-    if (buffActive("zone")) progress.mul("In the zone", 1.15);
-    progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
-    return { progress };
-  }
-  function proposalSession(p) {
-    const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
-    const { progress } = proposalSessionPreview(p);
-    const quality = new Breakdown("Session quality").add("Base", P4.qualityBase).add("Your Proposals skill", sk * P4.qualityPerSkill).add("Good day or bad day", G.rng.range(-P4.qualityNoise, P4.qualityNoise));
-    if (mastery("pitch")) quality.add(`Orals pitch mastery ${mastery("pitch")}`, 0.5 * mastery("pitch"));
-    if (buffActive("poised")) quality.add("Poised", 5);
-    return { progress, quality };
-  }
-  function addPropWork(p, prog, qual) {
-    p.progress = Math.min(100, p.progress + prog);
-    p.sessions++;
-    qual += G.S.library;
-    p.quality = Math.round(clamp(p.quality + (qual - p.quality) / Math.min(p.sessions, 4), 0, 100));
-  }
-  function pursue(oid) {
-    const S = G.S, o = S.opps.find((x) => x.id === oid);
-    if (!o) return;
-    const why = canBid(o);
-    if (why) {
-      toast(why, "bad");
-      return;
-    }
-    S.opps = S.opps.filter((x) => x.id !== oid);
-    const awardDay = o.tier === "vehicle" ? o.due + vehicle(o.vehicle).reviewDays : o.due + G.rng.int(3, 8);
-    const q = Math.round(BALANCE.proposal.startQuality + o.capture * BALANCE.capture.startQualityPerCapture + (o.qualityBoost || 0));
-    S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: "balanced", submitted: false, awardDay, spent: 0 });
-    log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
-  }
-  function doSubmit(p, how) {
-    p.submitted = true;
-    if (p.opp.tier === "vehicle") {
-      p.awardDay = G.S.day + vehicle(p.opp.vehicle).reviewDays;
-      G.S.vehicles[p.opp.vehicle] = { status: "pending", day: G.S.day };
-    }
-    p.chance = winChance(p.opp, p);
-    G.S.stats.bids++;
-    log(how, "good");
-    checkAchievements();
-  }
-  function submitProp(pid) {
-    const p = G.S.props.find((x) => x.id === pid);
-    if (!p || p.progress < 100 || p.submitted) return;
-    doSubmit(p, `You submitted ${p.opp.title}. Award expected ${dateLabel(p.awardDay, { month: "short", day: "numeric" })}.`);
-  }
-  function dropProp(pid) {
-    G.S.props = G.S.props.filter((x) => x.id !== pid);
-  }
-  function setPrice(pid, v) {
-    const p = G.S.props.find((x) => x.id === pid);
-    if (p) p.price = v;
-  }
-  function award(p) {
-    const S = G.S, o = p.opp, win = G.rng.next() * 100 < (p.chance || 0);
-    S.library = Math.min(BALANCE.proposal.libraryMax, S.library + 1);
-    if (o.tier === "vehicle") {
-      const v = vehicle(o.vehicle);
-      if (win) {
-        S.vehicles[v.id] = { status: "held", day: S.day };
-        S.rep = clamp(S.rep + 5, 0, 100);
-        log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, "big");
-        modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}
-
-Task orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true);
-      } else {
-        delete S.vehicles[v.id];
-        S.stats.losses++;
-        log(`Not selected for ${v.name}. ${v.how === "apply" ? "GSA rejected the offer; fix the gaps and reapply." : "Wait for the next on-ramp."}`, "bad");
-        modal("Not selected", `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`);
-      }
-      return;
-    }
-    if (!win) {
-      S.stats.losses++;
-      addRel(o.office, 4);
-      if (o.prime) addPrel(o.prime, 2);
-      S.intel[o.agency] = Math.min(BALANCE.win.intelMax, (S.intel[o.agency] || 0) + 2);
-      const rv = recordLoss(o, o.value);
-      log(`Lost: ${o.title} went to ${rv.name}. The debrief says your ${G.rng.pick(["price was high", "technical approach was generic", "past performance was thin", "management plan was weak"])}.`, "bad");
-      modal("Not this time", `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? "nd" : rv.beatYou === 3 ? "rd" : "th"} time they have beaten you` : ""}.
-
-It still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
-      return;
-    }
-    S.stats.wins++;
-    recordWin(o);
-    const c = {
-      id: G.rng.id(),
-      title: o.title,
-      agency: o.agency,
-      tier: o.tier,
-      annual: Math.round(o.value * BALANCE.pricing[p.price]),
-      months: o.months,
-      monthsDone: 0,
-      lcats: o.lcats,
-      selfDays: 0,
-      cpars: [],
-      avgCpars: 0,
-      prime: o.prime,
-      setAside: o.setAside,
-      startDay: S.day,
-      badMonths: 0,
-      office: o.office,
-      vehicle: o.vehicle
-    };
-    S.contracts.push(c);
-    S.rep = clamp(S.rep + (o.tier === "micro" ? 2 : o.tier === "sub" ? 4 : 8), 0, 100);
-    addRel(o.office, 10);
-    if (o.prime) addPrel(o.prime, 10);
-    log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? "s" : ""}.`, "big");
-    modal("You won!", `${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + " over " + c.months + " month" + (c.months > 1 ? "s" : "") : money(c.annual) + " a year for " + c.months + " months"}. It needs ${c.lcats.map((l) => l.n + " FTE " + FUNCTIONS[l.fn].name).join(" and ")}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
-  }
-  function dailyBids() {
-    const S = G.S;
-    for (const p of S.props.filter((p2) => !p2.submitted && S.day > p2.opp.due)) {
-      if (p.progress >= 100) doSubmit(p, `${p.opp.title} auto-submitted on the due date.`);
-      else {
-        log(`Missed the deadline on ${p.opp.title}. Proposal was only ${Math.round(p.progress)}% done.`, "bad");
-        p.dead = true;
-      }
-    }
-    S.props = S.props.filter((p) => !p.dead);
-    for (const p of S.props.filter((p2) => p2.submitted && S.day >= p2.awardDay)) {
-      award(p);
-      p.done = true;
-    }
-    S.props = S.props.filter((p) => !p.done);
-    const pw = S.employees.filter((e) => e.assign === "prop");
-    const open = S.props.filter((p) => !p.submitted);
-    if (pw.length && open.length) {
-      const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
-      for (const p of open) {
-        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100, 30 + avgSk * 6.5 + G.rng.range(-5, 5));
-        if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
-      }
-    }
-  }
-
   // src/config/wardrobe.ts
   var WARDROBE = {
     "outfits": {
@@ -2559,6 +2154,428 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   function setAutoStaff(on) {
     G.S.autoStaff = on;
+  }
+
+  // src/sim/partners.ts
+  var EXEC_NAMES = ["Dana Whitcombe", "Marcus Feld", "Priya Natarajan", "Colin Ashby", "Renee Castillo", "Walt Brennan", "Simone Achebe", "Greg Halvorsen"];
+  var TITLES = ["SVP, Civilian Growth", "VP, Defense Capture", "Chief Growth Officer", "VP, Strategic Partnerships", "SVP, Health Programs", "VP, Small Business Liaison", "President, Federal Group", "VP, Teaming and Alliances"];
+  var FOCUS = ["Army and missile defense", "Civilian IT modernization", "Intelligence community", "Navy and DHS", "Health IT at VA and HHS", "Cyber for DoD", "Space and NASA", "Logistics and DLA"];
+  var PRIME_PROFILES = PRIMES.map((co, i) => ({
+    co,
+    exec: EXEC_NAMES[i % EXEC_NAMES.length],
+    title: TITLES[i % TITLES.length],
+    likes: ["golf", "dinner", "data"][i % 3],
+    focus: FOCUS[i % FOCUS.length],
+    size: ["$9B revenue", "$6B revenue", "$14B revenue", "$7B revenue", "$3B revenue", "$5B revenue", "$6B revenue", "$2B revenue"][i % 8],
+    seed: 9100 + i * 37
+  }));
+  var profileOf = (co) => PRIME_PROFILES.find((p) => p.co === co);
+  var TIERS = [
+    { at: 0, name: "Stranger", perk: "They do not know your company." },
+    { at: 15, name: "Acquaintance", perk: "Takes your calls. Occasional teaming invitations." },
+    { at: 35, name: "Trusted sub", perk: "Invites you onto their bids with a head start and better win odds." },
+    { at: 60, name: "Preferred partner", perk: "Guaranteed work share: you start their pursuits with strong capture." },
+    { at: 80, name: "Mentor", perk: "Mentor-protege: they lend past performance on your own prime bids." }
+  ];
+  function prel(co) {
+    const S = G.S;
+    return S.partners?.[co]?.rel || 0;
+  }
+  function tierOf(r) {
+    let t = TIERS[0];
+    for (const x of TIERS) if (r >= x.at) t = x;
+    return t;
+  }
+  function addPrel(co, amt) {
+    const S = G.S;
+    S.partners = S.partners || {};
+    const p = S.partners[co] = S.partners[co] || { rel: 0, last: S.day, met: 0 };
+    const before = tierOf(p.rel);
+    p.rel = Math.max(0, Math.min(100, p.rel + amt * (amt > 0 ? 1 - p.rel / 115 : 1)));
+    p.last = S.day;
+    const after = tierOf(p.rel);
+    if (after.at > before.at) {
+      log(`${co} now sees you as a ${after.name.toLowerCase()}. ${after.perk}`, "big");
+      toast(`${co}: ${after.name}`);
+    }
+  }
+  function mentors() {
+    return PRIMES.filter((c) => prel(c) >= 80).length;
+  }
+  var OUTINGS = {
+    call: { label: "Video call", cost: 0, e: 6, h: 1, gain: 3, min: 0, why: "A quick call keeps you on their radar." },
+    lunch: { label: "Lunch", cost: 138.6, e: 8, h: 1.5, gain: 8, min: 10, why: "In person lands far better than a call." },
+    golf: { label: "Golf outing", cost: 265, e: 20, h: 4, gain: 15, min: 30, why: "Four hours with an executive away from email." },
+    dinner: { label: "Dinner at the Wharf", cost: 312.4, e: 12, h: 3, gain: 13, min: 30, why: "Steak and a long talk about where they are going next." },
+    casino: { label: "Night at the casino", cost: 850, e: 15, h: 4, gain: 16, min: 15, why: "Blackjack and a late steak. Some executives love it." },
+    charter: { label: "Charter a boat", cost: 1240, e: 14, h: 5, gain: 18, min: 30, why: "An afternoon on the water with nobody else to talk to." },
+    yacht: { label: "Day on their yacht", cost: 0, e: 12, h: 6, gain: 22, min: 60, why: "They invited you. This is where the real conversations happen." }
+  };
+  var PARTNER_OUTINGS = OUTINGS;
+  function partnerOuting(co, kind, spend2, bdSkill, delegateName) {
+    const S = G.S, o = OUTINGS[kind], p = profileOf(co);
+    if (!o || !p) return "Unknown.";
+    const r = prel(co);
+    if (r < o.min) return `${p.exec} does not know you well enough for that yet (relationship ${o.min} needed, you have ${Math.round(r)}).`;
+    const last = S.partners?.[co]?.touch;
+    if (last === S.day) return `You already saw ${p.exec} today.`;
+    if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
+    if (!delegateName) {
+      const e = spend2(o.e, o.h);
+      if (e) return e;
+    }
+    if (o.cost) post(S, { d: S.day, a: "bd", pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
+    const likes = p.likes === "golf" && kind === "golf" || p.likes === "dinner" && (kind === "dinner" || kind === "casino") || p.likes === "data" && kind === "lunch";
+    const gain2 = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
+    addPrel(co, gain2);
+    S.partners[co].touch = S.day;
+    S.partners[co].met = (S.partners[co].met || 0) + 1;
+    let extra = "";
+    if (G.rng.chance(0.12 + prel(co) / 250)) {
+      invite(co, 21);
+      extra = ` ${p.exec.split(" ")[0]} asked you to come by their office to talk about a bid.`;
+    }
+    log(`${delegateName ? delegateName + " had" : "You had"} ${o.label.toLowerCase()} with ${p.exec}, ${p.title} at ${co}. Relationship +${Math.round(gain2)}${likes ? " (they love this)" : ""}.${extra}`, "good");
+    changed();
+    return "";
+  }
+  function dailyPartners() {
+    const S = G.S;
+    if (!S.partners) return;
+    for (const co of PRIMES) {
+      const p = S.partners[co];
+      if (!p) continue;
+      if (S.day - p.last > 21) p.rel = Math.max(0, p.rel - 0.15);
+      const r = p.rel;
+      if (S.exclusive && S.exclusive.until >= S.day && S.exclusive.co !== co) continue;
+      if (r >= 35 && G.rng.chance((r - 25) / 1400)) {
+        const o = genOpp({ tier: "sub", seen: "network" });
+        o.prime = co;
+        o.tracked = true;
+        o.capture = r >= 60 ? 55 + r * 0.3 : 30 + r * 0.3;
+        o.due = S.day + G.rng.int(14, 24);
+        S.opps.push(o);
+        log(`${profileOf(co).exec} at ${co} wants you on their team for ${o.title}${r >= 60 ? " with a guaranteed work share" : ""}.`, "good");
+        toast(`${co} invited you to a bid`);
+      }
+    }
+  }
+  function execLookSeed(co) {
+    return profileOf(co)?.seed ?? Math.floor(hash01(co.length) * 1e3);
+  }
+  function valuation() {
+    const S = G.S;
+    const ttm3 = (S.months || []).slice(-12).reduce((a, m) => a + (m.pl?.revenue || 0), 0);
+    return Math.round(ttm3 * 0.9 + Math.max(0, S.cash));
+  }
+  var decisions = () => {
+    var _a;
+    return (_a = G.S).decisions || (_a.decisions = []);
+  };
+  var openDecisions = () => decisions().filter((d) => d.until >= G.S.day);
+  function propose() {
+    const S = G.S, rng = G.rng;
+    const warm = PRIMES.filter((c) => prel(c) >= 15);
+    if (!warm.length) return null;
+    const co = rng.pick(warm), r = prel(co), p = profileOf(co), first = p.exec.split(" ")[0];
+    const kinds = ["poach"];
+    if (r >= 35) kinds.push("exclusive", "drop");
+    if (r >= 60) kinds.push("equity");
+    const kind = rng.pick(kinds);
+    const base2 = { id: rng.id(), co, kind, until: S.day + 10 };
+    if (kind === "poach") {
+      const e = [...S.employees].filter((x) => x.skill >= 6).sort((a, b) => b.skill - a.skill)[0];
+      if (!e) return null;
+      const fee = Math.round(e.salary * 0.25);
+      return {
+        ...base2,
+        title: `${co} wants ${e.name}`,
+        data: { eid: e.id, fee },
+        text: `${p.exec} calls: "Your ${titleOf(e)}, ${e.name}, would be a great fit on one of our programs. We'd pay you a ${money(fee)} placement fee and owe you one."`,
+        options: [{ label: `Let ${e.name.split(" ")[0]} go for ${money(fee)}`, note: `Relationship +12. You lose a skill ${e.skill} employee.` }, { label: "Keep them", note: "Relationship -4. They hear you fought for them: morale +8." }]
+      };
+    }
+    if (kind === "exclusive") {
+      const rival = rng.pick(PRIMES.filter((c) => c !== co));
+      return {
+        ...base2,
+        title: `${co} asks for exclusivity`,
+        data: { rival },
+        text: `${p.exec} wants you exclusive on their team for the next year, which means no teaming with ${rival}.`,
+        options: [{ label: "Go exclusive", note: `Relationship +14 with ${co}, -20 with ${rival}.` }, { label: "Stay independent", note: "Relationship -5." }]
+      };
+    }
+    if (kind === "drop") {
+      const o = S.opps.find((x) => x.tracked && x.tier !== "sub" && x.tier !== "vehicle" && x.tier !== "micro" && x.value >= 1e6);
+      if (!o) return null;
+      return {
+        ...base2,
+        title: `${co} wants your seat on ${o.title}`,
+        data: { oid: o.id },
+        text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
+        options: [{ label: "Team with them", note: "Your prime pursuit becomes a sub role with strong capture, at 30% of the value." }, { label: "Compete as a prime", note: "Relationship -8. They will be your competitor." }]
+      };
+    }
+    const val = Math.max(5e5, valuation()), amt = Math.round(val * 0.2 / 1e3) * 1e3;
+    return {
+      ...base2,
+      title: `${co} offers to invest`,
+      data: { amt },
+      text: `${p.exec} wants a strategic stake: ${money(amt)} for 20% of your company. Cash in the bank today, a partner who wants you to win, and a smaller slice of the company for you.`,
+      options: [{ label: `Take ${money(amt)}`, note: "Cash goes to the company. Your ownership drops to 80% of what it was." }, { label: "Stay independent", note: "No change." }]
+    };
+  }
+  function dailyDecisions() {
+    const S = G.S;
+    S.decisions = decisions().filter((d2) => d2.until >= S.day);
+    if (openDecisions().length >= 2 || !G.rng.chance(1 / 45)) return;
+    const d = propose();
+    if (!d) return;
+    decisions().push(d);
+    log(`${d.title}. Open Partners to decide.`, "big");
+    toast(d.title);
+  }
+  function decide(id, choice) {
+    const S = G.S, d = decisions().find((x) => x.id === id);
+    if (!d) return "That offer expired.";
+    S.decisions = decisions().filter((x) => x.id !== id);
+    const yes = choice === 0;
+    if (d.kind === "poach") {
+      const e = S.employees.find((x) => x.id === d.data.eid);
+      if (!e) return "They already left.";
+      if (yes) {
+        S.employees = S.employees.filter((x) => x !== e);
+        post(S, { d: S.day, a: "fees", pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` });
+        addPrel(d.co, 12);
+        log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, "good");
+      } else {
+        addPrel(d.co, -4);
+        e.morale = Math.min(100, e.morale + 8);
+        log(`You kept ${e.name}. Word got around that you fought for them.`);
+      }
+    } else if (d.kind === "exclusive") {
+      if (yes) {
+        addPrel(d.co, 14);
+        addPrel(d.data.rival, -20);
+        S.exclusive = { co: d.co, until: S.day + 365 };
+        log(`You are now exclusive with ${d.co} for a year.`, "good");
+      } else {
+        addPrel(d.co, -5);
+        log(`You told ${d.co} you stay independent.`);
+      }
+    } else if (d.kind === "drop") {
+      const o = S.opps.find((x) => x.id === d.data.oid);
+      if (!o) return "That pursuit is gone.";
+      if (yes) {
+        o.tier = "sub";
+        o.prime = d.co;
+        o.value = Math.round(o.value * 0.3);
+        o.capture = Math.max(o.capture, 55);
+        o.setAside = "Sub";
+        o.lcats = o.lcats.map((l) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) }));
+        addPrel(d.co, 8);
+        log(`You joined ${d.co}'s team on ${o.title}.`, "good");
+      } else {
+        addPrel(d.co, -8);
+        o.rivalPrime = d.co;
+        log(`You will compete with ${d.co} on ${o.title}.`);
+      }
+    } else if (d.kind === "equity") {
+      if (yes) {
+        post(S, { d: S.day, a: "equity", pl: 0, cash: d.data.amt, m: `Equity investment from ${d.co} (20%)` });
+        S.ownership = (S.ownership ?? 1) * 0.8;
+        addPrel(d.co, 10);
+        log(`${d.co} invested ${money(d.data.amt)} for 20%. You now own ${Math.round(S.ownership * 100)}% of the company.`, "big");
+      } else log(`You turned down ${d.co}'s investment.`);
+    }
+    changed();
+    return "";
+  }
+
+  // src/sim/achievements.ts
+  var ACHIEVEMENTS = [
+    { id: "sam", name: "Open for business", how: "Register your company in SAM", test: (s) => s.registered },
+    { id: "firstbid", name: "First bid", how: "Submit your first proposal", test: (s) => s.stats.bids >= 1 },
+    { id: "firstwin", name: "Ink on paper", how: "Win your first contract", test: (s) => s.stats.wins >= 1 },
+    { id: "gymrat", name: "Gym rat", how: "Work out 10 times", test: (s) => s.stats.workouts >= 10 },
+    { id: "payroll", name: "Payroll", how: "Make your first hire", test: (s) => s.employees.length >= 1 },
+    { id: "office", name: "Corner office", how: "Lease a real office", test: (s) => ["suite", "floor", "hq"].includes(s.office) },
+    { id: "six", name: "Six figures", how: "Reach $100k trailing revenue", test: () => ttm() >= 1e5 },
+    { id: "exc", name: "Exceptional", how: "Earn an Exceptional CPARS", test: (s) => s.stats.exceptional >= 1 },
+    { id: "seven", name: "Seven figures", how: "Reach $1M trailing revenue", test: () => ttm() >= 1e6 },
+    { id: "deal", name: "Deal maker", how: "Acquire a company", test: (s) => s.stats.acquisitions >= 1 },
+    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 }
+  ];
+  function checkAchievements() {
+    const S = G.S;
+    for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
+      S.achievements[a.id] = S.day;
+      S.rep = clamp(S.rep + 1, 0, 100);
+      log(`Achievement unlocked: ${a.name}.`, "big");
+      toast(`Achievement: ${a.name}`, "ach");
+    }
+  }
+
+  // src/sim/bids.ts
+  function proposalSessionPreview(p) {
+    const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
+    const progress = new Breakdown("Progress per session").add("Base effort", P4.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P4.skillMult);
+    if (S.player.bg === "capture") progress.mul("Capture background", P4.capturePerk);
+    if (mastery("sprint")) progress.mul(`Proposal sprint mastery ${mastery("sprint")}`, 1 + 0.02 * mastery("sprint"));
+    if (buffActive("zone")) progress.mul("In the zone", 1.15);
+    progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
+    return { progress };
+  }
+  function proposalSession(p) {
+    const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
+    const { progress } = proposalSessionPreview(p);
+    const quality = new Breakdown("Session quality").add("Base", P4.qualityBase).add("Your Proposals skill", sk * P4.qualityPerSkill).add("Good day or bad day", G.rng.range(-P4.qualityNoise, P4.qualityNoise));
+    if (mastery("pitch")) quality.add(`Orals pitch mastery ${mastery("pitch")}`, 0.5 * mastery("pitch"));
+    if (buffActive("poised")) quality.add("Poised", 5);
+    return { progress, quality };
+  }
+  function addPropWork(p, prog, qual) {
+    p.progress = Math.min(100, p.progress + prog);
+    p.sessions++;
+    qual += G.S.library;
+    p.quality = Math.round(clamp(p.quality + (qual - p.quality) / Math.min(p.sessions, 4), 0, 100));
+  }
+  function pursue(oid) {
+    const S = G.S, o = S.opps.find((x) => x.id === oid);
+    if (!o) return;
+    const why = canBid(o);
+    if (why) {
+      toast(why, "bad");
+      return;
+    }
+    S.opps = S.opps.filter((x) => x.id !== oid);
+    const awardDay = o.tier === "vehicle" ? o.due + vehicle(o.vehicle).reviewDays : o.due + G.rng.int(3, 8);
+    const q = Math.round(BALANCE.proposal.startQuality + o.capture * BALANCE.capture.startQualityPerCapture + (o.qualityBoost || 0));
+    S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: "balanced", submitted: false, awardDay, spent: 0 });
+    log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
+  }
+  function doSubmit(p, how) {
+    p.submitted = true;
+    if (p.opp.tier === "vehicle") {
+      p.awardDay = G.S.day + vehicle(p.opp.vehicle).reviewDays;
+      G.S.vehicles[p.opp.vehicle] = { status: "pending", day: G.S.day };
+    }
+    p.chance = winChance(p.opp, p);
+    G.S.stats.bids++;
+    log(how, "good");
+    checkAchievements();
+  }
+  function submitProp(pid) {
+    const p = G.S.props.find((x) => x.id === pid);
+    if (!p || p.progress < 100 || p.submitted) return;
+    doSubmit(p, `You submitted ${p.opp.title}. Award expected ${dateLabel(p.awardDay, { month: "short", day: "numeric" })}.`);
+  }
+  function dropProp(pid) {
+    G.S.props = G.S.props.filter((x) => x.id !== pid);
+  }
+  function setPrice(pid, v) {
+    const p = G.S.props.find((x) => x.id === pid);
+    if (p) p.price = v;
+  }
+  function award(p) {
+    const S = G.S, o = p.opp, win = G.rng.next() * 100 < (p.chance || 0);
+    S.library = Math.min(BALANCE.proposal.libraryMax, S.library + 1);
+    if (o.tier === "vehicle") {
+      const v = vehicle(o.vehicle);
+      if (win) {
+        S.vehicles[v.id] = { status: "held", day: S.day };
+        S.rep = clamp(S.rep + 5, 0, 100);
+        log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, "big");
+        modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}
+
+Task orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true);
+      } else {
+        delete S.vehicles[v.id];
+        S.stats.losses++;
+        log(`Not selected for ${v.name}. ${v.how === "apply" ? "GSA rejected the offer; fix the gaps and reapply." : "Wait for the next on-ramp."}`, "bad");
+        modal("Not selected", `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`);
+      }
+      return;
+    }
+    if (!win) {
+      S.stats.losses++;
+      addRel(o.office, 4);
+      if (o.prime) addPrel(o.prime, 2);
+      S.intel[o.agency] = Math.min(BALANCE.win.intelMax, (S.intel[o.agency] || 0) + 2);
+      const rv = recordLoss(o, o.value);
+      log(`Lost: ${o.title} went to ${rv.name}. The debrief says your ${G.rng.pick(["price was high", "technical approach was generic", "past performance was thin", "management plan was weak"])}.`, "bad");
+      modal("Not this time", `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? "nd" : rv.beatYou === 3 ? "rd" : "th"} time they have beaten you` : ""}.
+
+It still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
+      return;
+    }
+    S.stats.wins++;
+    recordWin(o);
+    const c = {
+      id: G.rng.id(),
+      title: o.title,
+      agency: o.agency,
+      tier: o.tier,
+      annual: Math.round(o.value * BALANCE.pricing[p.price]),
+      months: o.months,
+      monthsDone: 0,
+      lcats: o.lcats,
+      selfDays: 0,
+      cpars: [],
+      avgCpars: 0,
+      prime: o.prime,
+      setAside: o.setAside,
+      startDay: S.day,
+      badMonths: 0,
+      office: o.office,
+      vehicle: o.vehicle
+    };
+    S.contracts.push(c);
+    S.rep = clamp(S.rep + (o.tier === "micro" ? 2 : o.tier === "sub" ? 4 : 8), 0, 100);
+    addRel(o.office, 10);
+    if (o.prime) addPrel(o.prime, 10);
+    log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? "s" : ""}.`, "big");
+    modal("You won!", `${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + " over " + c.months + " month" + (c.months > 1 ? "s" : "") : money(c.annual) + " a year for " + c.months + " months"}. It needs ${c.lcats.map((l) => l.n + " FTE " + FUNCTIONS[l.fn].name).join(" and ")}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
+  }
+  function dailyBids() {
+    const S = G.S;
+    for (const p of S.props.filter((p2) => !p2.submitted && S.day > p2.opp.due)) {
+      if (p.progress >= 100) doSubmit(p, `${p.opp.title} auto-submitted on the due date.`);
+      else {
+        log(`Missed the deadline on ${p.opp.title}. Proposal was only ${Math.round(p.progress)}% done.`, "bad");
+        p.dead = true;
+      }
+    }
+    S.props = S.props.filter((p) => !p.dead);
+    for (const p of S.props.filter((p2) => p2.submitted && S.day >= p2.awardDay)) {
+      award(p);
+      p.done = true;
+    }
+    S.props = S.props.filter((p) => !p.done);
+    const pw = S.employees.filter((e) => e.assign === "prop");
+    const open = S.props.filter((p) => !p.submitted);
+    if (pw.length && open.length) {
+      const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
+      for (const p of open) {
+        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100, 30 + avgSk * 6.5 + G.rng.range(-5, 5));
+        if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
+      }
+    }
+  }
+  function priceBuild(o, price) {
+    const fte = o.lcats.reduce((a, l) => a + l.n, 0) || 1;
+    const clr = o.reqClear ? "Secret" : "None";
+    const labor = o.lcats.reduce((a, l) => a + l.n * marketPay(l.fn, "mid", clr), 0);
+    const P4 = BALANCE.people, fringe = labor * P4.fringe, ovh = fte * P4.otherOverheadPerHead * 12 * bureaucracy();
+    const cost2 = labor + fringe + ovh, bid = o.value * BALANCE.pricing[price];
+    return { bid, labor, cost: cost2, fte, wrap: bid / Math.max(1, labor), fee: (bid - cost2) / bid };
+  }
+  function priceToWin(o) {
+    if (!o.lastSolution || o.tier === "vehicle") return null;
+    const ev = evalOf(o), f = field(o), rv = rivalByName(f.rival);
+    if (ev === "lpta") return "aggressive";
+    if (ev === "tech") return rv && rv.str > 70 ? "balanced" : "premium";
+    return rv && rv.str > 60 ? "aggressive" : "balanced";
   }
 
   // src/sim/capture.ts
@@ -8780,7 +8797,15 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
           ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.</p>` : `
           <label class="lbl">Progress ${Math.round(p.progress)}%</label><div class="meter big"><i style="width:${p.progress}%"></i></div>
           <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
-          ${o.tier === "vehicle" ? "" : `<div class="seg">${["aggressive", "balanced", "premium"].map((x) => `<button class="${p.price === x ? "on" : ""}" data-act="price" data-id="${p.id}" data-v="${x}">${x[0].toUpperCase() + x.slice(1)} price</button>`).join("")}</div>`}
+          ${o.tier === "vehicle" ? "" : (() => {
+          const ptw = priceToWin(o);
+          const pb = priceBuild(o, p.price);
+          return `<div class="seg price3">${["aggressive", "balanced", "premium"].map((x) => {
+            const q = priceBuild(o, x);
+            return `<button class="${p.price === x ? "on" : ""}" data-act="price" data-id="${p.id}" data-v="${x}"><b>${x[0].toUpperCase() + x.slice(1)}${ptw === x ? ' <i class="ptw">Price to win</i>' : ""}</b><small>${o.months < 12 ? moneyShort2(q.bid * o.months / 12) + " total" : moneyShort2(q.bid) + "/yr"}${o.tier === "micro" ? "" : ` \xB7 ${Math.round(q.fee * 100)}% before G&amp;A`}</small></button>`;
+          }).join("")}</div>
+          <p class="sub pricebuild">${o.tier === "micro" ? "" : `Direct labor ${moneyShort2(pb.labor)} for ${+pb.fte.toFixed(1)} FTE, fringe and overhead bring cost to ${moneyShort2(pb.cost)}. Wrap rate ${pb.wrap.toFixed(2)}, before G&amp;A (rent, corporate staff, BD). ${pb.fee < 0 ? '<b class="bad">This price loses money on every hour.</b>' : pb.fee < 0.12 ? "Thin once G&amp;A comes out." : ""}`} ${evalVisible2(o) ? EVAL_NAME2[evalOf2(o)] + "." : ""} ${ptw ? "" : "Run a solution workshop during capture to learn the price to win."}</p>`;
+        })()}
           ${bdHTML(winBreakdown2(o, p), `Win chance now <b class="${chanceCls(ch)}">${ch}%</b>. See why`, ch + "%", "Total (kept between 1 and 90)")}
           ${bdHTML(pv, "Each writing session adds about " + Math.round(pv.raw()) + "% progress", Math.round(pv.raw()) + "%", "Per session")}
           <div class="acts">${btn("Write " + cost("writeProp"), "write", p.id, "pri", !!S.busy)} ${btn("Submit", "submit", p.id, "gold", p.progress < 100)} ${btn("Drop", "drop", p.id, "ghost")}</div>`}</article>`;
