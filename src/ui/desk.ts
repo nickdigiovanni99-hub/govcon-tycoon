@@ -277,8 +277,31 @@ function finView() {
 }
 
 let PIPE = 'tracked', HIRE_FORM = null, HIRE_DEPT = '';
+let PIPE_VIEW = (() => { try { return localStorage.getItem('govcon-pipeview') || 'board'; } catch { return 'board'; } })();
+function pipeToggle() { return `<div class="pvt" role="group" aria-label="Pipeline view"><button class="${PIPE_VIEW === 'board' ? 'on' : ''}" data-act="pipeview" data-id="board">Board</button><button class="${PIPE_VIEW === 'table' ? 'on' : ''}" data-act="pipeview" data-id="table">Table</button></div>`; }
+// Table view of every live pursuit, like a capture management report.
+function pipelineTable() {
+  const S = G.S, saOf = o => o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
+  const rows = [
+    ...S.opps.filter(o => o.tracked && !S.props.some(p => p.opp.id === o.id)).map(o => ({ o, p: null, stage: o.stage === 'forecast' ? 'Forecast' : o.stage === 'sources' ? 'Sources sought' : 'RFP open', next: o.stage === 'rfp' ? ['Proposal due', o.due] : ['RFP release', o.rfpDay] })),
+    ...S.props.map(p => ({ o: p.opp, p, stage: p.submitted ? 'Submitted' : 'Writing', next: p.submitted ? ((p as any).orals && !(p as any).orals.done && S.day <= (p as any).orals.day ? ['Orals', (p as any).orals.day] : ['Award', p.awardDay]) : ['Proposal due', p.opp.due] })),
+  ].sort((a, b) => (a.next[1] as number) - (b.next[1] as number));
+  if (!rows.length) return '';
+  const order = ['Forecast', 'Sources sought', 'RFP open', 'Writing', 'Submitted'];
+  const tot = rows.reduce((a, r) => a + (r.o.tier === 'vehicle' ? 0 : r.o.value), 0);
+  const wtd = rows.reduce((a, r) => { const ch = r.p ? (r.p.submitted ? r.p.chance : winChance(r.o, r.p)) : winChance(r.o, null); return a + (r.o.tier === 'vehicle' ? 0 : r.o.value * (ch || 0) / 100); }, 0);
+  return `<section class="card ptab"><header class="soonh"><h2>Pipeline</h2><p class="sub">${rows.length} pursuits · ${moneyShort(tot)} total · ${moneyShort(wtd)} weighted by Pwin</p>${pipeToggle()}</header>
+    <div class="soonw"><table class="fin soont"><thead><tr><th>Opportunity / buyer</th><th class="num">Value</th><th>Set-aside</th><th>Vehicle / prime</th><th>Stage</th><th>Next milestone</th><th class="num">Capture</th><th class="num">Pwin</th></tr></thead><tbody>
+    ${rows.map(({ o, p, stage, next }) => { const ch = p ? (p.submitted ? p.chance : winChance(o, p)) : winChance(o, null); const d = next[1] as number;
+      return `<tr data-act="app" data-id="${p ? 'props' : 'pipe'}" class="${d - S.day <= 3 && stage !== 'Submitted' && stage !== 'Forecast' ? 'hot' : ''}"><td class="sopp"><span>${esc(o.title)}</span><small>${esc(buyer(o.office)?.name || '')}</small></td>
+      <td class="num">${o.tier === 'vehicle' ? 'IDIQ' : moneyShort(o.value)}</td><td>${esc(saOf(o) || '–')}</td><td>${o.vehicle ? esc(vehicle(o.vehicle).name) : o.prime ? 'Sub to ' + esc(o.prime) : o.team ? 'Teamed: ' + esc(o.team) : 'Prime'}</td>
+      <td><i class="sstage s-${stage.split(' ')[0].toLowerCase()}">${stage}</i></td><td class="dt">${esc(next[0] as string)}<small>${d === S.day ? 'today' : d < S.day ? 'passed' : dateLabel(d, { month: 'short', day: 'numeric' }) + ' · ' + (d - S.day) + 'd'}</small></td>
+      <td class="num">${p ? Math.round(p.progress) + '% written' : Math.round(o.capture) + '%'}</td><td class="num">${ch != null ? `<span class="${chanceCls(ch)}">${ch}%</span>` : '–'}</td></tr>`; }).join('')}
+    </tbody></table></div></section>`;
+}
 function pipelineBand() {
   const S = G.S;
+  if (PIPE_VIEW === 'table') { const t = pipelineTable(); if (t) return t; }
   const cols = [
     { k: 'forecast', name: 'Forecast', c: 'color-mix(in srgb,var(--teal) 45%,transparent)', items: S.opps.filter(o => o.tracked && o.stage === 'forecast') },
     { k: 'sources', name: 'Sources sought', c: 'color-mix(in srgb,var(--teal) 70%,transparent)', items: S.opps.filter(o => o.tracked && o.stage === 'sources') },
@@ -286,7 +309,7 @@ function pipelineBand() {
     { k: 'writing', name: 'Writing', c: 'var(--gold)', items: S.props.filter(p => !p.submitted).map(p => ({ ...p.opp, _p: p })) },
     { k: 'sub', name: 'Submitted', c: 'var(--blue)', items: S.props.filter(p => p.submitted).map(p => ({ ...p.opp, _p: p })) },
   ];
-  return `<section class="pipe" aria-label="Capture pipeline">${cols.map(col => {
+  return `<div class="pipehd">${pipeToggle()}</div><section class="pipe" aria-label="Capture pipeline">${cols.map(col => {
     const total = col.items.reduce((a, o) => a + (o.tier === 'vehicle' ? 0 : o.value * Math.min(5, o.months / 12 || 1)), 0);
     const show = col.items.slice(0, 4);
     return `<div class="stg" style="--c:${col.c}"><header><h3>${col.name}</h3><span>${col.items.length}</span></header>
@@ -299,31 +322,48 @@ function pipelineBand() {
       ${col.items.length > 4 ? `<button class="more" data-act="app" data-id="${col.k === 'writing' || col.k === 'sub' ? 'props' : 'pipe'}">+${col.items.length - 4} more</button>` : ''}</div>`;
   }).join('')}</section>`;
 }
-// Two weeks ahead: everything with a date on it, so nothing sneaks up on you.
+// Two weeks ahead, laid out like a capture pipeline report: every dated milestone with the
+// opportunity's buyer, value, set-aside, stage and win probability.
+type Mile = { d: number; k: string; title: string; office?: string; value?: number; sa?: string; stage: string; pwin?: number | null; app: string; hot?: boolean };
 function comingUp() {
-  const S = G.S, until = S.day + 14, ev: [number, string, string, string][] = [];
+  const S = G.S, until = S.day + 14, ev: Mile[] = [];
+  const saOf = o => o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
+  const tcv = o => o.tier === 'vehicle' ? 0 : o.value;
   for (const o of S.opps) if (o.tracked) {
-    if (o.stage !== 'rfp' && o.rfpDay >= S.day && o.rfpDay <= until) ev.push([o.rfpDay, 'RFP expected', o.title, 'pipe']);
     const p = S.props.find(x => x.opp.id === o.id);
-    if (o.stage === 'rfp' && o.due >= S.day && o.due <= until && (!p || !p.submitted)) ev.push([o.due, p ? `Proposal due (${Math.round(p.progress)}% done)` : 'Proposal due, not started', o.title, p ? 'props' : 'pipe']);
+    const base = { title: o.title, office: o.office, value: tcv(o), sa: saOf(o) };
+    if (o.stage !== 'rfp' && o.rfpDay >= S.day && o.rfpDay <= until) ev.push({ ...base, d: o.rfpDay, k: 'RFP release', stage: o.stage === 'forecast' ? 'Forecast' : 'Sources sought', pwin: winChance(o, null), app: 'pipe' });
+    if (o.stage === 'rfp' && o.due >= S.day && o.due <= until && (!p || !p.submitted)) ev.push({ ...base, d: o.due, k: p ? `Proposal due · ${Math.round(p.progress)}% written` : 'Proposal due · not started', stage: p ? 'Writing' : 'RFP open', pwin: winChance(o, p || null), app: p ? 'props' : 'pipe', hot: !p || p.progress < 100 && o.due - S.day <= 3 });
   }
   for (const p of S.props) if (p.submitted) {
-    const or = (p as any).orals; if (or && !or.done && or.day >= S.day && or.day <= until) ev.push([or.day, 'Oral presentation', p.opp.title, 'props']);
-    if (p.awardDay >= S.day && p.awardDay <= until) ev.push([p.awardDay, 'Award decision', p.opp.title, 'props']);
+    const o = p.opp, base = { title: o.title, office: o.office, value: tcv(o), sa: saOf(o), stage: 'Submitted', pwin: p.chance ?? null, app: 'props' };
+    const or = (p as any).orals; if (or && !or.done && or.day >= S.day && or.day <= until) ev.push({ ...base, d: or.day, k: 'Oral presentation', hot: true });
+    if (p.awardDay >= S.day && p.awardDay <= until) ev.push({ ...base, d: p.awardDay, k: 'Award decision' });
   }
   const close = S.day + (30 - ((S.day - 1) % 30));
   if (close <= until) {
-    ev.push([close, 'Month closes', 'Statements, collections and loan payments', 'fin']);
+    ev.push({ d: close, k: 'Month close', title: 'Statements, collections and loan payments', stage: 'Finance', app: 'fin' });
     for (const c of S.contracts) if (!c.terminated) {
-      const left = c.months - c.monthsDone;
-      if (left <= 1) ev.push([close, 'Contract ends', c.title, 'contracts']);
-      else if ((c.monthsDone + 1) % 12 === 0) ev.push([close, 'Option year decision', c.title, 'contracts']);
+      const left = c.months - c.monthsDone, base = { title: c.title, office: c.office || c.agency, value: c.annual * c.months / 12, sa: c.setAside === 'F&O' ? 'Full and open' : c.setAside, stage: 'Active contract', pwin: null, app: 'contracts' };
+      if (left <= 1) ev.push({ ...base, d: close, k: 'Period of performance ends', hot: true });
+      else if ((c.monthsDone + 1) % 12 === 0) ev.push({ ...base, d: close, k: 'Option year exercise' });
     }
   }
   if (ev.length <= 1) return '';
-  ev.sort((a, b) => a[0] - b[0]);
+  ev.sort((a, b) => a.d - b.d || (b.value || 0) - (a.value || 0));
   const when = d => d === S.day ? 'Today' : d === S.day + 1 ? 'Tomorrow' : dateLabel(d, { weekday: 'short', month: 'short', day: 'numeric' });
-  return `<section class="card soon"><h2>Coming up</h2><ul>${ev.slice(0, 7).map(([d, k, t, app]) => `<li data-act="app" data-id="${app}"><time>${when(d)}</time><span><b>${esc(k)}</b> ${esc(t)}</span></li>`).join('')}</ul>${ev.length > 7 ? `<p class="sub">And ${ev.length - 7} more in the next two weeks.</p>` : ''}</section>`;
+  const total = ev.reduce((a, e) => a + (e.stage !== 'Active contract' && e.stage !== 'Finance' ? e.value || 0 : 0), 0);
+  const rows = ev.slice(0, 10).map(e => `<tr data-act="app" data-id="${e.app}" class="${e.hot ? 'hot' : ''}">
+      <td class="dt">${when(e.d)}<small>${e.d === S.day ? '' : `in ${e.d - S.day}d`}</small></td>
+      <td><b>${esc(e.k)}</b></td>
+      <td class="sopp"><span>${esc(e.title)}</span>${e.office ? `<small>${esc(buyer(e.office)?.name || '')}</small>` : ''}</td>
+      <td class="num">${e.value ? moneyShort(e.value) : '–'}</td>
+      <td>${e.sa ? esc(e.sa) : '–'}</td>
+      <td><i class="sstage s-${e.stage.split(' ')[0].toLowerCase()}">${esc(e.stage)}</i></td>
+      <td class="num">${e.pwin != null ? `<span class="${chanceCls(e.pwin)}">${e.pwin}%</span>` : '–'}</td></tr>`).join('');
+  return `<section class="card soon"><header class="soonh"><h2>Coming up</h2><p class="sub">Next 14 days · ${ev.length} milestone${ev.length > 1 ? 's' : ''}${total ? ` · ${moneyShort(total)} in pursuits` : ''}</p></header>
+    <div class="soonw"><table class="fin soont"><thead><tr><th>Date</th><th>Milestone</th><th>Opportunity / buyer</th><th class="num">Value</th><th>Set-aside</th><th>Stage</th><th class="num">Pwin</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${ev.length > 10 ? `<p class="sub">And ${ev.length - 10} more. Open the Pipeline for everything.</p>` : ''}</section>`;
 }
 function todayStrip() {
   const S = G.S;
@@ -748,6 +788,7 @@ export function onDeskClick(ev) {
     case 'hiredept': HIRE_DEPT = id; break;
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
     case 'dress': A.setDressCode(id); break;
+    case 'pipeview': PIPE_VIEW = id; try { localStorage.setItem('govcon-pipeview', id); } catch {} break;
     case 'wardrobe': UI.openWardrobe && UI.openWardrobe(); return;
     case 'pickpos': { const P = A.POSITIONS.find(x => x.id === id); if (P && HIRE_FORM) { Object.assign(HIRE_FORM, { fn: P.fn, level: P.level, title: P.title, salary: 0 }); HIRE_DEPT = (A.DEPARTMENTS.find(d => d.fns.includes(P.fn)) || {}).id || HIRE_DEPT; setTimeout(() => document.getElementById('reqform')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); } break; }
     case 'compIntel': doAction('compIntel', id); break;
