@@ -123,6 +123,7 @@ for (const st of STRATS) {
     const snap: Record<number, number> = {};
     for (let d = 0; d < years * 360 && !G.S.gameOver; d++) {
       playDay(st);
+      if (process.env.DUMP && G.S.day === +(process.env.DUMPDAY || 1000) && s === 0 && bg === 'capture') require('fs').writeFileSync(process.env.DUMP, JSON.stringify(G.S));
       for (const p of G.S.props) if (p.submitted && !SEEN.has(p.id)) { SEEN.add(p.id); BIDLOG.push([st.name, p.opp.tier, Math.round(p.opp.capture), p.chance || 0, A.rel(p.opp.office)]); }
       if (!firstWin && G.S.stats.wins) firstWin = G.S.day;
       cashMin = Math.min(cashMin, G.S.cash);

@@ -43,6 +43,7 @@ const APPS = [
   { id: 'log', name: 'Activity log', ic: 'M4 4h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm0 5h16v2H4z' },
 ];
 export let APP = 'dash';
+let TEAM_F = 'all', TEAM_P = 0; const TEAM_PAGE_SIZE = 40;
 export function setApp(a) { APP = a; }
 const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -383,19 +384,26 @@ const VIEWS = {
     const S = G.S;
     const opts = e => Object.entries(WORKSTREAMS).map(([k, v]) => `<option value="${k}" ${e.assign === k ? 'selected' : ''}>${v.name}</option>`).join('') + S.contracts.map(c => `<option value="c:${c.id}" ${e.assign === 'c:' + c.id ? 'selected' : ''}>Contract: ${esc(c.title)}</option>`).join('');
     const counts = Object.keys(WORKSTREAMS).map(k => ({ k, n: S.employees.filter(e => e.assign === k).length })).filter(x => x.n);
+    const nC = S.employees.filter(e => e.assign.startsWith('c:')).length;
+    const covOk = new Map(S.contracts.map(c => [c.id, contractCoverage(c).cov < 1]));
+    const pool = TEAM_F === 'all' ? S.employees : TEAM_F === 'contracts' ? S.employees.filter(e => e.assign.startsWith('c:')) : S.employees.filter(e => e.assign === TEAM_F);
+    const pages = Math.max(1, Math.ceil(pool.length / TEAM_PAGE_SIZE)); if (TEAM_P >= pages) TEAM_P = pages - 1;
+    const shown = pool.slice(TEAM_P * TEAM_PAGE_SIZE, (TEAM_P + 1) * TEAM_PAGE_SIZE);
+    const chip = (k, label, n) => `<button class="${TEAM_F === k ? 'on' : ''}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
+    const pager = pages > 1 ? `<div class="pager">${btn('Previous', 'teamp', String(TEAM_P - 1), 'sm ghost', TEAM_P === 0)}<span>Page ${TEAM_P + 1} of ${pages}</span>${btn('Next', 'teamp', String(TEAM_P + 1), 'sm ghost', TEAM_P >= pages - 1)}</div>` : '';
     return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
       ${A.openIssues().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="issue" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
-      ${counts.length ? `<div class="wsum">${counts.map(x => `<span><b>${x.n}</b> ${WORKSTREAMS[x.k].name}</span>`).join('')}</div>` : ''}
+      ${S.employees.length ? `<div class="wsum teamf">${chip('all', 'Everyone', S.employees.length)}${nC ? chip('contracts', 'On contracts', nC) : ''}${counts.map(x => chip(x.k, WORKSTREAMS[x.k].name, x.n)).join('')}</div>` : ''}${pager}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
-      ${S.employees.map(e => `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
+      ${shown.map(e => { const mt = A.moraleTarget(e); return `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
         <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
         <span>${e.skill}/10${(() => { const a = A.altOf(e), x = e.xtrain, adj = (A.ADJACENT[e.fn] || []).filter(f => f !== a);
           return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE.delivery.altFunctionCredit * 100)}% of a full ${esc(FUNCTIONS[a].noun.toLowerCase())}">Also ${esc(FUNCTIONS[a].name.toLowerCase())}</small>` : '')
-            + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span title="${esc(A.moraleTarget(e).parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>→ ${Math.round(A.moraleTarget(e).raw())}</small></span>
+            + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span title="${esc(mt.parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} <small>→ ${Math.round(mt.raw())}</small></span>
         <span><select data-act="mode" data-id="${e.id}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
-        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || contractCoverage(c).cov < 1));
+        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
           return others.length || e.split ? `<select class="xtrain" data-act="split" data-id="${e.id}" title="Split their time 50/50 with a second contract. Good for small jobs that need half a person."><option value="">${e.split ? 'Stop splitting' : 'Also half-time on…'}</option>${others.map(c => `<option value="${c.id}" ${e.split === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''; })() : ''}</span>
-        <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`).join('')}</div>` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
+        <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`; }).join('')}</div>${pager}` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
   },
   org() {
@@ -574,6 +582,8 @@ export function onDeskClick(ev) {
     case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
     case 'amen': A.buyAmenity(id); break;
+    case 'teamf': TEAM_F = id; TEAM_P = 0; break;
+    case 'teamp': TEAM_P = Math.max(0, +id); break;
     case 'cap': { const r = A.buildCap(id); if (r) A.toast(r, 'bad'); break; }
     case 'loan': { const [t, v] = id.split('|'); const r = A.takeLoan(t, +v); if (r) A.toast(r, 'bad'); break; }
     case 'payoff': { const r = A.payoffLoan(id); if (r) A.toast(r, 'bad'); break; }
