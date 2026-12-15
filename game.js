@@ -9540,7 +9540,7 @@ ${lines}`, choices: ch });
   var workout = { label: "Work out (90 min)", fn: () => doAction2("workout") };
   var LOGIC = {
     apartment: () => ({
-      acts: { bed: { label: "Sleep until morning", fn: () => confirmSleep() }, desk: { label: "Open your laptop", fn: () => setMode2("desk") }, chair: { label: "Open your laptop", fn: () => setMode2("desk") } },
+      acts: { bed: { label: "Sleep until morning", fn: () => confirmSleep() }, desk: { label: "Open your laptop", fn: () => setMode2("desk") }, chair: { label: "Open your laptop", fn: () => setMode2("desk") }, shelf: { label: "Change clothes", fn: () => UI.openWardrobe() } },
       npcs: []
     }),
     gym: (d) => {
@@ -12345,7 +12345,7 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     me() {
       const S = G5.S, p = S.player, bg = BACKGROUNDS2.find((b) => b.id === p.bg), nx = nextEnergyTier2(S.fitness);
       const curve = BALANCE2.energy.curve;
-      return `<header class="ph"><div><h1>${esc2(p.name)}</h1><p>Founder and CEO \xB7 ${bg.name} background \xB7 clearance ${p.clearance} \xB7 ${p.certs.map((c) => hasCert2(c) ? c : c + " (expired)").join(", ")}</p></div></header>
+      return `<header class="ph"><div><h1>${esc2(p.name)}</h1><p>Founder and CEO \xB7 ${bg.name} background \xB7 clearance ${p.clearance} \xB7 ${p.certs.map((c) => hasCert2(c) ? c : c + " (expired)").join(", ")}</p></div><div class="ph-act">${btn("Change your look", "wardrobe", "")}</div></header>
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi("Personal account", usd(personal()), "Yours, separate from the company")}${kpi("Company cash", usd(S.cash), "What the business can spend")}${kpi("Your ownership", Math.round((S.ownership ?? 1) * 100) + "%", S.ownership < 1 ? "Partners own the rest" : "All yours")}</div>
       ${portfolio().length || holdings().length ? `<h3 class="mini">Real estate${holdings().length ? `, ${usd(equity())} equity in rentals` : ""}</h3>${portfolio().map((r) => `<div class="re"><span>Condo in ${esc2(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join("")}${holdings().map((h2) => `<div class="re"><span>${esc2(h2.name)}<small class="sub"> ${h2.occ >= 1 ? "fully leased" : h2.occ > 0 ? Math.round(h2.occ * 100) + "% leased" : "vacant"}, ${usd(h2.rentMo)}/mo rent</small></span><span>Owe ${usd(h2.loan)}</span><b>Worth ${usd(h2.value)}</b>${btn("Sell", "sellprop", h2.id)}</div>`).join("")}` : ""}
         ${holdings().length ? "" : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
@@ -12619,6 +12619,9 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
         break;
       case "quirk":
         UI.showQuirk && UI.showQuirk();
+        return;
+      case "wardrobe":
+        UI.openWardrobe && UI.openWardrobe();
         return;
       case "pickpos": {
         const P4 = POSITIONS.find((x) => x.id === id);
@@ -13078,7 +13081,43 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     if (!$2("#company").value) $2("#company").value = pick4(COMPANY_PREFIX2) + " " + pick4(COMPANY_SUFFIX2);
     previewLoop();
   };
-  $2("#lookBack").onclick = () => showScreen("s-bg");
+  var EDIT_LOOK = false;
+  function setEditLook(on) {
+    EDIT_LOOK = on;
+    const sc = $2("#s-look");
+    sc.classList.toggle("editlook", on);
+    sc.querySelector(".step").textContent = on ? "Wardrobe" : "Step 2 of 2";
+    sc.querySelector("h1").textContent = on ? "Change your look" : "Your founder and company";
+    for (const el of [$2("#creatorBg"), $2(".creator .fields"), $2("#certOpts").parentElement]) el.style.display = on ? "none" : "";
+    $2("#founderForm button[type=submit]").textContent = on ? "Save look" : "Start the company";
+    $2("#lookBack").textContent = on ? "Cancel" : "Back";
+  }
+  function openWardrobe() {
+    if (!G7.S) return;
+    const cur2 = G7.S.player.look;
+    setup.look = cur2 && cur2.body ? JSON.parse(JSON.stringify(cur2)) : makeLook(Math.random);
+    setEditLook(true);
+    CT = "wardrobe";
+    showScreen("s-look");
+    renderCreator();
+    previewLoop();
+    onSpritesReady(previewLoop);
+  }
+  function closeWardrobe(save2) {
+    if (save2) {
+      G7.S.player.look = JSON.parse(JSON.stringify(setup.look));
+      save();
+      toast3("New look saved");
+    }
+    setEditLook(false);
+    showScreen("s-game");
+    renderHUD.av = 0;
+    afterAction2();
+  }
+  $2("#lookBack").onclick = () => {
+    if (EDIT_LOOK) closeWardrobe(false);
+    else showScreen("s-bg");
+  };
   $2("#creatorOpts").onclick = (e) => {
     const b = e.target.closest("[data-k]");
     if (!b) return;
@@ -13095,6 +13134,10 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
   };
   $2("#founderForm").onsubmit = (e) => {
     e.preventDefault();
+    if (EDIT_LOOK) {
+      closeWardrobe(true);
+      return;
+    }
     const name = $2("#fname").value.trim() || "Alex Morgan", company = $2("#company").value.trim() || "Potomac Solutions";
     newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll("#certOpts input:checked")].map((i) => i.value) });
     save();
@@ -13568,7 +13611,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   $2("#btnSlots").hidden = ![1, 2, 3].some((n) => slotInfo(n));
   showScreen("s-title");
   requestAnimationFrame(titleLoop);
-  Object.assign(UI, { showQuirk: () => showQuirk(), afterAction: afterAction2, setMode: setMode4, confirmSleep: confirmSleep2, showDialog: showDialog2, openMinigame, toast: toast3, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W2.dialogOpen || !$2("#event").hidden || MG.open, get keys() {
+  Object.assign(UI, { openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction: afterAction2, setMode: setMode4, confirmSleep: confirmSleep2, showDialog: showDialog2, openMinigame, toast: toast3, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W2.dialogOpen || !$2("#event").hidden || MG.open, get keys() {
     return W2.keys;
   } });
   var pendingRender = false;

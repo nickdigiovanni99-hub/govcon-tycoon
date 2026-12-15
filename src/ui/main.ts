@@ -116,11 +116,32 @@ $('#btnNew').onclick = () => { showScreen('s-bg'); renderBgCards(); };
 $('#btnContinue').onclick = () => { if (A.load()) startGame(); else toast('That save could not be loaded', 'bad'); };
 $('#bgCards').onclick = e => { const b = e.target.closest('[data-bg]'); if (!b) return; setup.bg = b.dataset.bg; renderBgCards(); $('#bgNext').disabled = false; };
 $('#bgNext').onclick = () => { showScreen('s-look'); renderCreator(); if (!$('#company').value) $('#company').value = pick(COMPANY_PREFIX) + ' ' + pick(COMPANY_SUFFIX); previewLoop(); };
-$('#lookBack').onclick = () => showScreen('s-bg');
+// The same creator doubles as a wardrobe once the game is running: change clothes, hair or body any time.
+let EDIT_LOOK = false;
+function setEditLook(on) {
+  EDIT_LOOK = on;
+  const sc = $('#s-look'); sc.classList.toggle('editlook', on);
+  sc.querySelector('.step').textContent = on ? 'Wardrobe' : 'Step 2 of 2';
+  sc.querySelector('h1').textContent = on ? 'Change your look' : 'Your founder and company';
+  for (const el of [$('#creatorBg'), $('.creator .fields'), $('#certOpts').parentElement]) el.style.display = on ? 'none' : '';
+  $('#founderForm button[type=submit]').textContent = on ? 'Save look' : 'Start the company';
+  $('#lookBack').textContent = on ? 'Cancel' : 'Back';
+}
+function openWardrobe() {
+  if (!G.S) return;
+  const cur = G.S.player.look; setup.look = cur && (cur as any).body ? JSON.parse(JSON.stringify(cur)) : A.makeLook(Math.random); setEditLook(true); CT = 'wardrobe';
+  showScreen('s-look'); renderCreator(); previewLoop(); onSpritesReady(previewLoop);
+}
+function closeWardrobe(save) {
+  if (save) { G.S.player.look = JSON.parse(JSON.stringify(setup.look)); A.save(); toast('New look saved'); }
+  setEditLook(false); showScreen('s-game'); renderHUD.av = 0; afterAction();
+}
+$('#lookBack').onclick = () => { if (EDIT_LOOK) closeWardrobe(false); else showScreen('s-bg'); };
 $('#creatorOpts').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; pickLookOpt(b.dataset.k, b.dataset.v, b.dataset.i); renderCreator(); previewLoop(); onSpritesReady(previewLoop); };
 $('#randomize').onclick = () => { setup.look = A.makeLook(Math.random); renderCreator(); previewLoop(); onSpritesReady(previewLoop); };
 $('#founderForm').onsubmit = e => {
   e.preventDefault();
+  if (EDIT_LOOK) { closeWardrobe(true); return; }
   const name = $('#fname').value.trim() || 'Alex Morgan', company = $('#company').value.trim() || 'Potomac Solutions';
   A.newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll('#certOpts input:checked')].map(i => i.value) });
   A.save(); startGame(); showEvent('Day one', `It is ${dateLabel(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money(G.S.cash)}. Nobody in government knows ${company} exists yet.\n\nTime runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
@@ -334,7 +355,7 @@ $('#btnSlots').hidden = ![1, 2, 3].some(n => A.slotInfo(n));
 showScreen('s-title'); requestAnimationFrame(titleLoop);
 
 // wire the shell into the sim and the other UI modules
-Object.assign(UI, { showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
+Object.assign(UI, { openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
 let pendingRender = false, lastSoft = 0;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);

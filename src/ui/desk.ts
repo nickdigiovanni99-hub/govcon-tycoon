@@ -621,7 +621,7 @@ const VIEWS = {
   me() {
     const S = G.S, p = S.player, bg = BACKGROUNDS.find(b => b.id === p.bg), nx = nextEnergyTier(S.fitness);
     const curve = BALANCE.energy.curve;
-    return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div></header>
+    return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div><div class="ph-act">${btn('Change your look', 'wardrobe', '')}</div></header>
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi('Personal account', usd(A.personal()), 'Yours, separate from the company')}${kpi('Company cash', usd(S.cash), 'What the business can spend')}${kpi('Your ownership', Math.round((S.ownership ?? 1) * 100) + '%', S.ownership < 1 ? 'Partners own the rest' : 'All yours')}</div>
       ${A.portfolio().length || A.holdings().length ? `<h3 class="mini">Real estate${A.holdings().length ? `, ${usd(A.equity())} equity in rentals` : ''}</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}${A.holdings().map(h => `<div class="re"><span>${esc(h.name)}<small class="sub"> ${h.occ >= 1 ? 'fully leased' : h.occ > 0 ? Math.round(h.occ * 100) + '% leased' : 'vacant'}, ${usd(h.rentMo)}/mo rent</small></span><span>Owe ${usd(h.loan)}</span><b>Worth ${usd(h.value)}</b>${btn('Sell', 'sellprop', h.id)}</div>`).join('')}` : ''}
         ${A.holdings().length ? '' : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
@@ -745,6 +745,7 @@ export function onDeskClick(ev) {
     case 'reqclose': closeReq(id); break;
     case 'hiredept': HIRE_DEPT = id; break;
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
+    case 'wardrobe': UI.openWardrobe && UI.openWardrobe(); return;
     case 'pickpos': { const P = A.POSITIONS.find(x => x.id === id); if (P && HIRE_FORM) { Object.assign(HIRE_FORM, { fn: P.fn, level: P.level, title: P.title, salary: 0 }); HIRE_DEPT = (A.DEPARTMENTS.find(d => d.fns.includes(P.fn)) || {}).id || HIRE_DEPT; setTimeout(() => document.getElementById('reqform')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); } break; }
     case 'compIntel': doAction('compIntel', id); break;
     case 'autostaff': A.setAutoStaff((S as any).autoStaff === false); break;
