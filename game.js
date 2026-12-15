@@ -6168,6 +6168,22 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     (w) => `It is the company's ${w}${w % 10 === 1 && w !== 11 ? "st" : w % 10 === 2 && w !== 12 ? "nd" : w % 10 === 3 && w !== 13 ? "rd" : "th"} win.`,
     () => "Recruiters are already calling around for cleared talent."
   ];
+  var FLUFF = [
+    ['Agency declares "Year of Zero Trust" for fifth straight year', "The CIO said this year it is really happening. Industry nodded politely."],
+    ["GSA renames a schedule again", "Contractors across the region spent the week updating slide decks and email signatures."],
+    ["Continuing resolution expected to keep continuing", 'Budget analysts say the government will be funded through roughly "a while."'],
+    ["Pentagon unveils new acronym to replace old acronym", "The new term means the same thing but takes up two more characters on a proposal page."],
+    ["Local proposal manager finds font requirement on page 212", "Colleagues say she has not blinked since. The volume is now compliant."],
+    ["Industry day draws record crowd, record number of tote bags", 'Attendees report the questions were answered with "please see the RFP."'],
+    ["Q&A period produces 400 questions, 12 answers", 'Most answers read "The Government will not provide further guidance at this time."'],
+    ['Survey: 9 in 10 contractors have said "synergy" in a cap statement', "The tenth was writing a cap statement at the time of the survey."],
+    ['Beltway traffic named a "key personnel" risk', "Several program managers cited the Mixing Bowl in their staffing plans."],
+    ['Office coffee at {co} rated "acceptable" by an LPTA panel', "The panel noted the coffee was technically acceptable and the lowest price."],
+    ["SAM.gov down for maintenance, contractors briefly experience peace", "Service was restored and the peace ended Tuesday morning."],
+    ["Teaming agreement signed in under a month, sources stunned", 'Lawyers on both sides are reportedly "fine with it," which experts call unprecedented.'],
+    ["Cyber training click rate hits new low", 'One employee at {co} admits they clicked the phishing test "just to see."'],
+    ["Region's supply of TS/SCI engineers unchanged: zero", "Recruiters say they will keep checking LinkedIn just in case."]
+  ];
   var agencyName = (id) => AGENCIES.find((a) => a.id === id)?.name || id;
   var office3 = (id) => BUYERS.find((b) => b.id === id)?.short || "";
   function weeklyNews() {
@@ -6188,6 +6204,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       out.push({ kind: "people", head: /resigned/.test(l.text) ? `Departure at ${co}` : /friends/.test(l.text) ? `Team spirit at ${co}` : `Tension inside ${co}`, body: l.text.replace("Open Team to step in.", "").replace("Open Team to answer.", "Leadership has not said how it will respond.") });
     const t = ttm(), n = S.employees.length;
     if (n >= 10 && S.day % 30 < 7) out.push({ kind: "you", head: `${co} now ${n} strong`, body: `The firm has grown to ${n} employees and about ${moneyShort(t)} in trailing revenue${S.office === "hq" ? ", run from its own headquarters building" : ""}.` });
+    const wk = Math.floor((S.day - 1) / 7);
+    const F = FLUFF[(wk * 7 + 3) % FLUFF.length];
+    out.push({ kind: "people", head: F[0], body: F[1].replace("{co}", co) });
     if (!out.length) out.push({ kind: "market", head: "A quiet week inside the Beltway", body: `Contracting officers are working through the forecast. Firms that put in capture work now will see it when the RFPs drop.` });
     const rank = { bad: 0, you: 1, market: 2, people: 3 };
     out.sort((a, b) => rank[a.kind] - rank[b.kind]);
@@ -7224,11 +7243,57 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (n.loungeI != null) sc.loungeUsed.delete(n.loungeI);
     n.loungeI = null;
   }
+  var QUIPS_ALL = [
+    "Who moved my CAC reader?",
+    "Someone replied-all to the whole agency. Again.",
+    "SharePoint is down. SharePoint is always down.",
+    "Is it LPTA or best value? Asking for a friend.",
+    "Mandatory fun is at 3. Attendance is mandatory.",
+    "Timesheets are due by noon, people.",
+    "Shutdown betting pool is open.",
+    "This RFP has 47 amendments.",
+    "I clicked the phishing test on purpose. For science.",
+    "Who brought donuts? Is there a win?",
+    'The CO said "soon." That was in March.',
+    "My badge stopped working. Again.",
+    "Can we take this offline?",
+    "Per my last email...",
+    "The coffee machine needs a CPARS.",
+    "Let's circle back after the CR."
+  ];
+  var QUIPS_FN = {
+    swe: ["It works on my machine.", "Who approved a Java 6 baseline?", "The ATO takes how long?", "Deploying on a Friday. Pray for me."],
+    cyber: ["Please stop plugging in found USB sticks.", "Zero trust. Including you, Kevin.", "Another STIG. Living the dream."],
+    data: ["The dashboard is green, so it must be fine.", 'Who named this column "final_FINAL_v3"?', "I made a pivot table. Hold your applause."],
+    itops: ["Have you tried turning it off and on?", "The printer is possessed.", "Your password expired. All of them did."],
+    pm: ["Let's add it to the risk register.", "Who owns this action item? Not me.", "This meeting could have been an email."],
+    ba: ['The requirement is "make it better."', "Fourteen stakeholders, fourteen opinions."],
+    bd: ["I had coffee with a CO. Basically a sole source.", "That RFP is wired. For us, obviously.", "Golf counts as capture, right?"],
+    prop: ["Section L says 10-point font. Section M says 11.", "We are three lines over. Shrink the margins.", "Compliance matrix is my love language.", "Pink team is in an hour. Nothing is pink."],
+    mkt: ['Can we say "synergy" in the cap statement?', "New booth banner just dropped."],
+    contracts: ["FAR 52-something says no.", "Who signed this NDA in crayon?", "Mods. So many mods."],
+    fin: ["Indirect rates are not a feeling.", "DCAA is coming. Act natural.", "Who expensed a jet ski?"],
+    legal: ["Technically, it depends.", "Do not put that in writing."],
+    hr: ["Please stop microwaving fish.", "Open enrollment closes Friday!", "That is a conversation for HR. I am HR."],
+    recruit: ["TS/SCI with a full-scope poly? Let me summon one.", "Three offers out, three counteroffers back."],
+    fso: ["Phones go in the lockbox.", "Who propped the SCIF door open?!"],
+    admin: ["Who keeps taking the good stapler?", "The fridge gets cleaned Friday. Everything goes."]
+  };
+  function pickQuip(n) {
+    const own = QUIPS_FN[n.fn] || [];
+    const L2 = own.length && Math.random() < 0.55 ? own : QUIPS_ALL;
+    return L2[Math.floor(Math.random() * L2.length)];
+  }
   function tickOfficeLife(sc, dt, hour) {
     if (!sc.grid) return;
     for (const n of sc.npcs) {
       if (!n.office) continue;
       n.t += dt;
+      if (n.quipT > 0) n.quipT -= dt;
+      else if (!n.walking && Math.random() < dt * (n.state === "lounge" ? 0.05 : 8e-3) && !sc.npcs.some((o) => o !== n && o.quipT > 0 && Math.hypot(o.x - n.x, o.y - n.y) < 3)) {
+        n.quip = pickQuip(n);
+        n.quipT = 4.5;
+      }
       if (n.state === "seat") {
         n.actT -= dt;
         if (n.actT <= 0) {
@@ -7309,7 +7374,33 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
   }
   function drawActivity(ctx, n, x, y, t) {
-    if (!n.office || n.walking) return;
+    if (!n.office) return;
+    if (n.quipT > 0 && n.quip) {
+      ctx.save();
+      ctx.font = '600 12px "Public Sans", sans-serif';
+      const tw = Math.min(220, ctx.measureText(n.quip).width), w2 = tw + 18, h3 = 24, bx2 = x + 10, by2 = y - 24, a2 = Math.min(1, n.quipT / 0.4, (4.5 - n.quipT) / 0.2);
+      ctx.globalAlpha = Math.max(0, a2);
+      ctx.fillStyle = "rgba(255,255,255,0.97)";
+      ctx.strokeStyle = "rgba(19,40,74,0.3)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx2 - w2 / 2, by2 - h3 / 2, w2, h3, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx2 - 10, by2 + h3 / 2 - 1);
+      ctx.lineTo(bx2 - 16, by2 + h3 / 2 + 7);
+      ctx.lineTo(bx2 - 3, by2 + h3 / 2 - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#13284a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(n.quip, bx2, by2 + 1, 220);
+      ctx.restore();
+      return;
+    }
+    if (n.walking) return;
     const vis = n.state === "lounge" || (Math.sin(n.t * 0.5 + (n.x * 7 + n.y * 3)) + 1) / 2 > 0.62;
     if (!vis) return;
     const a = n.act || "typing";
@@ -8941,7 +9032,7 @@ ${lines}`, choices: ch });
       const seats = d.spots.seats || [];
       const day2 = gameDate2(G3.S.day).getDay();
       const present = weekend() ? [] : G3.S.employees.filter((e) => e.mode === "onsite" || e.mode === "hybrid" && [2, 3, 4].includes(day2));
-      const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf2(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
+      const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf2(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
       return { acts: { mydesk: { label: "Sit at your desk", fn: () => setMode2("desk") }, mychair: { label: "Sit at your desk", fn: () => setMode2("desk") }, bar: { label: "Grab a coffee ($6)", fn: () => doAction2("coffee") } }, npcs };
     },
     street: () => {

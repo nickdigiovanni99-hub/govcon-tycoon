@@ -125,12 +125,44 @@ function claimLounge(sc, n, place) {
 }
 function releaseLounge(sc, n) { if (n.loungeI != null) sc.loungeUsed.delete(n.loungeI); n.loungeI = null; }
 
+// Office chatter: short, dry lines from life inside a federal contractor. Some are for everyone,
+// some only come out of certain departments.
+const QUIPS_ALL = [
+  'Who moved my CAC reader?', 'Someone replied-all to the whole agency. Again.', 'SharePoint is down. SharePoint is always down.',
+  'Is it LPTA or best value? Asking for a friend.', 'Mandatory fun is at 3. Attendance is mandatory.', 'Timesheets are due by noon, people.',
+  'Shutdown betting pool is open.', 'This RFP has 47 amendments.', 'I clicked the phishing test on purpose. For science.',
+  'Who brought donuts? Is there a win?', 'The CO said "soon." That was in March.', 'My badge stopped working. Again.',
+  'Can we take this offline?', 'Per my last email...', 'The coffee machine needs a CPARS.', 'Let\'s circle back after the CR.',
+];
+const QUIPS_FN = {
+  swe: ['It works on my machine.', 'Who approved a Java 6 baseline?', 'The ATO takes how long?', 'Deploying on a Friday. Pray for me.'],
+  cyber: ['Please stop plugging in found USB sticks.', 'Zero trust. Including you, Kevin.', 'Another STIG. Living the dream.'],
+  data: ['The dashboard is green, so it must be fine.', 'Who named this column "final_FINAL_v3"?', 'I made a pivot table. Hold your applause.'],
+  itops: ['Have you tried turning it off and on?', 'The printer is possessed.', 'Your password expired. All of them did.'],
+  pm: ['Let\'s add it to the risk register.', 'Who owns this action item? Not me.', 'This meeting could have been an email.'],
+  ba: ['The requirement is "make it better."', 'Fourteen stakeholders, fourteen opinions.'],
+  bd: ['I had coffee with a CO. Basically a sole source.', 'That RFP is wired. For us, obviously.', 'Golf counts as capture, right?'],
+  prop: ['Section L says 10-point font. Section M says 11.', 'We are three lines over. Shrink the margins.', 'Compliance matrix is my love language.', 'Pink team is in an hour. Nothing is pink.'],
+  mkt: ['Can we say "synergy" in the cap statement?', 'New booth banner just dropped.'],
+  contracts: ['FAR 52-something says no.', 'Who signed this NDA in crayon?', 'Mods. So many mods.'],
+  fin: ['Indirect rates are not a feeling.', 'DCAA is coming. Act natural.', 'Who expensed a jet ski?'],
+  legal: ['Technically, it depends.', 'Do not put that in writing.'],
+  hr: ['Please stop microwaving fish.', 'Open enrollment closes Friday!', 'That is a conversation for HR. I am HR.'],
+  recruit: ['TS/SCI with a full-scope poly? Let me summon one.', 'Three offers out, three counteroffers back.'],
+  fso: ['Phones go in the lockbox.', 'Who propped the SCIF door open?!'],
+  admin: ['Who keeps taking the good stapler?', 'The fridge gets cleaned Friday. Everything goes.'],
+};
+function pickQuip(n) { const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
+
 // Per-frame update for office staff.
 export function tickOfficeLife(sc, dt, hour) {
   if (!sc.grid) return;
   for (const n of sc.npcs) {
     if (!n.office) continue;
     n.t += dt;
+    // now and then someone says something out loud: more at the coffee machine than at a desk
+    if (n.quipT > 0) n.quipT -= dt;
+    else if (!n.walking && Math.random() < dt * (n.state === 'lounge' ? 0.05 : 0.008) && !sc.npcs.some(o => o !== n && o.quipT > 0 && Math.hypot(o.x - n.x, o.y - n.y) < 3)) { n.quip = pickQuip(n); n.quipT = 4.5; }
     if (n.state === 'seat') {
       n.actT -= dt; if (n.actT <= 0) { n.act = pickActivity(Math.random()); n.actT = 5 + Math.random() * 12; }
       n.timer -= dt;
@@ -175,7 +207,17 @@ function arrive(sc, n) {
 
 // A small bubble over a person's head showing what they're doing.
 export function drawActivity(ctx, n, x, y, t) {
-  if (!n.office || n.walking) return;
+  if (!n.office) return;
+  if (n.quipT > 0 && n.quip) {
+    ctx.save(); ctx.font = '600 12px "Public Sans", sans-serif';
+    const tw = Math.min(220, ctx.measureText(n.quip).width), w = tw + 18, h = 24, bx = x + 10, by = y - 24, a = Math.min(1, n.quipT / 0.4, (4.5 - n.quipT) / 0.2);
+    ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = 'rgba(255,255,255,0.97)'; ctx.strokeStyle = 'rgba(19,40,74,0.3)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(bx - w / 2, by - h / 2, w, h, 12); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx - 10, by + h / 2 - 1); ctx.lineTo(bx - 16, by + h / 2 + 7); ctx.lineTo(bx - 3, by + h / 2 - 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#13284a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.quip, bx, by + 1, 220); ctx.restore();
+    return;
+  }
+  if (n.walking) return;
   const vis = n.state === 'lounge' || ((Math.sin(n.t * 0.5 + (n.x * 7 + n.y * 3)) + 1) / 2 > 0.62);
   if (!vis) return;
   const a = n.act || 'typing';

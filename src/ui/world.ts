@@ -103,7 +103,7 @@ const LOGIC = {
     const seats = d.spots.seats || [];
     const day = gameDate(G.S.day).getDay();
     const present = weekend() ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
-    const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, name: e.name, role: titleOf(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
+    const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: e.look, talk: () => empDialog(e) }));
     return { acts: { mydesk: { label: 'Sit at your desk', fn: () => setMode('desk') }, mychair: { label: 'Sit at your desk', fn: () => setMode('desk') }, bar: { label: 'Grab a coffee ($6)', fn: () => doAction('coffee') } }, npcs };
   },
   street: () => {

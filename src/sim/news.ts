@@ -12,6 +12,22 @@ const QUIPS: ((w: number) => string)[] = [
   w => `It is the company's ${w}${w % 10 === 1 && w !== 11 ? 'st' : w % 10 === 2 && w !== 12 ? 'nd' : w % 10 === 3 && w !== 13 ? 'rd' : 'th'} win.`,
   () => 'Recruiters are already calling around for cleared talent.',
 ];
+const FLUFF: [string, string][] = [
+  ['Agency declares "Year of Zero Trust" for fifth straight year', 'The CIO said this year it is really happening. Industry nodded politely.'],
+  ['GSA renames a schedule again', 'Contractors across the region spent the week updating slide decks and email signatures.'],
+  ['Continuing resolution expected to keep continuing', 'Budget analysts say the government will be funded through roughly "a while."'],
+  ['Pentagon unveils new acronym to replace old acronym', 'The new term means the same thing but takes up two more characters on a proposal page.'],
+  ['Local proposal manager finds font requirement on page 212', 'Colleagues say she has not blinked since. The volume is now compliant.'],
+  ['Industry day draws record crowd, record number of tote bags', 'Attendees report the questions were answered with "please see the RFP."'],
+  ['Q&A period produces 400 questions, 12 answers', 'Most answers read "The Government will not provide further guidance at this time."'],
+  ['Survey: 9 in 10 contractors have said "synergy" in a cap statement', 'The tenth was writing a cap statement at the time of the survey.'],
+  ['Beltway traffic named a "key personnel" risk', 'Several program managers cited the Mixing Bowl in their staffing plans.'],
+  ['Office coffee at {co} rated "acceptable" by an LPTA panel', 'The panel noted the coffee was technically acceptable and the lowest price.'],
+  ['SAM.gov down for maintenance, contractors briefly experience peace', 'Service was restored and the peace ended Tuesday morning.'],
+  ['Teaming agreement signed in under a month, sources stunned', 'Lawyers on both sides are reportedly "fine with it," which experts call unprecedented.'],
+  ['Cyber training click rate hits new low', 'One employee at {co} admits they clicked the phishing test "just to see."'],
+  ['Region\'s supply of TS/SCI engineers unchanged: zero', 'Recruiters say they will keep checking LinkedIn just in case.'],
+];
 export interface Story { head: string; body: string; kind: 'you' | 'market' | 'people' | 'bad' }
 const agencyName = (id: string) => AGENCIES.find(a => a.id === id)?.name || id;
 const office = (id?: string) => BUYERS.find(b => b.id === id)?.short || '';
@@ -31,6 +47,10 @@ export function weeklyNews(): { week: number; lead: Story | null; briefs: Story[
     out.push({ kind: 'people', head: /resigned/.test(l.text) ? `Departure at ${co}` : /friends/.test(l.text) ? `Team spirit at ${co}` : `Tension inside ${co}`, body: l.text.replace('Open Team to step in.', '').replace('Open Team to answer.', 'Leadership has not said how it will respond.') });
   const t = ttm(), n = S.employees.length;
   if (n >= 10 && S.day % 30 < 7) out.push({ kind: 'you', head: `${co} now ${n} strong`, body: `The firm has grown to ${n} employees and about ${moneyShort(t)} in trailing revenue${S.office === 'hq' ? ', run from its own headquarters building' : ''}.` });
+  // every paper needs a lighter item at the bottom
+  const wk = Math.floor((S.day - 1) / 7);
+  const F = FLUFF[(wk * 7 + 3) % FLUFF.length];
+  out.push({ kind: 'people', head: F[0], body: F[1].replace('{co}', co) });
   if (!out.length) out.push({ kind: 'market', head: 'A quiet week inside the Beltway', body: `Contracting officers are working through the forecast. Firms that put in capture work now will see it when the RFPs drop.` });
   const rank = { bad: 0, you: 1, market: 2, people: 3 };
   out.sort((a, b) => rank[a.kind] - rank[b.kind]);
