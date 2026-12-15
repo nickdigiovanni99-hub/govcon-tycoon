@@ -209,8 +209,6 @@ function hexc(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), 
 function carSheet(model, color) {
   const k = model + color; let c = C.cars.get(k); if (c) return c === 'loading' ? null : c;
   const im = img('car_' + model); if (!im) return null;
-  const mm = C.meta.cars[model];
-  if (mm && mm.kit) { const kc = kitSheet(im, mm, color); C.cars.set(k, kc); return kc; }
   const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
   const d = x.getImageData(0, 0, im.width, im.height), p = d.data, body = hexc(color);
   const pal = { 5: body, 3: [70, 92, 112], 8: [34, 35, 38], 2: [255, 248, 228], 7: [196, 44, 36], 9: [246, 243, 236] };
@@ -222,33 +220,46 @@ function carSheet(model, color) {
   }
   x.putImageData(d, 0, 0); C.cars.set(k, cv); return cv;
 }
-// Kenney kit sheets: colour render on top, paint mask below. Recolour masked pixels by their brightness.
-function kitSheet(im, m, color) {
-  const w = im.width, h = m.h;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { willReadFrequently: true });
-  x.drawImage(im, 0, 0, w, h, 0, 0, w, h);
-  if (!m.tint) return cv;
-  const mk = document.createElement('canvas'); mk.width = w; mk.height = h; const mx = mk.getContext('2d', { willReadFrequently: true });
-  mx.drawImage(im, 0, h, w, h, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h), p = d.data, q = mx.getImageData(0, 0, w, h).data, body = hexc(color);
-  // reference brightness: the bright end of the painted pixels
-  const ls = []; for (let i = 0; i < p.length; i += 64) if (q[i] > 128 && p[i + 3] > 200) ls.push(Math.max(p[i], p[i + 1], p[i + 2]));
-  ls.sort((a, b) => a - b); const ref = ls.length ? ls[Math.floor(ls.length * 0.8)] : 220;
-  for (let i = 0; i < p.length; i += 4) {
-    const t = q[i] / 255; if (!t || !p[i + 3]) continue;
-    const k2 = Math.max(p[i], p[i + 1], p[i + 2]) / ref;
-    for (let c = 0; c < 3; c++) p[i + c] = p[i + c] * (1 - t) + Math.min(255, body[c] * k2 * 1.04) * t;
+// Kenney kit sheets: colour render on top, paint mask below. Untinted models draw straight from the
+// image; tinted ones are recoloured one frame at a time (a whole sheet per colour costs too much memory).
+const kitFrames = new Map();
+const kitRef = new Map();
+function kitFrame(im, m, model, color, i) {
+  if (!m.tint) return { src: im, sx: i * m.w };
+  const key = model + color + i; let f = kitFrames.get(key);
+  if (f) { kitFrames.delete(key); kitFrames.set(key, f); return f; }
+  const w = m.w, h = m.h;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h * 2; const x = cv.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, i * w, 0, w, h * 2, 0, 0, w, h * 2);
+  const all = x.getImageData(0, 0, w, h * 2).data, d = x.getImageData(0, 0, w, h), p = d.data, off = w * h * 4, body = hexc(color);
+  let ref = kitRef.get(model);
+  if (!ref) {   // the bright end of the painted pixels
+    const ls = []; for (let j = 0; j < off; j += 16) if (all[off + j] > 128 && p[j + 3] > 200) ls.push(Math.max(p[j], p[j + 1], p[j + 2]));
+    ls.sort((a, b) => a - b); ref = ls.length ? ls[Math.floor(ls.length * 0.8)] : 220; kitRef.set(model, ref);
   }
-  x.putImageData(d, 0, 0); return cv;
+  for (let j = 0; j < off; j += 4) {
+    const t = all[off + j] / 255; if (!t || !p[j + 3]) continue;
+    const k2 = Math.max(p[j], p[j + 1], p[j + 2]) / ref;
+    for (let c = 0; c < 3; c++) p[j + c] = p[j + c] * (1 - t) + Math.min(255, body[c] * k2 * 1.04) * t;
+  }
+  cv.height = h; x.putImageData(d, 0, 0);
+  f = { src: cv, sx: 0 }; kitFrames.set(key, f);
+  while (kitFrames.size > 140) kitFrames.delete(kitFrames.keys().next().value);
+  return f;
 }
 const CAR_SCALE = 1.45; // cars and people are drawn larger than life so they read next to tall buildings
-function drawCar(ctx, car, sx, sy, z) {
+function drawCar(ctx, car, sx, sy, z, d = 0) {
   const m = C.meta.cars[car.model]; if (!m) return;
-  const sh = carSheet(car.model, car.color); if (!sh) return;
   // frame i shows heading -90 - 22.5 i degrees (world)
   const deg = car.a * 180 / Math.PI; const i = ((Math.round((-90 - deg) / 22.5) % 16) + 16) % 16;
   const s = z * PPM / m.ppm * CAR_SCALE;
-  ctx.drawImage(sh, i * m.w, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
+  let src, fx;
+  if (m.kit) {
+    const im = img('car_' + car.model); if (!im) return; const f = kitFrame(im, m, car.model, car.color, i); src = f.src; fx = f.sx;
+    if (d) { src = dimmed('c' + car.model + (m.tint ? car.color : '') + i, m.w, m.h, d, c => c.drawImage(f.src, f.sx, 0, m.w, m.h, 0, 0, m.w, m.h)); fx = 0; }
+  }
+  else { src = carSheet(car.model, car.color); if (!src) return; fx = i * m.w; }
+  ctx.drawImage(src, fx, 0, m.w, m.h, sx - m.ox * s, sy - m.oy * s, m.w * s, m.h * s);
 }
 
 // ---------- traffic ----------
@@ -485,7 +496,6 @@ export function drawCity(ctx, cw, ch, dpr) {
   for (let cx = c0; cx <= c1; cx++) for (let cy = r0; cy <= r1; cy++) ctx.drawImage(chunk(cx, cy, zk), ox + cx * CH, oy + cy * CH);
   const dark = darkness(G.S.hour); C.dark = dark;
   if (dark > 0) { ctx.fillStyle = `rgba(10,16,44,${0.62 * dark})`; ctx.fillRect(0, 0, cw, ch); }
-  const dim = dark > 0 ? `brightness(${(1 - 0.55 * dark).toFixed(2)}) saturate(${(1 - 0.3 * dark).toFixed(2)})` : 'none';
   const toS = (x, y, zz = 0) => { const [sx, sy] = P(x, y, zz); return [ox + sx * z, oy + sy * z]; };
   C.ox = ox; C.oy = oy; C.cw = cw; C.ch = ch;
   if (dark > 0) groundLights(ctx, cw, ch, dark, ox, oy, z);
@@ -537,14 +547,25 @@ export function drawCity(ctx, cw, ch, dpr) {
       if (nim) {
         if (dark < 0.98) { ctx.globalAlpha = fade * (1 - dark); ctx.drawImage(im, x0, y0, b.w * z, b.h * z); }
         ctx.globalAlpha = fade * dark; ctx.drawImage(nim, x0, y0, b.w * z, b.h * z);
-      } else { if (dark > 0) ctx.filter = dim; ctx.drawImage(im, x0, y0, b.w * z, b.h * z); ctx.filter = 'none'; }
+      } else if (dark > 0.1) { const d = dstep(dark); ctx.drawImage(dimmed('b' + it.model, im.width, im.height, d, c => c.drawImage(im, 0, 0)), x0, y0, b.w * z, b.h * z); }
+      else ctx.drawImage(im, x0, y0, b.w * z, b.h * z);
       ctx.globalAlpha = 1;
     } else if (it.car) {
       const [sx, sy] = toS(it.x, it.y);
       if (it.me) { ctx.save(); ctx.translate(sx, sy); ctx.scale(1, 0.5); ctx.strokeStyle = 'rgba(240,200,90,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 3.6 * PPM * z, 0, 7); ctx.stroke(); ctx.restore(); }
-      if (dark > 0) ctx.filter = dim; drawCar(ctx, it.car, sx, sy, z); ctx.filter = 'none';
+      drawCar(ctx, it.car, sx, sy, z, dark > 0.1 ? dstep(dark) : 0);
     }
-    else if (it.ped) { const [sx, sy] = toS(it.x, it.y); if (dark > 0) ctx.filter = dim; drawChar(ctx, it.ped.look, pedDir(it.ped), 1 + Math.floor(it.ped.wt * 8) % 6, sx, sy, pscale);  ctx.filter = 'none'; }
+    else if (it.ped) {
+      const [sx, sy] = toS(it.x, it.y), fr = 1 + Math.floor(it.ped.wt * 8) % 6;
+      if (dark > 0.1) {
+        const d = dstep(dark), L = it.ped.look, dir = pedDir(it.ped);
+        if (!it.ped.key) it.ped.key = JSON.stringify(L);
+        try {
+          const cv = dimmed('p' + it.ped.key + dir + fr, 240, 420, d, c => { if (!drawChar(c, L, dir, fr, 120, 380, 1)) throw 0; });
+          ctx.drawImage(cv, sx - 120 * pscale, sy - 380 * pscale, 240 * pscale, 420 * pscale);
+        } catch (e) { /* sprites still loading */ }
+      } else drawChar(ctx, it.ped.look, pedDir(it.ped), fr, sx, sy, pscale);
+    }
   }
   // drifting cloud shadows give the streets a little weather
   if (G.S.hour > 7 && G.S.hour < 18.5) {
@@ -617,23 +638,49 @@ export function unreachablePlaces() {
 export const darkness = (h) => h >= 18.5 ? Math.min(1, (h - 18.5) / 1.5) : h < 6 ? 1 : h < 7.25 ? (7.25 - h) / 1.25 : 0;
 // Light pools on the ground at night: street lamps at the sidewalk corners and headlight beams.
 // Drawn before the sprites so buildings in front hide them.
+// Night dimming without per-draw ctx.filter (very slow): sprites are darkened once per darkness
+// step on a small canvas and cached.
+const dimC = new Map();
+const dstep = d => Math.round(d * 4) / 4;
+function dimmed(key, w, h, d, paint) {
+  const k = key + '@' + d; let c = dimC.get(k);
+  if (c) { dimC.delete(k); dimC.set(k, c); return c; }
+  c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); const x = c.getContext('2d');
+  paint(x);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(14,20,46,${(0.55 * d).toFixed(3)})`; x.fillRect(0, 0, c.width, c.height);
+  dimC.set(k, c); while (dimC.size > 420) dimC.delete(dimC.keys().next().value);
+  return c;
+}
+let poolImg = null;
+function poolSprite() {   // one soft white disc, tinted and squashed when drawn
+  if (poolImg) return poolImg;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return (poolImg = c);
+}
+const tinted = new Map();
+function poolTint(col) {
+  let c = tinted.get(col); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.drawImage(poolSprite(), 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = `rgb(${col})`; x.fillRect(0, 0, 128, 128);
+  tinted.set(col, c); return c;
+}
 function groundLights(ctx, cw, ch, dark, ox, oy, z) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const pool = (x, y, r, a, col) => {
+  const lamp = poolTint('255,178,96'), head = poolTint('255,238,200');
+  const pool = (spr, x, y, r, a) => {
     const [sx, sy] = P(x, y); const X = ox + sx * z, Y = oy + sy * z, R = r * PPM * z;
     if (X < -R || Y < -R || X > cw + R || Y > ch + R) return;
-    ctx.setTransform(1, 0, 0, 0.5, 0, Y * 0.5);
-    const g = ctx.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.45, `rgba(${col},${a * 0.45})`); g.addColorStop(1, `rgba(${col},0)`);
-    ctx.fillStyle = g; ctx.fillRect(X - R, Y - R, R * 2, R * 2);
+    ctx.globalAlpha = a; ctx.drawImage(spr, X - R, Y - R / 2, R * 2, R);
   };
   for (let i = 0; i <= GRID.cols; i++) for (let j = 0; j <= GRID.rows; j++) {
     const [x, y] = node(i, j);
-    for (const [dx, dy] of [[9, 9], [-9, -9], [9, -9], [-9, 9]]) pool(x + dx, y + dy, 7, 0.34 * dark, '255,178,96');
+    for (const [dx, dy] of [[9, 9], [-9, -9], [9, -9], [-9, 9]]) pool(lamp, x + dx, y + dy, 7, 0.34 * dark);
   }
   for (const c of [C.car, ...C.ai.map(c => c.p).filter(Boolean)]) {
-    for (const d of [5, 9, 13]) pool(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d, 2.2 + d * 0.22, 0.16 * dark, '255,238,200');
+    for (const d of [5, 9, 13]) pool(head, c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d, 2.2 + d * 0.22, 0.16 * dark);
   }
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.restore();
+  ctx.restore();
 }
 export function drawCityLights(ctx, cw, ch) {
   const h = G.S.hour, z = C.zoom, ox = C.ox, oy = C.oy; if (ox == null) return;

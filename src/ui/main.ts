@@ -228,7 +228,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#event').hidden) $('#event').hidden = true; else if (W.dialogOpen) closeDialog(); return; }
   if (MODE !== 'world') return;
   if (keyMap[e.key]) { W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; e.preventDefault(); }
-  if ((e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') && !W.dialogOpen && $('#event').hidden) { e.preventDefault(); interact(); }
+  if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || (e.key === ' ' && G.S.scene !== 'city')) && !W.dialogOpen && $('#event').hidden) { e.preventDefault(); interact(); }
   if (G.S.scene === 'city' && !W.dialogOpen) {
     if (e.key === 'g' || e.key === 'G' || e.key === 'm' || e.key === 'M') openGps();
     if (e.key === '+' || e.key === '=') cityZoom(1); if (e.key === '-' || e.key === '_') cityZoom(-1);
