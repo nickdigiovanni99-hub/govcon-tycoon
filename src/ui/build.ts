@@ -81,7 +81,7 @@ export function renderPanel() {
     <div class="btabs">${groups.map(g => `<button data-g="${g}" class="${g === B.group ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="bgrid">${list.filter(f => f.group === B.group).map(f => `<button class="bitem${B.fid === f.id ? ' on' : ''}" data-f="${f.id}" title="${f.desc}">
       ${thumb(f.parts[0].s, f.rots[0])}<b>${f.name}</b><small>${money(f.price)}</small><em>${effects(f)}</em></button>`).join('')}</div>
-    <div class="bsel">${sf ? `<b>${sel ? 'Moving' : 'Placing'}: ${sf.name}</b><span>${sf.desc}</span>
+    <div class="bsel">${sf ? `<b>${sel ? 'Moving' : 'Placing'}: ${sf.name}</b><span>${sf.desc}</span>${sel && sf.moveFee ? `<span>Built in: moving it costs ${money(sf.moveFee)}.</span>` : ''}
       <div class="bacts"><button class="btn sm" data-b="rot">Turn (R)</button>${sel ? `<button class="btn sm" data-b="sell">Sell for ${money(Math.round(sf.price / 2))} (Del)</button>` : ''}<button class="btn sm ghost" data-b="cancel">Cancel (Esc)</button></div>
       ${B.why ? `<span class="bad">${B.why}</span>` : ''}`
       : `<span>Pick something to buy, or click a piece in the room to move it. Walk with WASD to see more of the room.</span>`}</div>`;
@@ -143,7 +143,7 @@ function onClick(ev) {
   if (f) {
     check();
     if (!B.ok) { A.toast(B.why || 'Cannot place that here.', 'bad'); renderPanel(); return; }
-    if (B.u) { A.moveFurniture(B.key, B.u, B.x, B.y, B.r); cancelMove(); }
+    if (B.u) { const err = A.moveFurniture(B.key, B.u, B.x, B.y, B.r); if (err) { A.toast(err, 'bad'); return; } cancelMove(); }
     else { const err = A.buyFurniture(B.key, B.fid, B.x, B.y, B.r); if (err) { A.toast(err, 'bad'); return; } }
     refreshScene(); check(); renderPanel(); return;
   }

@@ -6,7 +6,7 @@ export interface Furn {
   id: string; name: string; price: number; where: 'home' | 'office' | 'any'; group: string;
   rots: number[]; parts: Part[]; seats?: { dx: number; dy: number }[]; desc: string;
   act?: 'sleep' | 'laptop' | 'coffee' | 'cook' | 'tv' | 'play' | 'nap' | 'wardrobe' | 'mydesk';
-  comfort?: number; collab?: number; focus?: number; morale?: number; desks?: number; flat?: boolean;
+  moveFee?: number; comfort?: number; collab?: number; focus?: number; morale?: number; desks?: number; flat?: boolean;
 }
 const R4 = [0, 90, 180, 270], R2 = [0, 90], R1 = [0];
 const one = (s: string, solid = true): Part[] => [{ s, solid }];
@@ -18,7 +18,7 @@ export const FURN: Furn[] = [
   { id: 'bookshelf', name: 'Bookshelf', price: 350, where: 'any', group: 'Bedroom', rots: R4, parts: one('bookshelf'), act: 'wardrobe', comfort: 1, focus: 0.5, desc: 'Books, and the closet is behind it. Change clothes here.' },
   { id: 'home_desk', name: 'Home desk', price: 400, where: 'home', group: 'Work', rots: R4, parts: deskWithChair('home_desk'), act: 'laptop', desc: 'Your laptop lives here.' },
   { id: 'gaming_desk', name: 'Gaming battlestation', price: 3200, where: 'home', group: 'Fun', rots: R4, parts: deskWithChair('gaming_desk'), act: 'play', comfort: 2, desc: 'Two monitors, RGB, a tower that hums. Game nights burn off stress.' },
-  { id: 'kitchen', name: 'Kitchen counter', price: 6000, where: 'any', group: 'Kitchen', rots: R4, parts: one('kitchen'), act: 'cook', collab: 2, morale: 1.5, desc: 'Cook at home: cheaper than eating out and counts as lunch.' },
+  { id: 'kitchen', moveFee: 400, name: 'Kitchen counter', price: 6000, where: 'any', group: 'Kitchen', rots: R4, parts: one('kitchen'), act: 'cook', collab: 2, morale: 1.5, desc: 'Cook at home: cheaper than eating out and counts as lunch.' },
   { id: 'fridge', name: 'Refrigerator', price: 1800, where: 'any', group: 'Kitchen', rots: R4, parts: one('fridge'), act: 'cook', morale: 0.5, desc: 'Stocked snacks.' },
   { id: 'coffee_maker', name: 'Espresso machine', price: 450, where: 'home', group: 'Kitchen', rots: R4, parts: one('coffee_maker'), act: 'coffee', comfort: 1, desc: 'Coffee at home for a dollar. No more walking to Daily Grind.' },
   { id: 'dining_table', name: 'Dining table', price: 1400, where: 'home', group: 'Kitchen', rots: R2, parts: one('dining_table'), comfort: 2, desc: 'A real table for real meals.' },
@@ -29,10 +29,10 @@ export const FURN: Furn[] = [
   { id: 'tv_console', name: 'TV and soundbar', price: 1500, where: 'home', group: 'Living', rots: R4, parts: one('tv_console'), act: 'tv', comfort: 2, desc: 'Watch something. Time for yourself lowers burnout.' },
   { id: 'rug', name: 'Area rug', price: 400, where: 'any', group: 'Living', rots: R2, parts: [{ s: 'rug', solid: false }], flat: true, comfort: 1, desc: 'Ties the room together.' },
   { id: 'floor_lamp', name: 'Floor lamp', price: 180, where: 'any', group: 'Living', rots: R1, parts: one('floor_lamp'), comfort: 1, desc: 'Warm light in the evening.' },
-  { id: 'aquarium', name: 'Aquarium', price: 1200, where: 'any', group: 'Living', rots: R4, parts: one('aquarium'), comfort: 2, morale: 1, desc: 'Fish are calming. Proven science, probably.' },
+  { id: 'aquarium', moveFee: 150, name: 'Aquarium', price: 1200, where: 'any', group: 'Living', rots: R4, parts: one('aquarium'), comfort: 2, morale: 1, desc: 'Fish are calming. Proven science, probably.' },
   { id: 'bar_cart', name: 'Bar cart', price: 600, where: 'any', group: 'Living', rots: R2, parts: one('bar_cart'), comfort: 1, morale: 0.5, desc: 'For closing celebrations.' },
   { id: 'arcade', name: 'Arcade cabinet', price: 2800, where: 'any', group: 'Fun', rots: R4, parts: one('arcade'), act: 'play', comfort: 1.5, morale: 1.5, desc: 'One more credit.' },
-  { id: 'pool_table', name: 'Pool table', price: 4500, where: 'any', group: 'Fun', rots: R2, parts: one('pool_table'), act: 'play', comfort: 2, morale: 2, collab: 1, desc: 'Rack them up.' },
+  { id: 'pool_table', moveFee: 250, name: 'Pool table', price: 4500, where: 'any', group: 'Fun', rots: R2, parts: one('pool_table'), act: 'play', comfort: 2, morale: 2, collab: 1, desc: 'Rack them up.' },
   { id: 'plant', name: 'Potted plant', price: 60, where: 'any', group: 'Decor', rots: R1, parts: one('plant'), comfort: 0.5, morale: 0.3, desc: 'Green things make people happier.' },
   { id: 'tall_plant', name: 'Fiddle-leaf fig', price: 140, where: 'any', group: 'Decor', rots: R1, parts: one('tall_plant'), comfort: 0.7, morale: 0.4, desc: 'The official tree of startups.' },
   // ---- office ----
@@ -41,18 +41,18 @@ export const FURN: Furn[] = [
   { id: 'cubicle_pod', name: 'Cubicle pod (2)', price: 3400, where: 'office', group: 'Desks', rots: R4, parts: [{ s: 'cubicle_pod' }, { s: 'office_chair', dy: -0.7, dr: 180, solid: false }, { s: 'office_chair', dy: 2.3, dr: 0, solid: false }], seats: [{ dx: 0, dy: -0.7 }, { dx: 0, dy: 2.3 }], desks: 2, focus: 0.8, desc: 'Two facing cubes on a shared spine.' },
   { id: 'standing_desk', name: 'Standing desk', price: 1600, where: 'office', group: 'Desks', rots: R4, parts: one('standing_desk'), seats: [{ dx: 0, dy: -0.6 }], desks: 1, morale: 0.5, collab: 0.3, desc: 'For the person who brings up their step count.' },
   { id: 'exec_desk', name: 'Executive desk', price: 2500, where: 'any', group: 'Desks', rots: R4, parts: deskWithChair('exec_desk', -0.75), seats: [{ dx: 0, dy: -0.75 }], desks: 1, act: 'mydesk', desc: 'Walnut. The first one you place is yours.' },
-  { id: 'private_office', name: 'Glass private office', price: 9000, where: 'office', group: 'Rooms', rots: R4, parts: one('private_office'), seats: [{ dx: 0, dy: -0.1 }], desks: 1, focus: 2.5, morale: 1, desc: 'Wall someone off. Big focus boost for leaders.' },
+  { id: 'private_office', moveFee: 1500, name: 'Glass private office', price: 9000, where: 'office', group: 'Rooms', rots: R4, parts: one('private_office'), seats: [{ dx: 0, dy: -0.1 }], desks: 1, focus: 2.5, morale: 1, desc: 'Wall someone off. Big focus boost for leaders.' },
   { id: 'glass_wall', name: 'Glass wall (2 m)', price: 900, where: 'office', group: 'Rooms', rots: R2, parts: one('glass_wall'), focus: 0.4, desc: 'Build your own rooms.' },
   { id: 'phone_booth', name: 'Phone booth', price: 4500, where: 'office', group: 'Rooms', rots: R4, parts: one('phone_booth'), focus: 2, morale: 0.5, desc: 'A quiet box for calls and deep work.' },
   { id: 'conf_table', name: 'Conference table', price: 3000, where: 'office', group: 'Meetings', rots: R2, parts: one('conf_table'), collab: 3, desc: 'Color team reviews happen here.' },
   { id: 'conf_big', name: 'Boardroom table', price: 6000, where: 'office', group: 'Meetings', rots: R2, parts: one('conf_big'), collab: 5, desc: 'Seats the whole capture team.' },
   { id: 'whiteboard', name: 'Whiteboard', price: 300, where: 'office', group: 'Meetings', rots: R4, parts: [{ s: 'whiteboard', solid: false }], collab: 1, desc: 'Win themes, drawn badly.' },
   { id: 'lounge_set', name: 'Lounge (sofa and table)', price: 3000, where: 'office', group: 'Meetings', rots: R4, parts: one('lounge_set'), collab: 2, morale: 1, desc: 'Where the real decisions get made.' },
-  { id: 'coffee_bar', name: 'Coffee bar', price: 5000, where: 'office', group: 'Break room', rots: R4, parts: one('coffee_bar'), act: 'coffee', collab: 2, morale: 2, desc: 'The center of office life. Free coffee for everyone.' },
+  { id: 'coffee_bar', moveFee: 300, name: 'Coffee bar', price: 5000, where: 'office', group: 'Break room', rots: R4, parts: one('coffee_bar'), act: 'coffee', collab: 2, morale: 2, desc: 'The center of office life. Free coffee for everyone.' },
   { id: 'water_cooler', name: 'Water cooler', price: 200, where: 'office', group: 'Break room', rots: R1, parts: one('water_cooler'), collab: 0.5, desc: 'Gossip hub.' },
   { id: 'vending', name: 'Vending machine', price: 1500, where: 'office', group: 'Break room', rots: R4, parts: one('vending'), morale: 1, desc: 'Snacks at 3 PM.' },
   { id: 'ping_pong', name: 'Ping pong table', price: 1200, where: 'office', group: 'Break room', rots: R2, parts: one('ping_pong'), morale: 2, collab: 1, desc: 'Recruiting says it helps. It does.' },
-  { id: 'reception', name: 'Reception desk', price: 3500, where: 'office', group: 'Front office', rots: R4, parts: one('reception'), morale: 0.5, desc: 'Makes a first impression on candidates and customers.' },
+  { id: 'reception', moveFee: 200, name: 'Reception desk', price: 3500, where: 'office', group: 'Front office', rots: R4, parts: one('reception'), morale: 0.5, desc: 'Makes a first impression on candidates and customers.' },
   { id: 'printer', name: 'Printer', price: 800, where: 'office', group: 'Front office', rots: R4, parts: one('printer'), focus: 0.3, desc: 'Proposals still get printed for gold team.' },
 ];
 export const FURN_BY_ID: Record<string, Furn> = Object.fromEntries(FURN.map(f => [f.id, f]));

@@ -28,8 +28,16 @@ export function buyFurniture(key: string, fid: string, x: number, y: number, r: 
   const items = roomItems(key); items.push({ u: G.rng.id(), f: fid, x, y, r });
   log(`You bought a ${f.name.toLowerCase()} for ${money(f.price)}.`); changed(); return '';
 }
-export function moveFurniture(key: string, u: string, x: number, y: number, r: number) {
-  const it = roomItems(key).find(i => i.u === u); if (!it) return; it.x = x; it.y = y; it.r = r; changed();
+/** Move or turn a piece. Built-ins (counters, plumbing, glass rooms) cost a contractor to move. */
+export function moveFurniture(key: string, u: string, x: number, y: number, r: number): string {
+  const S = G.S as any, it = roomItems(key).find(i => i.u === u); if (!it) return '';
+  const f = FURN_BY_ID[it.f], fee = f && f.moveFee && (it.x !== x || it.y !== y || it.r !== r) ? f.moveFee : 0;
+  if (fee) {
+    if (isHome(key)) { if (personal() + S.cash < fee || !payPersonal(fee, `Moved: ${f.name}`)) return `Moving the ${f.name.toLowerCase()} costs ${money(fee)}.`; }
+    else { if (S.cash < fee) return `Moving the ${f.name.toLowerCase()} costs ${money(fee)}.`; post(S, { d: S.day, a: 'facilities', pl: -fee, cash: -fee, m: `Moved: ${f.name}` }); }
+    toast(`A contractor moved the ${f.name.toLowerCase()} for ${money(fee)}`);
+  }
+  it.x = x; it.y = y; it.r = r; changed(); return '';
 }
 /** Sell back at half price. */
 export function sellFurniture(key: string, u: string) {
