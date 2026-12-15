@@ -3,6 +3,8 @@
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -96,6 +98,12 @@ function paintMat(base: THREE.Material, hue: number | 'white', color: string) {
   mm.customProgramCacheKey = () => 'paint' + hue; paintCache.set(key, mm); return mm;
 }
 
+function deinter(a: any) {
+  const n = a.count, k = a.itemSize, arr = new (a.array.constructor)(n * k);
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) arr[i * k + j] = a.data.array[i * a.data.stride + a.offset + j];
+  return new THREE.BufferAttribute(arr, k, a.normalized);
+}
+
 // ---------- the module ----------
 export class City3D {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera;
@@ -110,7 +118,7 @@ export class City3D {
   places: { id: string; name: string; x: number; z: number; ring: THREE.Mesh }[] = [];
   map: CityMap; water: { x0: number; x1: number; bridges: number[] } | null;
   base = '';
-  constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number } = {}) {
+  constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
     this.map = map; this.water = map.river || null;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -122,7 +130,7 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
-    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46);
+    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['m_suit', 'f_suit', 'm_hoodie', 'f_casual', 'm_casual', 'f_formal', 'm_worker', 'f_worker'], opts.peds ?? 90));
   }
   // ---------- static city ----------
   build() {
@@ -350,6 +358,7 @@ export class City3D {
     }
     if (this.inRiver(nx, nz)) { nx = s.x; nz = s.z; s.vx *= -0.3; s.vz *= -0.3; }
     for (const a of this.ai) { const dx = nx - a.x, dz = nz - a.z, d = Math.hypot(dx, dz); if (d < 3.6 && d > 0.01) { nx = a.x + dx / d * 3.6; nz = a.z + dz / d * 3.6; s.vx *= 0.6; s.vz *= 0.6; } }
+    for (const p of this.peds) { if (!p.on) continue; const q = p.o.position, dx = nx - q.x, dz = nz - q.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { nx = q.x + dx / d * 2.4; nz = q.z + dz / d * 2.4; s.vx *= 0.5; s.vz *= 0.5; p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } }
     s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
     if (this.car) { this.car.position.set(s.x, 0.02, s.z); this.car.rotation.y = -s.h; this.car.rotation.z = Math.max(-0.05, Math.min(0.05, -vs * 0.01)); }
   }
@@ -368,7 +377,7 @@ export class City3D {
     (this as any).sunAz = (t - 0.5) * 2.2;
   }
   frame(dt: number, keys: any, hour: number) { this.update(dt, keys); this.render(dt, hour); }
-  update(dt: number, keys: any) { if (this.ready) { this.drive(dt, keys); this.stepAI(dt); } }
+  update(dt: number, keys: any) { if (this.ready) { this.drive(dt, keys); this.stepAI(dt); } this.stepPeds(dt); }
   target: THREE.Mesh | null = null; lastHour = -9;
   setTarget(x: number | null, z = 0) {
     if (x == null) { if (this.target) this.target.visible = false; return; }
@@ -401,6 +410,58 @@ export class City3D {
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     this.renderer.render(this.scene, this.cam);
+  }
+  // ---------- pedestrians (Quaternius Ultimate Modular people, CC0) ----------
+  peds: { o: THREE.Object3D; mix: THREE.AnimationMixer; walk: THREE.AnimationAction; idle: THREE.AnimationAction; x0: number; z0: number; B: number; t: number; dir: number; v: number; pause: number; on: boolean }[] = [];
+  pedBlocks: { i: number; j: number }[] = [];
+  async loadPeople(files: string[], n = 70) {
+    const loader = new GLTFLoader(), protos: { scene: THREE.Object3D; clips: THREE.AnimationClip[] }[] = [];
+    await Promise.all(files.map(async f => {
+      try {
+        const g = await loader.loadAsync(this.base.replace('car3d', 'people3d') + f + '.json');
+        // the pack is flat-shaded with split faces: weld and smooth for a softer, less blocky look
+        g.scene.traverse((m: any) => { if (m.isSkinnedMesh) { const geo = m.geometry; geo.deleteAttribute('normal'); for (const k of Object.keys(geo.attributes)) { const a: any = geo.attributes[k]; if (a.isInterleavedBufferAttribute) geo.setAttribute(k, deinter(a)); } const w = mergeVertices(geo, 1e-4); w.computeVertexNormals(); m.geometry = w; m.castShadow = true; m.frustumCulled = false; [].concat(m.material).forEach((mt: any) => { mt.flatShading = false; mt.roughness = 0.8; mt.metalness = 0; }); } });
+        const h = new THREE.Box3().setFromObject(g.scene).getSize(new THREE.Vector3()).y; g.scene.scale.setScalar(1.72 / h);
+        protos.push({ scene: g.scene, clips: g.animations });
+      } catch (e) { console.warn('ped model failed', f, e); }
+    }));
+    if (!protos.length) return;
+    const lots = this.pedBlocks = this.map.blocks.filter(b => b.kind === 'lots' || b.kind === 'plaza'), Gd = this.map.grid;
+    let r = 777; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < n && lots.length; k++) {
+      const P = protos[k % protos.length], o = SkeletonUtils.clone(P.scene); this.scene.add(o);
+      const mix = new THREE.AnimationMixer(o), clip = (nm: string) => P.clips.find(c => c.name === nm) || P.clips[0];
+      const walk = mix.clipAction(clip('Walk')), idle = mix.clipAction(clip(rnd() < 0.5 ? 'Idle' : 'Idle_Neutral'));
+      walk.play(); walk.time = rnd() * 2; idle.play(); idle.weight = 0;
+      const b = lots[Math.floor(rnd() * lots.length)];
+      this.peds.push({ o, mix, walk, idle, x0: Gd.road + b.i * Gd.pitch + 1.6, z0: Gd.road + b.j * Gd.pitch + 1.6, B: Gd.block - 3.2, t: rnd() * 4, dir: rnd() < 0.5 ? 1 : -1, v: 1.15 + rnd() * 0.4, pause: 0, on: true });
+    }
+  }
+  // position on the loop around a block (perimeter parameter in metres)
+  pedAt(p: any) {
+    const L = p.B * 4, d = ((p.t % L) + L) % L, side = Math.floor(d / p.B), f = d - side * p.B;
+    const pts = [[f, 0, 1, 0], [p.B, f, 0, 1], [p.B - f, p.B, -1, 0], [0, p.B - f, 0, -1]][side];
+    return { x: p.x0 + pts[0], z: p.z0 + pts[1], dx: pts[2] * p.dir, dz: pts[3] * p.dir };
+  }
+  stepPeds(dt: number) {
+    const cx = this.st.x, cz = this.st.z, h = this.lastHour < 0 ? 12 : this.lastHour;
+    const dens = h < 6 ? 0.12 : h < 7.5 ? 0.4 : h < 19 ? 1 : h < 22 ? 0.55 : 0.2, N = this.peds.length;
+    this.peds.forEach((p, k) => {
+      const want = k < N * dens;
+      // recycle walkers who fell far behind onto blocks around the player, so streets near you stay busy
+      if (want && (Math.abs(p.x0 - cx) > 200 || Math.abs(p.z0 - cz) > 200)) {
+        const Gd = this.map.grid, ci = Math.floor((cx - Gd.road) / Gd.pitch), cj = Math.floor((cz - Gd.road) / Gd.pitch);
+        const opts = this.pedBlocks.filter(b => Math.abs(b.i - ci) <= 2 && Math.abs(b.j - cj) <= 2);
+        if (opts.length) { const b = opts[Math.floor(Math.random() * opts.length)]; p.x0 = Gd.road + b.i * Gd.pitch + 1.6; p.z0 = Gd.road + b.j * Gd.pitch + 1.6; p.t = Math.random() * p.B * 4; }
+      }
+      const near = want && Math.abs(p.x0 - cx) < 200 && Math.abs(p.z0 - cz) < 200;
+      if (near !== p.on) { p.on = near; p.o.visible = near; }
+      if (!near) { p.t += p.dir * p.v * dt; return; }
+      if (p.pause > 0) { p.pause -= dt; if (p.pause <= 0) { p.walk.weight = 1; p.idle.weight = 0; } }
+      else { p.t += p.dir * p.v * dt; if (Math.random() < dt * 0.02) { p.pause = 2 + Math.random() * 5; p.walk.weight = 0; p.idle.weight = 1; } }
+      const q = this.pedAt(p); p.o.position.set(q.x, 0.2, q.z); p.o.rotation.y = Math.atan2(q.dx, q.dz);
+      p.mix.update(dt * (p.pause > 0 ? 1 : p.v / 1.3));
+    });
   }
   dispose() { this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
   nearPlace(r = 9) { let best = null, bd = r; for (const p of this.places) { const d = Math.hypot(p.x - this.st.x, p.z - this.st.z); if (d < bd) { bd = d; best = p; } } return best; }

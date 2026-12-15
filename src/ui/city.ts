@@ -388,7 +388,7 @@ function get3d() {
     if (C3) C3.dispose();
     C3 = new City3D(cv, { grid: GRID, river: RIVER, blocks: BLOCKS, megas: MEGAS, dims: C.meta.buildings, places: C.places.map(p => ({ id: p.id, name: p.name, x: p.ex, y: p.ey })) },
       { base: 'assets/car3d/', car: C.car.model, color: C.car.color, traffic: 46 });
-    C3city = id; C3.carKey = C.car.model + C.car.color;
+    C3city = id; C3.carKey = C.car.model + C.car.color; (window as any).__c3 = C3;
   } catch (e) { console.error('3D city unavailable', e); C.no3d = true; C3 = null; cv.style.display = 'none'; }
   return C3;
 }
@@ -400,7 +400,7 @@ function sync3dIn() {
 function update3d(dt, keys) {
   const c3 = get3d(); if (!c3) return false;
   const m = CAR_MODELS[C.car.model] || CAR_MODELS.sedan, s = c3.st, x0 = s.x, z0 = s.z;
-  if (c3.ready) { c3.drive(dt, keys, m.top, m.accel); c3.stepAI(dt); }
+  if (c3.ready) { c3.drive(dt, keys, m.top, m.accel); c3.stepAI(dt); } c3.stepPeds(dt);
   const car = C.car; car.x = s.x; car.y = s.z; car.a = s.h; car.v = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h);
   C.meter = (C.meter || 0) + Math.hypot(s.x - x0, s.z - z0);
   return true;
