@@ -1,6 +1,6 @@
 import { credEffects } from './credentials';
 import { hasPerk } from './perks';
-import { G } from './ctx';
+import { G, moneyShort } from './ctx';
 import { mastery, buffActive } from './minigames';
 import { BALANCE as B } from '../config/balance';
 import { prel, tierOf, mentors } from './partners';
@@ -179,9 +179,21 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   const need = opp.lcats.reduce((a, l) => a + l.n, 0);
   const ready = S.employees.filter(e => e.assign === 'bench' && opp.lcats.some(l => l.fn === e.fn)).length + 1 + wsCount('recruit') * W.recruitFtePerMonth * 3;
   if (need > ready * 2) b.add(`Staffing plan is thin (${need} FTE needed, about ${Math.round(ready)} you can field quickly)`, -Math.min(W.staffingMax, W.staffingEach * Math.log2(need / ready)));
+  if (!['micro', 'sub', 'vehicle'].includes(opp.tier) && !opp.sole) {
+    const oa = opp.value * 12 / Math.max(12, opp.months), ref = largestReference(), r = oa / ref;
+    if (r > W.ppSizeRatio) b.add(`Past performance is smaller than this job (biggest reference ${moneyShort(ref)}/yr vs ${moneyShort(oa)}/yr)`, -Math.min(W.ppSizeMax, W.ppSizeEach * Math.log2(r / W.ppSizeRatio)) * (opp.team ? 0.5 : 1));
+  }
   const cap = capacity();
   if (opp.value > cap) b.add('Agency doubts you can handle a job this size', -Math.min(W.capacityMaxPenalty, W.capacityBasePenalty + W.capacityLogPenalty * Math.log2(opp.value / cap)));
   return b;
+}
+/** Annual value of the biggest job you can cite: finished contracts, or live ones with six good months. */
+export function largestReference() {
+  const S = G.S;
+  let m = B.win.ppSizeFloor;
+  for (const p of S.pastPerf) if (!p.bad && p.annual) m = Math.max(m, p.annual);
+  for (const c of S.contracts) if (!c.terminated && c.monthsDone >= 6 && c.avgCpars >= 3) m = Math.max(m, c.annual);
+  return m;
 }
 export const winChance = (opp: Opp, prop: Proposal | null) => Math.round(winBreakdown(opp, prop).clamped(B.win.min, B.win.max));
 export function canBid(opp: Opp) {

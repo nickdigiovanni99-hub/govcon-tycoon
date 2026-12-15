@@ -68,12 +68,14 @@ function hireFor(fn: A.FnId, assign: string, maxSalary: number) {
     const level = S.rep >= 10 && G.rng.chance(0.5) ? 'senior' : 'mid';
     const pay = A.marketPay(fn, level, 'None');
     if (pay > maxSalary) return;
-    r = A.openReq({ fn, level, clearance: 'None', mode: 'remote', salary: Math.round(pay * 1.05), posting: 'boards' })!; if (!r) return; (r as any).tag = assign;
+    r = A.openReq({ fn, level, clearance: 'None', mode: 'remote', salary: Math.round(pay * 1.05), posting: CUR.corp && A.hiringLoad() >= A.hiringBandwidth() - 1 && S.cash > pay ? 'agency' : 'boards' })!; if (!r) return; (r as any).tag = assign;
   }
   const a = [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
   if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); const e = S.employees.find(x => x.id === a.id); if (e) e.assign = assign; }
 }
+let CUR: Strategy;
 function manage(st: Strategy) {
+  CUR = st;
   const S = G.S, burn = A.burn();
   const reserve = st.greedy ? 20000 : burn * 2;
   for (const c of A.CREDS) if (!A.credStatus(c.id) && !A.credBlocker(c) && S.cash > reserve + c.cost * 2) A.startCred(c.id);
@@ -90,7 +92,7 @@ function manage(st: Strategy) {
   for (const r of S.reqs.filter(r => (r as any).tag?.startsWith('c:') && !S.contracts.some(c => 'c:' + c.id === (r as any).tag))) A.closeReq(r.id);
   if (st.corp) {
     const n = S.employees.length;
-    const want: [string, A.FnId, number][] = [['prop', 'prop', n >= 12 ? 1 + Math.floor(n / 25) : 0], ['recruit', 'recruit', n >= 15 ? 1 + Math.floor(n / 40) : 0],
+    const want: [string, A.FnId, number][] = [['prop', 'prop', n >= 12 ? 1 + Math.floor(n / 25) : 0], ['recruit', 'recruit', n >= 8 ? 1 + Math.floor(n / 25) : 0],
       ['bd', 'bd', n >= 6 ? 1 + Math.floor(n / 25) : 0], ['hr', 'hr', n >= 20 ? Math.ceil(n / 50) : 0], ['ops', 'admin', n >= 25 ? Math.ceil(n / 40) : 0], ['contracts', 'contracts', n >= 30 ? 1 : 0]];
     for (const [ws, fn, cnt] of want) {
       if (S.employees.filter(e => e.assign === ws).length >= cnt || S.cash < burn * 3) { S.reqs.filter(r => (r as any).tag === ws).forEach(r => A.closeReq(r.id)); continue; }

@@ -57,7 +57,7 @@ function processContracts(day: number) {
     if (!c.terminated) monthlyDelivery(c);
   }
   for (const c of S.contracts.filter(c => !c.terminated && c.monthsDone >= c.months)) {
-    S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
+    S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3, annual: c.annual });
     log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, 'good');
     if (c.tier !== 'micro' && c.avgCpars >= 3) {
       const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });

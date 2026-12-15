@@ -179,6 +179,8 @@
     hash01: () => hash01,
     hire: () => hire,
     hireFee: () => hireFee,
+    hiringBandwidth: () => hiringBandwidth,
+    hiringLoad: () => hiringLoad,
     holdings: () => holdings,
     interview: () => interview,
     invite: () => invite,
@@ -187,6 +189,7 @@
     isStopped: () => isStopped,
     isWeekend: () => isWeekend,
     issues: () => issues,
+    largestReference: () => largestReference,
     leaseBranch: () => leaseBranch,
     leaseOffice: () => leaseOffice,
     levelNeed: () => levelNeed,
@@ -1072,7 +1075,11 @@
       capacityPerHead: 35e3,
       capacityBasePenalty: 8,
       capacityLogPenalty: 6,
-      capacityMaxPenalty: 25
+      capacityMaxPenalty: 25,
+      ppSizeFloor: 25e4,
+      ppSizeRatio: 5,
+      ppSizeEach: 4,
+      ppSizeMax: 16
     },
     capture: {
       meetMinRel: 10,
@@ -1130,6 +1137,9 @@
       reqBoardsMonthly: 400,
       reqAgencyFee: 0.2,
       reqsPerRecruiter: 6,
+      onboardFounder: 5,
+      onboardRecruiter: 8,
+      onboardHr: 3,
       reqClearance: { None: 1, Secret: 0.35, "TS/SCI": 0.15 },
       applicantDays: 14,
       screenDays: 2,
@@ -2295,6 +2305,8 @@
     const P4 = BALANCE.people, S = G.S;
     return P4.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P4.reqSalaryExp) * (1 + S.rep / P4.reqRepDiv) * (1 + wsCount("recruit") * P4.reqRecruiter) * (hasPerk("magnet") ? 1.2 : 1) * (r.posting === "boards" ? P4.reqBoards : r.posting === "agency" ? P4.reqAgency : 1) * (P4.reqClearance[r.clearance] ?? 1) * (P4.reqLevel[r.level] ?? 1);
   }
+  var hiringBandwidth = () => BALANCE.people.onboardFounder + wsCount("recruit") * BALANCE.people.onboardRecruiter + wsCount("hr") * BALANCE.people.onboardHr;
+  var hiringLoad = () => G.S.employees.filter((e) => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !e.viaAgency).length;
   function openReq(spec) {
     const S = G.S, L2 = levelOf(spec.level);
     if (S.rep < L2.rep) {
@@ -2368,6 +2380,10 @@
       toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, "bad");
       return;
     }
+    if (r.posting !== "agency" && hiringLoad() >= hiringBandwidth()) {
+      toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, "bad");
+      return;
+    }
     r.applicants = r.applicants.filter((x) => x.id !== aid);
     if (!G.rng.chance(acceptChance(r, a))) {
       log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask)})` : a.wantsMode !== r.mode && a.wantsMode !== "any" ? ` (they wanted ${a.wantsMode})` : ""}.`, "bad");
@@ -2378,6 +2394,7 @@
     a.salary = r.salary;
     a.mode = r.mode;
     a.hiredDay = S.day;
+    if (r.posting === "agency") a.viaAgency = true;
     a.morale = a.wantsMode === r.mode || a.wantsMode === "any" ? 78 : 64;
     a.known = true;
     if (r.forC && S.contracts.some((c) => c.id === r.forC && !c.terminated)) {
@@ -2410,6 +2427,7 @@
     if (wsCount("recruit") >= 1) {
       for (const r of [...S.reqs]) {
         if (r.auto === false) continue;
+        if (r.posting !== "agency" && hiringLoad() >= hiringBandwidth()) continue;
         const min = r.minSkill || 5;
         const best = r.applicants.filter((a) => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
         if (best) {
@@ -3877,7 +3895,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (!c.terminated) monthlyDelivery(c);
     }
     for (const c of S.contracts.filter((c2) => !c2.terminated && c2.monthsDone >= c2.months)) {
-      S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
+      S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3, annual: c.annual });
       log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, "good");
       if (c.tier !== "micro" && c.avgCpars >= 3) {
         const o = genOpp({ tier: c.tier === "to" ? "sb" : c.tier, office: c.office || buyer(c.agency).id, stage: "sources", seen: "recompete" });
@@ -4994,9 +5012,20 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const need = opp.lcats.reduce((a, l) => a + l.n, 0);
     const ready = S.employees.filter((e) => e.assign === "bench" && opp.lcats.some((l) => l.fn === e.fn)).length + 1 + wsCount("recruit") * W3.recruitFtePerMonth * 3;
     if (need > ready * 2) b.add(`Staffing plan is thin (${need} FTE needed, about ${Math.round(ready)} you can field quickly)`, -Math.min(W3.staffingMax, W3.staffingEach * Math.log2(need / ready)));
+    if (!["micro", "sub", "vehicle"].includes(opp.tier) && !opp.sole) {
+      const oa = opp.value * 12 / Math.max(12, opp.months), ref = largestReference(), r = oa / ref;
+      if (r > W3.ppSizeRatio) b.add(`Past performance is smaller than this job (biggest reference ${moneyShort(ref)}/yr vs ${moneyShort(oa)}/yr)`, -Math.min(W3.ppSizeMax, W3.ppSizeEach * Math.log2(r / W3.ppSizeRatio)) * (opp.team ? 0.5 : 1));
+    }
     const cap = capacity();
     if (opp.value > cap) b.add("Agency doubts you can handle a job this size", -Math.min(W3.capacityMaxPenalty, W3.capacityBasePenalty + W3.capacityLogPenalty * Math.log2(opp.value / cap)));
     return b;
+  }
+  function largestReference() {
+    const S = G.S;
+    let m = BALANCE.win.ppSizeFloor;
+    for (const p of S.pastPerf) if (!p.bad && p.annual) m = Math.max(m, p.annual);
+    for (const c of S.contracts) if (!c.terminated && c.monthsDone >= 6 && c.avgCpars >= 3) m = Math.max(m, c.annual);
+    return m;
   }
   var winChance = (opp, prop) => Math.round(winBreakdown(opp, prop).clamped(BALANCE.win.min, BALANCE.win.max));
   function canBid(opp) {
@@ -9923,7 +9952,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     const S = G5.S, gaps = staffingGaps(), rec = wsCount("recruit"), cap = reqCapacity(), on = S.autoStaff !== false;
     const rows = gaps.map((g) => `<li><b>${esc2(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS2[g.fn].noun.toLowerCase()}${g.short > 1 ? "s" : ""}${S.reqs.some((r) => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ""}</li>`).join("");
     const lead = rec < 1 ? "Hire a full-time recruiter and they will keep your contracts staffed: they move people off the bench, open requisitions for the gaps, screen applicants and make offers." : on ? `Your recruiting team checks every Monday. They fill gaps from the bench first, then open requisitions. They can run ${cap} requisitions at once (${S.reqs.length} open).` : "The staffing plan is off. Your recruiters only work requisitions you open.";
-    return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p></div>${rec >= 1 ? `<span>${btn(on ? "Turn off" : "Turn on", "autostaff", "", "ghost sm")}</span>` : ""}</div>
+    const load3 = hiringLoad(), bw = hiringBandwidth();
+    const bwLine = `<p class="sub ${load3 >= bw ? "warnline" : ""}">Onboarding: ${load3} of ${bw} new hires in the last 30 days (you 5, each recruiter 8, each HR person 3).${load3 >= bw ? " Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency." : ""}</p>`;
+    return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p>${bwLine}</div>${rec >= 1 ? `<span>${btn(on ? "Turn off" : "Turn on", "autostaff", "", "ghost sm")}</span>` : ""}</div>
     ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
   }
 

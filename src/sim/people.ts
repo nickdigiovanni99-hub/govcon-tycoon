@@ -85,6 +85,9 @@ export function reqRate(r: Req) {
     * (1 + wsCount('recruit') * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
     * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
 }
+/** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
+export const hiringBandwidth = () => B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr;
+export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !(e as any).viaAgency).length;
 export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting'] }) {
   const S = G.S, L = levelOf(spec.level);
   if (S.rep < L.rep) { toast(`${L.name} candidates expect a company with reputation ${L.rep}+`, 'bad'); return null; }
@@ -118,10 +121,11 @@ export function offer(rid: string, aid: string) {
   if (r.mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
   const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee) : 0;
   if (S.cash < fee) { toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
+  if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
   if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name });
-  a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
+  a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); }
   S.employees.push(a); S.stats.hires++;
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
@@ -142,6 +146,7 @@ export function dailyReqs() {
   if (wsCount('recruit') >= 1) {
     for (const r of [...S.reqs]) {
       if ((r as any).auto === false) continue;
+      if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) continue;
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
       if (best) { log(`Your recruiter made an offer to ${best.name} for the ${FUNCTIONS[r.fn].noun.toLowerCase()} opening.`); offer(r.id, best.id); }

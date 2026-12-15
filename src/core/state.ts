@@ -22,7 +22,7 @@ export interface Contract {
   id: string; title: string; agency: string; tier: string; annual: number; months: number; monthsDone: number; lcats: LaborCat[];
   selfDays: number; cpars: number[]; avgCpars: number; prime: string | null; setAside: string; startDay: number; badMonths: number; terminated?: boolean; office?: string; vehicle?: string;
 }
-export interface PastPerf { title: string; agency: string; rating: number; bad?: boolean }
+export interface PastPerf { title: string; agency: string; rating: number; bad?: boolean; annual?: number }
 export interface Person {
   id: string; name: string; fn: FnId; level: string; skill: number; salary: number; clearance: string; look: Look;
   morale: number; mode: 'remote' | 'hybrid' | 'onsite'; assign: string; wantsMode: string; hiredDay?: number; met?: boolean;
