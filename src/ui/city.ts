@@ -409,6 +409,7 @@ function draw3d(ctx, cw, ch, dpr) {
   const c3 = get3d(); if (!c3) return false;
   document.getElementById('world3d').style.display = 'block';
   c3.camDist = 7 + (1.1 - C.zoom) * 9;
+  { const w = currentWeather(); c3.wx = w.kind === 'clear' ? 0 : w.kind === 'cloudy' ? 0.45 : w.kind === 'storm' ? 1 : 0.7; }
   c3.setTarget(C.target ? C.target.ex : null, C.target ? C.target.ey : 0);
   c3.render(C.dt || 0.016, G.S.hour);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);

@@ -363,13 +363,15 @@ export class City3D {
     if (this.car) { this.car.position.set(s.x, 0.02, s.z); this.car.rotation.y = -s.h; this.car.rotation.z = Math.max(-0.05, Math.min(0.05, -vs * 0.01)); }
   }
   // ---------- frame ----------
+  wx = 0; // 0 clear .. 1 storm: greys the sky and dims the sun
   setHour(h: number) {
     const day = h >= 6.5 && h <= 18.5, t = (h - 6) / 13, el = Math.sin(Math.max(0.05, Math.min(0.95, t)) * Math.PI);
     const night = h < 6 || h > 19.5 ? 1 : h > 17.5 ? (h - 17.5) / 2 : h < 7 ? (7 - h) : 0;
     const dusk = Math.max(0, 1 - Math.abs(h - 18.3) / 1.4) + Math.max(0, 1 - Math.abs(h - 6.6) / 1.1);
-    this.sun.intensity = 2.8 * el * (1 - night) + 0.05; this.sun.color.set(dusk > 0.2 ? '#ffb27a' : '#fff1dc');
+    this.sun.intensity = (2.8 * el * (1 - night) + 0.05) * (1 - this.wx * 0.75); this.sun.color.set(dusk > 0.2 ? '#ffb27a' : '#fff1dc');
     this.hemi.intensity = 0.8 + 0.2 * (1 - night); this.hemi.color.set(night > 0.5 ? '#7d93d6' : '#dbe8ff');
     const sky = new THREE.Color(night > 0.5 ? '#0e1730' : '#bcd3ea').lerp(new THREE.Color('#f0a070'), Math.min(0.6, dusk * 0.6));
+    if (this.wx > 0) sky.lerp(new THREE.Color(night > 0.5 ? '#1a2230' : '#8d97a3'), this.wx * 0.8);
     this.scene.background = sky; (this.scene.fog as THREE.Fog).color.copy(sky);
     this.renderer.toneMappingExposure = 1.05 + night * 0.1;
     for (const m of this.winMats) m.emissiveIntensity = night * 1.4;
@@ -378,7 +380,7 @@ export class City3D {
   }
   frame(dt: number, keys: any, hour: number) { this.update(dt, keys); this.render(dt, hour); }
   update(dt: number, keys: any) { if (this.ready) { this.drive(dt, keys); this.stepAI(dt); } this.stepPeds(dt); }
-  target: THREE.Mesh | null = null; lastHour = -9;
+  target: THREE.Mesh | null = null; lastHour = -9; lastWx = -1;
   setTarget(x: number | null, z = 0) {
     if (x == null) { if (this.target) this.target.visible = false; return; }
     if (!this.target) { this.target = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#f0c85a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); this.scene.add(this.target); }
@@ -402,7 +404,7 @@ export class City3D {
     if (!w || !hh) return;
     this.adapt();
     if (cv.width !== Math.floor(w * this.renderer.getPixelRatio()) || cv.height !== Math.floor(hh * this.renderer.getPixelRatio())) { this.renderer.setSize(w, hh, false); this.cam.aspect = w / hh; this.cam.updateProjectionMatrix(); }
-    if (Math.abs(hour - this.lastHour) > 0.02) { this.setHour(hour); this.lastHour = hour; }
+    if (Math.abs(hour - this.lastHour) > 0.02 || this.wx !== this.lastWx) { this.setHour(hour); this.lastHour = hour; this.lastWx = this.wx; }
     const s = this.st, back = this.camDist, up = this.camDist * 0.55 + 2;
     const want = new THREE.Vector3(s.x - Math.cos(s.h) * back, up, s.z - Math.sin(s.h) * back);
     if (this.camPos.lengthSq() === 0) this.camPos.copy(want); else this.camPos.lerp(want, 1 - Math.exp(-dt * 3.5));
