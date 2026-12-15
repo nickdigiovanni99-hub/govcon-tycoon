@@ -23,6 +23,8 @@ export function proposalSession(p: Proposal) {
   const S = G.S, P = B.proposal, sk = S.player.skills.prop;
   const { progress } = proposalSessionPreview(p);
   const quality = new Breakdown('Session quality').add('Base', P.qualityBase).add('Your Proposals skill', sk * P.qualityPerSkill).add('Good day or bad day', G.rng.range(-P.qualityNoise, P.qualityNoise));
+  if (mastery('pitch')) quality.add(`Orals pitch mastery ${mastery('pitch')}`, 0.5 * mastery('pitch'));
+  if (buffActive('poised')) quality.add('Poised', 5);
   return { progress, quality };
 }
 export function addPropWork(p: Proposal, prog: number, qual: number) {

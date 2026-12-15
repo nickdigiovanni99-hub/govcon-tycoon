@@ -14,6 +14,9 @@ export const MINIGAMES: Record<string, MinigameDef> = {
   lift: { id: 'lift', name: 'Power lift', where: 'At the gym', skill: 'lead', e: 8, h: 0.5,
     perk: 'Each mastery level adds 4% to fitness gained per workout (up to 40%).',
     buff: { id: 'pumped', label: 'Pumped', days: 1, text: '+20 energy now, workouts count 30% more today' } },
+  pitch: { id: 'pitch', name: 'Orals pitch', where: 'At your desk', skill: 'lead', e: 6, h: 0.5,
+    perk: 'Each mastery level adds 0.5 to the quality of every proposal session (up to 5).',
+    buff: { id: 'poised', label: 'Poised', days: 2, text: 'Proposal sessions +5 quality' } },
 };
 export interface MgState { best: number; plays: number; xp: number; level: number; day: number; today: number }
 function st(id: string): MgState {

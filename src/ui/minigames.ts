@@ -39,7 +39,7 @@ export function openMinigame(id) {
   $('#mgTitle').textContent = d.name;
   $('#mgSub').textContent = `${d.where} · ${d.e} energy · ${d.h < 1 ? d.h * 60 + ' min' : d.h + ' h'}`;
   const s = A.mgState(id), played = s.day === G.S.day ? s.today : 0;
-  const best = s.plays ? (id === 'sprint' ? `${s.best} WPM` : id === 'golf' ? `${30 - s.best} strokes` : `${s.best} clean reps`) : 'Not played yet';
+  const best = s.plays ? (id === 'sprint' ? `${s.best} WPM` : id === 'golf' ? `${30 - s.best} strokes` : id === 'pitch' ? `${s.best} best streak` : `${s.best} clean reps`) : 'Not played yet';
   $('#mgBody').innerHTML = `<div class="mgintro">
     <div class="mghero" data-g="${id}">${HERO[id]}</div>
     <div class="mgtext">
@@ -57,7 +57,7 @@ function play(id) {
   if (err) return; // the sim already toasted the reason
   UI.afterAction && UI.afterAction();
   const body = $('#mgBody'); body.innerHTML = '';
-  const run = { sprint: sprint, golf: golf, lift: lift }[id];
+  const run = { sprint: sprint, golf: golf, lift: lift, pitch: pitch }[id];
   stopFn = run(body, (score, raw, lines) => { stopFn = null; results(id, score, raw, lines); });
 }
 function results(id, score, raw, lines) {
@@ -81,11 +81,13 @@ function results(id, score, raw, lines) {
 const HOWTO = {
   sprint: 'A rival shop is racing you to the submission portal. Type the passage exactly. Mistakes turn red and must be fixed before you move on.',
   golf: 'Three short holes with a client. Drag back from the ball to aim and set power, release to swing. Watch the wind, stay out of the water.',
+  pitch: 'You are presenting orals to the evaluation panel. Beats slide down four lanes; hit D, F, J or K (or tap the lane) as each one crosses the line. Keep the streak going and the panel leans in.',
   lift: 'Eight reps. A marker sweeps the bar; press Space or tap when it is inside the green band. The band tightens each rep. Three misses and you rack it.',
 };
 const HERO = {
   sprint: `<svg viewBox="0 0 200 120"><rect x="28" y="14" width="144" height="92" rx="6" fill="#f6f3ea"/><path d="M44 36h96M44 50h112M44 64h80M44 78h104" stroke="#13284a" stroke-width="5" stroke-linecap="round" opacity=".18"/><path d="M44 36h60" stroke="#1f5fae" stroke-width="5" stroke-linecap="round"/><rect x="106" y="29" width="3" height="14" fill="#c9a23a"/></svg>`,
   golf: `<svg viewBox="0 0 200 120"><ellipse cx="100" cy="92" rx="88" ry="22" fill="#3f8a4f"/><ellipse cx="128" cy="88" rx="38" ry="11" fill="#6fbf6a"/><ellipse cx="128" cy="88" rx="4" ry="2" fill="#13284a"/><path d="M128 88V34" stroke="#f6f3ea" stroke-width="3"/><path d="M128 34l26 8-26 8z" fill="#c9a23a"/><circle cx="54" cy="96" r="5" fill="#fff"/></svg>`,
+  pitch: `<svg viewBox="0 0 200 120"><rect x="40" y="16" width="120" height="70" rx="5" fill="#f6f3ea"/><rect x="52" y="52" width="14" height="22" fill="#1f5fae"/><rect x="72" y="42" width="14" height="32" fill="#1f5fae"/><rect x="92" y="32" width="14" height="42" fill="#c9a23a"/><path d="M52 28h48" stroke="#13284a" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="98" r="9" fill="#13284a"/><rect x="22" y="106" width="16" height="14" rx="4" fill="#13284a"/><circle cx="150" cy="100" r="7" fill="#9aa5b4"/><circle cx="170" cy="100" r="7" fill="#9aa5b4"/><circle cx="130" cy="100" r="7" fill="#9aa5b4"/></svg>`,
   lift: `<svg viewBox="0 0 200 120"><rect x="20" y="56" width="160" height="8" rx="4" fill="#9aa5b4"/><rect x="34" y="34" width="14" height="52" rx="3" fill="#13284a"/><rect x="50" y="40" width="10" height="40" rx="3" fill="#1f5fae"/><rect x="152" y="34" width="14" height="52" rx="3" fill="#13284a"/><rect x="140" y="40" width="10" height="40" rx="3" fill="#1f5fae"/></svg>`,
 };
 
@@ -347,6 +349,82 @@ function lift(body, done) {
     // rep pips
     for (let i = 0; i < 8; i++) { ctx.fillStyle = i < hits ? '#c9a23a' : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(480 - 7 * 18 / 2 * 2 + i * 36, 40, 9, 0, 7); ctx.fill(); }
     if (flash && performance.now() - flash.at < 700) { const a = 1 - (performance.now() - flash.at) / 700; ctx.globalAlpha = a; ctx.font = '700 40px "Source Serif 4", Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = flash.ok ? (flash.p ? '#c9a23a' : '#5cc995') : '#ef7d72'; ctx.fillText(flash.ok ? (flash.p ? 'Perfect' : 'Good') : 'Miss', 480, 110); ctx.globalAlpha = 1; ctx.textAlign = 'left'; }
+    raf = requestAnimationFrame(draw);
+  }
+  raf = requestAnimationFrame(draw);
+  cv.tabIndex = 0; setTimeout(() => cv.focus(), 0);
+  return () => { over = true; cancelAnimationFrame(raf); removeEventListener('keydown', onKey); };
+}
+
+// ---------- 4. Orals pitch: a four-lane rhythm game ----------
+function pitch(body, done) {
+  const lvl = A.mastery('pitch');
+  body.innerHTML = `<div class="lift"><div class="ghud"><span id="pStreak">Streak 0</span><span id="pPanel">Panel interest 50%</span><span id="pLeft"></span></div><canvas id="pCv" width="960" height="460" aria-label="Rhythm lanes. Press D, F, J or K as each beat crosses the line."></canvas></div>`;
+  const cv = $('#pCv'), ctx = cv.getContext('2d');
+  const KEYS = ['d', 'f', 'j', 'k'], COLORS = ['#1f5fae', '#5cc995', '#c9a23a', '#ef7d72'];
+  const BPM = 96 + lvl * 4, beat = 60 / BPM, LEN = 44, travel = 1.5 - lvl * 0.03;
+  // a pattern with rests, doubles and runs, seeded so each run differs
+  const notes = []; let tb = 2, rnd = Math.random() * 1000;
+  const r = () => { rnd = (rnd * 9301 + 49297) % 233280; return rnd / 233280; };
+  while (notes.length < LEN) {
+    const lane = Math.floor(r() * 4);
+    notes.push({ t: tb * beat, lane, hit: 0 });
+    if (r() < 0.12 + lvl * 0.012) notes.push({ t: tb * beat, lane: (lane + 1 + Math.floor(r() * 3)) % 4, hit: 0 });
+    tb += r() < 0.25 ? 0.5 : r() < 0.15 ? 2 : 1;
+  }
+  const total = notes.length;
+  let t = -0.6, lastTs = 0, raf = 0, over = false, streak = 0, best = 0, perfect = 0, good = 0, miss = 0, panel = 0.5;
+  const flashes = [], press = [0, 0, 0, 0];
+  const LX = (i) => 300 + i * 90, HIT = 380;
+  function judge(lane) {
+    if (over) return; press[lane] = performance.now();
+    let bi = -1, bd = 1;
+    for (let i = 0; i < notes.length; i++) { const n = notes[i]; if (n.hit || n.lane !== lane) continue; const d = Math.abs(n.t - t); if (d < bd) { bd = d; bi = i; } if (n.t - t > 0.3) break; }
+    if (bi < 0 || bd > 0.17) { streak = 0; panel = Math.max(0, panel - 0.03); flashes.push({ lane, txt: 'Off beat', c: '#ef7d72', at: performance.now() }); return; }
+    const n = notes[bi]; n.hit = bd <= 0.07 ? 2 : 1;
+    if (n.hit === 2) { perfect++; panel = Math.min(1, panel + 0.03); } else { good++; panel = Math.min(1, panel + 0.015); }
+    streak++; best = Math.max(best, streak);
+    flashes.push({ lane, txt: n.hit === 2 ? 'Perfect' : 'Good', c: n.hit === 2 ? '#c9a23a' : '#5cc995', at: performance.now() });
+  }
+  const onKey = e => { const i = KEYS.indexOf(e.key.toLowerCase()); const j = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'].indexOf(e.key); const L = i >= 0 ? i : j; if (L >= 0) { e.preventDefault(); if (!e.repeat) judge(L); } };
+  addEventListener('keydown', onKey);
+  cv.onpointerdown = (e) => { const rc = cv.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * 960; const L = Math.round((x - 300) / 90); if (L >= 0 && L < 4) judge(L); };
+  function finish() {
+    over = true; cancelAnimationFrame(raf); removeEventListener('keydown', onKey);
+    const acc = (perfect + good * 0.6) / total;
+    const score = clamp(acc * 0.8 + best / total * 0.2, 0, 1);
+    done(score, best, [`${perfect} perfect, ${good} good, ${miss} missed out of ${total} beats.`, `Longest streak ${best}. The panel ended ${Math.round(panel * 100)}% engaged.`, panel > 0.8 ? 'Two evaluators were nodding along by the end.' : panel < 0.35 ? 'Someone on the panel checked their phone.' : 'Polite interest from the panel.']);
+  }
+  function draw(ts) {
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0; lastTs = ts; if (!over) t += dt;
+    for (const n of notes) if (!n.hit && n.t < t - 0.17) { n.hit = -1; miss++; streak = 0; panel = Math.max(0, panel - 0.05); }
+    // stage: a dim briefing room and a glowing slide
+    const g = ctx.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, '#1a2a42'); g.addColorStop(1, '#0d1524'); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 460);
+    ctx.fillStyle = 'rgba(246,243,234,0.06)'; ctx.beginPath(); ctx.roundRect(260, 20, 440, 420, 14); ctx.fill();
+    // panel of evaluators on the right, leaning in with interest
+    for (let i = 0; i < 3; i++) { const x = 790 + i * 50, y = 360 - panel * 18 + Math.sin(t * 2 + i) * 2; ctx.fillStyle = '#2c3d57'; ctx.fillRect(760, 380, 190, 14); ctx.fillStyle = panel > 0.7 ? '#9fb7d6' : '#6f819b'; ctx.beginPath(); ctx.arc(x, y - 26, 13, 0, 7); ctx.fill(); ctx.beginPath(); ctx.roundRect(x - 16, y - 12, 32, 34, 8); ctx.fill(); }
+    // presenter on the left
+    ctx.fillStyle = '#c9a23a'; ctx.beginPath(); ctx.arc(130, 300, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#13284a'; ctx.beginPath(); ctx.roundRect(110, 318, 40, 60, 10); ctx.fill();
+    const gest = streak > 3 ? Math.sin(t * 6) * 10 : 0; ctx.strokeStyle = '#13284a'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(146, 330); ctx.lineTo(178, 310 + gest); ctx.stroke();
+    // lanes
+    for (let i = 0; i < 4; i++) {
+      const x = LX(i), lit = performance.now() - press[i] < 120;
+      ctx.fillStyle = lit ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(x - 36, 30, 72, 400);
+      ctx.strokeStyle = COLORS[i]; ctx.lineWidth = lit ? 5 : 3; ctx.beginPath(); ctx.roundRect(x - 32, HIT - 14, 64, 28, 14); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '600 15px "Public Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(KEYS[i].toUpperCase(), x, HIT + 46);
+    }
+    for (const n of notes) {
+      if (n.hit > 0) continue; const y = HIT - (n.t - t) / travel * 340; if (y < 10 || y > 470) continue;
+      ctx.globalAlpha = n.hit === -1 ? 0.25 : 1; ctx.fillStyle = COLORS[n.lane]; ctx.beginPath(); ctx.roundRect(LX(n.lane) - 30, y - 11, 60, 22, 11); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    const now = performance.now();
+    for (const f of flashes) { const a = 1 - (now - f.at) / 600; if (a <= 0) continue; ctx.globalAlpha = a; ctx.fillStyle = f.c; ctx.font = '700 22px "Source Serif 4", Georgia, serif'; ctx.fillText(f.txt, LX(f.lane), HIT - 30 - (1 - a) * 20); ctx.globalAlpha = 1; }
+    while (flashes.length && now - flashes[0].at > 600) flashes.shift();
+    // panel interest bar
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(760, 420, 190, 10); ctx.fillStyle = panel > 0.7 ? '#5cc995' : panel > 0.35 ? '#c9a23a' : '#ef7d72'; ctx.fillRect(760, 420, 190 * panel, 10);
+    $('#pStreak').textContent = `Streak ${streak}`; $('#pPanel').textContent = `Panel interest ${Math.round(panel * 100)}%`;
+    const left = notes.filter(n => !n.hit).length; $('#pLeft').textContent = `${left} beats left`;
+    if (!over && left === 0 && t > notes[notes.length - 1].t + 0.4) { finish(); return; }
     raf = requestAnimationFrame(draw);
   }
   raf = requestAnimationFrame(draw);
