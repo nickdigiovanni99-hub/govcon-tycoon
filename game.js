@@ -7524,7 +7524,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const pts = [[r[0] + t, r[1] + 1.3, 1, 0], [r[2] - 1.3, r[1] + t, 0, 1], [r[0] + t, r[3] - 1.3, -1, 0], [r[0] + 1.3, r[1] + t, 0, -1]][side];
     const sgn = Math.random() < 0.5 ? 1 : -1, sp = 1 + Math.random() * 0.7;
     const look = C.looks[Math.floor(Math.random() * C.looks.length)];
-    C.peds.push({ x: pts[0], y: pts[1], vx: pts[2] * sgn * sp, vy: pts[3] * sgn * sp, r, look, wt: Math.random() * 3, stop: 0, next: 4 + Math.random() * 20 });
+    C.peds.push({ x: pts[0], y: pts[1], vx: pts[2] * sgn * sp, vy: pts[3] * sgn * sp, r, bi: b.i, bj: b.j, look, wt: Math.random() * 3, stop: 0, next: 4 + Math.random() * 20 });
     if (Math.random() < 0.18) {
       const q = C.peds[C.peds.length - 1];
       C.peds.push({ ...q, x: q.x - Math.sign(q.vx) * 0.9 + Math.abs(Math.sign(q.vy)) * 0.7, y: q.y - Math.sign(q.vy) * 0.9 + Math.abs(Math.sign(q.vx)) * 0.7, look: C.looks[Math.floor(Math.random() * C.looks.length)], wt: q.wt + 0.4, buddy: true });
@@ -7552,11 +7552,27 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.wt += dt;
-      if (p.x < p.r[0] || p.x > p.r[2] || p.y < p.r[1] || p.y > p.r[3]) {
-        p.vx *= -1;
-        p.vy *= -1;
-        p.x = Math.max(p.r[0], Math.min(p.r[2], p.x));
-        p.y = Math.max(p.r[1], Math.min(p.r[3], p.y));
+      if (p.cross) {
+        if (inR(p.x, p.y, p.r)) {
+          p.cross = false;
+          p.vx /= 1.15;
+          p.vy /= 1.15;
+        }
+      } else if (p.x < p.r[0] || p.x > p.r[2] || p.y < p.r[1] || p.y > p.r[3]) {
+        const di = Math.sign(p.vx), dj = Math.sign(p.vy), nb = p.bi != null ? blockAt(p.bi + di, p.bj + dj) : null;
+        if (nb && nb.kind !== "water" && hash2(p.bi * 7.3 + p.bj * 13.1 + di * 3.7 + dj * 1.9 + Math.floor(G2.S.hour * 4)) < 0.6) {
+          p.cross = true;
+          p.bi = nb.i;
+          p.bj = nb.j;
+          p.r = lotRect(nb, -1);
+          p.vx *= 1.15;
+          p.vy *= 1.15;
+        } else {
+          p.vx *= -1;
+          p.vy *= -1;
+          p.x = Math.max(p.r[0], Math.min(p.r[2], p.x));
+          p.y = Math.max(p.r[1], Math.min(p.r[3], p.y));
+        }
       }
       if (dc > 240) p.dead = true;
     }
@@ -11518,6 +11534,6 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     }
   });
   window.__game = api_exports;
-  window.__ui = { W: W2, enterScene, afterAction: afterAction2, unreachablePlaces, useCity, cityLoading, weatherFor };
+  window.__ui = { W: W2, CITY, enterScene, afterAction: afterAction2, unreachablePlaces, useCity, cityLoading, weatherFor };
   loadWorldData();
 })();
