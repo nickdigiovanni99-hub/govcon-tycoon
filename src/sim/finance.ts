@@ -1,3 +1,4 @@
+import { monthlyDelivery, isStopped } from './delivery';
 import { G, log, modal, money } from './ctx';
 import { realEstateMonth } from './realestate';
 import { rivalsMonth } from './rivals';
@@ -31,7 +32,7 @@ function processContracts(day: number) {
   for (const c of S.contracts) {
     const k = coverage(c, byC);
     // month-end true-up: work the founder or staff did late in the month still gets billed
-    const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
+    const owed = cents(c.annual / 12 * k.cov * (1 - Math.min(30, (c as any).stopDays || 0) / 30)), adj = cents(owed - (c.billedMonth || 0));
     if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays, amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
     billed += Math.max(owed, c.billedMonth || 0); c.billedMonth = 0;
     if (c.monthsDone === 0 && c.months > 2) { c.monthsDone++; c.selfDays = 0; continue; } // transition month, no rating yet
@@ -53,6 +54,7 @@ function processContracts(day: number) {
         modal('Contract terminated', `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * B.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
       } else modal('Cure notice', `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
     } else c.badMonths = 0;
+    if (!c.terminated) monthlyDelivery(c);
   }
   for (const c of S.contracts.filter(c => !c.terminated && c.monthsDone >= c.months)) {
     S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
@@ -74,6 +76,7 @@ export function dailyFinance(day: number) {
   const S = G.S, P = B.people, F = B.finance;
   const perDay = 1 / (12 * B.time.monthDays);
   for (const c of S.contracts) {
+    if (isStopped(c)) { (c as any).stopDays = ((c as any).stopDays || 0) + 1; continue; }
     const k = coverage(c);
     const rev = cents(c.annual * perDay * k.cov);
     if (!rev) continue;

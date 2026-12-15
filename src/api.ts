@@ -11,6 +11,7 @@ export * from './sim/rivals';
 export * from './sim/perks';
 export * from './sim/politics';
 export * from './sim/credentials';
+export * from './sim/delivery';
 export * from './config/states';
 export * from './sim/actions';
 export * from './sim/bids';

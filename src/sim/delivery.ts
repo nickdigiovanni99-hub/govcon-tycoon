@@ -1,0 +1,61 @@
+// Contract delivery: option years the government may or may not exercise, scope-growth mods,
+// customer escalations and stop-work orders.
+import { G, log, toast, money, valueLabel } from './ctx';
+import type { Contract } from '../core/state';
+import { addRel, agency } from './opps';
+import { staffChanged } from './derived';
+
+export interface CEvent { id: string; cid: string; kind: 'mod' | 'escalation'; title: string; text: string; until: number; data: any; options: { label: string; note: string }[] }
+export const cevents = (): CEvent[] => ((G.S as any).cevents ||= []);
+export const openCEvents = () => cevents().filter(e => e.until >= G.S.day && G.S.contracts.some(c => c.id === e.cid));
+export const isStopped = (c: Contract) => ((c as any).stopUntil || 0) > G.S.day;
+
+// Called once a month per contract, after its CPARS rating.
+export function monthlyDelivery(c: Contract) {
+  const S = G.S, rng = G.rng, x = c as any, off = c.office || c.agency;
+  // option years: long contracts are a base year plus options the government decides on each year
+  if (c.months >= 24 && c.monthsDone > 0 && c.monthsDone % 12 === 0 && c.monthsDone < c.months) {
+    const p = c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45;
+    if (rng.chance(p)) log(`${agency(c.agency).name} exercised option year ${c.monthsDone / 12} on ${c.title}.`, 'good');
+    else { c.months = c.monthsDone; log(`${agency(c.agency).name} declined the next option on ${c.title}. It ends this month${c.avgCpars < 3 ? '; performance was the reason' : ', budget priorities changed'}.`, 'bad'); toast(`Option not exercised: ${c.title}`); return; }
+  }
+  x.stopDays = 0;
+  if (c.tier === 'micro' || c.monthsDone >= c.months || rng.next() > 0.05) return;
+  const kind = rng.pick(['mod', 'mod', 'escalation', 'escalation', 'stop'] as const);
+  if (kind === 'stop') {
+    if (isStopped(c)) return;
+    x.stopUntil = S.day + rng.int(10, 25);
+    log(`Stop-work order on ${c.title}: ${rng.pick(['a bid protest on the follow-on', 'a continuing resolution froze new funding', 'the program office is re-scoping'])}. No billing until it lifts; your staff still get paid.`, 'bad');
+    toast(`Stop-work: ${c.title}`); return;
+  }
+  if (openCEvents().some(e => e.cid === c.id)) return;
+  if (kind === 'mod') {
+    const add = Math.max(1, Math.round(c.lcats.reduce((a, l) => a + l.n, 0) * 0.15)), val = Math.round(c.annual * 0.15);
+    cevents().push({ id: rng.id(), cid: c.id, kind, until: S.day + 10, data: { add, val }, title: `Scope growth on ${c.title}`,
+      text: `The COR wants to add work: ${add} more FTE for about ${money(val)} a year more. You'd have to staff it.`,
+      options: [{ label: `Accept the modification (+${valueLabel(val, 12)})`, note: `Revenue grows, and you need ${add} more people on it.` }, { label: 'Decline', note: 'No new staffing burden. The customer is a little disappointed.' }] });
+    log(`The customer on ${c.title} wants to grow the scope. Open Contracts to answer.`); toast('Scope growth offer in Contracts');
+  } else {
+    const staff = S.employees.filter(e => e.assign === 'c:' + c.id); if (!staff.length) return;
+    const e = staff.slice().sort((a, b) => a.skill - b.skill)[0];
+    cevents().push({ id: rng.id(), cid: c.id, kind, until: S.day + 7, data: { eid: e.id }, title: `Customer complaint on ${c.title}`,
+      text: `The COR says ${e.name} is missing deadlines and wants someone else on the contract.`,
+      options: [{ label: `Pull ${e.name.split(' ')[0]} off the contract`, note: 'The customer is happy. They go to the bench and their morale drops.' }, { label: `Stand behind ${e.name.split(' ')[0]}`, note: 'Relationship with the customer drops. Their morale and loyalty go up.' }] });
+    log(`A customer complaint came in on ${c.title}. Open Contracts to respond.`, 'bad'); toast('Customer complaint in Contracts');
+  }
+}
+export function resolveCEvent(id: string, choice: number): string {
+  const S = G.S, ev = cevents().find(e => e.id === id); if (!ev) return 'That has passed.';
+  (S as any).cevents = cevents().filter(e => e !== ev);
+  const c = S.contracts.find(x => x.id === ev.cid); if (!c) return '';
+  const off = c.office || c.agency;
+  if (ev.kind === 'mod') {
+    if (choice === 0) { c.annual += ev.data.val; const l = c.lcats.slice().sort((a, b) => b.n - a.n)[0]; if (l) l.n += ev.data.add; staffChanged(); addRel(off, 4); log(`Modification signed: ${c.title} grew by ${money(ev.data.val)} a year. Staff the new seats.`, 'good'); }
+    else { addRel(off, -3); log(`You declined the added scope on ${c.title}.`); }
+  } else {
+    const e = S.employees.find(x => x.id === ev.data.eid);
+    if (choice === 0) { if (e) { e.assign = 'bench'; e.morale -= 12; staffChanged(); } addRel(off, 3); log(`You moved ${e?.name || 'them'} off ${c.title}. The COR is satisfied. Backfill the seat.`); }
+    else { if (e) e.morale = Math.min(100, e.morale + 10); addRel(off, -6); log(`You stood behind ${e?.name || 'your employee'} on ${c.title}. The COR is not pleased.`, 'bad'); }
+  }
+  return '';
+}

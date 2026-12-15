@@ -56,7 +56,8 @@ export function renderDock() {
     if (a.id === 'props') badge = S.props.filter(p => !p.submitted).length || '';
     if (a.id === 'hire') { badge = apps || ''; hot = apps > 0; }
     if (a.id === 'partners') { const n = A.openDecisions().length; badge = n || ''; hot = n > 0; }
-    if (a.id === 'contracts') { const bad = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length; badge = bad || ''; hot = bad > 0; }
+    if (a.id === 'contracts') { const bad = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length + A.openCEvents().length; badge = bad || ''; hot = bad > 0; }
+    if (a.id === 'team') { const n = A.openIssues().length; badge = n || ''; hot = n > 0; }
     if (a.id === 'acq' && ttm() < BALANCE.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
     return `<button class="app${APP === a.id ? ' on' : ''}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? 'hot' : ''}">${badge}</b>` : ''}</button>`;
   }).join('');
@@ -350,11 +351,12 @@ const VIEWS = {
   },
   contracts() {
     const S = G.S;
-    return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating.</p></div></header>
+    return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating. Contracts of two years or more are a base year plus option years: strong CPARS keep the options coming.</p></div></header>
+      ${A.openCEvents().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="cevent" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
       ${S.contracts.length ? `<div class="list">${S.contracts.map(c => {
         const k = contractCoverage(c), staff = S.employees.filter(e => e.assign === 'c:' + c.id), cp = A.cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc(c.title)}</h3><p class="sub">${esc(buyer(c.office || c.agency).name)}${c.prime ? ` via ${esc(c.prime)}` : ''}${c.vehicle ? ` · ${vehicle(c.vehicle).name} task order` : ''} · ${valueLabel(c.annual, c.months)} · month ${c.monthsDone + 1} of ${c.months}</p></div>
-          <div>${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? 'good' : c.avgCpars >= 3 ? 'mid' : 'bad'}">CPARS ${CPARS[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
+          <div>${A.isStopped(c) ? `<span class="pill bad">Stop-work until ${day(c.stopUntil)}</span> ` : ''}${c.months >= 24 ? `<span class="pill">${c.monthsDone < 12 ? `Base year, ${Math.ceil(c.months / 12) - 1} option years` : `Option year ${Math.floor(c.monthsDone / 12)} of ${Math.ceil(c.months / 12) - 1}`}</span> ` : ''}${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? 'good' : c.avgCpars >= 3 ? 'mid' : 'bad'}">CPARS ${CPARS[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
           <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
           <p class="sub">Needs ${c.lcats.map(l => `${l.n} ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(' and ')}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? '' : 's'} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + ' of 5', 'Score (rounded, 1 to 5)')}
@@ -543,6 +545,7 @@ export function onDeskClick(ev) {
     case 'acquire': acquire(id); break;
     case 'course': doAction('course', id); break;
     case 'fin': FIN = id; break;
+    case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
     case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }

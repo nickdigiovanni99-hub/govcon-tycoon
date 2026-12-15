@@ -110,6 +110,7 @@
     capacity: () => capacity,
     casinoSettle: () => casinoSettle,
     cents: () => cents,
+    cevents: () => cevents,
     changed: () => changed,
     checkAchievements: () => checkAchievements,
     chooseTier: () => chooseTier,
@@ -177,6 +178,7 @@
     invite: () => invite,
     isBlueBird: () => isBlueBird,
     isSmall: () => isSmall,
+    isStopped: () => isStopped,
     isWeekend: () => isWeekend,
     issues: () => issues,
     leaseBranch: () => leaseBranch,
@@ -199,6 +201,7 @@
     monthClose: () => monthClose,
     monthIndex: () => monthIndex,
     monthlyBilling: () => monthlyBilling,
+    monthlyDelivery: () => monthlyDelivery,
     moraleTarget: () => moraleTarget,
     netDaysFor: () => netDaysFor,
     newGame: () => newGame,
@@ -207,6 +210,7 @@
     offer: () => offer,
     office: () => office,
     officesOf: () => officesOf,
+    openCEvents: () => openCEvents,
     openDecisions: () => openDecisions,
     openIssues: () => openIssues,
     openReq: () => openReq,
@@ -244,6 +248,7 @@
     rel: () => rel,
     reqCapacity: () => reqCapacity,
     reqRate: () => reqRate,
+    resolveCEvent: () => resolveCEvent,
     resolveIssue: () => resolveIssue,
     rivalByName: () => rivalByName,
     rivals: () => rivals,
@@ -3047,6 +3052,106 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     checkAchievements();
   }
 
+  // src/sim/delivery.ts
+  var cevents = () => {
+    var _a;
+    return (_a = G.S).cevents || (_a.cevents = []);
+  };
+  var openCEvents = () => cevents().filter((e) => e.until >= G.S.day && G.S.contracts.some((c) => c.id === e.cid));
+  var isStopped = (c) => (c.stopUntil || 0) > G.S.day;
+  function monthlyDelivery(c) {
+    const S = G.S, rng = G.rng, x = c, off = c.office || c.agency;
+    if (c.months >= 24 && c.monthsDone > 0 && c.monthsDone % 12 === 0 && c.monthsDone < c.months) {
+      const p = c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45;
+      if (rng.chance(p)) log(`${agency(c.agency).name} exercised option year ${c.monthsDone / 12} on ${c.title}.`, "good");
+      else {
+        c.months = c.monthsDone;
+        log(`${agency(c.agency).name} declined the next option on ${c.title}. It ends this month${c.avgCpars < 3 ? "; performance was the reason" : ", budget priorities changed"}.`, "bad");
+        toast(`Option not exercised: ${c.title}`);
+        return;
+      }
+    }
+    x.stopDays = 0;
+    if (c.tier === "micro" || c.monthsDone >= c.months || rng.next() > 0.05) return;
+    const kind = rng.pick(["mod", "mod", "escalation", "escalation", "stop"]);
+    if (kind === "stop") {
+      if (isStopped(c)) return;
+      x.stopUntil = S.day + rng.int(10, 25);
+      log(`Stop-work order on ${c.title}: ${rng.pick(["a bid protest on the follow-on", "a continuing resolution froze new funding", "the program office is re-scoping"])}. No billing until it lifts; your staff still get paid.`, "bad");
+      toast(`Stop-work: ${c.title}`);
+      return;
+    }
+    if (openCEvents().some((e) => e.cid === c.id)) return;
+    if (kind === "mod") {
+      const add2 = Math.max(1, Math.round(c.lcats.reduce((a, l) => a + l.n, 0) * 0.15)), val = Math.round(c.annual * 0.15);
+      cevents().push({
+        id: rng.id(),
+        cid: c.id,
+        kind,
+        until: S.day + 10,
+        data: { add: add2, val },
+        title: `Scope growth on ${c.title}`,
+        text: `The COR wants to add work: ${add2} more FTE for about ${money(val)} a year more. You'd have to staff it.`,
+        options: [{ label: `Accept the modification (+${valueLabel(val, 12)})`, note: `Revenue grows, and you need ${add2} more people on it.` }, { label: "Decline", note: "No new staffing burden. The customer is a little disappointed." }]
+      });
+      log(`The customer on ${c.title} wants to grow the scope. Open Contracts to answer.`);
+      toast("Scope growth offer in Contracts");
+    } else {
+      const staff = S.employees.filter((e2) => e2.assign === "c:" + c.id);
+      if (!staff.length) return;
+      const e = staff.slice().sort((a, b) => a.skill - b.skill)[0];
+      cevents().push({
+        id: rng.id(),
+        cid: c.id,
+        kind,
+        until: S.day + 7,
+        data: { eid: e.id },
+        title: `Customer complaint on ${c.title}`,
+        text: `The COR says ${e.name} is missing deadlines and wants someone else on the contract.`,
+        options: [{ label: `Pull ${e.name.split(" ")[0]} off the contract`, note: "The customer is happy. They go to the bench and their morale drops." }, { label: `Stand behind ${e.name.split(" ")[0]}`, note: "Relationship with the customer drops. Their morale and loyalty go up." }]
+      });
+      log(`A customer complaint came in on ${c.title}. Open Contracts to respond.`, "bad");
+      toast("Customer complaint in Contracts");
+    }
+  }
+  function resolveCEvent(id, choice) {
+    const S = G.S, ev = cevents().find((e) => e.id === id);
+    if (!ev) return "That has passed.";
+    S.cevents = cevents().filter((e) => e !== ev);
+    const c = S.contracts.find((x) => x.id === ev.cid);
+    if (!c) return "";
+    const off = c.office || c.agency;
+    if (ev.kind === "mod") {
+      if (choice === 0) {
+        c.annual += ev.data.val;
+        const l = c.lcats.slice().sort((a, b) => b.n - a.n)[0];
+        if (l) l.n += ev.data.add;
+        staffChanged();
+        addRel(off, 4);
+        log(`Modification signed: ${c.title} grew by ${money(ev.data.val)} a year. Staff the new seats.`, "good");
+      } else {
+        addRel(off, -3);
+        log(`You declined the added scope on ${c.title}.`);
+      }
+    } else {
+      const e = S.employees.find((x) => x.id === ev.data.eid);
+      if (choice === 0) {
+        if (e) {
+          e.assign = "bench";
+          e.morale -= 12;
+          staffChanged();
+        }
+        addRel(off, 3);
+        log(`You moved ${e?.name || "them"} off ${c.title}. The COR is satisfied. Backfill the seat.`);
+      } else {
+        if (e) e.morale = Math.min(100, e.morale + 10);
+        addRel(off, -6);
+        log(`You stood behind ${e?.name || "your employee"} on ${c.title}. The COR is not pleased.`, "bad");
+      }
+    }
+    return "";
+  }
+
   // src/config/cities.ts
   var NO_RIVER = { x0: -9999, x1: -9998, bridges: [] };
   var h = (n) => {
@@ -3658,7 +3763,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const byC = staffByContract();
     for (const c of S.contracts) {
       const k = coverage(c, byC);
-      const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
+      const owed = cents(c.annual / 12 * k.cov * (1 - Math.min(30, c.stopDays || 0) / 30)), adj = cents(owed - (c.billedMonth || 0));
       if (adj > 5e-3) {
         post(S, { d: day2, a: "revenue", pl: adj, cash: 0, c: c.id, m: "Month-end billing adjustment: " + c.title });
         (S.arq || (S.arq = [])).push({ due: day2 + BALANCE.finance.paymentDays, amt: adj, c: c.id, m: c.title });
@@ -3696,6 +3801,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
           modal("Contract terminated", `${agency(c.agency).name} terminated ${c.title} after two months of unacceptable performance and billed you ${money(Math.round(c.annual / 12 * BALANCE.cpars.reprocurementMonths))} in excess reprocurement costs. Your reputation and relationship with them took a serious hit.`);
         } else modal("Cure notice", `${agency(c.agency).name} sent a cure notice on ${c.title}: it is badly understaffed. Fix staffing this month or the contract will be terminated.`);
       } else c.badMonths = 0;
+      if (!c.terminated) monthlyDelivery(c);
     }
     for (const c of S.contracts.filter((c2) => !c2.terminated && c2.monthsDone >= c2.months)) {
       S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3 });
@@ -3718,6 +3824,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const S = G.S, P4 = BALANCE.people, F = BALANCE.finance;
     const perDay = 1 / (12 * BALANCE.time.monthDays);
     for (const c of S.contracts) {
+      if (isStopped(c)) {
+        c.stopDays = (c.stopDays || 0) + 1;
+        continue;
+      }
       const k = coverage(c);
       const rev = cents(c.annual * perDay * k.cov);
       if (!rev) continue;
@@ -8933,9 +9043,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         hot = n > 0;
       }
       if (a.id === "contracts") {
-        const bad = S.contracts.filter((c) => contractCoverage(c).cov < 0.9).length;
+        const bad = S.contracts.filter((c) => contractCoverage(c).cov < 0.9).length + openCEvents().length;
         badge = bad || "";
         hot = bad > 0;
+      }
+      if (a.id === "team") {
+        const n = openIssues().length;
+        badge = n || "";
+        hot = n > 0;
       }
       if (a.id === "acq" && ttm2() < BALANCE2.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
       return `<button class="app${APP === a.id ? " on" : ""}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? "hot" : ""}">${badge}</b>` : ""}</button>`;
@@ -9288,11 +9403,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     },
     contracts() {
       const S = G5.S;
-      return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating.</p></div></header>
+      return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating. Contracts of two years or more are a base year plus option years: strong CPARS keep the options coming.</p></div></header>
+      ${openCEvents().map((d) => `<section class="card decision"><h2>${esc2(d.title)}</h2><p>${esc2(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? "" : "gold"}" data-act="cevent" data-id="${d.id}|${i}"><b>${esc2(o.label)}</b><small>${esc2(o.note)}</small></button>`).join("")}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join("")}
       ${S.contracts.length ? `<div class="list">${S.contracts.map((c) => {
         const k = contractCoverage(c), staff = S.employees.filter((e) => e.assign === "c:" + c.id), cp = cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc2(c.title)}</h3><p class="sub">${esc2(buyer2(c.office || c.agency).name)}${c.prime ? ` via ${esc2(c.prime)}` : ""}${c.vehicle ? ` \xB7 ${vehicle2(c.vehicle).name} task order` : ""} \xB7 ${valueLabel2(c.annual, c.months)} \xB7 month ${c.monthsDone + 1} of ${c.months}</p></div>
-          <div>${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? "good" : c.avgCpars >= 3 ? "mid" : "bad"}">CPARS ${CPARS2[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
+          <div>${isStopped(c) ? `<span class="pill bad">Stop-work until ${day(c.stopUntil)}</span> ` : ""}${c.months >= 24 ? `<span class="pill">${c.monthsDone < 12 ? `Base year, ${Math.ceil(c.months / 12) - 1} option years` : `Option year ${Math.floor(c.monthsDone / 12)} of ${Math.ceil(c.months / 12) - 1}`}</span> ` : ""}${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? "good" : c.avgCpars >= 3 ? "mid" : "bad"}">CPARS ${CPARS2[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
           <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money4(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
           <p class="sub">Needs ${c.lcats.map((l) => `${l.n} ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(" and ")}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? "" : "s"} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS2[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + " of 5", "Score (rounded, 1 to 5)")}
@@ -9586,6 +9702,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "fin":
         FIN = id;
         break;
+      case "cevent": {
+        const [i, c] = id.split("|");
+        const r = resolveCEvent(i, +c);
+        if (r) toast(r, "bad");
+        break;
+      }
       case "cred": {
         const r = startCred(id);
         if (r) toast(r, "bad");
