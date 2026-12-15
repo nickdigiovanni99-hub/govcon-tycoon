@@ -25,11 +25,11 @@ export function post(S: GameState, t: Txn) {
   S.cash = cents(S.cash + t.cash);
 }
 // One row per closed day: what came in, what went out, where the bank balance ended.
-export interface DayCash { d: number; in: number; out: number; end: number }
+export interface DayCash { d: number; in: number; out: number; end: number; r?: number }
 export function closeDay(S: GameState, d: number) {
   let i = 0, o = 0;
   for (let k = S.ledger.length - 1; k >= 0 && S.ledger[k].d >= d; k--) { const t = S.ledger[k]; if (t.d !== d) continue; if (t.cash > 0) i += t.cash; else o -= t.cash; }
-  (S.days ||= []).push({ d, in: cents(i), out: cents(o), end: cents(S.cash) });
+  (S.days ||= []).push({ d, in: cents(i), out: cents(o), end: cents(S.cash), r: Math.round(S.rep * 10) / 10 });
   if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
 }
 export const monthIndex = (day: number) => Math.floor((day - 1) / 30) + 1;

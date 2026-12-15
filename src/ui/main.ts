@@ -10,6 +10,7 @@ import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites'
 import { renderDesk, onDeskClick, onDeskChange } from './desk';
 import { MG, openMinigame, closeMinigame } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading } from './city';
+import { initHudTips } from './hudtips';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -215,6 +216,7 @@ function doSleep() {
 $('#btnSleep').onclick = () => { if (G.S.hour >= 24) { doSleep(); return; } setMode('world'); confirmSleep(); };
 $('#tabDesk').onclick = () => setMode('desk');
 $('#tabWorld').onclick = () => setMode('world');
+initHudTips();
 $('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
 const soundLabel = () => { $('#mSound').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
 soundLabel();

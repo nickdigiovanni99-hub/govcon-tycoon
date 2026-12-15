@@ -445,6 +445,12 @@ table.fin td.bad{color:var(--red)}
 #turn{position:absolute;right:8px;bottom:8px;width:120px;height:auto;background:color-mix(in srgb,var(--card) 70%,transparent);border-radius:12px;border:1px solid var(--line)}
 #slots{position:fixed;inset:0;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;z-index:60}#slots[hidden]{display:none}.slotbox{color:var(--ink);background:var(--card);border-radius:12px;padding:22px 24px;width:min(520px,92vw)}.slot{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}.slot small{display:block;color:var(--mut)}.slot .acts{margin:0}.slotbox h2,.slotbox b,.slotbox .btn{color:var(--ink)}.slotbox .btn{background:var(--card);border:1px solid var(--line)}.slotbox .btn.gold{background:var(--gold)}
 .warnline{color:#b4442c;font-weight:600}
+[data-tip]{cursor:help;border-radius:6px}[data-tip]:focus-visible{outline:2px solid #f2c14e;outline-offset:3px}
+#hudTip{position:fixed;z-index:60;width:300px;background:#fff;color:var(--ink);border-radius:10px;box-shadow:0 12px 32px rgba(10,20,40,.28);padding:12px 14px;font-size:13px;pointer-events:none}
+#hudTip h4{margin:0 0 6px;font-size:14px}#hudTip h5{margin:10px 0 4px;font-size:12px;color:#5a6577}
+#hudTip ul{list-style:none;margin:0;padding:0}#hudTip li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+#hudTip li.pos b{color:#1f7a4d}#hudTip li.neg b{color:#b4442c}#hudTip li.total{border-top:1px solid #dde3ec;margin-top:4px;padding-top:4px}
+#hudTip p{margin:8px 0 0;line-height:1.4}#hudTip .hint{color:#5a6577;font-size:12px}
 </style>
 </head>
 <body>
@@ -485,9 +491,9 @@ table.fin td.bad{color:var(--red)}
     <div class="who"><canvas id="hudAvatar" width="80" height="80"></canvas><div><b id="hudCompany"></b><small id="hudDate"></small></div></div>
     <div class="clock"><b id="hudClock"></b><div class="speed" id="speed" role="group" aria-label="Game speed"></div></div>
     <div class="busy" id="busy" hidden><span id="busyTxt"></span><i id="busyBar"></i></div>
-    <div class="stat energy"><small>Energy <span id="energyTxt"></span></small><div class="ebar"><div id="energyBar"></div></div></div>
-    <div class="stat"><small>Cash</small><b id="hudCash"></b></div>
-    <div class="stat rep"><small>Reputation</small><b id="hudRep"></b></div>
+    <div class="stat energy" data-tip="energy"><small>Energy <span id="energyTxt"></span></small><div class="ebar"><div id="energyBar"></div></div></div>
+    <div class="stat" data-tip="cash"><small>Cash</small><b id="hudCash"></b></div>
+    <div class="stat rep" data-tip="rep"><small>Reputation</small><b id="hudRep"></b></div>
     <div class="modes"><button id="tabDesk" class="on">Desk</button><button id="tabWorld">World</button></div>
     <button class="iconbtn" id="btnSleep" title="Go to sleep" aria-label="Go to sleep"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg></button>
     <button class="iconbtn" id="btnMenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>

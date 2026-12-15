@@ -865,14 +865,14 @@
     if (openIssues().length >= 2) return;
     const feud = bonds().filter((b) => b.v <= -60)[0];
     if (feud && rng.chance(0.6)) {
-      const A3 = nameOf(feud.a), B2 = nameOf(feud.b);
+      const A3 = nameOf(feud.a), B3 = nameOf(feud.b);
       issues().push({
         id: rng.id(),
         kind: "feud",
         until: S.day + 7,
         data: { a: feud.a, b: feud.b },
-        title: `${A3.split(" ")[0]} and ${B2.split(" ")[0]} are feuding`,
-        text: `${A3} and ${B2} got into it in front of the team again. People are picking sides.`,
+        title: `${A3.split(" ")[0]} and ${B3.split(" ")[0]} are feuding`,
+        text: `${A3} and ${B3} got into it in front of the team again. People are picking sides.`,
         options: [{ label: "Sit them both down", note: "Takes 2 hours of your day. Usually patches things up." }, { label: "Split them onto different work", note: "Ends the feud, but one of them loses work they liked." }, { label: "Stay out of it", note: "Free, but feuds spread and someone may quit." }]
       });
       log("Office drama: two employees are feuding. Open Team to step in.", "bad");
@@ -1424,7 +1424,7 @@
       if (t.cash > 0) i += t.cash;
       else o -= t.cash;
     }
-    (S.days || (S.days = [])).push({ d, in: cents(i), out: cents(o), end: cents(S.cash) });
+    (S.days || (S.days = [])).push({ d, in: cents(i), out: cents(o), end: cents(S.cash), r: Math.round(S.rep * 10) / 10 });
     if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
   }
   var monthIndex = (day2) => Math.floor((day2 - 1) / 30) + 1;
@@ -3329,7 +3329,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const st2 = STYLES[id] || {}, fill = (t) => st2[t] || FILL[t];
     const cols = rows[0].length, nrows = rows.length, blocks = [];
     const placeAt = new Set(places.filter((p) => Array.isArray(p.at)).map((p) => p.at.slice(0, 2).join(",")));
-    rows.forEach((row, j) => [...row].forEach((c, i) => {
+    rows.forEach((row2, j) => [...row2].forEach((c, i) => {
       const seed = id.length * 1e3 + i * 37 + j * 101;
       const forced = placeAt.has(i + "," + j);
       if (c === "W") {
@@ -5817,8 +5817,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     ctx.fill();
     ctx.restore();
     if (!sheet) return false;
-    const flip = dir === "sw" || dir === "nw", row = dir === "ne" || dir === "nw" ? 1 : 0;
-    const sx = (row * META.perDir + Math.min(7, frame)) * w;
+    const flip = dir === "sw" || dir === "nw", row2 = dir === "ne" || dir === "nw" ? 1 : 0;
+    const sx = (row2 * META.perDir + Math.min(7, frame)) * w;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(flip ? -1 : 1, 1);
@@ -5897,32 +5897,32 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return { g, gw, gh };
   }
   var cellOf = (v) => Math.floor(v / CELL);
-  var free = (G7, i, j) => i >= 0 && j >= 0 && i < G7.gw && j < G7.gh && !G7.g[j * G7.gw + i];
-  function nearestFree(G7, x, y) {
+  var free = (G8, i, j) => i >= 0 && j >= 0 && i < G8.gw && j < G8.gh && !G8.g[j * G8.gw + i];
+  function nearestFree(G8, x, y) {
     const ci = cellOf(x), cj = cellOf(y);
-    if (free(G7, ci, cj)) return [ci, cj];
+    if (free(G8, ci, cj)) return [ci, cj];
     for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
       if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-      if (free(G7, ci + di, cj + dj)) return [ci + di, cj + dj];
+      if (free(G8, ci + di, cj + dj)) return [ci + di, cj + dj];
     }
     return null;
   }
-  function los(G7, a, b) {
+  function los(G8, a, b) {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (CELL / 2));
     for (let k = 1; k < n; k++) {
       const t = k / n;
-      if (!free(G7, cellOf(a.x + (b.x - a.x) * t), cellOf(a.y + (b.y - a.y) * t))) return false;
+      if (!free(G8, cellOf(a.x + (b.x - a.x) * t), cellOf(a.y + (b.y - a.y) * t))) return false;
     }
     return true;
   }
-  function findPath(G7, sx, sy, tx, ty) {
-    const s = nearestFree(G7, sx, sy), t = nearestFree(G7, tx, ty);
+  function findPath(G8, sx, sy, tx, ty) {
+    const s = nearestFree(G8, sx, sy), t = nearestFree(G8, tx, ty);
     if (!s || !t) return null;
-    const N = G7.gw * G7.gh, si = s[1] * G7.gw + s[0], ti = t[1] * G7.gw + t[0];
+    const N = G8.gw * G8.gh, si = s[1] * G8.gw + s[0], ti = t[1] * G8.gw + t[0];
     const gs = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
     const open = [si];
     gs[si] = 0;
-    const h2 = (k) => Math.hypot(k % G7.gw - t[0], Math.floor(k / G7.gw) - t[1]);
+    const h2 = (k) => Math.hypot(k % G8.gw - t[0], Math.floor(k / G8.gw) - t[1]);
     let found = false, guard = 0;
     while (open.length && guard++ < 6e3) {
       let bi = 0, bf = Infinity;
@@ -5939,13 +5939,13 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         break;
       }
       done[cur2] = 1;
-      const ci = cur2 % G7.gw, cj = Math.floor(cur2 / G7.gw);
+      const ci = cur2 % G8.gw, cj = Math.floor(cur2 / G8.gw);
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const ni = ci + di, nj = cj + dj;
-        if (!free(G7, ni, nj)) continue;
-        if (di && dj && (!free(G7, ci + di, cj) || !free(G7, ci, cj + dj))) continue;
-        const nk = nj * G7.gw + ni;
+        if (!free(G8, ni, nj)) continue;
+        if (di && dj && (!free(G8, ci + di, cj) || !free(G8, ci, cj + dj))) continue;
+        const nk = nj * G8.gw + ni;
         if (done[nk]) continue;
         const ng = gs[cur2] + (di && dj ? 1.414 : 1);
         if (ng < gs[nk]) {
@@ -5957,27 +5957,27 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     if (!found) return null;
     const cells = [];
-    for (let k = ti; k !== -1; k = from[k]) cells.push({ x: (k % G7.gw + 0.5) * CELL, y: (Math.floor(k / G7.gw) + 0.5) * CELL });
+    for (let k = ti; k !== -1; k = from[k]) cells.push({ x: (k % G8.gw + 0.5) * CELL, y: (Math.floor(k / G8.gw) + 0.5) * CELL });
     cells.reverse();
     const pts = [{ x: sx, y: sy }, ...cells, { x: tx, y: ty }];
     const out = [pts[0]];
     let a = 0;
     while (a < pts.length - 1) {
       let b = pts.length - 1;
-      while (b > a + 1 && !los(G7, pts[a], pts[b])) b--;
+      while (b > a + 1 && !los(G8, pts[a], pts[b])) b--;
       out.push(pts[b]);
       a = b;
     }
     return out;
   }
-  function loungeSpots(d, G7) {
+  function loungeSpots(d, G8) {
     const spots = [];
     for (const p of d.props) {
       const w = LOUNGE_KINDS[p.kind];
       if (!w) continue;
       const f = p.foot, cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
       const cands = [[cx, f[1] - 0.45], [cx, f[3] + 0.45], [f[0] - 0.45, cy], [f[2] + 0.45, cy], [cx - 0.6, f[1] - 0.45], [cx + 0.6, f[1] - 0.45]];
-      for (const [x, y] of cands) if (free(G7, cellOf(x), cellOf(y))) spots.push({ x, y, kind: p.kind, fx: cx, fy: cy, w });
+      for (const [x, y] of cands) if (free(G8, cellOf(x), cellOf(y))) spots.push({ x, y, kind: p.kind, fx: cx, fy: cy, w });
     }
     return spots.sort((a, b) => b.w - a.w);
   }
@@ -9958,10 +9958,91 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
   }
 
-  // src/ui/main.ts
-  var { G: G6, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money5, moneyShort: moneyShort3, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
-  var pick4 = (a) => a[Math.floor(Math.random() * a.length)];
+  // src/ui/hudtips.ts
+  var { G: G6, money: money5, moneyShort: moneyShort3, BALANCE: B2, LEVELS: LEVELS3, ACCOUNT_NAMES: ACCOUNT_NAMES2, fitnessBonus: fitnessBonus3, baseEnergy: baseEnergy3, nextEnergyTier: nextEnergyTier3 } = api_exports;
   var esc3 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var row = (l, v, cls = "") => `<li class="${cls}"><span>${esc3(l)}</span><b>${v}</b></li>`;
+  var signed = (v) => (v >= 0 ? "+" : "-") + moneyShort3(Math.abs(v));
+  function cashTip() {
+    const S = G6.S, from = S.day - 30, by = {};
+    for (const t of S.ledger) if (t.d > from && t.cash) by[t.a] = (by[t.a] || 0) + t.cash;
+    const ks = Object.keys(by).sort((a, b) => by[b] - by[a]);
+    const net = ks.reduce((a, k) => a + by[k], 0);
+    const line = creditLimit ? creditLimit() : 0;
+    return `<h4>Cash, last 30 days</h4><ul>${ks.length ? ks.map((k) => row(ACCOUNT_NAMES2[k] || k, signed(by[k]), by[k] < 0 ? "neg" : "pos")).join("") : "<li><span>No money moved yet</span></li>"}
+    ${row("Net change", signed(net), "total")}</ul>
+    <p>Receivables owed to you: <b>${moneyShort3(S.ar || 0)}</b>${S.loc ? ` \xB7 Credit line drawn: <b>${moneyShort3(S.loc)}</b>` : ""}${line ? ` \xB7 Credit limit about <b>${moneyShort3(line)}</b>` : ""}</p>
+    <p class="hint">Finance \u2192 Daily cash has every day to the cent.</p>`;
+  }
+  function repTip() {
+    const S = G6.S, W3 = B2.win, P4 = B2.people, d = S.days || [];
+    const ago = (n) => {
+      const x = [...d].reverse().find((x2) => x2.d <= S.day - n && x2.r != null);
+      return x ? x.r : null;
+    };
+    const trend = (n) => {
+      const r = ago(n);
+      if (r == null) return "\u2014";
+      const v = S.rep - r;
+      return (v >= 0 ? "+" : "") + v.toFixed(1);
+    };
+    const winPts = (S.rep - W3.repPivot) * W3.repWeight;
+    const next = LEVELS3.find((l) => l.rep > S.rep);
+    return `<h4>Reputation ${Math.round(S.rep)} of 100</h4><ul>
+    ${row("Change in 30 days", trend(30))}${row("Change in 90 days", trend(90))}</ul>
+    <h5>What it does</h5><ul>
+    ${row("Points on every bid", (winPts >= 0 ? "+" : "") + winPts.toFixed(1), winPts >= 0 ? "pos" : "neg")}
+    ${row("Applicants per requisition", "+" + Math.round(S.rep / P4.reqRepDiv * 100) + "%", "pos")}
+    ${row("Offer acceptance", "+" + Math.round(S.rep / 4) + " pts", "pos")}</ul>
+    <p>${next ? `${next.name} candidates apply once you reach ${next.rep}.` : "Every seniority level will apply to you."}</p>
+    <p class="hint">Wins, strong CPARS and finished contracts raise it. Terminations, cure notices and missed payroll cut it hard.</p>`;
+  }
+  function energyTip() {
+    const S = G6.S, fb = fitnessBonus3(S.fitness || 0), n = nextEnergyTier3(S.fitness || 0);
+    const last = S.lastWorkout != null ? S.day - S.lastWorkout : null;
+    return `<h4>Energy ${Math.round(S.energy)} of ${S.maxEnergy}</h4><ul>
+    ${row("Base" + (S.player.bg === "grad" ? " (fresh graduate)" : ""), baseEnergy3())}
+    ${row(`Fitness (${(S.fitness || 0).toFixed(1)} points)`, "+" + fb, fb ? "pos" : "")}
+    ${row("Max energy", S.maxEnergy, "total")}</ul>
+    <p>${n ? `Next tier: ${n.energy} max energy at ${n.at} fitness points.` : "You are at the top fitness tier."} Gym streak: <b>${S.streak || 0} day${S.streak === 1 ? "" : "s"}</b>${last != null ? `, last workout ${last === 0 ? "today" : last + " day" + (last === 1 ? "" : "s") + " ago"}` : ""}.</p>
+    <p class="hint">Fitness fades after ${B2.energy.decayAfterDays} days without a workout. Sleep refills energy; coffee gives +${B2.energy.coffee} up to ${B2.energy.coffeeMax} a day.</p>`;
+  }
+  var TIPS = { cash: cashTip, rep: repTip, energy: energyTip };
+  function initHudTips() {
+    const pop = document.createElement("div");
+    pop.id = "hudTip";
+    pop.setAttribute("role", "tooltip");
+    pop.hidden = true;
+    document.body.appendChild(pop);
+    let cur2 = null;
+    const show = (el) => {
+      cur2 = el;
+      pop.innerHTML = TIPS[el.dataset.tip]();
+      pop.hidden = false;
+      const r = el.getBoundingClientRect(), w = pop.offsetWidth;
+      pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+      pop.style.top = r.bottom + 8 + "px";
+    };
+    const hide = () => {
+      cur2 = null;
+      pop.hidden = true;
+    };
+    for (const el of document.querySelectorAll("[data-tip]")) {
+      el.tabIndex = 0;
+      el.addEventListener("mouseenter", () => show(el));
+      el.addEventListener("mouseleave", hide);
+      el.addEventListener("focus", () => show(el));
+      el.addEventListener("blur", hide);
+    }
+    setInterval(() => {
+      if (cur2 && !pop.hidden) pop.innerHTML = TIPS[cur2.dataset.tip]();
+    }, 1e3);
+  }
+
+  // src/ui/main.ts
+  var { G: G7, BACKGROUNDS: BACKGROUNDS3, COMPANY_PREFIX: COMPANY_PREFIX2, COMPANY_SUFFIX: COMPANY_SUFFIX2, money: money6, moneyShort: moneyShort4, dateLabel: dateLabel3, clockLabel: clockLabel3 } = api_exports;
+  var pick4 = (a) => a[Math.floor(Math.random() * a.length)];
+  var esc4 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var $2 = (s) => document.querySelector(s);
   var MODE = "desk";
   var setup = { bg: null, look: makeLook(Math.random, { business: true }), name: "", company: "", wosb: false };
@@ -10000,7 +10081,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   function renderBgCards() {
     $2("#bgCards").innerHTML = BACKGROUNDS3.map((b) => `<button class="bgcard ${setup.bg === b.id ? "on" : ""}" data-bg="${b.id}">
     <h3>${b.name}</h3><p class="sub">${b.sub}</p><p class="blurb">${b.blurb}</p>
-    <dl><div><dt>Cash</dt><dd>${moneyShort3(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
+    <dl><div><dt>Cash</dt><dd>${moneyShort4(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
     <p class="perk">${b.perk}</p></button>`).join("");
   }
   var CT = "body";
@@ -10044,7 +10125,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       $2("#certOpts").innerHTML = CERTS.map((c) => `<label class="cert"><input type="checkbox" value="${c.id}" ${c.id === "SDVOSB" && setup.bg === "military" ? "checked" : ""}><span><b>${c.full}</b>${c.rule}</span></label>`).join("");
     }
     const bg = BACKGROUNDS3.find((b) => b.id === setup.bg);
-    $2("#creatorBg").textContent = bg ? `${bg.name} \xB7 ${moneyShort3(bg.cash)} starting cash` : "";
+    $2("#creatorBg").textContent = bg ? `${bg.name} \xB7 ${moneyShort4(bg.cash)} starting cash` : "";
   }
   function regionCount(o) {
     const c = (WARDROBE.outfits[o] || {}).colors || {};
@@ -10143,7 +10224,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll("#certOpts input:checked")].map((i) => i.value) });
     save();
     startGame();
-    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money5(G6.S.cash)}. Nobody in government knows ${company} exists yet.
+    showEvent("Day one", `It is ${dateLabel3(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money6(G7.S.cash)}. Nobody in government knows ${company} exists yet.
 
 Time runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
   };
@@ -10159,25 +10240,25 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     renderSpeed();
   }
   function paused() {
-    return MG.open || !$2("#event").hidden || W2.dialogOpen || $2("#s-game").hidden || G6.S.gameOver;
+    return MG.open || !$2("#event").hidden || W2.dialogOpen || $2("#s-game").hidden || G7.S.gameOver;
   }
   function clockLoop(ts) {
     const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1e3 : 0);
     lastTs = ts;
-    if (G6.S && !paused()) {
-      const rate = G6.S.busy ? Math.max(BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED];
+    if (G7.S && !paused()) {
+      const rate = G7.S.busy ? Math.max(BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED];
       if (rate) {
-        const before = G6.S.day;
+        const before = G7.S.day;
         advance(dt * rate);
-        if (G6.S.day !== before) {
-          if (MODE === "world" && G6.S.scene !== "apartment") enterScene("apartment", "sleep");
+        if (G7.S.day !== before) {
+          if (MODE === "world" && G7.S.scene !== "apartment") enterScene("apartment", "sleep");
           W2.fade = 1;
-          toast3(`Good morning. ${dateLabel3(G6.S.day)}`);
+          toast3(`Good morning. ${dateLabel3(G7.S.day)}`);
           save();
           afterAction2();
         }
         hudAcc += dt;
-        if (hudAcc > 0.1 || G6.S.busy) {
+        if (hudAcc > 0.1 || G7.S.busy) {
           hudAcc = 0;
           renderHUD();
         }
@@ -10193,7 +10274,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     titleRun = false;
     showScreen("s-game");
     W2.scene = null;
-    enterScene(G6.S.scene || "apartment", G6.S.px, G6.S.py);
+    enterScene(G7.S.scene || "apartment", G7.S.px, G7.S.py);
     renderHUD.av = 0;
     setMode4("desk");
     afterAction2();
@@ -10222,31 +10303,31 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     }
   }
   function afterAction2() {
-    if (!G6.S) return;
+    if (!G7.S) return;
     renderHUD();
     if (MODE === "desk") renderDesk();
-    if (W2.scene && G6.S.scene === "office" && MODE === "world") refreshScene();
+    if (W2.scene && G7.S.scene === "office" && MODE === "world") refreshScene();
   }
   function renderHUD() {
-    $2("#hudCompany").textContent = G6.S.player.company;
-    $2("#hudDate").textContent = dateLabel3(G6.S.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-    $2("#hudClock").textContent = clockLabel3(G6.S.hour);
-    $2("#hudCash").textContent = (G6.S.cash < 0 ? "-$" : "$") + Math.abs(G6.S.cash).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    $2("#hudCash").classList.toggle("neg", G6.S.cash < 0);
-    $2("#hudRep").textContent = Math.round(G6.S.rep);
-    const pct = G6.S.energy / G6.S.maxEnergy * 100;
+    $2("#hudCompany").textContent = G7.S.player.company;
+    $2("#hudDate").textContent = dateLabel3(G7.S.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    $2("#hudClock").textContent = clockLabel3(G7.S.hour);
+    $2("#hudCash").textContent = (G7.S.cash < 0 ? "-$" : "$") + Math.abs(G7.S.cash).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $2("#hudCash").classList.toggle("neg", G7.S.cash < 0);
+    $2("#hudRep").textContent = Math.round(G7.S.rep);
+    const pct = G7.S.energy / G7.S.maxEnergy * 100;
     $2("#energyBar").style.width = pct + "%";
     $2("#energyBar").dataset.low = pct < 25 ? "1" : "";
-    $2("#energyTxt").textContent = `${Math.round(G6.S.energy)}/${G6.S.maxEnergy}`;
-    const b = G6.S.busy;
+    $2("#energyTxt").textContent = `${Math.round(G7.S.energy)}/${G7.S.maxEnergy}`;
+    const b = G7.S.busy;
     $2("#busy").hidden = !b;
     if (b) {
       $2("#busyTxt").textContent = b.label;
-      $2("#busyBar").style.setProperty("--p", Math.min(100, (G6.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + "%");
+      $2("#busyBar").style.setProperty("--p", Math.min(100, (G7.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + "%");
     }
     if (!renderHUD.av) {
       renderHUD.av = 1;
-      portrait($2("#hudAvatar"), G6.S.player.look, {});
+      portrait($2("#hudAvatar"), G7.S.player.look, {});
     }
   }
   function toast3(text, kind) {
@@ -10266,7 +10347,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     while (box.children.length > 4) box.firstElementChild.remove();
     setTimeout(() => t.classList.add("out"), 2600);
     setTimeout(() => t.remove(), 3100);
-    if (G6.S) renderHUD();
+    if (G7.S) renderHUD();
   }
   function showEvent(title, text, celebrate) {
     $2("#evTitle").textContent = title;
@@ -10285,7 +10366,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     $2("#dlgName").textContent = d.name;
     $2("#dlgRole").textContent = d.role || "";
     $2("#dlgText").textContent = d.text;
-    $2("#dlgChoices").innerHTML = (d.choices || []).map((c, i) => `<button class="btn pri" data-i="${i}">${esc3(c.label)}</button>`).join("") + `<button class="btn ghost" data-i="x">Leave</button>`;
+    $2("#dlgChoices").innerHTML = (d.choices || []).map((c, i) => `<button class="btn pri" data-i="${i}">${esc4(c.label)}</button>`).join("") + `<button class="btn ghost" data-i="x">Leave</button>`;
     $2("#dlgChoices").onclick = (e) => {
       const b = e.target.closest("[data-i]");
       if (!b) return;
@@ -10304,7 +10385,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     $2("#world").focus();
   }
   function confirmSleep2() {
-    showDialog2({ name: "Bedtime", role: clockLabel3(G6.S.hour), text: G6.S.day % 30 === 0 ? "Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?" : "Call it a day? Energy refills overnight. Going to bed after 11 PM costs 15 energy tomorrow." + (away() && !ownsIn(curCity()) ? ` You are in ${cityOf(curCity()).name}: the hotel charges ${money(cityOf(curCity()).hotel)} tonight.` : ""), choices: [{ label: "Sleep", fn: doSleep }] });
+    showDialog2({ name: "Bedtime", role: clockLabel3(G7.S.hour), text: G7.S.day % 30 === 0 ? "Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?" : "Call it a day? Energy refills overnight. Going to bed after 11 PM costs 15 energy tomorrow." + (away() && !ownsIn(curCity()) ? ` You are in ${cityOf(curCity()).name}: the hotel charges ${money(cityOf(curCity()).hotel)} tonight.` : ""), choices: [{ label: "Sleep", fn: doSleep }] });
   }
   function doSleep() {
     sleep();
@@ -10312,15 +10393,15 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     afterAction2();
     if (away()) {
       if (MODE === "world") enterScene("city", curCity() + (ownsIn(curCity()) ? "_realty" : "_hotel"));
-    } else if (G6.S.scene !== "apartment" && MODE === "world") {
+    } else if (G7.S.scene !== "apartment" && MODE === "world") {
       enterScene("apartment", "sleep");
     }
     W2.fade = 1;
-    toast3(`Good morning. ${dateLabel3(G6.S.day)}`);
+    toast3(`Good morning. ${dateLabel3(G7.S.day)}`);
     refreshScene();
   }
   $2("#btnSleep").onclick = () => {
-    if (G6.S.hour >= 24) {
+    if (G7.S.hour >= 24) {
       doSleep();
       return;
     }
@@ -10329,6 +10410,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   };
   $2("#tabDesk").onclick = () => setMode4("desk");
   $2("#tabWorld").onclick = () => setMode4("world");
+  initHudTips();
   $2("#btnMenu").onclick = () => {
     $2("#menu").hidden = !$2("#menu").hidden;
   };
@@ -10426,11 +10508,11 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
       W2.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
       e.preventDefault();
     }
-    if ((e.key === "e" || e.key === "E" || e.key === "Enter" || e.key === " " && G6.S.scene !== "city") && !W2.dialogOpen && $2("#event").hidden) {
+    if ((e.key === "e" || e.key === "E" || e.key === "Enter" || e.key === " " && G7.S.scene !== "city") && !W2.dialogOpen && $2("#event").hidden) {
       e.preventDefault();
       interact();
     }
-    if (G6.S.scene === "city" && !W2.dialogOpen) {
+    if (G7.S.scene === "city" && !W2.dialogOpen) {
       if (e.key === "g" || e.key === "G" || e.key === "m" || e.key === "M") openGps();
       if (e.key === "+" || e.key === "=") cityZoom(1);
       if (e.key === "-" || e.key === "_") cityZoom(-1);
@@ -10456,13 +10538,13 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   });
   $2("#padAct").onclick = () => interact();
   $2("#world").addEventListener("wheel", (e) => {
-    if (G6.S && G6.S.scene === "city") {
+    if (G7.S && G7.S.scene === "city") {
       e.preventDefault();
       cityZoom(-e.deltaY);
     }
   }, { passive: false });
   $2("#world").addEventListener("click", (e) => {
-    if (!G6.S || G6.S.scene !== "city" || !CITY.miniRect) return;
+    if (!G7.S || G7.S.scene !== "city" || !CITY.miniRect) return;
     const r = $2("#world").getBoundingClientRect(), [x0, y0, w, h2] = CITY.miniRect, x = e.clientX - r.left, y = e.clientY - r.top;
     if (x >= x0 && y >= y0 && x <= x0 + w && y <= y0 + h2) openGps();
   });
@@ -10482,7 +10564,7 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
   bus.on((e) => {
     if (e.type === "toast") toast3(e.text, e.kind);
     else if (e.type === "modal") showEvent(e.title, e.text, e.celebrate);
-    else if (e.type === "changed" && G6.S && !pendingRender) {
+    else if (e.type === "changed" && G7.S && !pendingRender) {
       pendingRender = true;
       queueMicrotask(() => {
         pendingRender = false;

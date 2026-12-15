@@ -41,7 +41,7 @@ export interface GameState {
   day: number; hour: number; energy: number; maxEnergy: number; fitness: number;
   lastWorkout?: number; streak?: number; coffeeDay?: number; coffees?: number; busy?: { label: string; until: number; from: number };
   player: { name: string; company: string; look: Look; bg: string; wosb: boolean; sdvosb: boolean; certs: string[]; eightAEnds?: number; hubMonths?: number; clearance: string; skills: Record<SkillId, number>; xp: Record<SkillId, number> };
-  cash: number; ar: number; arq?: { due: number; amt: number; c?: string; m?: string }[]; days?: { d: number; in: number; out: number; end: number }[]; rep: number; contacts: number; relations: Record<string, number>; intel: Record<string, number>; library: number; registered: boolean;
+  cash: number; ar: number; arq?: { due: number; amt: number; c?: string; m?: string }[]; days?: { d: number; in: number; out: number; end: number; r?: number }[]; rep: number; contacts: number; relations: Record<string, number>; intel: Record<string, number>; library: number; registered: boolean;
   opps: Opp[]; props: Proposal[]; reqs: Req[]; vehicles: Record<string, VehicleHold>; onramps: Record<string, number>; contracts: Contract[]; pastPerf: PastPerf[]; employees: Person[]; candidates: Person[]; acqTargets: AcqTarget[];
   office: string; achievements: Record<string, number>; log: LogEntry[];
   ledger: Txn[]; months: MonthSummary[]; debtMonths: number;
