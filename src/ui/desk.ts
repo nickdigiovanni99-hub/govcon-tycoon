@@ -116,6 +116,7 @@ function finView() {
       ${kpi('Out today', usd(tout), 'Payroll posts when the day closes')}
       ${kpi('Invoices outstanding', usd(S.ar), usd(dueSoon) + ' due in the next 7 days')}
     </section>
+    ${(() => { const q = A.factorQuote(); return q.face >= 1000 ? `<section class="card factor"><div><h2>Need cash before the government pays?</h2><p class="sub">Sell your ${q.n} unpaid invoice${q.n > 1 ? 's' : ''} (${usd(q.face)}) to a factoring company and get ${usd(q.face - q.fee)} today. The fee is ${usd(q.fee)}, ${(q.fee / q.face * 100).toFixed(1)}% of face value. Cheaper than missing payroll, more expensive than your credit line.</p></div>${btn('Factor invoices for ' + usd(q.face - q.fee), 'factor', '', 'gold')}</section>` : ''; })()}
     <section class="card scroll"><h2>Cash by day</h2><table class="fin daily"><thead><tr><th>Day</th><th>Biggest item</th><th class="num">In</th><th class="num">Out</th><th class="num">Ending balance</th></tr></thead><tbody>
       ${days.map(d => { const tx = S.ledger.filter(t => t.d === d.d && t.cash); const big = tx.slice().sort((a, b) => Math.abs(b.cash) - Math.abs(a.cash))[0];
         const open = FIN_DAY === d.d;
@@ -509,6 +510,7 @@ export function onDeskClick(ev) {
     case 'acquire': acquire(id); break;
     case 'course': doAction('course', id); break;
     case 'fin': FIN = id; break;
+    case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }
     case 'mg': openMinigame(id); return;
     case 'finday': FIN_DAY = FIN_DAY === +id ? null : +id; break;
     case 'applyveh': applyForVehicle(id); APP = 'pipe'; break;

@@ -142,6 +142,8 @@
     evalOf: () => evalOf,
     evalVisible: () => evalVisible,
     execLookSeed: () => execLookSeed,
+    factorInvoices: () => factorInvoices,
+    factorQuote: () => factorQuote,
     field: () => field,
     fieldSkill: () => fieldSkill,
     finishMinigame: () => finishMinigame,
@@ -1432,6 +1434,27 @@
     if (!S.employees.length) return "You have no employees yet.";
     if (S.cash < total2) return `That would cost ${money(total2)}.`;
     for (const e of S.employees) bonus(e.id, amt);
+    return "";
+  }
+  function factorQuote() {
+    const S = S_(), open = (S.arq || []).filter((x) => x.due > S.day);
+    let face = 0, fee = 0;
+    for (const x of open) {
+      face += x.amt;
+      fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10);
+    }
+    return { face: Math.round(face * 100) / 100, fee: Math.round(fee * 100) / 100, n: open.length };
+  }
+  function factorInvoices() {
+    const S = S_(), q = factorQuote();
+    if (q.face < 1e3) return "There are no unpaid invoices worth factoring.";
+    S.arq = (S.arq || []).filter((x) => x.due <= S.day);
+    S.ar = Math.round(S.arq.reduce((a, x) => a + x.amt, 0) * 100) / 100;
+    post(S, { d: S.day, a: "collections", pl: 0, cash: q.face, m: `Invoices sold to a factor (${q.n})` });
+    post(S, { d: S.day, a: "interest", pl: -q.fee, cash: -q.fee, m: "Factoring fee" });
+    S.factored = (S.factored || 0) + 1;
+    log(`You sold ${money(q.face)} of unpaid invoices to a factor and got ${money(q.face - q.fee)} today. The fee was ${money(q.fee)}.`, "good");
+    changed();
     return "";
   }
 
@@ -8607,6 +8630,10 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       ${kpi("Out today", usd(tout), "Payroll posts when the day closes")}
       ${kpi("Invoices outstanding", usd(S.ar), usd(dueSoon) + " due in the next 7 days")}
     </section>
+    ${(() => {
+        const q = factorQuote();
+        return q.face >= 1e3 ? `<section class="card factor"><div><h2>Need cash before the government pays?</h2><p class="sub">Sell your ${q.n} unpaid invoice${q.n > 1 ? "s" : ""} (${usd(q.face)}) to a factoring company and get ${usd(q.face - q.fee)} today. The fee is ${usd(q.fee)}, ${(q.fee / q.face * 100).toFixed(1)}% of face value. Cheaper than missing payroll, more expensive than your credit line.</p></div>${btn("Factor invoices for " + usd(q.face - q.fee), "factor", "", "gold")}</section>` : "";
+      })()}
     <section class="card scroll"><h2>Cash by day</h2><table class="fin daily"><thead><tr><th>Day</th><th>Biggest item</th><th class="num">In</th><th class="num">Out</th><th class="num">Ending balance</th></tr></thead><tbody>
       ${days.map((d) => {
         const tx2 = S.ledger.filter((t) => t.d === d.d && t.cash);
@@ -9114,6 +9141,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "fin":
         FIN = id;
         break;
+      case "factor": {
+        const m = factorInvoices();
+        if (m) toast(m, "bad");
+        break;
+      }
       case "mg":
         openMinigame(id);
         return;

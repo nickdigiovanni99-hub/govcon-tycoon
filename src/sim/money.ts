@@ -37,3 +37,23 @@ export function bonusEveryone(amt: number) {
   if (S.cash < total) return `That would cost ${money(total)}.`;
   for (const e of S.employees) bonus(e.id, amt); return '';
 }
+
+// Invoice factoring: sell unpaid government invoices to a factor for cash today.
+// The fee is 1.5% plus 1% per 10 days the invoice still had to run. Common for small contractors bridging payroll.
+export function factorQuote() {
+  const S = S_(), open = (S.arq || []).filter((x: any) => x.due > S.day);
+  let face = 0, fee = 0;
+  for (const x of open) { face += x.amt; fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10); }
+  return { face: Math.round(face * 100) / 100, fee: Math.round(fee * 100) / 100, n: open.length };
+}
+export function factorInvoices() {
+  const S = S_(), q = factorQuote();
+  if (q.face < 1000) return 'There are no unpaid invoices worth factoring.';
+  S.arq = (S.arq || []).filter((x: any) => x.due <= S.day);
+  S.ar = Math.round(S.arq.reduce((a: number, x: any) => a + x.amt, 0) * 100) / 100;
+  post(S, { d: S.day, a: 'collections', pl: 0, cash: q.face, m: `Invoices sold to a factor (${q.n})` });
+  post(S, { d: S.day, a: 'interest', pl: -q.fee, cash: -q.fee, m: 'Factoring fee' });
+  S.factored = (S.factored || 0) + 1;
+  log(`You sold ${money(q.face)} of unpaid invoices to a factor and got ${money(q.face - q.fee)} today. The fee was ${money(q.fee)}.`, 'good');
+  changed(); return '';
+}
