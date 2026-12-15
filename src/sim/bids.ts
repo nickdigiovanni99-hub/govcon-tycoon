@@ -46,6 +46,12 @@ export const REVIEWS: Record<string, { name: string; at: number; win: number; bl
   red: { name: 'Red team', at: 70, win: 3, blurb: 'Scores the draft the way the evaluators will and names its biggest weakness.' },
   gold: { name: 'Gold team', at: 100, win: 1, blurb: 'Final executive read before it goes out.' },
 };
+/** RFP questions period: one question set per proposal while the RFP is open. */
+export function qaReady(p: Proposal) { return !p.submitted && !(p as any).qa && p.opp.tier !== 'micro' && p.opp.tier !== 'vehicle' && G.S.day <= p.opp.due - 3; }
+export function askQuestions(p: Proposal) {
+  (p as any).qa = true; const o = p.opp, known = o.evKnown; o.evKnown = true;
+  log(`You sent questions to the contracting officer on ${o.title}.${known ? ' The answers clarified the staffing they expect.' : ' The answers made the evaluation method clear: ' + ({ lpta: 'lowest price, technically acceptable', tradeoff: 'best value tradeoff', tech: 'technical factors first' } as any)[evalOf(o)] + '.'}`, 'good');
+}
 export function reviewReady(p: Proposal, kind: string) { const r = REVIEWS[kind]; return !!r && !p.submitted && p.progress >= r.at && !(p.reviews || []).includes(kind); }
 /** Run a review (the founder, or the proposal team on their own). Returns the red team's finding when there is one. */
 export function runReview(p: Proposal, kind: string, who = 'Your') {
@@ -94,8 +100,10 @@ function award(p: Proposal) {
     S.stats.losses++; addRel(o.office, 4); if (o.prime) addPrel(o.prime, 2);
     S.intel[o.agency] = Math.min(B.win.intelMax, (S.intel[o.agency] || 0) + 2);
     const rv = recordLoss(o, o.value);
-    log(`Lost: ${o.title} went to ${rv.name}. The debrief says your ${G.rng.pick(['price was high', 'technical approach was generic', 'past performance was thin', 'management plan was weak'])}.`, 'bad');
-    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
+    const worst = winBreakdown(o, p).parts.filter(i => i.kind === 'add' && i.value < 0).sort((a, b) => a.value - b.value)[0];
+    const why = worst ? `the evaluators marked you down most for: ${worst.label.toLowerCase()}` : `your ${G.rng.pick(['price was a little high', 'technical approach was generic', 'management plan was thin'])}`;
+    log(`Lost: ${o.title} went to ${rv.name}. In the debrief, ${why}.`, 'bad');
+    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
     return;
   }
   S.stats.wins++; recordWin(o);

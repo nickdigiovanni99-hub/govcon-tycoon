@@ -104,6 +104,7 @@
     amenityUpkeep: () => amenityUpkeep,
     applyForVehicle: () => applyForVehicle,
     applyStateCert: () => applyStateCert,
+    askQuestions: () => askQuestions,
     attention: () => attention,
     autopilot: () => autopilot,
     autopilotTick: () => autopilotTick,
@@ -292,6 +293,7 @@
     proposalSession: () => proposalSession,
     proposalSessionPreview: () => proposalSessionPreview,
     pursue: () => pursue,
+    qaReady: () => qaReady,
     randomLook: () => randomLook,
     randomName: () => randomName,
     rates: () => rates,
@@ -1462,6 +1464,7 @@
       research: { e: 8, h: 1 },
       writeProp: { e: 20, h: 3 },
       review: { e: 12, h: 2 },
+      qa: { e: 6, h: 1 },
       deliver: { e: 25, h: 4 },
       course: { e: 15, h: 2, cost: 300 },
       books: { e: 8, h: 1 },
@@ -2781,6 +2784,15 @@
     red: { name: "Red team", at: 70, win: 3, blurb: "Scores the draft the way the evaluators will and names its biggest weakness." },
     gold: { name: "Gold team", at: 100, win: 1, blurb: "Final executive read before it goes out." }
   };
+  function qaReady(p) {
+    return !p.submitted && !p.qa && p.opp.tier !== "micro" && p.opp.tier !== "vehicle" && G.S.day <= p.opp.due - 3;
+  }
+  function askQuestions(p) {
+    p.qa = true;
+    const o = p.opp, known = o.evKnown;
+    o.evKnown = true;
+    log(`You sent questions to the contracting officer on ${o.title}.${known ? " The answers clarified the staffing they expect." : " The answers made the evaluation method clear: " + { lpta: "lowest price, technically acceptable", tradeoff: "best value tradeoff", tech: "technical factors first" }[evalOf(o)] + "."}`, "good");
+  }
   function reviewReady(p, kind) {
     const r = REVIEWS[kind];
     return !!r && !p.submitted && p.progress >= r.at && !(p.reviews || []).includes(kind);
@@ -2858,8 +2870,12 @@ Task orders on this vehicle only go to holders, so the competition is far thinne
       if (o.prime) addPrel(o.prime, 2);
       S.intel[o.agency] = Math.min(BALANCE.win.intelMax, (S.intel[o.agency] || 0) + 2);
       const rv = recordLoss(o, o.value);
-      log(`Lost: ${o.title} went to ${rv.name}. The debrief says your ${G.rng.pick(["price was high", "technical approach was generic", "past performance was thin", "management plan was weak"])}.`, "bad");
+      const worst = winBreakdown(o, p).parts.filter((i) => i.kind === "add" && i.value < 0).sort((a, b) => a.value - b.value)[0];
+      const why = worst ? `the evaluators marked you down most for: ${worst.label.toLowerCase()}` : `your ${G.rng.pick(["price was a little high", "technical approach was generic", "management plan was thin"])}`;
+      log(`Lost: ${o.title} went to ${rv.name}. In the debrief, ${why}.`, "bad");
       modal("Not this time", `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? "nd" : rv.beatYou === 3 ? "rd" : "th"} time they have beaten you` : ""}.
+
+Debrief: ${why}.
 
 It still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
       return;
@@ -2978,6 +2994,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (short) return ["deliver", short.id, "Delivering " + short.title];
     }
     const open = S.props.filter((p) => !p.submitted).sort((x, y) => x.opp.due - y.opp.due);
+    if (a.write) {
+      for (const p of open) if (qaReady(p)) return ["qa", p.id, "Questions on " + p.opp.title];
+    }
     if (a.write) {
       for (const p of open) for (const k of ["red", "pink"]) if (reviewReady(p, k) && p.opp.tier !== "micro") return ["review", p.id + "|" + k, `${REVIEWS[k].name} review of ${p.opp.title}`];
     }
@@ -4679,6 +4698,15 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       gainXP("prop", 8);
       return "";
     },
+    qa: (pid) => {
+      const p = G.S.props.find((x) => x.id === pid);
+      if (!p || !qaReady(p)) return "The questions period is closed.";
+      const e = spend(A.qa.e, A.qa.h);
+      if (e) return e;
+      askQuestions(p);
+      gainXP("prop", 3);
+      return "";
+    },
     review: (arg) => {
       const S = G.S, [pid, kind] = String(arg).split("|"), p = S.props.find((x) => x.id === pid);
       if (!p) return "No proposal.";
@@ -4960,6 +4988,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     research: "Researching an office",
     writeProp: "Writing a proposal",
     review: "Running a color team review",
+    qa: "Writing questions for the CO",
     deliver: "Delivering contract work",
     course: "Taking a course",
     books: "Doing the books",
@@ -5299,6 +5328,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const ev = opp.tier === "vehicle" ? "tradeoff" : evalOf(opp);
     const qw = ev === "lpta" ? 0.5 : ev === "tech" ? 1.4 : 1;
     b.add(ev === "lpta" ? "Proposal quality (LPTA: only has to be acceptable)" : "Proposal quality vs. competitors", (quality - W3.qualityPivot) * W3.qualityWeight * (quality < W3.qualityPivot ? 1 : qw));
+    if (prop?.qa) b.add("Asked the CO good questions during Q&A", 1);
     for (const k of prop?.reviews || []) b.add(k === "pink" ? "Pink team review: compliant outline" : k === "red" ? "Red team review: fixed what evaluators would mark down" : "Gold team review: final polish", k === "pink" ? 2 : k === "red" ? ev === "tech" ? 4 : 3 : 1);
     const price = prop ? prop.price : "balanced";
     if (ev === "lpta") b.add(price === "aggressive" ? "Low price on an LPTA buy" : price === "premium" ? "Premium price on an LPTA buy: lowest price wins" : "Middle-of-the-pack price on an LPTA buy", price === "aggressive" ? W3.priceAggressive + 4 : price === "premium" ? -16 : -4);
@@ -10208,7 +10238,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         })()}
           ${bdHTML(winBreakdown2(o, p), `Win chance now <b class="${chanceCls(ch)}">${ch}%</b>. See why`, ch + "%", "Total (kept between 1 and 90)")}
           ${bdHTML(pv, "Each writing session adds about " + Math.round(pv.raw()) + "% progress", Math.round(pv.raw()) + "%", "Per session")}
-          <div class="reviews">${Object.entries(REVIEWS).map(([k, r]) => {
+          <div class="reviews">${p.opp.tier === "micro" || p.opp.tier === "vehicle" ? "" : `<button class="rv qa ${p.qa ? "done" : ""}" data-act="qa" data-id="${p.id}" ${!qaReady(p) || S.busy ? "disabled" : ""} title="Ask the contracting officer questions about the RFP. Reveals how it will be evaluated."><b>RFP questions</b><small>${p.qa ? "Asked" : qaReady(p) ? cost("qa") : "Closed"}</small></button>`}${Object.entries(REVIEWS).map(([k, r]) => {
           const done = (p.reviews || []).includes(k);
           return `<button class="rv ${k} ${done ? "done" : ""}" data-act="review" data-id="${p.id}|${k}" ${done || !reviewReady(p, k) || S.busy ? "disabled" : ""} title="${esc2(r.blurb)}"><b>${r.name}</b><small>${done ? "Done" : p.progress < r.at ? `At ${r.at}%` : cost("review")}</small></button>`;
         }).join("")}</div>
@@ -10536,6 +10566,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         break;
       case "review":
         doAction3("review", id);
+        break;
+      case "qa":
+        doAction3("qa", id);
         break;
       case "submit":
         submitProp2(id);

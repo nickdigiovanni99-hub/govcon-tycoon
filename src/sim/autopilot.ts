@@ -1,4 +1,4 @@
-import { reviewReady, REVIEWS } from './bids';
+import { reviewReady, REVIEWS, qaReady } from './bids';
 // Founder autopilot: when you are idle at your desk during work hours, your day runs itself.
 // It follows the same priorities a careful player would: deliver short contracts, finish proposals,
 // answer RFIs, take customer meetings, research cold offices, scan SAM. It stops when energy runs low.
@@ -26,6 +26,7 @@ export function nextAutoAction(): [string, string | undefined, string] | null {
     if (short) return ['deliver', short.id, 'Delivering ' + short.title];
   }
   const open = S.props.filter(p => !p.submitted).sort((x, y) => x.opp.due - y.opp.due);
+  if (a.write) for (const p of open) if (qaReady(p)) return ['qa', p.id, 'Questions on ' + p.opp.title];
   if (a.write) for (const p of open) for (const k of ['red', 'pink']) if (reviewReady(p, k) && p.opp.tier !== 'micro') return ['review', p.id + '|' + k, `${REVIEWS[k].name} review of ${p.opp.title}`];
   if (a.write && open[0] && open[0].progress < 100 && open[0].opp.due - S.day < 14) return ['writeProp', open[0].id, 'Writing ' + open[0].opp.title];
   if (a.capture) {
