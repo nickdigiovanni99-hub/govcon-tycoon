@@ -95,6 +95,7 @@
     branchRent: () => branchRent,
     branchSeats: () => branchSeats,
     buffActive: () => buffActive,
+    bureaucracy: () => bureaucracy,
     burn: () => burn,
     bus: () => bus,
     busyToday: () => busyToday,
@@ -161,6 +162,7 @@
     interview: () => interview,
     invite: () => invite,
     isBlueBird: () => isBlueBird,
+    isSmall: () => isSmall,
     isWeekend: () => isWeekend,
     leaseBranch: () => leaseBranch,
     leaseOffice: () => leaseOffice,
@@ -232,10 +234,13 @@
     setPrice: () => setPrice,
     setReqAuto: () => setReqAuto,
     setState: () => setState,
+    sizeReceipts: () => sizeReceipts,
     skillGuess: () => skillGuess,
     sledBlock: () => sledBlock,
     sleep: () => sleep,
     spend: () => spend,
+    staffByContract: () => staffByContract,
+    staffChanged: () => staffChanged,
     staffingGaps: () => staffingGaps,
     startMinigame: () => startMinigame,
     stateActive: () => stateActive,
@@ -766,6 +771,8 @@
       to: { name: "Task order", effort: 120, bonus: 6, reqPP: 0, months: [12, 48], val: [0, 0], dueDays: [10, 25] },
       vehicle: { name: "Contract vehicle", effort: 200, bonus: 0, reqPP: 0, months: [0, 0], val: [0, 0], dueDays: [30, 60] }
     },
+    // SBA size standard (average annual receipts, NAICS 541512) and life after you outgrow it
+    size: { standard: 34e6, midTierPenalty: -14, midTierTop: 12e8, bureaucracyPerDoubling: 0.22, bureaucracyFrom: 80 },
     win: {
       localOffice: 6,
       noLocalSled: -6,
@@ -815,7 +822,7 @@
       staffingMax: 20,
       capacityBase: 2e5,
       capacityTtm: 1,
-      capacityPerHead: 1e5,
+      capacityPerHead: 35e3,
       capacityBasePenalty: 8,
       capacityLogPenalty: 6,
       capacityMaxPenalty: 25
@@ -986,7 +993,20 @@
     if (c === "8(a)" && p.eightAEnds && G.S.day > p.eightAEnds) return false;
     return true;
   }
+  function sizeReceipts() {
+    const m = G.S.months.slice(-36);
+    if (!m.length) return 0;
+    return m.reduce((a, x) => a + (x.pl.revenue || 0), 0) / Math.max(1, m.length / 12);
+  }
+  function isSmall() {
+    return sizeReceipts() < BALANCE.size.standard;
+  }
+  function bureaucracy() {
+    const n = G.S.employees.length, Z = BALANCE.size;
+    return n > Z.bureaucracyFrom ? 1 + Z.bureaucracyPerDoubling * Math.log2(n / Z.bureaucracyFrom) : 1;
+  }
   function eligibleSetAside(sa) {
+    if (["SDVOSB", "WOSB", "HUBZone", "8(a)", "SB"].includes(sa) && !isSmall()) return false;
     if (["SDVOSB", "WOSB", "HUBZone", "8(a)"].includes(sa)) return hasCert(sa);
     return true;
   }
@@ -1046,13 +1066,39 @@
         return F.noun;
     }
   }
-  function coverage(c) {
+  var staffVer = 0;
+  var staffKey = "";
+  var staffMap = null;
+  var staffArr = null;
+  function staffChanged() {
+    staffVer++;
+  }
+  function staffIndex() {
+    const S = G.S, k = `${S.day}|${S.employees.length}|${staffVer}`;
+    if (k !== staffKey || !staffMap || staffArr !== S.employees) {
+      staffMap = staffByContract();
+      staffKey = k;
+      staffArr = S.employees;
+    }
+    return staffMap;
+  }
+  function staffByContract() {
+    const m = /* @__PURE__ */ new Map();
+    for (const e of G.S.employees) if (e.assign.startsWith("c:")) {
+      const k = e.assign.slice(2);
+      let a = m.get(k);
+      if (!a) m.set(k, a = []);
+      a.push(e);
+    }
+    return m;
+  }
+  function coverage(c, byC) {
     const S = G.S, D = BALANCE.delivery;
     const req = c.lcats.reduce((a, l) => a + l.n, 0);
     const fns = c.lcats.map((l) => l.fn);
     let have = c.selfDays / D.fteDays;
     let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
-    const staff = S.employees.filter((e) => e.assign === "c:" + c.id);
+    const staff = (byC || staffIndex()).get(c.id) || [];
     for (const e of staff) {
       const f = (e.level === "intern" ? D.internCredit : 1) * (fns.includes(e.fn) ? 1 : D.offFunctionCredit);
       have += f;
@@ -1063,16 +1109,16 @@
   }
   function burn() {
     const S = G.S, P4 = BALANCE.people;
-    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office().rent + branchRent() + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * (1 - overheadSavings());
+    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office().rent + branchRent() + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
   }
   function monthlyBilling() {
     return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
   }
-  function moraleTarget(e) {
-    const S = G.S, P4 = BALANCE.people;
-    const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", wsCount("hr") * P4.moraleHr);
+  function moraleTarget(e, ctx) {
+    const S = G.S, P4 = BALANCE.people, hr = ctx ? ctx.hr : wsCount("hr"), ops = ctx ? ctx.ops : wsCount("ops");
+    const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", hr * P4.moraleHr);
     if (S.office === "floor" || S.office === "hq") b.add("Nice office", P4.moraleBigOffice);
-    if (S.employees.length > 25 && wsCount("ops") < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
+    if (S.employees.length > 25 && ops < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
     if (e.assign === "bench") b.add("Sitting on the bench", P4.moraleBench);
     if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P4.moraleWrongMode);
     if (e.wantsMode !== "any" && e.wantsMode !== e.mode && !(e.mode === "remote" && e.wantsMode === "onsite")) b.add("Not their preferred work mode", -4);
@@ -2214,6 +2260,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     log(`You let ${e.name} go with ${BALANCE.people.severanceWeeks} weeks severance.`, "bad");
   }
   function setAssign(eid, a) {
+    staffChanged();
     const e = G.S.employees.find((x) => x.id === eid);
     if (e) e.assign = a;
   }
@@ -2228,9 +2275,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === "any" ? 0 : -8), 0, 100);
   }
   function dailyPeople() {
-    const S = G.S, P4 = BALANCE.people;
+    const S = G.S, P4 = BALANCE.people, ctx = { hr: wsCount("hr"), ops: wsCount("ops") };
     for (const e of S.employees) {
-      const target = moraleTarget(e).raw();
+      const target = moraleTarget(e, ctx).raw();
       e.morale = clamp(e.morale + (target - e.morale) * P4.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
       if (e.morale < P4.quitBelow && G.rng.chance(P4.quitChance)) {
         e.quit = true;
@@ -2333,7 +2380,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     a.hiredDay = S.day;
     a.morale = a.wantsMode === r.mode || a.wantsMode === "any" ? 78 : 64;
     a.known = true;
-    if (r.forC && S.contracts.some((c) => c.id === r.forC && !c.terminated)) a.assign = "c:" + r.forC;
+    if (r.forC && S.contracts.some((c) => c.id === r.forC && !c.terminated)) {
+      a.assign = "c:" + r.forC;
+      staffChanged();
+    }
     S.employees.push(a);
     S.stats.hires++;
     log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ""}.`, "good");
@@ -2395,6 +2445,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
         if (short <= 0) break;
         if (e.assign === "bench" && e.fn === g.fn) {
           e.assign = "c:" + g.c.id;
+          staffChanged();
           short--;
           log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`);
         }
@@ -3186,13 +3237,19 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C2.skillPivot}`, (k.skill - C2.skillPivot) * C2.skillWeight);
     b.add("Contracts and compliance team", wsCount("contracts") * C2.contractsWeight);
     if (k.staff.some((e) => e.fn === "pm")) b.add("Program manager on the contract", C2.pmBonus);
+    const S = G.S, n = S.employees.length;
+    if (n >= 10) {
+      const fresh = S.employees.filter((e) => S.day - (e.hiredDay || 0) < 120).length / n;
+      if (fresh > 0.35) b.add(`Growing fast: ${Math.round(fresh * 100)}% of staff joined in the last four months`, -Math.min(1.5, (fresh - 0.35) * 3));
+    }
     return b;
   }
   function processContracts(day2) {
     const S = G.S, C2 = BALANCE.cpars;
     let billed = 0;
+    const byC = staffByContract();
     for (const c of S.contracts) {
-      const k = coverage(c);
+      const k = coverage(c, byC);
       const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
       if (adj > 5e-3) {
         post(S, { d: day2, a: "revenue", pl: adj, cash: 0, c: c.id, m: "Month-end billing adjustment: " + c.title });
@@ -3242,7 +3299,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       }
       c.ended = true;
     }
-    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.filter((e) => e.assign === "c:" + c.id).forEach((e) => e.assign = "bench");
+    for (const c of S.contracts.filter((c2) => c2.terminated || c2.ended)) S.employees.filter((e) => e.assign === "c:" + c.id).forEach((e) => {
+      e.assign = "bench";
+      staffChanged();
+    });
     S.contracts = S.contracts.filter((c) => !c.terminated && !c.ended);
     return billed;
   }
@@ -3302,9 +3362,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const rent = office().rent;
     if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office().name + " rent" });
     for (const b of branchList()) post(S, { d: day2, a: "facilities", pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
-    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P4.otherOverheadPerHead * (1 - overheadSavings()));
+    const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
     post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
   }
+  var B_size = () => BALANCE.size.standard;
   function hubzoneCheck() {
     const S = G.S, p = S.player;
     if (!p.certs.includes("HUBZone") || S.employees.length < 4) return;
@@ -3328,6 +3389,15 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     for (const r of S.reqs.filter((r2) => r2.posting === "boards")) post(S, { d: day2, a: "recruiting", pl: -BALANCE.people.reqBoardsMonthly, cash: -BALANCE.people.reqBoardsMonthly, m: "Job boards: " + r.fn });
     hubzoneCheck();
     realEstateMonth();
+    {
+      const small2 = isSmall(), was = S.wasSmall ?? true;
+      if (was && !small2) {
+        log(`Your three-year average revenue passed ${money(B_size())}: you are no longer a small business. Set-asides and 8(a) sole-source awards are closed; from here you compete full and open against the large primes. Your current contracts continue.`, "big");
+        S.sizeDay = S.day;
+      }
+      if (!was && small2) log("Revenue dipped under the size standard again: you qualify as a small business once more.", "good");
+      S.wasSmall = small2;
+    }
     if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, "bad");
     const sum = summarize(S, month);
     S.months.push(sum);
@@ -4232,6 +4302,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (opp.tier === "to") b.add(`Task order among ${vehicle(opp.vehicle).name} holders`, T.bonus - W3.toPerLogAwardee * Math.log10(vehicle(opp.vehicle).awardees));
     else b.add(T.name + " competition", T.bonus);
     if (opp.sole) b.add("8(a) sole-source award, no competition", W3.soleSource);
+    if (!isSmall() && (opp.tier === "fo" || opp.tier === "to")) {
+      const Z = BALANCE.size, r = sizeReceipts(), t = Math.min(1, Math.max(0, (r - Z.standard) / (Z.midTierTop - Z.standard)));
+      b.add(t < 1 ? "Mid-tier: too big for set-asides, too small to beat the giants" : "Large business, competing with the giants", Z.midTierPenalty * (1 - 0.6 * t));
+    }
     if (isBlueBird(opp)) b.add("Blue bird: you never met this customer", W3.blueBird);
     else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W3.captureWeight);
     b.add("Relationship with " + buyer(opp.office).short, rel(opp.office) * W3.relWeight);
@@ -4267,6 +4341,18 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       b.add(pr >= 1 ? `Relationship with ${opp.prime} (${tierOf(pr).name.toLowerCase()})` : `Nobody at ${opp.prime} knows you`, pr >= 1 ? pr * 0.22 : -6);
     }
     if (opp.rivalPrime) b.add(`Competing against ${opp.rivalPrime}`, -6);
+    if (opp.tier === "sub" && opp.prime) {
+      const n = S.contracts.filter((c) => c.prime === opp.prime).length;
+      if (n >= 2) b.add(`You already sub on ${n} ${opp.prime} contracts; they spread work across small firms`, -Math.min(40, (n - 1) * 7));
+    }
+    if (opp.tier !== "micro" && opp.tier !== "vehicle") {
+      const n = S.contracts.filter((c) => S.day - c.startDay < 180 && c.tier !== "micro").length;
+      if (n > 5) b.add(`${n} new contracts in six months: evaluators doubt you can staff another`, -Math.min(20, (n - 5) * 1.5));
+    }
+    if (opp.tier !== "sub" && opp.tier !== "micro") {
+      const n = S.contracts.filter((c) => c.office === opp.office && c.tier !== "sub" && c.tier !== "micro").length;
+      if (n >= 3) b.add(`You already hold ${n} contracts with ${buyer(opp.office).short}; contracting officers spread awards`, -Math.min(18, (n - 2) * 3));
+    }
     if (opp.tier !== "sub" && opp.tier !== "micro" && mentors()) b.add("Mentor-protege past performance from a partner prime", Math.min(2, mentors()) * W3.ppEach);
     if (opp.tier === "sub") b.add(S.contacts ? `People you know at primes (${S.contacts})` : "No contacts at the prime", S.contacts ? Math.min(W3.contactMax, S.contacts * W3.contactEach) : W3.noContacts);
     if (opp.reqClear && S.player.clearance === "None" && !S.employees.some((e) => e.clearance !== "None")) b.add("No cleared staff", W3.noClearance);
@@ -4297,7 +4383,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     if (opp.tier === "to" && !(S.vehicles[opp.vehicle]?.status === "held")) return `Only ${vehicle(opp.vehicle).name} holders can bid.`;
     if (opp.tier !== "sub" && opp.tier !== "micro" && !S.registered) return "Register in SAM first";
-    if (!opp.sole && !eligibleSetAside(opp.setAside)) return `Not eligible for ${opp.setAside}`;
+    if (opp.sole && !isSmall()) return "You outgrew the small business size standard: no more 8(a) sole-source awards";
+    if (!opp.sole && !eligibleSetAside(opp.setAside)) return isSmall() ? `Not eligible for ${opp.setAside}` : `You are no longer a small business, so ${opp.setAside} set-asides are closed to you`;
     return "";
   }
 

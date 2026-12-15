@@ -5,7 +5,7 @@ import { FUNCTIONS } from '../config/content';
 import type { Contract } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
-import { branchList, coverage, creditLimit, office, overheadSavings, wsCount } from './derived';
+import { branchList, coverage, creditLimit, office, overheadSavings, wsCount, staffByContract, staffChanged, bureaucracy, isSmall, sizeReceipts } from './derived';
 import { cityOf } from '../config/cities';
 import { netDaysFor, txFeeFor } from './sled';
 import { agency, buyer, addRel, genOpp } from './opps';
@@ -18,14 +18,17 @@ export function cparsBreakdown(c: Contract) {
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
   b.add('Contracts and compliance team', wsCount('contracts') * C.contractsWeight);
   if (k.staff.some(e => e.fn === 'pm')) b.add('Program manager on the contract', C.pmBonus);
+  const S = G.S, n = S.employees.length;
+  if (n >= 10) { const fresh = S.employees.filter(e => S.day - (e.hiredDay || 0) < 120).length / n; if (fresh > 0.35) b.add(`Growing fast: ${Math.round(fresh * 100)}% of staff joined in the last four months`, -Math.min(1.5, (fresh - 0.35) * 3)); }
   return b;
 }
 
 function processContracts(day: number) {
   const S = G.S, C = B.cpars;
   let billed = 0;
+  const byC = staffByContract();
   for (const c of S.contracts) {
-    const k = coverage(c);
+    const k = coverage(c, byC);
     // month-end true-up: work the founder or staff did late in the month still gets billed
     const owed = cents(c.annual / 12 * k.cov), adj = cents(owed - (c.billedMonth || 0));
     if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays, amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
@@ -59,7 +62,7 @@ function processContracts(day: number) {
     }
     (c as any).ended = true;
   }
-  for (const c of S.contracts.filter(c => c.terminated || (c as any).ended)) S.employees.filter(e => e.assign === 'c:' + c.id).forEach(e => e.assign = 'bench');
+  for (const c of S.contracts.filter(c => c.terminated || (c as any).ended)) S.employees.filter(e => e.assign === 'c:' + c.id).forEach(e => { e.assign = 'bench'; staffChanged(); });
   S.contracts = S.contracts.filter(c => !c.terminated && !(c as any).ended);
   return billed;
 }
@@ -118,10 +121,11 @@ function postCosts(day: number) {
   const rent = office().rent;
   if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + ' rent' });
   for (const b of branchList()) post(S, { d: day, a: 'facilities', pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
-  const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * (1 - overheadSavings()));
+  const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
   post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
 }
 
+const B_size = () => (B as any).size.standard;
 function hubzoneCheck() {
   const S = G.S, p = S.player;
   if (!p.certs.includes('HUBZone') || S.employees.length < 4) return;
@@ -139,6 +143,10 @@ export function monthClose() {
   for (const r of S.reqs.filter(r => r.posting === 'boards')) post(S, { d: day, a: 'recruiting', pl: -B.people.reqBoardsMonthly, cash: -B.people.reqBoardsMonthly, m: 'Job boards: ' + r.fn });
   hubzoneCheck();
   realEstateMonth();
+  { const small = isSmall(), was = (S as any).wasSmall ?? true;
+    if (was && !small) { log(`Your three-year average revenue passed ${money(B_size())}: you are no longer a small business. Set-asides and 8(a) sole-source awards are closed; from here you compete full and open against the large primes. Your current contracts continue.`, 'big'); (S as any).sizeDay = S.day; }
+    if (!was && small) log('Revenue dipped under the size standard again: you qualify as a small business once more.', 'good');
+    (S as any).wasSmall = small; }
   if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, 'bad');
   const sum = summarize(S, month);
   S.months.push(sum); compact(S);

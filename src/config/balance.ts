@@ -23,6 +23,8 @@ export const BALANCE = {
     to:    { name: 'Task order', effort: 120, bonus: 6, reqPP: 0, months: [12, 48], val: [0, 0], dueDays: [10, 25] },
     vehicle: { name: 'Contract vehicle', effort: 200, bonus: 0, reqPP: 0, months: [0, 0], val: [0, 0], dueDays: [30, 60] },
   } as Record<string, { name: string; effort: number; bonus: number; reqPP: number; months: [number, number]; val: [number, number]; dueDays: [number, number] }>,
+  // SBA size standard (average annual receipts, NAICS 541512) and life after you outgrow it
+  size: { standard: 34e6, midTierPenalty: -14, midTierTop: 1.2e9, bureaucracyPerDoubling: 0.22, bureaucracyFrom: 80 },
   win: {
     localOffice: 6, noLocalSled: -6, stateCert: 6,
     fieldPivot: 4, fieldEach: -1.2, fieldMax: -10, rivalIncumbent: -9, ghost: 5, painPoints: 4, teamed: 3, keyPersonnel: 4, noKeyPersonnel: -5, kpMinValue: 5e6,
@@ -32,7 +34,7 @@ export const BALANCE = {
     coPerk: 6, incumbent: 22, intelMax: 6, min: 1, max: 90,
     vehicleApply: 45, vehicleSlotsWeight: 10, vehicleOffset: -20,
     terminationEach: 6, terminationMax: 30, recruitFtePerMonth: 2, staffingEach: 5, staffingMax: 20,
-    capacityBase: 200000, capacityTtm: 1.0, capacityPerHead: 100000, capacityBasePenalty: 8, capacityLogPenalty: 6, capacityMaxPenalty: 25,
+    capacityBase: 200000, capacityTtm: 1.0, capacityPerHead: 35000, capacityBasePenalty: 8, capacityLogPenalty: 6, capacityMaxPenalty: 25,
   },
   capture: {
     meetMinRel: 10, meetBase: 4, meetPerBd: 1, meetCooldown: 8, meetRel: 2, rfiBase: 10, rfiShapeMinRel: 25,

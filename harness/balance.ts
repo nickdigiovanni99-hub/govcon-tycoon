@@ -70,8 +70,9 @@ function hireFor(fn: A.FnId, assign: string, maxSalary: number) {
 function manage(st: Strategy) {
   const S = G.S, burn = A.burn();
   const reserve = st.greedy ? 20000 : burn * 2;
+  const byC = A.staffByContract();
   for (const c of S.contracts) {
-    const k = A.coverage(c);
+    const k = A.coverage(c, byC);
     if (k.cov >= 0.95) { S.reqs.filter(r => (r as any).tag === 'c:' + c.id).forEach(r => A.closeReq(r.id)); continue; }
     const bench = S.employees.find(e => e.assign === 'bench' && c.lcats.some(l => l.fn === e.fn));
     if (bench) { A.setAssign(bench.id, 'c:' + c.id); continue; }

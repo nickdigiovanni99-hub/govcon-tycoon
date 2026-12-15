@@ -4,7 +4,7 @@ import { FIRST, LAST, FUNCTIONS, FN_IDS } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
 
@@ -58,16 +58,16 @@ export function fire(eid: string) {
   S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
   log(`You let ${e.name} go with ${B.people.severanceWeeks} weeks severance.`, 'bad');
 }
-export function setAssign(eid: string, a: string) { const e = G.S.employees.find(x => x.id === eid); if (e) e.assign = a; }
+export function setAssign(eid: string, a: string) { staffChanged(); const e = G.S.employees.find(x => x.id === eid); if (e) e.assign = a; }
 export function setMode(eid: string, m: Person['mode']) {
   const e = G.S.employees.find(x => x.id === eid); if (!e) return;
   if (m !== 'remote' && e.mode === 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats.', 'bad'); return; }
   e.mode = m; e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === 'any' ? 0 : -8), 0, 100);
 }
 export function dailyPeople() {
-  const S = G.S, P = B.people;
+  const S = G.S, P = B.people, ctx = { hr: wsCount('hr'), ops: wsCount('ops') };
   for (const e of S.employees) {
-    const target = moraleTarget(e).raw();
+    const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
     if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) { (e as any).quit = true; S.stats.quits++; log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}.`, 'bad'); }
   }
@@ -121,7 +121,7 @@ export function offer(rid: string, aid: string) {
   if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name });
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
-  if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) a.assign = 'c:' + (r as any).forC;
+  if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); }
   S.employees.push(a); S.stats.hires++;
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
@@ -177,7 +177,7 @@ export function weeklyStaffing() {
     let short = g.short;
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
-      if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`); }
+      if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`); }
     }
     if (short <= 0) continue;
     const open = S.reqs.filter((r: any) => r.forC === g.c.id && r.fn === g.fn).reduce((a: number, r: Req) => a + r.seats, 0);

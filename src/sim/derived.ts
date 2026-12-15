@@ -19,7 +19,13 @@ export function hasCert(c: string) {
   if (c === '8(a)' && p.eightAEnds && G.S.day > p.eightAEnds) return false;
   return true;
 }
+/** Average annual revenue over the last three years (or since founding): what the SBA size standard looks at. */
+export function sizeReceipts() { const m = G.S.months.slice(-36); if (!m.length) return 0; return m.reduce((a, x) => a + (x.pl.revenue || 0), 0) / Math.max(1, m.length / 12); }
+export function isSmall() { return sizeReceipts() < (B as any).size.standard; }
+/** Overhead multiplier for big companies: more layers, more process. */
+export function bureaucracy() { const n = G.S.employees.length, Z = (B as any).size; return n > Z.bureaucracyFrom ? 1 + Z.bureaucracyPerDoubling * Math.log2(n / Z.bureaucracyFrom) : 1; }
 export function eligibleSetAside(sa: string) {
+  if (['SDVOSB', 'WOSB', 'HUBZone', '8(a)', 'SB'].includes(sa) && !isSmall()) return false;
   if (['SDVOSB', 'WOSB', 'HUBZone', '8(a)'].includes(sa)) return hasCert(sa);
   return true;
 }
@@ -53,26 +59,32 @@ export function titleOf(e: Person) {
     default: return F.noun;
   }
 }
-export function coverage(c: Contract) {
+/** Bump whenever someone's assignment changes so the staff index is rebuilt. */
+let staffVer = 0, staffKey = '', staffMap: Map<string, Person[]> | null = null, staffArr: Person[] | null = null;
+export function staffChanged() { staffVer++; }
+function staffIndex() { const S = G.S, k = `${S.day}|${S.employees.length}|${staffVer}`; if (k !== staffKey || !staffMap || staffArr !== S.employees) { staffMap = staffByContract(); staffKey = k; staffArr = S.employees; } return staffMap; }
+/** Staff grouped by contract, for callers that check many contracts in one go. */
+export function staffByContract() { const m = new Map<string, Person[]>(); for (const e of G.S.employees) if (e.assign.startsWith('c:')) { const k = e.assign.slice(2); let a = m.get(k); if (!a) m.set(k, a = []); a.push(e); } return m; }
+export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   const S = G.S, D = B.delivery;
   const req = c.lcats.reduce((a, l) => a + l.n, 0);
   const fns = c.lcats.map(l => l.fn);
   let have = c.selfDays / D.fteDays;
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
-  const staff = S.employees.filter(e => e.assign === 'c:' + c.id);
+  const staff = (byC || staffIndex()).get(c.id) || [];
   for (const e of staff) { const f = (e.level === 'intern' ? D.internCredit : 1) * (fns.includes(e.fn) ? 1 : D.offFunctionCredit); have += f; skill += e.skill * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * (1 - overheadSavings());
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
-export function moraleTarget(e: Person) {
-  const S = G.S, P = B.people;
-  const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', wsCount('hr') * P.moraleHr);
+export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
+  const S = G.S, P = B.people, hr = ctx ? ctx.hr : wsCount('hr'), ops = ctx ? ctx.ops : wsCount('ops');
+  const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hr * P.moraleHr);
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
-  if (S.employees.length > 25 && wsCount('ops') < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
+  if (S.employees.length > 25 && ops < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);
   if (e.wantsMode !== 'any' && e.wantsMode !== e.mode && !(e.mode === 'remote' && e.wantsMode === 'onsite')) b.add('Not their preferred work mode', -4);

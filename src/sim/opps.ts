@@ -5,7 +5,7 @@ import { prel, tierOf, mentors } from './partners';
 import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, RIVALS, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
 import type { Opp, Proposal } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
-import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert } from './derived';
+import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert, isSmall, sizeReceipts } from './derived';
 import { cityOf } from '../config/cities';
 import { sledBlock, stateCert, stateOf } from './sled';
 import { STATES } from '../config/states';
@@ -108,6 +108,10 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.tier === 'to') b.add(`Task order among ${vehicle(opp.vehicle!).name} holders`, T.bonus - W.toPerLogAwardee * Math.log10(vehicle(opp.vehicle!).awardees));
   else b.add(T.name + ' competition', T.bonus);
   if (opp.sole) b.add('8(a) sole-source award, no competition', W.soleSource);
+  if (!isSmall() && (opp.tier === 'fo' || opp.tier === 'to')) {
+    const Z = (B as any).size, r = sizeReceipts(), t = Math.min(1, Math.max(0, (r - Z.standard) / (Z.midTierTop - Z.standard)));
+    b.add(t < 1 ? 'Mid-tier: too big for set-asides, too small to beat the giants' : 'Large business, competing with the giants', Z.midTierPenalty * (1 - 0.6 * t));
+  }
   if (isBlueBird(opp)) b.add('Blue bird: you never met this customer', W.blueBird);
   else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W.captureWeight);
   b.add('Relationship with ' + buyer(opp.office).short, rel(opp.office) * W.relWeight);
@@ -140,6 +144,9 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.setAside === 'F&O' && hasCert('HUBZone')) b.add('HUBZone price evaluation preference', W.hubzonePref);
   if (opp.tier === 'sub' && opp.prime) { const pr = prel(opp.prime); b.add(pr >= 1 ? `Relationship with ${opp.prime} (${tierOf(pr).name.toLowerCase()})` : `Nobody at ${opp.prime} knows you`, pr >= 1 ? pr * 0.22 : -6); }
   if ((opp as any).rivalPrime) b.add(`Competing against ${(opp as any).rivalPrime}`, -6);
+  if (opp.tier === 'sub' && opp.prime) { const n = S.contracts.filter(c => c.prime === opp.prime).length; if (n >= 2) b.add(`You already sub on ${n} ${opp.prime} contracts; they spread work across small firms`, -Math.min(40, (n - 1) * 7)); }
+  if (opp.tier !== 'micro' && opp.tier !== 'vehicle') { const n = S.contracts.filter(c => S.day - c.startDay < 180 && c.tier !== 'micro').length; if (n > 5) b.add(`${n} new contracts in six months: evaluators doubt you can staff another`, -Math.min(20, (n - 5) * 1.5)); }
+  if (opp.tier !== 'sub' && opp.tier !== 'micro') { const n = S.contracts.filter(c => c.office === opp.office && c.tier !== 'sub' && c.tier !== 'micro').length; if (n >= 3) b.add(`You already hold ${n} contracts with ${buyer(opp.office).short}; contracting officers spread awards`, -Math.min(18, (n - 2) * 3)); }
   if (opp.tier !== 'sub' && opp.tier !== 'micro' && mentors()) b.add('Mentor-protege past performance from a partner prime', Math.min(2, mentors()) * W.ppEach);
   if (opp.tier === 'sub') b.add(S.contacts ? `People you know at primes (${S.contacts})` : 'No contacts at the prime', S.contacts ? Math.min(W.contactMax, S.contacts * W.contactEach) : W.noContacts);
   if (opp.reqClear && S.player.clearance === 'None' && !S.employees.some(e => e.clearance !== 'None')) b.add('No cleared staff', W.noClearance);
@@ -169,6 +176,7 @@ export function canBid(opp: Opp) {
   }
   if (opp.tier === 'to' && !(S.vehicles[opp.vehicle!]?.status === 'held')) return `Only ${vehicle(opp.vehicle!).name} holders can bid.`;
   if (opp.tier !== 'sub' && opp.tier !== 'micro' && !S.registered) return 'Register in SAM first';
-  if (!opp.sole && !eligibleSetAside(opp.setAside)) return `Not eligible for ${opp.setAside}`;
+  if (opp.sole && !isSmall()) return 'You outgrew the small business size standard: no more 8(a) sole-source awards';
+  if (!opp.sole && !eligibleSetAside(opp.setAside)) return isSmall() ? `Not eligible for ${opp.setAside}` : `You are no longer a small business, so ${opp.setAside} set-asides are closed to you`;
   return '';
 }
