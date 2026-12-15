@@ -15,7 +15,7 @@ import type { Person } from '../core/state';
 
 interface Ctx { e?: Person; e2?: Person; office?: string; co?: string; c?: any; p?: any; rival?: string }
 interface Choice { label: string; note: string; go: (c: Ctx) => string }
-interface QuirkDef { id: string; need?: 'emp' | 'two' | 'office' | 'partner' | 'staff' | 'contract' | 'win' | 'big' | 'prop' | 'rival' | 'away' | 'home'; title: (c: Ctx) => string; text: (c: Ctx) => string; choices: Choice[] }
+interface QuirkDef { when?: () => boolean; id: string; need?: 'emp' | 'two' | 'office' | 'partner' | 'staff' | 'contract' | 'win' | 'big' | 'prop' | 'rival' | 'away' | 'home'; title: (c: Ctx) => string; text: (c: Ctx) => string; choices: Choice[] }
 
 const S_ = () => G.S as any;
 const first = (p?: Person) => (p?.name || '').split(' ')[0];
@@ -198,7 +198,37 @@ const ROAD: QuirkDef[] = [
       { label: 'Find another hotel', note: 'Twenty minutes in a taxi.', go: () => { spend(45, 'Taxi between hotels'); return 'The other hotel was fine. You will be writing a review.'; } },
     ] },
 ];
-QUIRKS.push(...MORE, ...ROAD);
+// Culture moments: only when the dress code makes them make sense.
+const DC = () => (G.S as any).dress || 'none';
+const CULTURE: QuirkDef[] = [
+  { id: 'cargo', need: 'emp', when: () => DC() === 'suits', title: c => `${first(c.e)} wore cargo shorts`,
+    text: c => `${c.e!.name} came in wearing cargo shorts under a suit jacket. "It's a suit on top," they explain. "Zoom only sees the top."`,
+    choices: [
+      { label: 'Send them home to change', note: 'Policy is policy.', go: c => { moraleOf(c.e, -5); return `${first(c.e)} came back in slacks and a mood. Their morale -5.`; } },
+      { label: 'Let it slide this once', note: 'Everyone saw it, though.', go: c => { moraleAll(1); return 'The legend of the Zoom suit spreads. Morale +1, standards slightly lower.'; } },
+      { label: 'Declare Shorts Friday', note: 'Suits Monday to Thursday.', go: () => { moraleAll(3); return 'Shorts Friday is born. The office has never been more productive on a Friday. Morale +3.'; } },
+    ] },
+  { id: 'tie', need: 'staff', when: () => DC() === 'suits', title: () => 'A tie shortage',
+    text: () => 'A CO is visiting at 2 PM and three people forgot their ties. Someone suggests cutting up the break room tablecloth.',
+    choices: [
+      { label: 'Buy ties for the office', note: '$240 for a "tie library".', go: () => { spend(240, 'Office tie library'); moraleAll(1); return 'The tie library is a hit. People now borrow ties like library books. Morale +1.'; } },
+      { label: 'Tablecloth it is', note: 'It is a nice tablecloth.', go: () => coin(0.5) ? (rep(1), 'The CO complimented the "bold pattern choice". Reputation +1.') : 'The CO did a double take. Nobody mentioned it. Everybody noticed.' },
+    ] },
+  { id: 'hoodie', need: 'office', when: () => DC() === 'casual', title: () => 'A CO saw the hoodies',
+    text: c => `A contracting officer from ${c.office ? (BUYERS.find(b => b.id === c.office)?.name || 'a customer') : 'a customer'} stopped by unannounced. Half your team was in hoodies, one in a hoodie that says "I PASSED MY CMMC AUDIT (MOSTLY)".`,
+    choices: [
+      { label: 'Own it: "We are a modern shop"', note: 'Some offices love that.', go: c => { if (coin(0.5)) { addRel(c.office!, 3); return 'They loved it. "Finally, a contractor that looks like the startups." Relationship +3.'; } addRel(c.office!, -2); return 'They smiled politely and wrote something down. Relationship -2.'; } },
+      { label: 'Apologize and offer coffee', note: 'Safe.', go: () => 'They took the coffee. Nobody mentioned the hoodie. It was mentioned later, in the car.' },
+    ] },
+  { id: 'swaghoodie', need: 'staff', when: () => DC() !== 'suits', title: () => 'Company hoodies?',
+    text: () => 'Someone mocked up a company hoodie. The logo is good. The slogan, "Compliant by Design", is either great or a liability.',
+    choices: [
+      { label: 'Order them for everyone', note: `About $45 a person.`, go: () => { spend(45 * G.S.employees.length, 'Company hoodies'); moraleAll(3); return 'Everyone wears them. Even the people who said they would not. Morale +3.'; } },
+      { label: 'Only for the softball team', note: 'You have a softball team now.', go: () => { spend(400, 'Softball hoodies'); moraleAll(1); return 'You have a softball team now. They are 0 and 3. Morale +1.'; } },
+      { label: 'Pass', note: 'Hoodies are not a strategy.', go: () => 'The mockup lives on as everyone\'s desktop background.' },
+    ] },
+];
+QUIRKS.push(...MORE, ...ROAD, ...CULTURE);
 function misspell(name: string) { const w = name.split(''); const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2))); [w[i], w[i + 1]] = [w[i + 1], w[i]]; return w.join(''); }
 
 export interface Quirk { id: string; day: number; ctx: { e?: string; e2?: string; office?: string; co?: string } }
@@ -224,7 +254,7 @@ export function dailyQuirks() {
   const E = G.S.employees, warm = BUYERS.filter(b => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter(p => (S.partners?.[p]?.rel || 0) >= 5);
   const recent: string[] = S.quirkSeen || [];
   const live = G.S.contracts.filter(c => !c.terminated), wins = live.filter(c => S.day - c.startDay <= 45 && c.tier !== 'micro'), subs = G.S.props.filter((p: any) => p.submitted && !p.done && S.day < p.awardDay), rv = rivals().filter(r => r.str > 30);
-  const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length) || (d.need === 'contract' && live.length) || (d.need === 'win' && wins.length) || (d.need === 'big' && E.length >= 40) || (d.need === 'prop' && subs.length) || (d.need === 'rival' && E.length >= 6 && rv.length) || (d.need === 'away' && away()) || (d.need === 'home' && !away() && S.day > 20)));
+  const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.when || d.when()) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length) || (d.need === 'contract' && live.length) || (d.need === 'win' && wins.length) || (d.need === 'big' && E.length >= 40) || (d.need === 'prop' && subs.length) || (d.need === 'rival' && E.length >= 6 && rv.length) || (d.need === 'away' && away()) || (d.need === 'home' && !away() && S.day > 20)));
   if (!ok.length) return;
   const d = rng.pick(ok), ctx: Quirk['ctx'] = {};
   if (d.need === 'emp' || d.need === 'two') { const a = rng.pick(E); ctx.e = a.id; if (d.need === 'two') ctx.e2 = rng.pick(E.filter(x => x !== a)).id; }

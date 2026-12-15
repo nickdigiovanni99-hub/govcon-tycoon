@@ -5411,7 +5411,84 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       ]
     }
   ];
-  QUIRKS.push(...MORE, ...ROAD);
+  var DC = () => G.S.dress || "none";
+  var CULTURE = [
+    {
+      id: "cargo",
+      need: "emp",
+      when: () => DC() === "suits",
+      title: (c) => `${first(c.e)} wore cargo shorts`,
+      text: (c) => `${c.e.name} came in wearing cargo shorts under a suit jacket. "It's a suit on top," they explain. "Zoom only sees the top."`,
+      choices: [
+        { label: "Send them home to change", note: "Policy is policy.", go: (c) => {
+          moraleOf(c.e, -5);
+          return `${first(c.e)} came back in slacks and a mood. Their morale -5.`;
+        } },
+        { label: "Let it slide this once", note: "Everyone saw it, though.", go: (c) => {
+          moraleAll(1);
+          return "The legend of the Zoom suit spreads. Morale +1, standards slightly lower.";
+        } },
+        { label: "Declare Shorts Friday", note: "Suits Monday to Thursday.", go: () => {
+          moraleAll(3);
+          return "Shorts Friday is born. The office has never been more productive on a Friday. Morale +3.";
+        } }
+      ]
+    },
+    {
+      id: "tie",
+      need: "staff",
+      when: () => DC() === "suits",
+      title: () => "A tie shortage",
+      text: () => "A CO is visiting at 2 PM and three people forgot their ties. Someone suggests cutting up the break room tablecloth.",
+      choices: [
+        { label: "Buy ties for the office", note: '$240 for a "tie library".', go: () => {
+          spend(240, "Office tie library");
+          moraleAll(1);
+          return "The tie library is a hit. People now borrow ties like library books. Morale +1.";
+        } },
+        { label: "Tablecloth it is", note: "It is a nice tablecloth.", go: () => coin(0.5) ? (rep(1), 'The CO complimented the "bold pattern choice". Reputation +1.') : "The CO did a double take. Nobody mentioned it. Everybody noticed." }
+      ]
+    },
+    {
+      id: "hoodie",
+      need: "office",
+      when: () => DC() === "casual",
+      title: () => "A CO saw the hoodies",
+      text: (c) => `A contracting officer from ${c.office ? BUYERS.find((b) => b.id === c.office)?.name || "a customer" : "a customer"} stopped by unannounced. Half your team was in hoodies, one in a hoodie that says "I PASSED MY CMMC AUDIT (MOSTLY)".`,
+      choices: [
+        { label: 'Own it: "We are a modern shop"', note: "Some offices love that.", go: (c) => {
+          if (coin(0.5)) {
+            addRel(c.office, 3);
+            return 'They loved it. "Finally, a contractor that looks like the startups." Relationship +3.';
+          }
+          addRel(c.office, -2);
+          return "They smiled politely and wrote something down. Relationship -2.";
+        } },
+        { label: "Apologize and offer coffee", note: "Safe.", go: () => "They took the coffee. Nobody mentioned the hoodie. It was mentioned later, in the car." }
+      ]
+    },
+    {
+      id: "swaghoodie",
+      need: "staff",
+      when: () => DC() !== "suits",
+      title: () => "Company hoodies?",
+      text: () => 'Someone mocked up a company hoodie. The logo is good. The slogan, "Compliant by Design", is either great or a liability.',
+      choices: [
+        { label: "Order them for everyone", note: `About $45 a person.`, go: () => {
+          spend(45 * G.S.employees.length, "Company hoodies");
+          moraleAll(3);
+          return "Everyone wears them. Even the people who said they would not. Morale +3.";
+        } },
+        { label: "Only for the softball team", note: "You have a softball team now.", go: () => {
+          spend(400, "Softball hoodies");
+          moraleAll(1);
+          return "You have a softball team now. They are 0 and 3. Morale +1.";
+        } },
+        { label: "Pass", note: "Hoodies are not a strategy.", go: () => "The mockup lives on as everyone's desktop background." }
+      ]
+    }
+  ];
+  QUIRKS.push(...MORE, ...ROAD, ...CULTURE);
   function misspell(name) {
     const w = name.split("");
     const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2)));
@@ -5460,7 +5537,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const E = G.S.employees, warm = BUYERS.filter((b) => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter((p) => (S.partners?.[p]?.rel || 0) >= 5);
     const recent = S.quirkSeen || [];
     const live2 = G.S.contracts.filter((c) => !c.terminated), wins = live2.filter((c) => S.day - c.startDay <= 45 && c.tier !== "micro"), subs2 = G.S.props.filter((p) => p.submitted && !p.done && S.day < p.awardDay), rv = rivals().filter((r) => r.str > 30);
-    const ok = QUIRKS.filter((d2) => !recent.includes(d2.id) && (!d2.need || d2.need === "emp" && E.length >= 1 || d2.need === "staff" && E.length >= 3 || d2.need === "two" && E.length >= 4 || d2.need === "office" && warm.length || d2.need === "partner" && parts.length || d2.need === "contract" && live2.length || d2.need === "win" && wins.length || d2.need === "big" && E.length >= 40 || d2.need === "prop" && subs2.length || d2.need === "rival" && E.length >= 6 && rv.length || d2.need === "away" && away() || d2.need === "home" && !away() && S.day > 20));
+    const ok = QUIRKS.filter((d2) => !recent.includes(d2.id) && (!d2.when || d2.when()) && (!d2.need || d2.need === "emp" && E.length >= 1 || d2.need === "staff" && E.length >= 3 || d2.need === "two" && E.length >= 4 || d2.need === "office" && warm.length || d2.need === "partner" && parts.length || d2.need === "contract" && live2.length || d2.need === "win" && wins.length || d2.need === "big" && E.length >= 40 || d2.need === "prop" && subs2.length || d2.need === "rival" && E.length >= 6 && rv.length || d2.need === "away" && away() || d2.need === "home" && !away() && S.day > 20));
     if (!ok.length) return;
     const d = rng.pick(ok), ctx = {};
     if (d.need === "emp" || d.need === "two") {
