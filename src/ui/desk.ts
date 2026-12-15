@@ -375,7 +375,6 @@ function todayStrip() {
   if (writing) tips.push([writing.progress >= 100 ? `Submit ${writing.opp.title}` : `Write ${writing.opp.title}`, writing.progress >= 100 ? 'submit' : 'write', writing.id]);
   const meet = S.opps.find(o => o.tracked && o.stage !== 'rfp' && rel(o.office) >= BALANCE.capture.meetMinRel && (!o.lastMeet || S.day - o.lastMeet >= BALANCE.capture.meetCooldown));
   if (meet) tips.push([`Meet ${buyer(meet.office).short}`, 'meet', meet.id]);
-  if (S.lastWorkout !== S.day) tips.push(['Work out', 'do', 'workout']);
   const msg = S.busy ? `<b>${esc(S.busy.label)}</b> until ${clockLabel(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
   return `<div class="today"><p>${msg}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc(l), a, id, i === 0 ? 'gold sm' : 'sm', !!S.busy)).join('')}</div>`;
 }

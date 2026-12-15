@@ -3,6 +3,7 @@
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -137,6 +138,7 @@ export class City3D {
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.5, 2200);
     this.scene.fog = new THREE.Fog('#c9d6e2', 260, 900);
+    try { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (this.scene as any).environmentIntensity = 0.35; pm.dispose(); } catch { /* optional */ }
     this.hemi = new THREE.HemisphereLight('#dbe8ff', '#6d6a60', 0.9); this.scene.add(this.hemi);
     const s = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
@@ -149,7 +151,11 @@ export class City3D {
     const M = this.map, Gd = M.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
     const add = (m: THREE.Object3D) => { this.scene.add(m); return m; };
     // asphalt
-    const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ color: '#3b3f45', roughness: 0.95 }));
+    const at = document.createElement('canvas'); at.width = at.height = 256; { const g = at.getContext('2d')!; g.fillStyle = '#44484e'; g.fillRect(0, 0, 256, 256); let r = 99; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+      for (let k = 0; k < 5000; k++) { const v = 50 + Math.floor(rnd() * 40); g.fillStyle = `rgba(${v},${v + 2},${v + 6},0.5)`; g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2); }
+      for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(30,32,36,0.09)'; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 10 + rnd() * 30, 6 + rnd() * 14, rnd() * 3, 0, 7); g.fill(); } }
+    const atex = new THREE.CanvasTexture(at); atex.wrapS = atex.wrapT = THREE.RepeatWrapping; atex.repeat.set(W / 24, H / 24); atex.colorSpace = THREE.SRGBColorSpace; atex.anisotropy = 8;
+    const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: atex, roughness: 0.92 }));
     asphalt.rotation.x = -Math.PI / 2; asphalt.position.set(W / 2, 0, H / 2); asphalt.receiveShadow = true; add(asphalt);
     // countryside beyond the map edge, and a skyline of far-off buildings so the city doesn't just stop
     const field = new THREE.Mesh(new THREE.PlaneGeometry(W + 3000, H + 3000), new THREE.MeshStandardMaterial({ color: '#56744a', roughness: 1 }));
@@ -169,6 +175,14 @@ export class City3D {
     for (let i = 0; i <= Gd.cols; i++) for (let z = 0; z < H; z += 7) { const x = i * Gd.pitch + Gd.road / 2; if (this.inRiver(x, z)) continue; m4.compose(new THREE.Vector3(x, 0.02, z + 1.5), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), one); dash.setMatrixAt(n++, m4); }
     for (let j = 0; j <= Gd.rows; j++) for (let x = 0; x < W; x += 7) { const z = j * Gd.pitch + Gd.road / 2; if (this.inRiver(x, z) && !this.water!.bridges.includes(j)) continue; m4.compose(new THREE.Vector3(x + 1.5, 0.02, z), q.identity(), one); dash.setMatrixAt(n++, m4); }
     dash.count = n; add(dash);
+    const zeb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.02, 3.2), new THREE.MeshStandardMaterial({ color: '#e9e7e0', roughness: 0.7 }), 9000); let zn = 0;
+    for (let i = 0; i <= Gd.cols; i++) for (let j = 0; j <= Gd.rows; j++) {
+      const ix = i * Gd.pitch + Gd.road / 2, iz = j * Gd.pitch + Gd.road / 2;
+      if (this.inRiver(ix, iz)) continue;
+      for (const [ox, oz, rot] of [[0, -Gd.road / 2 - 2, 0], [0, Gd.road / 2 + 2, 0], [-Gd.road / 2 - 2, 0, 1], [Gd.road / 2 + 2, 0, 1]] as [number, number, number][])
+        for (let k = -6; k <= 6; k++) { if (zn >= 9000) break; const along = k * 1.25; m4.compose(new THREE.Vector3(ix + ox + (rot ? 0 : along), 0.03, iz + oz + (rot ? along : 0)), rot ? q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) : q.identity(), one); zeb.setMatrixAt(zn++, m4); }
+    }
+    zeb.count = zn; add(zeb);
     // block plates: sidewalk, park grass, plaza
     const walk = new THREE.MeshStandardMaterial({ color: '#b9b6ae', roughness: 0.9 }), grass = new THREE.MeshStandardMaterial({ color: '#5f8a4c', roughness: 1 }), plaza = new THREE.MeshStandardMaterial({ color: '#d2cbbb', roughness: 0.9 });
     const curb = (x0: number, z0: number, w: number, d: number, mat: THREE.Material, h = 0.18) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x0 + w / 2, h / 2, z0 + d / 2); m.receiveShadow = true; add(m); return m; };
@@ -284,6 +298,8 @@ export class City3D {
       else add(new THREE.CylinderGeometry(9, 9, 1.2, 24, 1, true), '#c0392b', cx, 14, cz - 20);
     }
   }
+  corMats = new Map<string, THREE.MeshStandardMaterial>();
+  corMat(c: string) { let m = this.corMats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }); this.corMats.set(c, m); } return m; }
   building(id: string, x: number, z: number, w: number, d: number, seed: number) {
     if (id === 'state_capitol') { this.capitol(x + w / 2, z + d / 2); return; }
     const L = lookFor(id), dim = this.map.dims[id] || this.map.dims[id.replace(/_w$/, '')];
@@ -307,6 +323,9 @@ export class City3D {
       for (let v = 0; v < uv.count; v++) { const nx = Math.abs(nrm.getX(v)), ny = Math.abs(nrm.getY(v)); const span = nx > 0.5 ? pd : pw; if (ny > 0.5) { uv.setXY(v, 0, 0); continue; } uv.setXY(v, uv.getX(v) * span / (LL.bay * 8), uv.getY(v) * ph / (LL.floor * 8)); }
       const roof = new THREE.MeshStandardMaterial({ color: L.roof, roughness: 0.95 });
       const m = new THREE.Mesh(g, [wallM, wallM, roof, roof, wallM, wallM]); m.position.set(cx, ph / 2 + 0.18, cz); m.castShadow = m.receiveShadow = true; this.scene.add(m);
+      // cornice on top and a darker storefront plinth at street level give each block a silhouette
+      const cor = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.7, 0.7, pd + 0.7), this.corMat(L.band || L.roof)); cor.position.set(cx, ph + 0.5, cz); cor.castShadow = true; this.scene.add(cor);
+      if (!L.glass && ph > 8) { const pl = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.3, 4.2, pd + 0.3), this.corMat(shade(L.wall, 0.55))); pl.position.set(cx, 2.3, cz); pl.receiveShadow = true; this.scene.add(pl); }
       // roof parapet and a mechanical box for texture on top
       if (ph > 15) { const box = new THREE.Mesh(new THREE.BoxGeometry(pw * 0.3, 2.4, pd * 0.25), new THREE.MeshStandardMaterial({ color: '#8f9398' })); box.position.set(cx + pw * 0.15, ph + 1.4, cz - pd * 0.1); box.castShadow = true; this.scene.add(box); }
     });
@@ -460,8 +479,12 @@ export class City3D {
   // adaptive quality: weak GPUs step down resolution, then shadows, to stay smooth
   q = { n: 0, sum: 0, level: 0, last: 0 };
   adapt() {
-    const now = performance.now(), q = this.q; if (q.last) { q.sum += Math.min(0.25, (now - q.last) / 1000); q.n++; } q.last = now;
-    if (q.n < 30) return; const avg = q.sum / q.n; q.n = 0; q.sum = 0;
+    // frames from a hidden or unfocused window (long gaps) say nothing about the GPU: skip them
+    const now = performance.now(), q = this.q, gap = (now - q.last) / 1000; q.last = now;
+    if (document.hidden || gap > 0.1 || gap <= 0) return; q.sum += gap; q.n++;
+    if (q.n < 45) return; const avg = q.sum / q.n; q.n = 0; q.sum = 0;
+    // and climb back up when there is headroom again
+    if (avg < 1 / 55 && q.level > 0) { q.level--; if (q.level === 2) this.renderer.setPixelRatio(1); if (q.level === 1) { this.renderer.shadowMap.enabled = true; this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); }); } if (q.level === 0) this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.domElement.width = 0; return; }
     if (avg > 1 / 32 && q.level < 3) {
       q.level++;
       if (q.level === 1) this.renderer.setPixelRatio(1);

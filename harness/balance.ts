@@ -52,7 +52,7 @@ function playDay(st: Strategy) {
     if (p && S.energy >= 20) { A.doAction('writeProp', p.id); continue; }
     const cold = targets.find(b => A.rel(b.id) < 25);
     if (cold && S.energy >= 8 && g % 3 === 0) { A.doAction('research', cold.id); continue; }
-    if (S.lastWorkout !== S.day && S.energy >= 15) { A.doAction('workout'); continue; }
+    if (S.lastWorkout !== S.day && S.energy >= 15) { A.doAction('workout', 'gym'); continue; }
     if (S.energy >= 15 && g % 4 === 1) { A.doAction('network'); continue; }
     if (S.opps.length < 6 && S.energy >= 10) { A.doAction('scan'); continue; }
     break;

@@ -18,7 +18,7 @@ export function setAutopilot(k: keyof Autopilot, v: any) { (autopilot() as any)[
 export function nextAutoAction(): [string, string | undefined, string] | null {
   const S = G.S, a = autopilot(), C = B.capture;
   if (!S.registered) return ['register', undefined, 'Registering in SAM'];
-  if (a.gym && S.lastWorkout !== S.day && S.hour < 9 && S.energy >= 15) return ['workout', undefined, 'Morning workout'];
+  if (a.gym && S.lastWorkout !== S.day && S.hour < 9 && S.energy >= 15) return ['workout', 'gym', 'Morning workout at the gym'];
   if (S.energy < a.keep) return null;
   if (a.deliver) {
     const used = S.contracts.reduce((x, c) => x + c.selfDays, 0);

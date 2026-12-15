@@ -40,7 +40,7 @@ function todaysOffice() { return BUYERS[(G.S.day * 7) % BUYERS.length]; }
 const agencyName = (b) => (AGENCIES.find(a => a.id === b.agency) || {}).name || b.agency;
 
 // ---------- scene logic: which props do what, and who is standing where ----------
-const workout = { label: 'Work out (90 min)', fn: () => doAction('workout') };
+const workout = { label: 'Work out (90 min)', fn: () => doAction('workout', 'gym') };
 const LOGIC = {
   apartment: () => ({
     acts: { bed: { label: 'Sleep until morning', fn: () => confirmSleep() }, desk: { label: 'Open your laptop', fn: () => setMode('desk') }, chair: { label: 'Open your laptop', fn: () => setMode('desk') }, shelf: { label: 'Change clothes', fn: () => (UI as any).openWardrobe() } },

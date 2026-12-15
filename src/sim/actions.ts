@@ -75,7 +75,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   clubWorkout: () => {
     const S = G.S as any, c = curCity();
     if (!(clubUntil(c) >= S.day) && S.passes?.[c] !== S.day) return 'Members and day-pass holders only.';
-    const f0 = S.fitness, err = ACTIONS.workout(); if (err) return err;
+    const f0 = S.fitness, err = ACTIONS.workout('gym'); if (err) return err;
     if (c === 'dc') S.fitness = f0 + (S.fitness - f0) * 1.2; return '';
   },
   fly: (to) => fly(to!, spend),
@@ -192,9 +192,11 @@ export const ACTIONS: Record<string, ActionFn> = {
     else log('You posted about "mission-focused solutions." Crickets.');
     gainXP('bd', 3); return '';
   },
-  workout: () => {
-    const S = G.S, E = B.energy;
+  workout: (arg) => {
+    const S = G.S as any, E = B.energy;
     if (S.lastWorkout === S.day) return 'You already worked out today. Rest is part of training.';
+    // you have to actually be at a gym: your building's gym, a club, or the autopilot's morning trip
+    if (arg !== 'gym' && S.scene !== 'gym') return 'Workouts happen at the gym. Drive to Iron District Gym next to your apartment, or a club when you travel.';
     const e = spend(A.workout.e, A.workout.h); if (e) return e;
     S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
     S.lastWorkout = S.day; S.stats.workouts++;

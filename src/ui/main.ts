@@ -317,7 +317,9 @@ const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a:
 addEventListener('keydown', e => {
   if ($('#s-game').hidden) return;
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
-  if (e.target.matches('input,select,textarea')) return;
+  // a field typed in on the desk can keep focus after switching to the world (or after clicking back into the
+  // window); hidden fields must never swallow driving keys
+  if (e.target.matches('input,select,textarea')) { if (MODE === 'world' && !e.target.closest('#dialog,#quirk,#event,#jump') ) { e.target.blur(); $('#world').focus(); } else return; }
   if (e.key === '/' && !MG.open && !W.dialogOpen && MODE === 'desk') { e.preventDefault(); openJump(); return; }
   if (e.key === '?') { e.preventDefault(); toggleKeys(); return; }
   if (e.key === 'Escape' && $('#keys') && !$('#keys').hidden) { $('#keys').hidden = true; return; }
@@ -335,7 +337,10 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => { if (keyMap[e.key]) W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-addEventListener('blur', () => W.keys = {});
+addEventListener('blur', () => { for (const k in W.keys) W.keys[k] = false; });
+addEventListener('focus', () => { if (MODE === 'world' && !W.dialogOpen) $('#world').focus(); });
+document.addEventListener('visibilitychange', () => { for (const k in W.keys) W.keys[k] = false; });
+document.querySelector('.worldwrap')?.addEventListener('pointerdown', e => { if (!e.target.closest('button,input,select,textarea,#dialog')) $('#world').focus(); });
 // touch pad
 document.querySelectorAll('#pad [data-k]').forEach(b => {
   const k = b.dataset.k;
