@@ -7,7 +7,7 @@ import { UI } from './hooks';
 import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
 import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
-import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen } from './desk';
+import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading } from './city';
 import { initHudTips } from './hudtips';
@@ -180,12 +180,29 @@ function renderHUD() {
   if (b) { $('#busyTxt').textContent = b.label; $('#busyBar').style.setProperty('--p', Math.min(100, (G.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + '%'); }
   if (!renderHUD.av) { renderHUD.av = 1; portrait($('#hudAvatar'), G.S.player.look, {}); }
 }
+const TOAST_APPS: [RegExp, string, string][] = [
+  [/\b(hired|accepted|declined your offer|applicant|requisition|candidate)\b/i, 'hire', 'Hiring'],
+  [/\b(quit|resigned|counteroffer|promot|feud|morale|bench)/i, 'team', 'Team'],
+  [/\b(proposal|submitted|RFP|sources sought|bid)\b/i, 'props', 'Proposals'],
+  [/\b(won|award|lost|debrief)\b/i, 'pipe', 'Pipeline'],
+  [/\b(CPARS|contract|stop-work|option year|cure notice|letter of concern)\b/i, 'contracts', 'Contracts'],
+  [/\b(partner|teaming|prime)\b/i, 'partners', 'Partners'],
+  [/\b(cash|loan|invoice|credit|payroll|factoring|paid)\b/i, 'fin', 'Finance'],
+  [/\b(achievement|unlocked)\b/i, 'ach', 'Achievements'],
+];
+function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
 function toast (text, kind) {
   const box = $('#toasts'), last = box.lastElementChild;
   if (last && last.dataset.text === text && !last.classList.contains('out')) { last.dataset.n = String(+(last.dataset.n || 1) + 1); last.textContent = `${text} (×${last.dataset.n})`; return; }
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text; t.dataset.text = text;
   if (kind === 'good') sfx('good'); else if (kind === 'bad') sfx('bad');
-  box.appendChild(t); while (box.children.length > 4) box.firstElementChild.remove(); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3100);
+  // Click a toast to open the app it is about; hovering keeps it on screen. Bad news stays up longer.
+  const app = toastApp(text); if (app) { t.classList.add('link'); t.title = 'Open ' + app.name; t.onclick = () => { t.remove(); if (MODE !== 'desk') setMode('desk'); deskOpen(app.id); }; }
+  box.appendChild(t); while (box.children.length > 4) box.firstElementChild.remove();
+  let left = kind === 'bad' ? 5200 : 3200, held = false, t0 = performance.now();
+  const tick = () => { if (!t.isConnected) return; if (!held) { left -= performance.now() - t0; } t0 = performance.now(); if (left <= 0) { t.classList.add('out'); setTimeout(() => t.remove(), 450); } else setTimeout(tick, 200); };
+  t.onmouseenter = () => { held = true; }; t.onmouseleave = () => { held = false; t0 = performance.now(); left = Math.max(left, 1200); };
+  setTimeout(tick, 200);
   if (G.S) renderHUD();
 };
 function showEvent (title, text, celebrate) {

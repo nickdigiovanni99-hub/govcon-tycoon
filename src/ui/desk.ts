@@ -843,5 +843,6 @@ export function openJump() {
   ul.onclick = ev => { const li = (ev.target as HTMLElement).closest('li[data-i]') as HTMLElement; if (li) go(+li.dataset.i); };
   box.hidden = false; q.value = ''; draw(); q.focus();
 }
+export function deskOpen(app: string) { APP = app; document.getElementById('pane').scrollTop = 0; renderDesk(); }
 export function closeJump() { const b = document.getElementById('jump'); if (b) { b.hidden = true; (b.querySelector('#jumpq') as HTMLElement).blur(); } }
 export function jumpOpen() { const b = document.getElementById('jump'); return !!b && !b.hidden; }

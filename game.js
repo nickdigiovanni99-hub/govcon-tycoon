@@ -12789,6 +12789,11 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
     draw2();
     q.focus();
   }
+  function deskOpen(app) {
+    APP = app;
+    document.getElementById("pane").scrollTop = 0;
+    renderDesk();
+  }
   function closeJump() {
     const b = document.getElementById("jump");
     if (b) {
@@ -13174,6 +13179,20 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
       portrait($2("#hudAvatar"), G7.S.player.look, {});
     }
   }
+  var TOAST_APPS = [
+    [/\b(hired|accepted|declined your offer|applicant|requisition|candidate)\b/i, "hire", "Hiring"],
+    [/\b(quit|resigned|counteroffer|promot|feud|morale|bench)/i, "team", "Team"],
+    [/\b(proposal|submitted|RFP|sources sought|bid)\b/i, "props", "Proposals"],
+    [/\b(won|award|lost|debrief)\b/i, "pipe", "Pipeline"],
+    [/\b(CPARS|contract|stop-work|option year|cure notice|letter of concern)\b/i, "contracts", "Contracts"],
+    [/\b(partner|teaming|prime)\b/i, "partners", "Partners"],
+    [/\b(cash|loan|invoice|credit|payroll|factoring|paid)\b/i, "fin", "Finance"],
+    [/\b(achievement|unlocked)\b/i, "ach", "Achievements"]
+  ];
+  function toastApp(text) {
+    for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name };
+    return null;
+  }
   function toast3(text, kind) {
     const box = $2("#toasts"), last = box.lastElementChild;
     if (last && last.dataset.text === text && !last.classList.contains("out")) {
@@ -13187,10 +13206,39 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     t.dataset.text = text;
     if (kind === "good") sfx("good");
     else if (kind === "bad") sfx("bad");
+    const app = toastApp(text);
+    if (app) {
+      t.classList.add("link");
+      t.title = "Open " + app.name;
+      t.onclick = () => {
+        t.remove();
+        if (MODE !== "desk") setMode4("desk");
+        deskOpen(app.id);
+      };
+    }
     box.appendChild(t);
     while (box.children.length > 4) box.firstElementChild.remove();
-    setTimeout(() => t.classList.add("out"), 2600);
-    setTimeout(() => t.remove(), 3100);
+    let left = kind === "bad" ? 5200 : 3200, held2 = false, t0 = performance.now();
+    const tick = () => {
+      if (!t.isConnected) return;
+      if (!held2) {
+        left -= performance.now() - t0;
+      }
+      t0 = performance.now();
+      if (left <= 0) {
+        t.classList.add("out");
+        setTimeout(() => t.remove(), 450);
+      } else setTimeout(tick, 200);
+    };
+    t.onmouseenter = () => {
+      held2 = true;
+    };
+    t.onmouseleave = () => {
+      held2 = false;
+      t0 = performance.now();
+      left = Math.max(left, 1200);
+    };
+    setTimeout(tick, 200);
     if (G7.S) renderHUD();
   }
   function showEvent(title, text, celebrate) {
