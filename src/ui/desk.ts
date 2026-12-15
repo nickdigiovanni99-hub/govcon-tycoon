@@ -66,14 +66,43 @@ export function renderDock() {
     return `<button class="app${APP === a.id ? ' on' : ''}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? 'hot' : ''}">${badge}</b>` : ''}</button>`;
   }).join('');
 }
-export function renderDesk() {
+let LAST_HTML = '', LAST_APP = '';
+// Big companies put thousands of <option>s on a page (every row has staff/contract pickers), and parsing them
+// was most of a redraw. Long selects render with only their current option and fill in when touched.
+let LAZY: string[] = [];
+function lazySelects(html: string) {
+  LAZY = [];
+  return html.replace(/<select([^>]*)>([\s\S]*?)<\/select>/g, (m, attrs, inner) => {
+    const n = inner.split('<option').length - 1;
+    if (n <= 6) return m;
+    const sel = inner.match(/<option[^>]*\sselected[^>]*>[\s\S]*?<\/option>/) || inner.match(/<option[\s\S]*?<\/option>/);
+    LAZY.push(inner);
+    return `<select${attrs} data-lz="${LAZY.length - 1}">${sel ? sel[0] : ''}</select>`;
+  });
+}
+function fillLazy(ev) {
+  const t = ev.target;
+  if (!t || t.tagName !== 'SELECT' || t.dataset.lz === undefined) return;
+  const inner = LAZY[+t.dataset.lz]; delete t.dataset.lz;
+  if (inner !== undefined) { const v = t.value; t.innerHTML = inner; if ([...t.options].some(o => o.selected && o.hasAttribute('selected'))) return; t.value = v; }
+}
+export function renderDesk(soft = false) {
+  const el = document.getElementById('pane');
+  if (soft) {
+    const f = document.activeElement;
+    if (f && el.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+  }
   renderDock();
-  const el = document.getElementById('pane'), y = el.scrollTop;
+  const y = el.scrollTop;
   SEND_OPTS = null;
-  el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
+  const html = (VIEWS[APP] || VIEWS.dash)();
+  if (soft && html === LAST_HTML && APP === LAST_APP) return;
+  LAST_HTML = html; LAST_APP = APP;
+  el.innerHTML = lazySelects(html);
   el.scrollTop = y;
   if (!el.dataset.dnd) {
     el.dataset.dnd = '1';
+    for (const k of ['pointerdown', 'mousedown', 'focusin', 'keydown', 'touchstart']) el.addEventListener(k, fillLazy, true);
     el.addEventListener('dragstart', ev => { const c = ev.target.closest && ev.target.closest('[data-eid]'); if (c) { ev.dataTransfer.setData('text/plain', c.dataset.eid); c.classList.add('dragging'); } });
     el.addEventListener('dragover', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) { ev.preventDefault(); z.classList.add('over'); } });
     el.addEventListener('dragleave', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) z.classList.remove('over'); });

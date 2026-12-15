@@ -301,12 +301,19 @@ showScreen('s-title'); requestAnimationFrame(titleLoop);
 
 // wire the shell into the sim and the other UI modules
 Object.assign(UI, { showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
-let pendingRender = false;
+let pendingRender = false, lastSoft = 0;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);
   else if (e.type === 'modal') showEvent(e.title, e.text, e.celebrate);
   else if (e.type === 'quirk') setTimeout(showQuirk, 400);
-  else if (e.type === 'changed' && G.S && !pendingRender) { pendingRender = true; queueMicrotask(() => { pendingRender = false; afterAction(); }); }
+  else if (e.type === 'changed' && G.S && !pendingRender) {
+    pendingRender = true;
+    // While the clock runs, sim ticks can fire many changes a second: redraw the desk at most ~5 times a second
+    // and never under the player's cursor (a focused field or open select). Player actions still redraw at once.
+    const running = !paused() && SPEEDS[SPEED] > 0;
+    if (!running) queueMicrotask(() => { pendingRender = false; afterAction(); });
+    else { const wait = Math.max(0, 200 - (performance.now() - lastSoft)); setTimeout(() => { pendingRender = false; lastSoft = performance.now(); renderHUD(); if (MODE === 'desk') renderDesk(true); else if (W.scene && G.S.scene === 'office') refreshScene(); }, wait); }
+  }
 });
 // exposed for automated browser tests
 window.__game = A;

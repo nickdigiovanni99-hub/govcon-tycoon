@@ -846,8 +846,16 @@
     d.setDate(d.getDate() + day2 - 1);
     return d;
   }
+  var DL = /* @__PURE__ */ new Map();
   function dateLabel(day2, opts) {
-    return gameDate(day2).toLocaleDateString("en-US", opts || { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    const k = day2 + (opts ? JSON.stringify(opts) : "");
+    let v = DL.get(k);
+    if (v === void 0) {
+      if (DL.size > 4e3) DL.clear();
+      v = gameDate(day2).toLocaleDateString("en-US", opts || { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      DL.set(k, v);
+    }
+    return v;
   }
   function clockLabel(h2) {
     const hh = Math.floor(h2), mm = Math.round((h2 - hh) * 60);
@@ -11584,14 +11592,49 @@ ${TRAITS[tr]?.name || ""} \xB7 morale ${Math.round(e.morale)} (${mood}) \xB7 wor
       return `<button class="app${APP === a.id ? " on" : ""}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? "hot" : ""}">${badge}</b>` : ""}</button>`;
     }).join("");
   }
-  function renderDesk() {
+  var LAST_HTML = "";
+  var LAST_APP = "";
+  var LAZY = [];
+  function lazySelects(html) {
+    LAZY = [];
+    return html.replace(/<select([^>]*)>([\s\S]*?)<\/select>/g, (m, attrs, inner) => {
+      const n = inner.split("<option").length - 1;
+      if (n <= 6) return m;
+      const sel = inner.match(/<option[^>]*\sselected[^>]*>[\s\S]*?<\/option>/) || inner.match(/<option[\s\S]*?<\/option>/);
+      LAZY.push(inner);
+      return `<select${attrs} data-lz="${LAZY.length - 1}">${sel ? sel[0] : ""}</select>`;
+    });
+  }
+  function fillLazy(ev) {
+    const t = ev.target;
+    if (!t || t.tagName !== "SELECT" || t.dataset.lz === void 0) return;
+    const inner = LAZY[+t.dataset.lz];
+    delete t.dataset.lz;
+    if (inner !== void 0) {
+      const v = t.value;
+      t.innerHTML = inner;
+      if ([...t.options].some((o) => o.selected && o.hasAttribute("selected"))) return;
+      t.value = v;
+    }
+  }
+  function renderDesk(soft = false) {
+    const el = document.getElementById("pane");
+    if (soft) {
+      const f = document.activeElement;
+      if (f && el.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+    }
     renderDock();
-    const el = document.getElementById("pane"), y = el.scrollTop;
+    const y = el.scrollTop;
     SEND_OPTS = null;
-    el.innerHTML = (VIEWS[APP] || VIEWS.dash)();
+    const html = (VIEWS[APP] || VIEWS.dash)();
+    if (soft && html === LAST_HTML && APP === LAST_APP) return;
+    LAST_HTML = html;
+    LAST_APP = APP;
+    el.innerHTML = lazySelects(html);
     el.scrollTop = y;
     if (!el.dataset.dnd) {
       el.dataset.dnd = "1";
+      for (const k of ["pointerdown", "mousedown", "focusin", "keydown", "touchstart"]) el.addEventListener(k, fillLazy, true);
       el.addEventListener("dragstart", (ev) => {
         const c = ev.target.closest && ev.target.closest("[data-eid]");
         if (c) {
@@ -13216,16 +13259,28 @@ Time runs on its own now: use the speed buttons at the top, or P to pause. Regis
     return W2.keys;
   } });
   var pendingRender = false;
+  var lastSoft = 0;
   bus.on((e) => {
     if (e.type === "toast") toast3(e.text, e.kind);
     else if (e.type === "modal") showEvent(e.title, e.text, e.celebrate);
     else if (e.type === "quirk") setTimeout(showQuirk, 400);
     else if (e.type === "changed" && G7.S && !pendingRender) {
       pendingRender = true;
-      queueMicrotask(() => {
+      const running = !paused() && SPEEDS[SPEED] > 0;
+      if (!running) queueMicrotask(() => {
         pendingRender = false;
         afterAction2();
       });
+      else {
+        const wait = Math.max(0, 200 - (performance.now() - lastSoft));
+        setTimeout(() => {
+          pendingRender = false;
+          lastSoft = performance.now();
+          renderHUD();
+          if (MODE === "desk") renderDesk(true);
+          else if (W2.scene && G7.S.scene === "office") refreshScene();
+        }, wait);
+      }
     }
   });
   window.__game = api_exports;

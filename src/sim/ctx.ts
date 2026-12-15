@@ -26,6 +26,12 @@ export const moneyShort = (v: number) => {
 };
 export const valueLabel = (annual: number, months: number) => months < 12 ? money(annual * months / 12) + ' total' : moneyShort(annual) + '/yr';
 export function gameDate(day: number) { const d = new Date(GAME_START); d.setDate(d.getDate() + day - 1); return d; }
-export function dateLabel(day: number, opts?: Intl.DateTimeFormatOptions) { return gameDate(day).toLocaleDateString('en-US', opts || { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
+const DL = new Map<string, string>();
+export function dateLabel(day: number, opts?: Intl.DateTimeFormatOptions) {
+  const k = day + (opts ? JSON.stringify(opts) : '');
+  let v = DL.get(k);
+  if (v === undefined) { if (DL.size > 4000) DL.clear(); v = gameDate(day).toLocaleDateString('en-US', opts || { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); DL.set(k, v); }
+  return v;
+}
 export function clockLabel(h: number) { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); const h12 = ((hh + 11) % 12) + 1; return `${h12}:${String(mm).padStart(2, '0')} ${hh % 24 < 12 ? 'AM' : 'PM'}`; }
 export function isWeekend(day: number) { const d = gameDate(day).getDay(); return d === 0 || d === 6; }
