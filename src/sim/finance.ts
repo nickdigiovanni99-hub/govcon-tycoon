@@ -1,4 +1,5 @@
 import { monthlyDelivery, isStopped } from './delivery';
+import { monthlyLoans } from './loans';
 import { amenityUpkeep } from './amenities';
 import { G, log, modal, money } from './ctx';
 import { realEstateMonth } from './realestate';
@@ -127,6 +128,7 @@ function postCosts(day: number) {
   if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + ' rent' });
   for (const b of branchList()) post(S, { d: day, a: 'facilities', pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
   amenityUpkeep(day);
+  monthlyLoans(day);
   const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
   post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
 }

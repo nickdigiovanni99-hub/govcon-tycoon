@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { loanPayments } from './loans';
 import { hasAmenity, amenityList } from './amenities';
 import { hasPerk } from './perks';
 import { G } from './ctx';
@@ -91,7 +92,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + amenityList().reduce((a, x) => a + x.upkeep, 0) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {

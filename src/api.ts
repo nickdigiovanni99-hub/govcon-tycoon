@@ -6,6 +6,7 @@ export * from './sim/opps';
 export * from './sim/people';
 export * from './sim/intel';
 export * from './sim/amenities';
+export * from './sim/loans';
 export * from './sim/branches';
 export * from './sim/sled';
 export * from './sim/realestate';

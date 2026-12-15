@@ -49,6 +49,7 @@
     INTEL_FACTS: () => INTEL_FACTS,
     LAST: () => LAST,
     LEVELS: () => LEVELS,
+    LOAN_TYPES: () => LOAN_TYPES,
     LOOK: () => LOOK,
     MAP: () => MAP,
     MEGAS: () => MEGAS,
@@ -218,6 +219,10 @@
     listings: () => listings,
     load: () => load,
     loadSlot: () => loadSlot,
+    loanBalance: () => loanBalance,
+    loanList: () => loanList,
+    loanOffer: () => loanOffer,
+    loanPayments: () => loanPayments,
     log: () => log,
     makeLook: () => makeLook,
     marketPay: () => marketPay,
@@ -232,6 +237,7 @@
     monthIndex: () => monthIndex,
     monthlyBilling: () => monthlyBilling,
     monthlyDelivery: () => monthlyDelivery,
+    monthlyLoans: () => monthlyLoans,
     moraleTarget: () => moraleTarget,
     netDaysFor: () => netDaysFor,
     newGame: () => newGame,
@@ -253,6 +259,7 @@
     payPersonal: () => payPersonal,
     payTaxi: () => payTaxi,
     payment: () => payment,
+    payoffLoan: () => payoffLoan,
     perksFor: () => perksFor,
     personOutput: () => personOutput,
     personal: () => personal,
@@ -318,6 +325,7 @@
     summarize: () => summarize,
     swapGender: () => swapGender,
     syncSeed: () => syncSeed,
+    takeLoan: () => takeLoan,
     taxiFare: () => taxiFare,
     tierOf: () => tierOf,
     ties: () => ties,
@@ -1001,7 +1009,8 @@
     owner: "Owner distributions",
     bonus: "Employee bonuses",
     equity: "Equity investment",
-    fees: "Placement fees received"
+    fees: "Placement fees received",
+    loan: "Loan proceeds and principal"
   };
   var cents = (x) => Math.round(x * 100) / 100;
   function post(S, t) {
@@ -1065,6 +1074,72 @@
     const costInput = direct * (1 + fringeRate) + direct * overheadRate;
     const gaRate = costInput ? (g("ga") + g("bp") + g("bd") + g("recruiting") + g("training") + g("severance") + g("personal")) / costInput : 0;
     return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };
+  }
+
+  // src/sim/loans.ts
+  var LOAN_TYPES = [
+    { id: "sba", name: "SBA 7(a) loan", rate: 0.105, months: 120, text: "Government-backed, ten years, for small businesses with six months of history and some revenue. Up to $5M." },
+    { id: "bank", name: "Bank term loan", rate: 0.085, months: 60, text: "Five years at a better rate, once your trailing revenue passes $5M." }
+  ];
+  var loans = () => {
+    var _a;
+    return (_a = G.S).loans || (_a.loans = []);
+  };
+  var loanList = () => loans();
+  var loanBalance = () => loans().reduce((a, l) => a + l.bal, 0);
+  var loanPayments = () => loans().reduce((a, l) => a + l.pay, 0);
+  var pmt = (amt, rate, n) => {
+    const r = rate / 12;
+    return amt * r / (1 - Math.pow(1 + r, -n));
+  };
+  function loanOffer(type) {
+    const S = G.S, t = ttm(), owed = loanBalance();
+    if (type === "sba") {
+      if (S.day < 180) return { max: 0, why: "The SBA wants six months of operating history." };
+      if (!isSmall()) return { max: 0, why: "Only small businesses qualify." };
+      if (t < 25e4) return { max: 0, why: `Lenders want $250k in yearly revenue first (you have ${money(Math.round(t))}).` };
+      const max2 = Math.min(5e6, t * 0.4) - loans().filter((l) => l.type === "sba").reduce((a, l) => a + l.bal, 0);
+      return max2 >= 25e3 ? { max: Math.floor(max2 / 5e3) * 5e3, why: "" } : { max: 0, why: "You are at your SBA limit." };
+    }
+    if (t < 5e6) return { max: 0, why: `Needs $5M in yearly revenue (you have ${money(Math.round(t))}).` };
+    if (S.debtMonths > 0 || S.cash < 0) return { max: 0, why: "Banks will not lend while you are over your credit line." };
+    const max = t * 0.3 - owed;
+    return max >= 1e5 ? { max: Math.floor(max / 1e4) * 1e4, why: "" } : { max: 0, why: "Your debt is already high for your size." };
+  }
+  function takeLoan(type, amt) {
+    const S = G.S, d = LOAN_TYPES.find((x) => x.id === type), o = loanOffer(type);
+    if (o.why) return o.why;
+    amt = Math.min(Math.round(amt), o.max);
+    if (amt <= 0) return "Pick an amount.";
+    const fee = type === "sba" ? Math.round(amt * 0.02) : Math.round(amt * 0.01);
+    const l = { id: "l" + G.rng.id(), type, name: d.name, principal: amt, bal: amt, pay: Math.round(pmt(amt, d.rate, d.months) * 100) / 100, rate: d.rate, day: S.day };
+    loans().push(l);
+    post(S, { d: S.day, a: "loan", pl: 0, cash: amt, m: `${d.name} proceeds` });
+    post(S, { d: S.day, a: "interest", pl: -fee, cash: -fee, m: `${d.name} origination fee` });
+    log(`You closed a ${money(amt)} ${d.name}. Payments are ${money(l.pay)} a month for ${d.months / 12} years.`, "good");
+    changed();
+    return "";
+  }
+  function monthlyLoans(day2) {
+    const S = G.S;
+    for (const l of loans()) {
+      const interest = Math.round(l.bal * l.rate / 12 * 100) / 100, pay = Math.min(l.pay, l.bal + interest), princ = Math.round((pay - interest) * 100) / 100;
+      post(S, { d: day2, a: "interest", pl: -interest, cash: -interest, m: `${l.name} interest` });
+      post(S, { d: day2, a: "loan", pl: 0, cash: -princ, m: `${l.name} principal` });
+      l.bal = Math.max(0, Math.round((l.bal - princ) * 100) / 100);
+      if (l.bal <= 0.01) log(`You paid off your ${l.name}.`, "good");
+    }
+    S.loans = loans().filter((l) => l.bal > 0.01);
+  }
+  function payoffLoan(id) {
+    const S = G.S, l = loans().find((x) => x.id === id);
+    if (!l) return "No such loan.";
+    if (S.cash < l.bal) return `You need ${money(l.bal)} in the bank to pay it off.`;
+    post(S, { d: S.day, a: "loan", pl: 0, cash: -l.bal, m: `${l.name} payoff` });
+    S.loans = loans().filter((x) => x !== l);
+    log(`You paid off your ${l.name} early (${money(l.bal)}).`, "good");
+    changed();
+    return "";
   }
 
   // src/sim/credentials.ts
@@ -3897,6 +3972,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office2().name + " rent" });
     for (const b of branchList()) post(S, { d: day2, a: "facilities", pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
     amenityUpkeep(day2);
+    monthlyLoans(day2);
     const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
     post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
   }
@@ -5244,7 +5320,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   function burn() {
     const S = G.S, P4 = BALANCE.people;
-    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office2().rent + branchRent() + amenityList().reduce((a, x) => a + x.upkeep, 0) + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
+    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office2().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
   }
   function monthlyBilling() {
     return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
@@ -9514,6 +9590,12 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const q = factorQuote();
         return q.face >= 1e3 ? `<section class="card factor"><div><h2>Need cash before the government pays?</h2><p class="sub">Sell your ${q.n} unpaid invoice${q.n > 1 ? "s" : ""} (${usd(q.face)}) to a factoring company and get ${usd(q.face - q.fee)} today. The fee is ${usd(q.fee)}, ${(q.fee / q.face * 100).toFixed(1)}% of face value. Cheaper than missing payroll, more expensive than your credit line.</p></div>${btn("Factor invoices for " + usd(q.face - q.fee), "factor", "", "gold")}</section>` : "";
       })()}
+    <section class="card loans"><h2>Term loans</h2><p class="sub">Borrow for growth instead of riding the credit line. Payments come out on the first of each month.</p>
+      ${loanList().length ? `<table class="fin"><thead><tr><th>Loan</th><th>Borrowed</th><th>Still owed</th><th>Monthly payment</th><th></th></tr></thead><tbody>${loanList().map((l) => `<tr><td>${esc2(l.name)} <small class="sub">${(l.rate * 100).toFixed(1)}%</small></td><td class="num">${usd(l.principal)}</td><td class="num">${usd(l.bal)}</td><td class="num">${usd(l.pay)}</td><td>${btn("Pay off", "payoff", l.id, "ghost sm", S.cash < l.bal)}</td></tr>`).join("")}</tbody></table>` : ""}
+      <div class="loanoffers">${LOAN_TYPES.map((t) => {
+        const o = loanOffer(t.id);
+        return `<div class="loanoffer"><b>${esc2(t.name)}</b> <small class="sub">${(t.rate * 100).toFixed(1)}% \xB7 ${t.months / 12} years</small><p class="sub">${esc2(t.text)}</p>${o.why ? `<em class="why">${esc2(o.why)}</em>` : `<div class="acts">${[0.25, 0.5, 1].map((f) => Math.floor(o.max * f / 5e3) * 5e3).filter((v, i, a) => v >= 25e3 && a.indexOf(v) === i).map((v) => btn("Borrow " + moneyShort2(v), "loan", t.id + "|" + v, "sm")).join("")}</div>`}</div>`;
+      }).join("")}</div></section>
     <section class="card scroll"><h2>Cash by day</h2><table class="fin daily"><thead><tr><th>Day</th><th>Biggest item</th><th class="num">In</th><th class="num">Out</th><th class="num">Ending balance</th></tr></thead><tbody>
       ${days.map((d) => {
         const tx2 = S.ledger.filter((t) => t.d === d.d && t.cash);
@@ -10100,6 +10182,17 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "amen":
         buyAmenity(id);
         break;
+      case "loan": {
+        const [t, v] = id.split("|");
+        const r = takeLoan(t, +v);
+        if (r) toast(r, "bad");
+        break;
+      }
+      case "payoff": {
+        const r = payoffLoan(id);
+        if (r) toast(r, "bad");
+        break;
+      }
       case "issue": {
         const [i, c] = id.split("|");
         const r = resolveIssue(i, +c);

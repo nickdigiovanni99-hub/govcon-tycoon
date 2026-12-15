@@ -127,6 +127,9 @@ function finView() {
       ${kpi('Invoices outstanding', usd(S.ar), usd(dueSoon) + ' due in the next 7 days')}
     </section>
     ${(() => { const q = A.factorQuote(); return q.face >= 1000 ? `<section class="card factor"><div><h2>Need cash before the government pays?</h2><p class="sub">Sell your ${q.n} unpaid invoice${q.n > 1 ? 's' : ''} (${usd(q.face)}) to a factoring company and get ${usd(q.face - q.fee)} today. The fee is ${usd(q.fee)}, ${(q.fee / q.face * 100).toFixed(1)}% of face value. Cheaper than missing payroll, more expensive than your credit line.</p></div>${btn('Factor invoices for ' + usd(q.face - q.fee), 'factor', '', 'gold')}</section>` : ''; })()}
+    <section class="card loans"><h2>Term loans</h2><p class="sub">Borrow for growth instead of riding the credit line. Payments come out on the first of each month.</p>
+      ${A.loanList().length ? `<table class="fin"><thead><tr><th>Loan</th><th>Borrowed</th><th>Still owed</th><th>Monthly payment</th><th></th></tr></thead><tbody>${A.loanList().map(l => `<tr><td>${esc(l.name)} <small class="sub">${(l.rate * 100).toFixed(1)}%</small></td><td class="num">${usd(l.principal)}</td><td class="num">${usd(l.bal)}</td><td class="num">${usd(l.pay)}</td><td>${btn('Pay off', 'payoff', l.id, 'ghost sm', S.cash < l.bal)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="loanoffers">${A.LOAN_TYPES.map(t => { const o = A.loanOffer(t.id); return `<div class="loanoffer"><b>${esc(t.name)}</b> <small class="sub">${(t.rate * 100).toFixed(1)}% · ${t.months / 12} years</small><p class="sub">${esc(t.text)}</p>${o.why ? `<em class="why">${esc(o.why)}</em>` : `<div class="acts">${[0.25, 0.5, 1].map(f => Math.floor(o.max * f / 5000) * 5000).filter((v, i, a) => v >= 25000 && a.indexOf(v) === i).map(v => btn('Borrow ' + moneyShort(v), 'loan', t.id + '|' + v, 'sm')).join('')}</div>`}</div>`; }).join('')}</div></section>
     <section class="card scroll"><h2>Cash by day</h2><table class="fin daily"><thead><tr><th>Day</th><th>Biggest item</th><th class="num">In</th><th class="num">Out</th><th class="num">Ending balance</th></tr></thead><tbody>
       ${days.map(d => { const tx = S.ledger.filter(t => t.d === d.d && t.cash); const big = tx.slice().sort((a, b) => Math.abs(b.cash) - Math.abs(a.cash))[0];
         const open = FIN_DAY === d.d;
@@ -560,6 +563,8 @@ export function onDeskClick(ev) {
     case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
     case 'amen': A.buyAmenity(id); break;
+    case 'loan': { const [t, v] = id.split('|'); const r = A.takeLoan(t, +v); if (r) A.toast(r, 'bad'); break; }
+    case 'payoff': { const r = A.payoffLoan(id); if (r) A.toast(r, 'bad'); break; }
     case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }
     case 'mg': openMinigame(id); return;

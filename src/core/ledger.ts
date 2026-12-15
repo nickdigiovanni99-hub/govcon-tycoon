@@ -4,12 +4,12 @@ import type { GameState } from './state';
 
 export type Account =
   | 'revenue' | 'directLabor' | 'fringe' | 'overhead' | 'bench' | 'facilities' | 'ga' | 'bp' | 'bd'
-  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees';
+  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan';
 export const ACCOUNT_NAMES: Record<Account, string> = {
   revenue: 'Contract revenue', directLabor: 'Direct labor', fringe: 'Fringe benefits', overhead: 'Overhead (IT, insurance, support)',
   bench: 'Unbilled bench labor', facilities: 'Rent and facilities', ga: 'G&A labor', bp: 'Bid and proposal', bd: 'Business development',
   recruiting: 'Recruiting and placement fees', training: 'Training', severance: 'Severance', interest: 'Interest',
-  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received',
+  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received', loan: 'Loan proceeds and principal',
 };
 export interface Txn { d: number; a: Account; pl: number; cash: number; c?: string; m?: string }
 export interface MonthSummary {
