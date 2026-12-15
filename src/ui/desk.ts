@@ -257,6 +257,11 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
       <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Research offices', 'app', 'offices', 'pri')}</div></header>
       ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}. Drive to their tower, or</span>${sendSel('teaming', i.co)}</div>`).join('')}</section>` : ''; })()}
+      ${(() => { const r = A.bidRules(), team = A.wsCount('prop') > 0; return `<section class="card rules"><div><h2>Bid rules</h2><p class="sub">${team ? 'Let your capture and proposals team start bids on their own. They pick the best RFPs that clear your bar and price them to the evaluation method.' : 'Put someone on the Capture and proposals team to let them start bids on their own.'}</p></div>
+        <div class="rulectl"><label><input type="checkbox" data-act="rule" data-id="on" ${r.on ? 'checked' : ''} ${team ? '' : 'disabled'}> Auto-bid</label>
+        <label>Minimum win chance <select data-act="rule" data-id="minChance">${[10, 15, 25, 35, 50].map(v => `<option value="${v}" ${r.minChance === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
+        <label>At most <select data-act="rule" data-id="maxOpen">${[1, 2, 3, 5, 8].map(v => `<option value="${v}" ${r.maxOpen === v ? 'selected' : ''}>${v}</option>`).join('')}</select> open proposals</label>
+        <label><input type="checkbox" data-act="rule" data-id="tracked" ${r.tracked ? 'checked' : ''}> Only pursuits you track</label></div></section>`; })()}
       <div class="tabs"><button class="${PIPE === 'tracked' ? 'on' : ''}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === 'leads' ? 'on' : ''}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
       ${list.length ? `<div class="list">${list.map(o => {
         const ch = winChance(o, null), why = canBid(o), r = Math.round(rel(o.office)), v = o.vehicle ? vehicle(o.vehicle) : null;
@@ -569,6 +574,7 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'send' && s.value) { const [k, t] = s.dataset.id.split('|'); const err = A.sendDelegate(s.value, k, t); if (err) A.toast(err, 'bad'); }
   if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
   if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
+  if (s.dataset.act === 'rule') A.setBidRule(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);
   afterAction();
 }
 /** The capture plan on a pursuit: what's done, what's left, and the two picks (teaming partner, key personnel). */

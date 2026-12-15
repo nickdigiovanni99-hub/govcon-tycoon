@@ -8,7 +8,7 @@ import { FUNCTIONS } from '../config/content';
 import type { Proposal, Opp } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field } from './opps';
-import { personOutput, bureaucracy } from './derived';
+import { personOutput, bureaucracy, wsCount } from './derived';
 import { checkAchievements } from './achievements';
 import { mastery, buffActive } from './minigames';
 
@@ -122,4 +122,22 @@ export function priceToWin(o: Opp): Proposal['price'] | null {
   if (ev === 'lpta') return 'aggressive';
   if (ev === 'tech') return rv && rv.str > 70 ? 'balanced' : 'premium';
   return 'balanced';
+}
+
+// Bid rules: with a capture and proposals team, the company decides on its own which RFPs to chase.
+export interface BidRules { on: boolean; minChance: number; maxOpen: number; tracked: boolean; smartPrice: boolean }
+export const bidRules = (): BidRules => ((G.S as any).bidRules ||= { on: false, minChance: 25, maxOpen: 3, tracked: true, smartPrice: true });
+export function setBidRule(k: keyof BidRules, v: any) { (bidRules() as any)[k] = v; }
+export function dailyBidRules() {
+  const S = G.S, r = bidRules();
+  if (!r.on || wsCount('prop') <= 0) return;
+  const open = S.props.filter(p => !p.submitted).length;
+  if (open >= r.maxOpen) return;
+  const pick = S.opps.filter(o => o.stage === 'rfp' && o.tier !== 'vehicle' && (!r.tracked || o.tracked) && !canBid(o) && winChance(o, null) >= r.minChance)
+    .sort((a, b) => winChance(b, null) * b.value - winChance(a, null) * a.value)[0];
+  if (!pick) return;
+  pursue(pick.id);
+  const p = S.props.find(x => x.opp.id === pick.id); if (!p) return;
+  if (r.smartPrice) { const ev = evalOf(pick); p.price = priceToWin(pick) || (ev === 'lpta' ? 'aggressive' : ev === 'tech' ? 'premium' : 'balanced'); }
+  log(`Bid rules: your proposal team started ${pick.title} (${winChance(pick, p)}% win chance, ${p.price} price).`, 'good');
 }

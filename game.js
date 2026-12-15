@@ -92,6 +92,7 @@
     away: () => away,
     badgeFor: () => badgeFor,
     baseEnergy: () => baseEnergy,
+    bidRules: () => bidRules,
     bonus: () => bonus,
     bonusEveryone: () => bonusEveryone,
     branchCost: () => branchCost,
@@ -131,6 +132,7 @@
     creditLimit: () => creditLimit,
     curCity: () => curCity,
     dailyAcq: () => dailyAcq,
+    dailyBidRules: () => dailyBidRules,
     dailyBids: () => dailyBids,
     dailyCapture: () => dailyCapture,
     dailyCreds: () => dailyCreds,
@@ -262,6 +264,7 @@
     sendDelegate: () => sendDelegate,
     setAssign: () => setAssign,
     setAutoStaff: () => setAutoStaff,
+    setBidRule: () => setBidRule,
     setMode: () => setMode,
     setPrice: () => setPrice,
     setReqAuto: () => setReqAuto,
@@ -2886,6 +2889,29 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (ev === "tech") return rv && rv.str > 70 ? "balanced" : "premium";
     return "balanced";
   }
+  var bidRules = () => {
+    var _a;
+    return (_a = G.S).bidRules || (_a.bidRules = { on: false, minChance: 25, maxOpen: 3, tracked: true, smartPrice: true });
+  };
+  function setBidRule(k, v) {
+    bidRules()[k] = v;
+  }
+  function dailyBidRules() {
+    const S = G.S, r = bidRules();
+    if (!r.on || wsCount("prop") <= 0) return;
+    const open = S.props.filter((p2) => !p2.submitted).length;
+    if (open >= r.maxOpen) return;
+    const pick5 = S.opps.filter((o) => o.stage === "rfp" && o.tier !== "vehicle" && (!r.tracked || o.tracked) && !canBid(o) && winChance(o, null) >= r.minChance).sort((a, b) => winChance(b, null) * b.value - winChance(a, null) * a.value)[0];
+    if (!pick5) return;
+    pursue(pick5.id);
+    const p = S.props.find((x) => x.opp.id === pick5.id);
+    if (!p) return;
+    if (r.smartPrice) {
+      const ev = evalOf(pick5);
+      p.price = priceToWin(pick5) || (ev === "lpta" ? "aggressive" : ev === "tech" ? "premium" : "balanced");
+    }
+    log(`Bid rules: your proposal team started ${pick5.title} (${winChance(pick5, p)}% win chance, ${p.price} price).`, "good");
+  }
 
   // src/sim/capture.ts
   function scheduleOnramps() {
@@ -4021,6 +4047,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     dailyFinance(S.day - 1);
     dailyBids();
     dailyCapture();
+    dailyBidRules();
     dailyPartners();
     dailyDecisions();
     dailyReqs();
@@ -9306,6 +9333,14 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         const inv = (S.invites || []).filter((i) => i.until >= S.day);
         return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map((i) => `<div class="invrow"><span><b>${esc2(i.co)}</b> invited you in, until ${day(i.until)}. Drive to their tower, or</span>${sendSel("teaming", i.co)}</div>`).join("")}</section>` : "";
       })()}
+      ${(() => {
+        const r = bidRules(), team = wsCount("prop") > 0;
+        return `<section class="card rules"><div><h2>Bid rules</h2><p class="sub">${team ? "Let your capture and proposals team start bids on their own. They pick the best RFPs that clear your bar and price them to the evaluation method." : "Put someone on the Capture and proposals team to let them start bids on their own."}</p></div>
+        <div class="rulectl"><label><input type="checkbox" data-act="rule" data-id="on" ${r.on ? "checked" : ""} ${team ? "" : "disabled"}> Auto-bid</label>
+        <label>Minimum win chance <select data-act="rule" data-id="minChance">${[10, 15, 25, 35, 50].map((v) => `<option value="${v}" ${r.minChance === v ? "selected" : ""}>${v}%</option>`).join("")}</select></label>
+        <label>At most <select data-act="rule" data-id="maxOpen">${[1, 2, 3, 5, 8].map((v) => `<option value="${v}" ${r.maxOpen === v ? "selected" : ""}>${v}</option>`).join("")}</select> open proposals</label>
+        <label><input type="checkbox" data-act="rule" data-id="tracked" ${r.tracked ? "checked" : ""}> Only pursuits you track</label></div></section>`;
+      })()}
       <div class="tabs"><button class="${PIPE === "tracked" ? "on" : ""}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === "leads" ? "on" : ""}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
       ${list.length ? `<div class="list">${list.map((o) => {
         const ch = winChance2(o, null), why = canBid2(o), r = Math.round(rel2(o.office)), v = o.vehicle ? vehicle2(o.vehicle) : null;
@@ -9776,6 +9811,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     if (s.dataset.act === "reqf") {
       HIRE_FORM[s.dataset.id] = s.dataset.id === "salary" ? +s.value : s.value;
     }
+    if (s.dataset.act === "rule") setBidRule(s.dataset.id, s.type === "checkbox" ? s.checked : +s.value);
     afterAction();
   }
   function capPlan(o) {

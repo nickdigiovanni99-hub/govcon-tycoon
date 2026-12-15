@@ -1,3 +1,4 @@
+import { dailyBidRules } from './bids';
 import { dailyCreds } from './credentials';
 import { weeklyPolitics } from './politics';
 import { G, syncSeed, changed, log } from './ctx';
@@ -17,7 +18,7 @@ function dailyTick() {
   const S = G.S, E = B.energy;
   dailyFinance(S.day - 1);
   dailyBids();
-  dailyCapture();
+  dailyCapture(); dailyBidRules();
   dailyPartners();
   dailyDecisions();
   dailyReqs();
