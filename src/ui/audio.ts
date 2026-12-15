@@ -50,6 +50,27 @@ export function sfx(name) {
   else if (name === 'horn') { const o1 = A.ctx.createOscillator(), o2 = A.ctx.createOscillator(), f = filt('lowpass', 1400), g = gain(0); o1.type = o2.type = 'sawtooth'; o1.frequency.value = 392; o2.frequency.value = 494; o1.connect(f); o2.connect(f); f.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02); g.gain.setValueAtTime(0.05, t + 0.32); g.gain.linearRampToValueAtTime(0, t + 0.38); o1.start(t); o2.start(t); o1.stop(t + 0.4); o2.stop(t + 0.4); }
 }
 
+// ---------- minigame instruments ----------
+// A pentatonic pluck per lane so hitting beats in the orals game plays a melody, a soft kick for the backing
+// beat, and tiny key ticks for the typing race.
+const PENTA = [392, 440, 523.25, 587.33, 659.25, 783.99, 880];
+function live() { return A.on && ensure() && A.ctx.state === 'running'; }
+export function mgNote(lane, perfect, step = 0) {
+  if (!live()) return; const t = A.ctx.currentTime, f = PENTA[(lane + step) % PENTA.length] * (step % 14 >= 7 ? 2 : 1);
+  tone(f, t, perfect ? 0.5 : 0.32, 'triangle', perfect ? 0.08 : 0.055); if (perfect) tone(f * 2, t, 0.25, 'sine', 0.025);
+}
+export function mgKick(accent) {
+  if (!live()) return; const t = A.ctx.currentTime, o = A.ctx.createOscillator(), g = gain(0); o.type = 'sine';
+  o.frequency.setValueAtTime(accent ? 120 : 95, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); o.connect(g);
+  g.gain.setValueAtTime(accent ? 0.22 : 0.13, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.2);
+}
+export function mgHat() {
+  if (!live()) return; const t = A.ctx.currentTime, s = noiseSrc(), f = filt('highpass', 7000), g = gain(0); s.connect(f); f.connect(g);
+  g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); s.stop(t + 0.07);
+}
+export function mgTick(bad) { if (!live()) return; const t = A.ctx.currentTime; if (bad) tone(180, t, 0.09, 'square', 0.03); else tone(2400 + Math.random() * 600, t, 0.025, 'triangle', 0.02); }
+export function mgThud() { if (!live()) return; const t = A.ctx.currentTime; tone(60, t, 0.35, 'sine', 0.28); tone(90, t, 0.2, 'triangle', 0.08); }
+
 // ---------- ambience beds ----------
 function bed(name, build) {
   if (A.layers[name]) return A.layers[name];

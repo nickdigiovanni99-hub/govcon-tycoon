@@ -419,6 +419,16 @@ table.fin td.bad{color:var(--red)}
 .buff{display:inline-block;background:color-mix(in srgb,var(--gold) 18%,transparent);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-radius:8px;padding:6px 10px;font-size:13.5px;margin:6px 0}
 .buffs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .mgres .row{display:flex;gap:10px;margin-top:12px}
+.mgres{position:relative}.mgres .pb{color:var(--gold);font-weight:700;margin:0 0 6px}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:conf 2.2s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes conf{to{transform:translate(var(--dx),420px) rotate(var(--r));opacity:0}}
+.spstreak{min-height:22px;font-weight:700;font-size:14px;color:var(--mut);transition:color .2s}
+.spstreak.hot1{color:#2f8f5f}.spstreak.hot2{color:var(--gold)}.spstreak.hot3{color:#d9534f}
+.sptext.flow{box-shadow:0 0 0 2px var(--gold),0 0 24px rgba(201,162,58,.35)}
+.sptext.shake{animation:spshake .28s}
+@keyframes spshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#sprHint.good{color:#2f8f5f}#sprHint.bad{color:#c0392b}
 .mgcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
 .mgcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
 .mgcard h3{font:700 20px var(--serif);margin:0}

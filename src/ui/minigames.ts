@@ -5,6 +5,32 @@
 import * as A from '../api';
 import { UI } from './hooks';
 import { drawChar, preload } from './sprites';
+import { sfx, mgNote, mgKick, mgHat, mgTick, mgThud } from './audio';
+
+// ---------- shared juice: particles, screen shake, pop text ----------
+function makeFx(cv) {
+  const P = [], T = []; let shake = 0;
+  return {
+    burst(x, y, c, n = 16, sp = 260) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * (0.35 + Math.random() * 0.65); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.5 + Math.random() * 0.5, t: 0, c, r: 2 + Math.random() * 3 }); } },
+    pop(x, y, txt, c, size = 30) { T.push({ x, y, txt, c, size, t: 0 }); },
+    shake(v) { shake = Math.max(shake, v); },
+    draw(ctx, dt) {
+      for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.life) { P.splice(i, 1); continue; } p.vy += 520 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.c; ctx.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r); }
+      ctx.textAlign = 'center';
+      for (let i = T.length - 1; i >= 0; i--) { const q = T[i]; q.t += dt; if (q.t > 1.1) { T.splice(i, 1); continue; } const k = Math.min(1, q.t / 0.12), sc = 0.6 + 0.4 * k + (q.t < 0.2 ? 0.15 * Math.sin(q.t / 0.2 * Math.PI) : 0); ctx.globalAlpha = q.t > 0.7 ? 1 - (q.t - 0.7) / 0.4 : 1; ctx.font = `800 ${Math.round(q.size * sc)}px "Source Serif 4", Georgia, serif`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(8,14,26,.75)'; ctx.strokeText(q.txt, q.x, q.y - q.t * 24); ctx.fillStyle = q.c; ctx.fillText(q.txt, q.x, q.y - q.t * 24); }
+      ctx.globalAlpha = 1; ctx.textAlign = 'left';
+      if (shake > 0.3) { cv.style.transform = `translate(${(Math.random() - 0.5) * shake}px,${(Math.random() - 0.5) * shake}px)`; shake *= Math.pow(0.02, dt); } else if (shake) { shake = 0; cv.style.transform = ''; }
+    },
+  };
+}
+// DOM confetti over the results ring for a personal best or a great run
+function confetti(host) {
+  if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'confetti';
+  const cs = ['#c9a23a', '#5cc995', '#1f5fae', '#ef7d72', '#f6f3ea'];
+  for (let i = 0; i < 46; i++) { const b = document.createElement('i'); b.style.cssText = `left:${Math.random() * 100}%;background:${cs[i % 5]};animation-delay:${Math.random() * 0.4}s;--dx:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 720 - 360}deg`; box.appendChild(b); }
+  host.appendChild(box); setTimeout(() => box.remove(), 2600);
+}
 const { G, MINIGAMES } = A as any;
 const $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -63,18 +89,23 @@ function play(id) {
   stopFn = run(body, (score, raw, lines) => { stopFn = null; results(id, score, raw, lines); });
 }
 function results(id, score, raw, lines) {
+  const prevBest = (A.mgState(id) as any).bestRun || 0;
   const r = A.finishMinigame(id, clamp(score, 0, 1), raw), d = MINIGAMES[id];
-  const pct = Math.round(clamp(score, 0, 1) * 100);
+  const pct = Math.round(clamp(score, 0, 1) * 100), pb = pct > prevBest && A.mgState(id).plays > 1;
+  (A.mgState(id) as any).bestRun = Math.max(prevBest, pct);
+  sfx(pct >= 70 ? 'win' : pct >= 40 ? 'good' : 'bad');
   $('#mgBody').innerHTML = `<div class="mgres">
     <div class="ring" style="--p:${pct}"><strong>${pct}</strong><span>run score</span></div>
     <div class="mgtext">
       <h3>${pct >= 90 ? 'Outstanding.' : pct >= 70 ? 'Strong run.' : pct >= 40 ? 'Decent.' : 'Rough one.'}</h3>
+      ${pb ? `<p class="pb">New personal best, up from ${prevBest}.</p>` : prevBest ? `<p class="sub">Personal best ${Math.max(prevBest, pct)}.</p>` : ''}
       <ul class="mglines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
       <p>+${r.gain} mastery${r.fresh ? '' : ' (reduced, played a lot today)'}${r.up ? ` · <b>Mastery ${r.level}!</b>` : ''}</p>
       ${masteryBar(id)}
       ${r.buff ? `<p class="buff"><b>${esc(d.buff.label)}</b> ${esc(d.buff.text)}.</p>` : `<p class="sub">Score 70 or more for ${esc(d.buff.label.toLowerCase())}.</p>`}
       <div class="row"><button class="btn gold" id="mgAgain">Play again</button><button class="btn" id="mgDone">Done</button></div>
     </div></div>`;
+  if (pb || pct >= 90) confetti($('#mgBody .mgres'));
   $('#mgAgain').onclick = () => play(id);
   $('#mgDone').onclick = closeMinigame;
   $('#mgDone').focus();
@@ -122,9 +153,14 @@ function sprint(body, done) {
     <div class="spcount" id="sprCount">3</div>
     <p class="sptext" id="sprText" aria-live="off"></p>
     <input id="sprIn" class="spin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the passage here">
+    <div class="spstreak" id="sprStreak" aria-live="polite"></div>
     <p class="sub" id="sprHint">Start typing when the count hits zero. Click the passage if typing stops working.</p>
   </div>`;
-  let pos = 0, typedWrong = '', keys = 0, errs = 0, t0 = 0, raf = 0, over = false, started = false, rivalAt = 0;
+  let pos = 0, typedWrong = '', keys = 0, errs = 0, t0 = 0, raf = 0, over = false, started = false, rivalAt = 0, clean = 0, bestClean = 0, taunted = 0;
+  const TAUNTS_AHEAD = [`${rival} is still on their cover letter.`, `${rival}'s pink team just found a compliance gap.`, `${rival} is waiting on a teammate's resume.`];
+  const TAUNTS_BEHIND = [`${rival} is formatting the price volume already.`, `${rival} just uploaded volume one.`, `${rival}'s capture manager is smiling.`];
+  const streakEl = () => $('#sprStreak');
+  const showStreak = () => { const e = streakEl(); if (!e) return; e.textContent = clean >= 20 ? `${clean} clean keys${clean >= 60 ? ': unstoppable' : clean >= 40 ? ': on fire' : ''}` : ''; e.className = 'spstreak' + (clean >= 60 ? ' hot3' : clean >= 40 ? ' hot2' : clean >= 20 ? ' hot1' : ''); textEl.classList.toggle('flow', clean >= 40); };
   const inp = $('#sprIn'), textEl = $('#sprText');
   const render = () => {
     const ok = esc(text.slice(0, pos)), bad = esc(text.slice(pos, pos + typedWrong.length)), rest = text.slice(pos + typedWrong.length);
@@ -142,9 +178,9 @@ function sprint(body, done) {
     if (e.key === 'Backspace') { e.preventDefault(); if (typedWrong) typedWrong = typedWrong.slice(0, -1); render(); return; }
     if (e.key.length !== 1) return;
     e.preventDefault(); keys++;
-    if (!typedWrong && e.key === text[pos]) { pos++; if (pos >= text.length) finish(); }
-    else { errs++; if (typedWrong.length < 8) typedWrong += text[pos + typedWrong.length] || ' '; }
-    render();
+    if (!typedWrong && e.key === text[pos]) { pos++; clean++; bestClean = Math.max(bestClean, clean); mgTick(false); if (pos >= text.length) finish(); }
+    else { errs++; if (clean >= 20) { textEl.classList.remove('shake'); void textEl.offsetWidth; textEl.classList.add('shake'); } clean = 0; mgTick(true); if (typedWrong.length < 8) typedWrong += text[pos + typedWrong.length] || ' '; }
+    render(); showStreak();
   });
   inp.addEventListener('input', () => { inp.value = ''; });
   const wpm = () => { const m = (performance.now() - t0) / 60000; return m > 0.02 ? (pos / 5) / m : 0; };
@@ -155,6 +191,8 @@ function sprint(body, done) {
     $('#sprRiv').style.width = rivalAt * 100 + '%';
     $('#sprYou').style.width = pos / text.length * 100 + '%';
     $('#sprWpm').textContent = Math.round(wpm()) + ' WPM';
+    const prog = pos / text.length;
+    for (const mark of [0.33, 0.66]) if (taunted < mark && prog >= mark) { taunted = mark; const ahead = prog > rivalAt, L = ahead ? TAUNTS_AHEAD : TAUNTS_BEHIND; $('#sprHint').textContent = L[Math.floor(Math.random() * L.length)]; $('#sprHint').className = 'sub ' + (ahead ? 'good' : 'bad'); }
     if (m > 1.5) { finish(); return; }
     raf = requestAnimationFrame(tick);
   }
@@ -163,9 +201,10 @@ function sprint(body, done) {
     const w = Math.round(wpm()), acc = keys ? (keys - errs) / keys : 0, prog = pos / text.length;
     const beat = prog >= 1 && rivalAt < 1;
     const score = clamp(prog * (0.35 + 0.5 * clamp(w / (rivalWpm * 1.1), 0, 1.2)) * (acc * acc) + (beat ? 0.15 : 0), 0, 1);
+    if (beat) sfx('win');
     setTimeout(() => done(score, w, [
       beat ? `You hit submit before ${esc(rival)}.` : prog >= 1 ? `${esc(rival)} submitted first.` : 'Time ran out before you finished.',
-      `${w} words per minute, ${Math.round(acc * 100)}% accuracy.`,
+      `${w} words per minute, ${Math.round(acc * 100)}% accuracy, longest clean run ${bestClean} keys.`,
     ]), 500);
   }
   return () => { over = true; clearInterval(cd); cancelAnimationFrame(raf); };
@@ -306,27 +345,36 @@ function lift(body, done) {
   const lvl = A.mastery('lift');
   body.innerHTML = `<div class="lift"><div class="ghud"><span id="lRep">Rep 1 of 8</span><span id="lMiss">Misses 0 of 3</span><span id="lWeight"></span></div><canvas id="lCv" width="960" height="460" aria-label="Lift meter. Press Space or tap when the marker is in the green band."></canvas><button class="btn gold big" id="lBtn">Lift (Space)</button></div>`;
   const cv = $('#lCv'), ctx = cv.getContext('2d');
-  const weight = 135 + Math.round(G.S.fitness || 0) * 2 + lvl * 10;
+  const weight = 135 + Math.round(Math.min(450, G.S.fitness || 0) / 2 / 5) * 5 + lvl * 10;
   $('#lWeight').textContent = `${weight} lb`;
-  let rep = 0, hits = 0, perfect = 0, miss = 0, t = 0, lastTs = 0, raf = 0, over = false, flash = null, lifted = 0, liftT = -9;
-  const band = () => ({ c: 0.5 + Math.sin(rep * 2.3) * 0.25, w: Math.max(0.05, (0.2 - rep * 0.018) * (1 + lvl * 0.05)) });
+  let rep = 0, hits = 0, perfect = 0, miss = 0, t = 0, lastTs = 0, raf = 0, over = false, flash = null, lifted = 0, liftT = -9, chain = 0, goal = 8, pr = 0;
+  const fx = makeFx(cv);
+  const band = () => ({ c: 0.5 + Math.sin(rep * 2.3) * 0.25, w: pr === 1 ? 0.045 : Math.max(0.05, (0.2 - rep * 0.018) * (1 + lvl * 0.05)) });
   const speed = () => 0.55 + rep * 0.09;
   const marker = () => (Math.sin(t * speed() * Math.PI) + 1) / 2;
   function press() {
     if (over || performance.now() - liftT < 380) return;
     const m = marker(), b = band(), d = Math.abs(m - b.c);
-    if (d <= b.w / 2) { hits++; rep++; const p = d <= b.w * 0.15; if (p) perfect++; flash = { ok: true, p, at: performance.now() }; liftT = performance.now(); }
-    else { miss++; flash = { ok: false, at: performance.now() }; }
-    $('#lRep').textContent = `Rep ${Math.min(8, rep + 1)} of 8`; $('#lMiss').textContent = `Misses ${miss} of 3`;
-    if (rep >= 8 || miss >= 3) { over = true; setTimeout(finish, 700); }
+    if (d <= b.w / 2) {
+      hits++; rep++; const p = d <= b.w * 0.15; if (p) { perfect++; chain++; } else chain = 0; flash = { ok: true, p, at: performance.now() }; liftT = performance.now();
+      setTimeout(mgThud, 420); fx.burst(480, 250, p ? '#f6f3ea' : 'rgba(246,243,234,.6)', p ? 26 : 10, p ? 320 : 200); fx.shake(p ? 10 : 5);
+      if (p) mgNote(rep % 5, true, rep * 2); if (chain >= 2) fx.pop(480, 170, `Perfect ×${chain}`, '#c9a23a', 30);
+      if (pr === 1 && rep >= 9) { pr = 2; fx.pop(480, 130, 'New PR!', '#c9a23a', 48); fx.burst(480, 200, '#c9a23a', 40, 420); sfx('win'); }
+    }
+    else if (pr === 1) { pr = 3; flash = { ok: false, at: performance.now() }; fx.shake(16); sfx('bad'); }
+    else { miss++; chain = 0; flash = { ok: false, at: performance.now() }; fx.shake(12); mgTick(true); }
+    // a clean set earns one PR attempt: +25 lb and the band nearly closes
+    if (rep === 8 && miss <= 1 && !pr) { pr = 1; goal = 9; $('#lWeight').textContent = `${weight + 25} lb · PR attempt`; fx.pop(480, 130, 'PR attempt: +25 lb', '#ef7d72', 36); }
+    $('#lRep').textContent = pr ? 'PR attempt' : `Rep ${Math.min(8, rep + 1)} of 8`; $('#lMiss').textContent = `Misses ${miss} of 3`;
+    if (rep >= goal || miss >= 3 || pr >= 2) { over = true; setTimeout(finish, pr >= 2 ? 1100 : 700); }
   }
   const onKey = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); press(); } };
   addEventListener('keydown', onKey);
   $('#lBtn').onclick = press; cv.onpointerdown = press;
   function finish() {
     cancelAnimationFrame(raf); removeEventListener('keydown', onKey);
-    const score = clamp(hits / 8 * 0.85 + perfect / 8 * 0.15 - miss * 0.04, 0, 1);
-    done(score, hits, [`${hits} clean reps at ${weight} lb${perfect ? `, ${perfect} perfect` : ''}.`, miss >= 3 ? 'You racked it after three misses.' : miss ? `${miss} missed timing.` : 'Not a single missed rep.']);
+    const clean = Math.min(8, hits), score = clamp(clean / 8 * 0.85 + Math.min(8, perfect) / 8 * 0.15 - miss * 0.04 + (pr === 2 ? 0.06 : 0), 0, 1);
+    done(score, hits, [`${clean} clean reps at ${weight} lb${perfect ? `, ${perfect} perfect` : ''}.`, ...(pr === 2 ? [`Then you hit a personal record at ${weight + 25} lb.`] : pr === 3 ? [`The PR attempt at ${weight + 25} lb did not go up. Next time.`] : []), miss >= 3 ? 'You racked it after three misses.' : miss ? `${miss} missed timing.` : 'Not a single missed rep.']);
   }
   function draw(ts) {
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0; lastTs = ts; if (!over) t += dt;
@@ -350,6 +398,7 @@ function lift(body, done) {
     const m = marker(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(mx + m * mw - 4, my - 8, 8, 38, 4); ctx.fill();
     // rep pips
     for (let i = 0; i < 8; i++) { ctx.fillStyle = i < hits ? '#c9a23a' : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(480 - 7 * 18 / 2 * 2 + i * 36, 40, 9, 0, 7); ctx.fill(); }
+    fx.draw(ctx, dt);
     if (flash && performance.now() - flash.at < 700) { const a = 1 - (performance.now() - flash.at) / 700; ctx.globalAlpha = a; ctx.font = '700 40px "Source Serif 4", Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = flash.ok ? (flash.p ? '#c9a23a' : '#5cc995') : '#ef7d72'; ctx.fillText(flash.ok ? (flash.p ? 'Perfect' : 'Good') : 'Miss', 480, 110); ctx.globalAlpha = 1; ctx.textAlign = 'left'; }
     raf = requestAnimationFrame(draw);
   }
@@ -375,8 +424,10 @@ function pitch(body, done) {
     tb += r() < 0.25 ? 0.5 : r() < 0.15 ? 2 : 1;
   }
   const total = notes.length;
-  let t = -0.6, lastTs = 0, raf = 0, over = false, streak = 0, best = 0, perfect = 0, good = 0, miss = 0, panel = 0.5;
-  const flashes = [], press = [0, 0, 0, 0];
+  let t = -0.6, lastTs = 0, raf = 0, over = false, streak = 0, best = 0, perfect = 0, good = 0, miss = 0, panel = 0.5, points = 0, hitN = 0, lastBeat = -1;
+  const flashes = [], press = [0, 0, 0, 0], fx = makeFx(cv);
+  const mult = () => streak >= 24 ? 4 : streak >= 16 ? 3 : streak >= 8 ? 2 : 1;
+  const MILESTONES = { 8: 'The panel leans in', 16: 'Evaluators taking notes', 24: 'They stopped checking email', 36: 'Standing ovation territory' };
   let k = 0; const panelLooks = [0, 1, 2].map(i => A.makeLook(() => { const x = Math.sin((G.S.day * 13 + i * 101 + (k++) * 7.31) * 12.9898) * 43758.5453; return x - Math.floor(x); }));
   preload([G.S.player.look, ...panelLooks]);
   const LX = (i) => 300 + i * 90, HIT = 380;
@@ -384,10 +435,13 @@ function pitch(body, done) {
     if (over) return; press[lane] = performance.now();
     let bi = -1, bd = 1;
     for (let i = 0; i < notes.length; i++) { const n = notes[i]; if (n.hit || n.lane !== lane) continue; const d = Math.abs(n.t - t); if (d < bd) { bd = d; bi = i; } if (n.t - t > 0.3) break; }
-    if (bi < 0 || bd > 0.17) { streak = 0; panel = Math.max(0, panel - 0.03); flashes.push({ lane, txt: 'Off beat', c: '#ef7d72', at: performance.now() }); return; }
+    if (bi < 0 || bd > 0.17) { if (streak >= 8) fx.shake(8); streak = 0; panel = Math.max(0, panel - 0.03); flashes.push({ lane, txt: 'Off beat', c: '#ef7d72', at: performance.now() }); mgTick(true); return; }
     const n = notes[bi]; n.hit = bd <= 0.07 ? 2 : 1;
     if (n.hit === 2) { perfect++; panel = Math.min(1, panel + 0.03); } else { good++; panel = Math.min(1, panel + 0.015); }
-    streak++; best = Math.max(best, streak);
+    streak++; best = Math.max(best, streak); points += (n.hit === 2 ? 100 : 60) * mult();
+    mgNote(lane, n.hit === 2, hitN++);
+    fx.burst(LX(lane), HIT, COLORS[lane], n.hit === 2 ? 18 : 8, n.hit === 2 ? 300 : 180);
+    if (MILESTONES[streak]) { fx.pop(480, 150, MILESTONES[streak], '#f6f3ea', 34); fx.shake(5); sfx('good'); }
     flashes.push({ lane, txt: n.hit === 2 ? 'Perfect' : 'Good', c: n.hit === 2 ? '#c9a23a' : '#5cc995', at: performance.now() });
   }
   const onKey = e => { const i = KEYS.indexOf(e.key.toLowerCase()); const j = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'].indexOf(e.key); const L = i >= 0 ? i : j; if (L >= 0) { e.preventDefault(); if (!e.repeat) judge(L); } };
@@ -397,14 +451,18 @@ function pitch(body, done) {
     over = true; cancelAnimationFrame(raf); removeEventListener('keydown', onKey);
     const acc = (perfect + good * 0.6) / total;
     const score = clamp(acc * 0.8 + best / total * 0.2, 0, 1);
-    done(score, best, [`${perfect} perfect, ${good} good, ${miss} missed out of ${total} beats.`, `Longest streak ${best}. The panel ended ${Math.round(panel * 100)}% engaged.`, panel > 0.8 ? 'Two evaluators were nodding along by the end.' : panel < 0.35 ? 'Someone on the panel checked their phone.' : 'Polite interest from the panel.']);
+    done(score, best, [`${points.toLocaleString()} points. ${perfect} perfect, ${good} good, ${miss} missed out of ${total} beats.`, `Longest streak ${best}. The panel ended ${Math.round(panel * 100)}% engaged.`, panel > 0.8 ? 'Two evaluators were nodding along by the end.' : panel < 0.35 ? 'Someone on the panel checked their phone.' : 'Polite interest from the panel.']);
   }
   function draw(ts) {
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0; lastTs = ts; if (!over) t += dt;
-    for (const n of notes) if (!n.hit && n.t < t - 0.17) { n.hit = -1; miss++; streak = 0; panel = Math.max(0, panel - 0.05); }
+    for (const n of notes) if (!n.hit && n.t < t - 0.17) { n.hit = -1; miss++; if (streak >= 8) fx.shake(8); streak = 0; panel = Math.max(0, panel - 0.05); }
+    // backing beat: a kick on every beat, accent on the one, hats on the off-beats once the streak builds
+    const bt = Math.floor(t / (beat / 2)); if (!over && t >= 0 && bt !== lastBeat) { lastBeat = bt; if (bt % 2 === 0) mgKick(bt % 8 === 0); else if (streak >= 8) mgHat(); }
+    const pulse = t >= 0 ? Math.pow(1 - ((t / beat) % 1), 3) : 0;
     // stage: a dim briefing room and a glowing slide
     const g = ctx.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, '#1a2a42'); g.addColorStop(1, '#0d1524'); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 460);
-    ctx.fillStyle = 'rgba(246,243,234,0.06)'; ctx.beginPath(); ctx.roundRect(260, 20, 440, 420, 14); ctx.fill();
+    ctx.fillStyle = `rgba(246,243,234,${0.05 + pulse * (0.03 + mult() * 0.012)})`; ctx.beginPath(); ctx.roundRect(260, 20, 440, 420, 14); ctx.fill();
+    if (mult() > 1) { const gl = ctx.createLinearGradient(0, HIT, 0, 30); gl.addColorStop(0, `rgba(201,162,58,${0.08 * mult() * (0.6 + pulse * 0.4)})`); gl.addColorStop(1, 'rgba(201,162,58,0)'); ctx.fillStyle = gl; ctx.fillRect(264, 30, 432, HIT - 30); }
     // panel of evaluators on the right, leaning in with interest
     const spot = ctx.createRadialGradient(150, 400, 10, 150, 400, 170); spot.addColorStop(0, 'rgba(255,226,170,0.22)'); spot.addColorStop(1, 'rgba(255,226,170,0)'); ctx.fillStyle = spot; ctx.fillRect(0, 200, 330, 260);
     for (let i = 0; i < 3; i++) drawChar(ctx, panelLooks[i], 'sw', 7, 800 + i * 55, 384 - (panel > 0.7 ? 3 : 0), 0.42);
@@ -426,6 +484,10 @@ function pitch(body, done) {
     const now = performance.now();
     for (const f of flashes) { const a = 1 - (now - f.at) / 600; if (a <= 0) continue; ctx.globalAlpha = a; ctx.fillStyle = f.c; ctx.font = '700 22px "Source Serif 4", Georgia, serif'; ctx.fillText(f.txt, LX(f.lane), HIT - 30 - (1 - a) * 20); ctx.globalAlpha = 1; }
     while (flashes.length && now - flashes[0].at > 600) flashes.shift();
+    // score and multiplier, top-left of the slide
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f6f3ea'; ctx.font = '700 26px "Source Serif 4", Georgia, serif'; ctx.fillText(points.toLocaleString(), 24, 44);
+    if (mult() > 1) { ctx.fillStyle = '#c9a23a'; ctx.font = `800 ${Math.round(30 + pulse * 6)}px "Source Serif 4", Georgia, serif`; ctx.fillText('×' + mult(), 24, 84); }
+    fx.draw(ctx, dt);
     // panel interest bar
     ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(760, 428, 190, 10); ctx.fillStyle = panel > 0.7 ? '#5cc995' : panel > 0.35 ? '#c9a23a' : '#ef7d72'; ctx.fillRect(760, 428, 190 * panel, 10);
     $('#pStreak').textContent = `Streak ${streak}`; $('#pPanel').textContent = `Panel interest ${Math.round(panel * 100)}%`;
