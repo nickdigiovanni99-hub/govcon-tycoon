@@ -4,7 +4,7 @@ import { BALANCE as B } from '../config/balance';
 import { SKILL_NAMES, type SkillId } from '../config/content';
 import { clamp } from '../core/modifiers';
 import { post } from '../core/ledger';
-import { genOpp, buyer, officesOf, rel, addRel } from './opps';
+import { genOpp, buyer, officesOf, rel, addRel, field } from './opps';
 import { BUYERS } from '../config/content';
 import { CAR_MODELS } from '../config/city';
 import { payPersonal, personal } from './money';
@@ -12,7 +12,7 @@ import { baseEnergy, fitnessBonus, nextEnergyTier, hasCert } from './derived';
 import { addPropWork, proposalSession } from './bids';
 import { checkAchievements } from './achievements';
 import { sleep } from './time';
-import { addPrel, partnerOuting } from './partners';
+import { addPrel, partnerOuting, prel } from './partners';
 import { fly, curCity } from './travel';
 import { cityOf } from '../config/cities';
 
@@ -215,8 +215,31 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C.meetCooldown, { month: 'short', day: 'numeric' })}.`;
     const e = spend(A.meet.e, A.meet.h); if (e) return e;
     const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120);
-    o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; addRel(o.office, C.meetRel);
+    o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 1; addRel(o.office, C.meetRel);
     gainXP('bd', 6); log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.`, 'good'); return '';
+  },
+  compIntel: (oid) => {
+    const S = G.S, o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
+    if (o.compKnown) return 'You already mapped the competition.';
+    const e = spend(A.compIntel.e, A.compIntel.h); if (e) return e;
+    const f = field(o); o.compKnown = true; o.tracked = true; o.capture = Math.min(100, o.capture + 3);
+    gainXP('bd', 4);
+    log(`Competitive research on ${o.title}: about ${f.n} firms will bid${f.rival ? `, and ${f.rival} holds the work today. A solution workshop can ghost their weak spots` : ', with no incumbent'}.`, 'good'); return '';
+  },
+  teamUp: (arg) => {
+    const S: any = G.S, [oid, co] = (arg || '').split('|'), o = S.opps.find((x: any) => x.id === oid); if (!o) return 'That pursuit is gone.';
+    if (o.team === co) return `${co} is already on your team.`;
+    if (prel(co) < 35) return `${co} won't team with you yet (relationship ${Math.round(prel(co))} of 35). Take their people to lunch first.`;
+    if (o.prime === co) return `${co} is the prime on this one.`;
+    const e = spend(A.teamUp.e, A.teamUp.h); if (e) return e;
+    o.team = co; o.tracked = true; addPrel(co, 2);
+    log(`${co} signed a teaming agreement with you for ${o.title}. Their past performance now backs your bid.`, 'good'); return '';
+  },
+  keyPerson: (arg) => {
+    const S = G.S, [oid, eid] = (arg || '').split('|'), o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
+    if (!eid) { delete o.kp; return ''; }
+    const e = S.employees.find(x => x.id === eid); if (!e) return 'They no longer work here.';
+    o.kp = eid; o.tracked = true; log(`${e.name} is named as key personnel on ${o.title}.`); return '';
   },
   zoom: (oid) => {
     // A video call: cheap and quick, worth about half an in-person meeting.
@@ -225,7 +248,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return `You talked ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C.meetCooldown, { month: 'short', day: 'numeric' })}.`;
     const e = spend(A.zoom.e, A.zoom.h); if (e) return e;
     const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * 0.5;
-    o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; addRel(o.office, C.meetRel * 0.4);
+    o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 0.5; addRel(o.office, C.meetRel * 0.4);
     gainXP('bd', 3); log(`Video call with ${buyer(o.office).short} about ${o.title}. Capture +${Math.round(gain)}. In person would have landed better.`); return '';
   },
   rfi: (oid) => {
@@ -276,7 +299,7 @@ export const ACTIONS: Record<string, ActionFn> = {
 export const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', deliver: 'Delivering contract work',
   course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
-  industryDay: 'At an industry day', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
+  industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
   interview: 'Interviewing', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
 };
 export function doAction(name: string, arg?: string) {

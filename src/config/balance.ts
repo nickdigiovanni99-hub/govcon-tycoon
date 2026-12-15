@@ -11,7 +11,7 @@ export const BALANCE = {
     register: { e: 20, h: 3 }, scan: { e: 10, h: 1 }, research: { e: 8, h: 1 }, writeProp: { e: 20, h: 3 },
     deliver: { e: 25, h: 4 }, course: { e: 15, h: 2, cost: 300 }, books: { e: 8, h: 1 }, linkedin: { e: 10, h: 1 },
     workout: { e: 15, h: 1.5 }, network: { e: 15, h: 2 }, industryDay: { e: 20, h: 3 }, talk: { e: 5, h: 0.5 }, coffee: { e: 0, h: 0.5 },
-    meet: { e: 15, h: 2 }, visit: { e: 12, h: 2 }, zoom: { e: 6, h: 1 }, lunch: { e: 6, h: 1.5 }, teaming: { e: 12, h: 2 }, mixer: { e: 18, h: 3 }, eat: { e: 0, h: 1 }, rfi: { e: 15, h: 3 }, solution: { e: 20, h: 3 }, interview: { e: 8, h: 1 }, vehicleProp: { e: 25, h: 4 },
+    meet: { e: 15, h: 2 }, compIntel: { e: 10, h: 2 }, teamUp: { e: 5, h: 1 }, visit: { e: 12, h: 2 }, zoom: { e: 6, h: 1 }, lunch: { e: 6, h: 1.5 }, teaming: { e: 12, h: 2 }, mixer: { e: 18, h: 3 }, eat: { e: 0, h: 1 }, rfi: { e: 15, h: 3 }, solution: { e: 20, h: 3 }, interview: { e: 8, h: 1 }, vehicleProp: { e: 25, h: 4 },
   },
   xp: { perLevel: 30, gradMult: 2 },
   tiers: {
@@ -25,6 +25,7 @@ export const BALANCE = {
   } as Record<string, { name: string; effort: number; bonus: number; reqPP: number; months: [number, number]; val: [number, number]; dueDays: [number, number] }>,
   win: {
     localOffice: 6, noLocalSled: -6, stateCert: 6,
+    fieldPivot: 4, fieldEach: -1.2, fieldMax: -10, rivalIncumbent: -9, ghost: 5, painPoints: 4, teamed: 3, keyPersonnel: 4, noKeyPersonnel: -5, kpMinValue: 5e6,
     repPivot: 20, repWeight: 0.2, ppEach: 4, ppMax: 3, ppMissing: -15, relWeight: 0.12,
     blueBird: -8, captureWeight: 0.3, toPerLogAwardee: 3, soleSource: 60, hubzonePref: 5,
     qualityPivot: 50, qualityWeight: 0.3, priceAggressive: 6, pricePremium: -6, setAside: 5, noContacts: -10, contactEach: 1.5, contactMax: 8, noClearance: -25,

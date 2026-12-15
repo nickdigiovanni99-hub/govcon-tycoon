@@ -91,6 +91,8 @@ export const SERVICES: Record<ServiceDomain, string[]> = {
 };
 export const NAICS: Record<ServiceDomain, string> = { swe: '541511', cyber: '541519', data: '541512', pm: '541611', ba: '541611', itops: '541513' };
 export const MICRO_TASKS = ['Section 508 Accessibility Audit', 'Training Workshop Delivery', 'Dashboard Prototype', 'Process Assessment', 'Data Cleanup Sprint', 'Cyber Tabletop Exercise'];
+// Small and mid-size firms you bid against (the primes compete on the biggest work too).
+export const RIVALS = ['Apex Mission Solutions', 'Brightline Federal', 'Copperleaf IT', 'Delta Bridge Consulting', 'Ironclad Systems', 'Keystone Digital', 'Liberty Grid', 'Meridian Ops', 'Northstar Analytics', 'Paragon Federal', 'Quantum Pathways', 'Redwood Mission IT', 'Sentinel Data Group', 'Tidewater Tech', 'Vanguard Civic', 'Willow Creek Federal'];
 export const PRIMES = ['Lockridge Dynamics', 'Booz Ridgeway', 'Leidar Systems', 'SAIX Federal', 'Northgate Solutions', 'Peraton Hill', 'CACIQ Group', 'ManTek Federal'];
 
 export const FIRST = ['Alex','Jordan','Taylor','Morgan','Casey','Riley','Avery','Quinn','Jamie','Devon','Priya','Marcus','Elena','Andre','Mei','Omar','Grace','Diego','Hannah','Kwame','Sofia','Liam','Aisha','Noah','Chloe','Raj','Tessa','Victor','Nadia','Ben','Leah','Hector','Yuki','Sam','Imani','Owen','Zara','Caleb','Rosa','Ethan'];

@@ -86,7 +86,8 @@ function stageLine(o) {
 }
 function oppTags(o) {
   const sa = o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
-  return `${tag(o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name)} ${o.tier !== 'vehicle' ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
+  const tn = o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name;
+  return `${tag(tn)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
 }
 // Generic explainer: any Breakdown renders as an expandable list of named parts.
 function bdHTML(b, summary, total, totalLabel) {
@@ -268,7 +269,7 @@ const VIEWS = {
           <p>${oppTags(o)}</p>
           <div class="stagebar">${[0, 1, 2].map(i => `<i class="${i <= stIdx ? 'on' : ''}"></i>`).join('')}</div>
           ${o.tier === 'vehicle' ? `<p class="sub">${esc(v.blurb)} Needs ${v.minPP} past performance and reputation ${v.minRep}${v.cert ? ', ' + v.cert + ' only' : ''}.</p>` : `<p class="sub">Needs ${o.lcats.map(l => `${l.n} FTE ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(', ')}${o.reqPP ? ` · ${o.reqPP}+ past performance` : ''} · relationship with ${esc(buyer(o.office).short)}: ${r}</p>`}
-          <div class="acts">${acts.join(' ')}</div></div>
+          <div class="acts">${acts.join(' ')}</div>${o.tier === 'vehicle' || !o.tracked ? '' : capPlan(o)}</div>
           <div class="opp-side"><strong>${o.tier === 'vehicle' ? 'Vehicle' : valueLabel(o.value, o.months).replace(/(\/yr| total)/, '<small>$1</small>')}${o.months ? `<small> · ${o.months} mo</small>` : ''}</strong>
           ${o.tier === 'vehicle' ? '' : `<label class="lbl" style="text-align:right">Capture ${Math.round(o.capture)}/100</label><div class="meter big c"><i style="width:${o.capture}%"></i></div>`}
           ${bdHTML(winBreakdown(o, null), `<span class="chance ${chanceCls(ch)}">${ch}% win chance</span>`, ch + '%', 'Total, if you bid today')}</div></article>`;
@@ -494,6 +495,7 @@ export function onDeskClick(ev) {
     case 'applyveh': applyForVehicle(id); APP = 'pipe'; break;
     case 'reqopen': if (HIRE_FORM) openReq({ ...HIRE_FORM, salary: Math.max(20000, +HIRE_FORM.salary || 0) }); break;
     case 'reqclose': closeReq(id); break;
+    case 'compIntel': doAction('compIntel', id); break;
     case 'autostaff': A.setAutoStaff((S as any).autoStaff === false); break;
     case 'reqauto': { const r = S.reqs.find(x => x.id === id); if (r) A.setReqAuto(id, r.auto === false); break; }
     case 'interview': doAction('interview', id); break;
@@ -506,9 +508,29 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'assign') setAssign(s.dataset.id, s.value);
   if (s.dataset.act === 'mode') setMode(s.dataset.id, s.value);
   if (s.dataset.act === 'send' && s.value) { const [k, t] = s.dataset.id.split('|'); const err = A.sendDelegate(s.value, k, t); if (err) A.toast(err, 'bad'); }
+  if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
   if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
   afterAction();
 }
+/** The capture plan on a pursuit: what's done, what's left, and the two picks (teaming partner, key personnel). */
+function capPlan(o) {
+  const S: any = G.S, f = A.field(o), C = BALANCE.capture, step = (done, label, act = '') => `<li class="${done ? 'ok' : ''}"><i>${done ? '✓' : ''}</i><span>${label}</span>${done ? '' : act}</li>`;
+  const partners = A.PRIMES.filter(co => A.prel(co) >= 35 && co !== o.prime);
+  const teamSel = partners.length ? `<select data-act="teamUp" data-id="${o.id}"><option value="">${o.team ? esc(o.team) : 'Pick a partner'}</option>${partners.filter(co => co !== o.team).map(co => `<option value="${esc(co)}">${esc(co)} (${Math.round(A.prel(co))})</option>`).join('')}</select>` : '<em class="why">Needs a partner at relationship 35+ (Partners app)</em>';
+  const staff = S.employees.filter(e => !['admin', 'hr', 'fin', 'legal'].includes(e.fn)).sort((a, b) => b.skill - a.skill).slice(0, 12);
+  const kp = o.kp && S.employees.find(e => e.id === o.kp);
+  const kpSel = staff.length ? `<select data-act="keyPerson" data-id="${o.id}"><option value="">${kp ? esc(kp.name) : 'Name someone'}</option>${staff.map(e => `<option value="${e.id}">${esc(e.name)}, ${esc(FUNCTIONS[e.fn].noun)} (skill ${e.skill})</option>`).join('')}</select>` : '<em class="why">Hire someone to name</em>';
+  const rfp = o.stage === 'rfp';
+  return `<ul class="capplan">
+    ${step((o.meets || 0) >= 2, `Learn the customer's pain points: ${Math.min(2, o.meets || 0)} of 2 meetings`)}
+    ${o.stage === 'sources' || o.rfiDone ? step(o.rfiDone, 'Answer the sources sought') : ''}
+    ${step(o.compKnown, o.compKnown ? `Competition mapped: ${f.n} bidders${f.rival ? `, ${esc(f.rival)} is the incumbent` : ', no incumbent'}` : 'Map the competition', btn('Research ' + cost('compIntel'), 'compIntel', o.id, 'sm ghost'))}
+    ${step(!!o.lastSolution, f.rival && o.compKnown ? 'Solution and price-to-win that ghosts the incumbent' : 'Solution and price-to-win')}
+    ${step(!!o.team, o.team ? `Teamed with ${esc(o.team)}` : 'Line up a teaming partner', teamSel)}
+    ${step(!!kp, kp ? `Key personnel: ${esc(kp.name)}` : 'Name key personnel', kpSel)}
+  </ul>`;
+}
+
 function staffPlan() {
   const S: any = G.S, gaps = A.staffingGaps(), rec = A.wsCount('recruit'), cap = A.reqCapacity(), on = S.autoStaff !== false;
   const rows = gaps.map(g => `<li><b>${esc(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS[g.fn].noun.toLowerCase()}${g.short > 1 ? 's' : ''}${S.reqs.some(r => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ''}</li>`).join('');

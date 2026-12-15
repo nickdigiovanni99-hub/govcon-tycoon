@@ -55,6 +55,7 @@
     PLACES: () => PLACES,
     PRIMES: () => PRIMES,
     PRIME_PROFILES: () => PRIME_PROFILES,
+    RIVALS: () => RIVALS,
     RIVER: () => RIVER,
     Rng: () => Rng,
     SAVE_KEY: () => SAVE_KEY,
@@ -129,6 +130,7 @@
     dropProp: () => dropProp,
     eligibleSetAside: () => eligibleSetAside,
     execLookSeed: () => execLookSeed,
+    field: () => field,
     fieldSkill: () => fieldSkill,
     finishMinigame: () => finishMinigame,
     fire: () => fire,
@@ -418,6 +420,7 @@
   };
   var NAICS = { swe: "541511", cyber: "541519", data: "541512", pm: "541611", ba: "541611", itops: "541513" };
   var MICRO_TASKS = ["Section 508 Accessibility Audit", "Training Workshop Delivery", "Dashboard Prototype", "Process Assessment", "Data Cleanup Sprint", "Cyber Tabletop Exercise"];
+  var RIVALS = ["Apex Mission Solutions", "Brightline Federal", "Copperleaf IT", "Delta Bridge Consulting", "Ironclad Systems", "Keystone Digital", "Liberty Grid", "Meridian Ops", "Northstar Analytics", "Paragon Federal", "Quantum Pathways", "Redwood Mission IT", "Sentinel Data Group", "Tidewater Tech", "Vanguard Civic", "Willow Creek Federal"];
   var PRIMES = ["Lockridge Dynamics", "Booz Ridgeway", "Leidar Systems", "SAIX Federal", "Northgate Solutions", "Peraton Hill", "CACIQ Group", "ManTek Federal"];
   var FIRST = ["Alex", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Avery", "Quinn", "Jamie", "Devon", "Priya", "Marcus", "Elena", "Andre", "Mei", "Omar", "Grace", "Diego", "Hannah", "Kwame", "Sofia", "Liam", "Aisha", "Noah", "Chloe", "Raj", "Tessa", "Victor", "Nadia", "Ben", "Leah", "Hector", "Yuki", "Sam", "Imani", "Owen", "Zara", "Caleb", "Rosa", "Ethan"];
   var LAST = ["Nguyen", "Patel", "Johnson", "Okafor", "Garcia", "Kim", "Williams", "Brooks", "Haddad", "Romero", "Chen", "Fischer", "Morales", "Bennett", "Singh", "Walker", "Diaz", "Coleman", "Park", "Murphy", "Alvarez", "Reed", "Shah", "Turner", "Ito", "Price", "Hughes", "Ramos", "Foster", "Barnes"];
@@ -725,6 +728,8 @@
       talk: { e: 5, h: 0.5 },
       coffee: { e: 0, h: 0.5 },
       meet: { e: 15, h: 2 },
+      compIntel: { e: 10, h: 2 },
+      teamUp: { e: 5, h: 1 },
       visit: { e: 12, h: 2 },
       zoom: { e: 6, h: 1 },
       lunch: { e: 6, h: 1.5 },
@@ -750,6 +755,16 @@
       localOffice: 6,
       noLocalSled: -6,
       stateCert: 6,
+      fieldPivot: 4,
+      fieldEach: -1.2,
+      fieldMax: -10,
+      rivalIncumbent: -9,
+      ghost: 5,
+      painPoints: 4,
+      teamed: 3,
+      keyPersonnel: 4,
+      noKeyPersonnel: -5,
+      kpMinValue: 5e6,
       repPivot: 20,
       repWeight: 0.2,
       ppEach: 4,
@@ -3414,9 +3429,52 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       o.capture = Math.min(100, o.capture + gain);
       o.lastMeet = S.day;
       o.tracked = true;
+      o.meets = (o.meets || 0) + 1;
       addRel(o.office, C2.meetRel);
       gainXP("bd", 6);
       log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.`, "good");
+      return "";
+    },
+    compIntel: (oid) => {
+      const S = G.S, o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (o.compKnown) return "You already mapped the competition.";
+      const e = spend(A.compIntel.e, A.compIntel.h);
+      if (e) return e;
+      const f = field(o);
+      o.compKnown = true;
+      o.tracked = true;
+      o.capture = Math.min(100, o.capture + 3);
+      gainXP("bd", 4);
+      log(`Competitive research on ${o.title}: about ${f.n} firms will bid${f.rival ? `, and ${f.rival} holds the work today. A solution workshop can ghost their weak spots` : ", with no incumbent"}.`, "good");
+      return "";
+    },
+    teamUp: (arg) => {
+      const S = G.S, [oid, co] = (arg || "").split("|"), o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (o.team === co) return `${co} is already on your team.`;
+      if (prel(co) < 35) return `${co} won't team with you yet (relationship ${Math.round(prel(co))} of 35). Take their people to lunch first.`;
+      if (o.prime === co) return `${co} is the prime on this one.`;
+      const e = spend(A.teamUp.e, A.teamUp.h);
+      if (e) return e;
+      o.team = co;
+      o.tracked = true;
+      addPrel(co, 2);
+      log(`${co} signed a teaming agreement with you for ${o.title}. Their past performance now backs your bid.`, "good");
+      return "";
+    },
+    keyPerson: (arg) => {
+      const S = G.S, [oid, eid] = (arg || "").split("|"), o = S.opps.find((x) => x.id === oid);
+      if (!o) return "That pursuit is gone.";
+      if (!eid) {
+        delete o.kp;
+        return "";
+      }
+      const e = S.employees.find((x) => x.id === eid);
+      if (!e) return "They no longer work here.";
+      o.kp = eid;
+      o.tracked = true;
+      log(`${e.name} is named as key personnel on ${o.title}.`);
       return "";
     },
     zoom: (oid) => {
@@ -3430,6 +3488,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       o.capture = Math.min(100, o.capture + gain);
       o.lastMeet = S.day;
       o.tracked = true;
+      o.meets = (o.meets || 0) + 0.5;
       addRel(o.office, C2.meetRel * 0.4);
       gainXP("bd", 3);
       log(`Video call with ${buyer(o.office).short} about ${o.title}. Capture +${Math.round(gain)}. In person would have landed better.`);
@@ -3524,6 +3583,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     fly: "Traveling",
     clubWorkout: "Working out",
     industryDay: "At an industry day",
+    compIntel: "Researching the competition",
+    teamUp: "Negotiating a teaming agreement",
     talk: "One-on-one",
     meet: "Customer meeting",
     rfi: "Writing an RFI response",
@@ -3744,6 +3805,22 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       vehicle: vid
     };
   }
+  function field(o) {
+    if (o.comp == null) {
+      const h2 = (k) => {
+        const s = Math.sin([...o.id].reduce((a, c) => a * 31 + c.charCodeAt(0), k) * 12.9898) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      const range = { micro: [3, 8], sb: [4, 10], socio: [2, 5], fo: [6, 15], to: [3, 8], sub: [1, 3], vehicle: [20, 60] };
+      const [lo, hi] = range[o.tier] || [3, 8];
+      o.comp = lo + Math.floor(h2(1) * (hi - lo + 1));
+      if (!o.recompete && !["micro", "sub", "vehicle"].includes(o.tier) && h2(2) < 0.45) {
+        const pool = o.tier === "fo" && o.value > 2e7 ? PRIMES : RIVALS;
+        o.rival = pool[Math.floor(h2(3) * pool.length)];
+      }
+    }
+    return { n: o.comp, rival: o.rival };
+  }
   var isBlueBird = (o) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== "vehicle";
   function winBreakdown(opp, prop) {
     const S = G.S, W3 = BALANCE.win, T = BALANCE.tiers[opp.tier], pp = pastPerfCount();
@@ -3772,6 +3849,17 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (bc && bc !== "dc") {
       if (S.branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W3.localOffice);
       else if (opp.agency === "sled") b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W3.noLocalSled);
+    }
+    if (opp.tier !== "vehicle" && !opp.sole) {
+      const f = field(opp);
+      if (f.n > W3.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W3.fieldMax, (f.n - W3.fieldPivot) * W3.fieldEach));
+      if (f.rival) b.add(opp.compKnown ? `${f.rival} is the incumbent` : "An incumbent is defending this work", W3.rivalIncumbent);
+      if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W3.ghost);
+      if ((opp.meets || 0) >= 2) b.add("You know the customer's pain points", W3.painPoints);
+      if (opp.team) b.add(`Teamed with ${opp.team}`, W3.teamed + (pp < opp.reqPP ? W3.ppEach : 0));
+      const kp = opp.kp && S.employees.find((e) => e.id === opp.kp);
+      if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})`, kp.skill >= 6 ? W3.keyPersonnel : W3.keyPersonnel / 2);
+      else if (opp.value >= W3.kpMinValue && opp.tier !== "micro" && opp.tier !== "sub") b.add("No key personnel named", W3.noKeyPersonnel);
     }
     const st2 = opp.agency === "sled" ? stateOf(opp.office) : void 0;
     if (st2 && stateCert(st2)) b.add(STATES[st2].cert.name, W3.stateCert);
@@ -5814,11 +5902,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     "Quality control is a named person with real authority, a checklist the government can audit, and a habit of catching problems before they ship.",
     "Our training team turns a thick manual into short videos, quick guides, and a help line staffed by people who have actually used the system."
   ];
-  var RIVALS = ["Beltway Dynamics", "Capital Sigma Group", "Pentagon Row Partners", "Ironbridge Federal", "Meridian Mission Systems"];
+  var RIVALS2 = ["Beltway Dynamics", "Capital Sigma Group", "Pentagon Row Partners", "Ironbridge Federal", "Meridian Mission Systems"];
   function sprint(body, done) {
     const lvl = mastery("sprint");
     const text = PASSAGES[Math.floor(Math.random() * PASSAGES.length)];
-    const rival = RIVALS[Math.floor(Math.random() * RIVALS.length)];
+    const rival = RIVALS2[Math.floor(Math.random() * RIVALS2.length)];
     const rivalWpm = 34 + lvl * 2.2 + G4.S.player.skills.prop * 1.6 + Math.random() * 8;
     body.innerHTML = `<div class="spr">
     <div class="lanes">
@@ -6672,7 +6760,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
   }
   function oppTags(o) {
     const sa = o.sole ? "8(a) sole source" : o.setAside === "F&O" ? "Full and open" : o.setAside;
-    return `${tag(o.vehicle && o.tier === "to" ? vehicle2(o.vehicle).name + " task order" : TIERS2[o.tier].name)} ${o.tier !== "vehicle" ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
+    const tn = o.vehicle && o.tier === "to" ? vehicle2(o.vehicle).name + " task order" : TIERS2[o.tier].name;
+    return `${tag(tn)} ${o.tier !== "vehicle" && sa !== tn ? tag(sa, o.sole ? "gold" : eligibleSetAside2(o.setAside) || o.sole ? "" : "bad") : ""} ${o.reqClear ? tag("Clearance", G5.S.player.clearance === "None" ? "bad" : "") : ""} ${o.recompete ? tag("Recompete", "good") : ""} ${isBlueBird2(o) && o.stage === "rfp" ? tag("Blue bird", "bad") : ""}`;
   }
   function bdHTML(b, summary, total2, totalLabel) {
     const fmt = (p) => p.kind === "mul" ? "\xD7" + p.value.toFixed(2) : (p.value > 0 ? "+" : "") + (Math.abs(p.value) < 10 ? p.value.toFixed(1).replace(/\.0$/, "") : Math.round(p.value));
@@ -6875,7 +6964,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
           <p>${oppTags(o)}</p>
           <div class="stagebar">${[0, 1, 2].map((i) => `<i class="${i <= stIdx ? "on" : ""}"></i>`).join("")}</div>
           ${o.tier === "vehicle" ? `<p class="sub">${esc2(v.blurb)} Needs ${v.minPP} past performance and reputation ${v.minRep}${v.cert ? ", " + v.cert + " only" : ""}.</p>` : `<p class="sub">Needs ${o.lcats.map((l) => `${l.n} FTE ${FUNCTIONS2[l.fn].name.toLowerCase()}`).join(", ")}${o.reqPP ? ` \xB7 ${o.reqPP}+ past performance` : ""} \xB7 relationship with ${esc2(buyer2(o.office).short)}: ${r}</p>`}
-          <div class="acts">${acts.join(" ")}</div></div>
+          <div class="acts">${acts.join(" ")}</div>${o.tier === "vehicle" || !o.tracked ? "" : capPlan(o)}</div>
           <div class="opp-side"><strong>${o.tier === "vehicle" ? "Vehicle" : valueLabel2(o.value, o.months).replace(/(\/yr| total)/, "<small>$1</small>")}${o.months ? `<small> \xB7 ${o.months} mo</small>` : ""}</strong>
           ${o.tier === "vehicle" ? "" : `<label class="lbl" style="text-align:right">Capture ${Math.round(o.capture)}/100</label><div class="meter big c"><i style="width:${o.capture}%"></i></div>`}
           ${bdHTML(winBreakdown2(o, null), `<span class="chance ${chanceCls(ch)}">${ch}% win chance</span>`, ch + "%", "Total, if you bid today")}</div></article>`;
@@ -7194,6 +7283,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       case "reqclose":
         closeReq2(id);
         break;
+      case "compIntel":
+        doAction3("compIntel", id);
+        break;
       case "autostaff":
         setAutoStaff(S.autoStaff === false);
         break;
@@ -7223,10 +7315,28 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const err = sendDelegate(s.value, k, t);
       if (err) toast(err, "bad");
     }
+    if ((s.dataset.act === "teamUp" || s.dataset.act === "keyPerson") && s.value) doAction3(s.dataset.act, s.dataset.id + "|" + s.value);
     if (s.dataset.act === "reqf") {
       HIRE_FORM[s.dataset.id] = s.dataset.id === "salary" ? +s.value : s.value;
     }
     afterAction();
+  }
+  function capPlan(o) {
+    const S = G5.S, f = field(o), C2 = BALANCE2.capture, step = (done, label, act = "") => `<li class="${done ? "ok" : ""}"><i>${done ? "\u2713" : ""}</i><span>${label}</span>${done ? "" : act}</li>`;
+    const partners = PRIMES.filter((co) => prel(co) >= 35 && co !== o.prime);
+    const teamSel = partners.length ? `<select data-act="teamUp" data-id="${o.id}"><option value="">${o.team ? esc2(o.team) : "Pick a partner"}</option>${partners.filter((co) => co !== o.team).map((co) => `<option value="${esc2(co)}">${esc2(co)} (${Math.round(prel(co))})</option>`).join("")}</select>` : '<em class="why">Needs a partner at relationship 35+ (Partners app)</em>';
+    const staff = S.employees.filter((e) => !["admin", "hr", "fin", "legal"].includes(e.fn)).sort((a, b) => b.skill - a.skill).slice(0, 12);
+    const kp = o.kp && S.employees.find((e) => e.id === o.kp);
+    const kpSel = staff.length ? `<select data-act="keyPerson" data-id="${o.id}"><option value="">${kp ? esc2(kp.name) : "Name someone"}</option>${staff.map((e) => `<option value="${e.id}">${esc2(e.name)}, ${esc2(FUNCTIONS2[e.fn].noun)} (skill ${e.skill})</option>`).join("")}</select>` : '<em class="why">Hire someone to name</em>';
+    const rfp = o.stage === "rfp";
+    return `<ul class="capplan">
+    ${step((o.meets || 0) >= 2, `Learn the customer's pain points: ${Math.min(2, o.meets || 0)} of 2 meetings`)}
+    ${o.stage === "sources" || o.rfiDone ? step(o.rfiDone, "Answer the sources sought") : ""}
+    ${step(o.compKnown, o.compKnown ? `Competition mapped: ${f.n} bidders${f.rival ? `, ${esc2(f.rival)} is the incumbent` : ", no incumbent"}` : "Map the competition", btn("Research " + cost("compIntel"), "compIntel", o.id, "sm ghost"))}
+    ${step(!!o.lastSolution, f.rival && o.compKnown ? "Solution and price-to-win that ghosts the incumbent" : "Solution and price-to-win")}
+    ${step(!!o.team, o.team ? `Teamed with ${esc2(o.team)}` : "Line up a teaming partner", teamSel)}
+    ${step(!!kp, kp ? `Key personnel: ${esc2(kp.name)}` : "Name key personnel", kpSel)}
+  </ul>`;
   }
   function staffPlan() {
     const S = G5.S, gaps = staffingGaps(), rec = wsCount("recruit"), cap = reqCapacity(), on = S.autoStaff !== false;

@@ -2,7 +2,7 @@ import { G } from './ctx';
 import { mastery, buffActive } from './minigames';
 import { BALANCE as B } from '../config/balance';
 import { prel, tierOf, mentors } from './partners';
-import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
+import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, RIVALS, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
 import type { Opp, Proposal } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert } from './derived';
@@ -73,6 +73,19 @@ export function genVehicleOpp(vid: string, stage: Opp['stage']): Opp {
     naics: '541611', effort: v.effort, stage, rfpDay, capture: 0, seen: 'vehicle', vehicle: vid,
   };
 }
+/** The competitive field: how many bid, and who holds the work today. Stable per opportunity. */
+export function field(o: Opp) {
+  if (o.comp == null) {
+    const h = (k: number) => { const s = Math.sin([...o.id].reduce((a, c) => a * 31 + c.charCodeAt(0), k) * 12.9898) * 43758.5453; return s - Math.floor(s); };
+    const range: Record<string, [number, number]> = { micro: [3, 8], sb: [4, 10], socio: [2, 5], fo: [6, 15], to: [3, 8], sub: [1, 3], vehicle: [20, 60] };
+    const [lo, hi] = range[o.tier] || [3, 8];
+    o.comp = lo + Math.floor(h(1) * (hi - lo + 1));
+    if (!o.recompete && !['micro', 'sub', 'vehicle'].includes(o.tier) && h(2) < 0.45) {
+      const pool = o.tier === 'fo' && o.value > 2e7 ? PRIMES : RIVALS; o.rival = pool[Math.floor(h(3) * pool.length)];
+    }
+  }
+  return { n: o.comp, rival: o.rival };
+}
 export const isBlueBird = (o: Opp) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== 'vehicle';
 
 export function winBreakdown(opp: Opp, prop: Proposal | null) {
@@ -102,6 +115,17 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (bc && bc !== 'dc') {
     if ((S as any).branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W.localOffice);
     else if (opp.agency === 'sled') b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W.noLocalSled);
+  }
+  if (opp.tier !== 'vehicle' && !opp.sole) {
+    const f = field(opp);
+    if (f.n > W.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W.fieldMax, (f.n - W.fieldPivot) * W.fieldEach));
+    if (f.rival) b.add(opp.compKnown ? `${f.rival} is the incumbent` : 'An incumbent is defending this work', W.rivalIncumbent);
+    if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W.ghost);
+    if ((opp.meets || 0) >= 2) b.add('You know the customer\'s pain points', W.painPoints);
+    if (opp.team) b.add(`Teamed with ${opp.team}`, W.teamed + (pp < opp.reqPP ? W.ppEach : 0));
+    const kp = opp.kp && S.employees.find(e => e.id === opp.kp);
+    if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})`, kp.skill >= 6 ? W.keyPersonnel : W.keyPersonnel / 2);
+    else if (opp.value >= W.kpMinValue && opp.tier !== 'micro' && opp.tier !== 'sub') b.add('No key personnel named', W.noKeyPersonnel);
   }
   const st = opp.agency === 'sled' ? stateOf(opp.office) : undefined;
   if (st && stateCert(st)) b.add(STATES[st].cert!.name, W.stateCert);
