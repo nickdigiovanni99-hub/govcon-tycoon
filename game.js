@@ -9666,7 +9666,8 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         }
       });
     }
-    el.querySelectorAll("canvas[data-look]").forEach((cv) => {
+    const S0 = G5.S, byId = new Map(S0.employees.map((e) => [e.id, e]));
+    const paintCv = (cv) => {
       const id = cv.dataset.look, S = G5.S;
       if (id.startsWith("exec:")) {
         const pr = profileOf(id.slice(5));
@@ -9674,10 +9675,24 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         portrait(cv, makeLook(() => (x = x * 16807 % 2147483647) / 2147483647, { business: true }));
         return;
       }
-      const p = id === "me" ? { look: S.player.look } : S.employees.find((x) => x.id === id) || S.candidates.find((x) => x.id === id) || S.reqs.flatMap((r) => r.applicants).find((x) => x.id === id);
+      const p = id === "me" ? { look: S.player.look } : byId.get(id) || S.candidates.find((x) => x.id === id) || S.reqs.flatMap((r) => r.applicants).find((x) => x.id === id);
       if (p) portrait(cv, p.look);
-    });
+    };
+    const cvs = el.querySelectorAll("canvas[data-look]");
+    if (cvs.length <= 30 || typeof IntersectionObserver === "undefined") {
+      cvs.forEach(paintCv);
+      return;
+    }
+    if (PORTRAIT_OBS) PORTRAIT_OBS.disconnect();
+    PORTRAIT_OBS = new IntersectionObserver((es) => {
+      for (const en of es) if (en.isIntersecting) {
+        PORTRAIT_OBS.unobserve(en.target);
+        paintCv(en.target);
+      }
+    }, { rootMargin: "200px" });
+    cvs.forEach((cv) => PORTRAIT_OBS.observe(cv));
   }
+  var PORTRAIT_OBS = null;
   var kpi = (label, val, note, cls) => `<div class="fig ${cls || ""}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ""}</div>`;
   var tag = (t, cls, attr = "") => `<i class="tag ${cls || ""}" ${attr}>${esc2(t)}</i>`;
   function sendSel(kind, target, dis) {

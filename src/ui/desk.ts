@@ -77,13 +77,21 @@ export function renderDesk() {
     el.addEventListener('dragleave', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) z.classList.remove('over'); });
     el.addEventListener('drop', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (!z) return; ev.preventDefault(); const id = ev.dataTransfer.getData('text/plain'); if (id) { setAssign(id, z.dataset.drop); afterAction(); } });
   }
-  el.querySelectorAll('canvas[data-look]').forEach(cv => {
+  const S0 = G.S, byId = new Map(S0.employees.map(e => [e.id, e]));
+  const paintCv = cv => {
     const id = cv.dataset.look, S = G.S;
     if (id.startsWith('exec:')) { const pr = A.profileOf(id.slice(5)); let x = pr.seed; portrait(cv, A.makeLook(() => (x = (x * 16807) % 2147483647) / 2147483647, { business: true })); return; }
-    const p = id === 'me' ? { look: S.player.look } : S.employees.find(x => x.id === id) || S.candidates.find(x => x.id === id) || S.reqs.flatMap(r => r.applicants).find(x => x.id === id);
+    const p = id === 'me' ? { look: S.player.look } : byId.get(id) || S.candidates.find(x => x.id === id) || S.reqs.flatMap(r => r.applicants).find(x => x.id === id);
     if (p) portrait(cv, p.look);
-  });
+  };
+  // Paint portraits as they scroll into view: big companies have hundreds of them.
+  const cvs = el.querySelectorAll('canvas[data-look]');
+  if (cvs.length <= 30 || typeof IntersectionObserver === 'undefined') { cvs.forEach(paintCv); return; }
+  if (PORTRAIT_OBS) PORTRAIT_OBS.disconnect();
+  PORTRAIT_OBS = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) { PORTRAIT_OBS.unobserve(en.target); paintCv(en.target); } }, { rootMargin: '200px' });
+  cvs.forEach(cv => PORTRAIT_OBS.observe(cv));
 }
+let PORTRAIT_OBS = null;
 const kpi = (label, val, note, cls) => `<div class="fig ${cls || ''}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
 const tag = (t, cls, attr = '') => `<i class="tag ${cls || ''}" ${attr}>${esc(t)}</i>`;
 function sendSel(kind, target, dis) {
