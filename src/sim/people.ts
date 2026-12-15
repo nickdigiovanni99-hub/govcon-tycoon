@@ -10,7 +10,7 @@ import { clamp } from '../core/modifiers';
 import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, creditLimit, burn } from './derived';
 import { post } from '../core/ledger';
 import { agency } from './opps';
-import { counterIssue, openIssues } from './politics';
+import { counterIssue, openIssues, resolveIssue } from './politics';
 import { RIVALS } from '../config/content';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
@@ -257,7 +257,12 @@ function fillFromBench(c: Contract, fn: Person['fn'], short: number, who: string
  */
 export function founderHiring() {
   const S: any = G.S;
-  if (!S.auto?.on || S.auto.hire === false || wsCount('recruit') >= 1) return;
+  if (!S.auto?.on || S.auto.hire === false) return;
+  for (const i of openIssues().filter(i => i.kind === 'counter')) {
+    const e = S.employees.find((x: Person) => x.id === i.data.eid);
+    if (e && S.day >= i.until - 1) { const keep = e.skill >= 8 && S.cash > i.data.raise * 2; log(`Autopilot: ${keep ? 'countered to keep' : 'let go of'} ${e.name}.`); resolveIssue(i.id, keep ? 0 : 1); }
+  }
+  if (wsCount('recruit') >= 1) return;
   const headroom = () => S.cash + creditLimit() - burn() * 2;
   for (const g of staffingGaps()) {
     const filled = fillFromBench(g.c, g.fn, g.short, 'Autopilot');

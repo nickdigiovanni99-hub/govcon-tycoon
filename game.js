@@ -2463,7 +2463,16 @@
   }
   function founderHiring() {
     const S = G.S;
-    if (!S.auto?.on || S.auto.hire === false || wsCount("recruit") >= 1) return;
+    if (!S.auto?.on || S.auto.hire === false) return;
+    for (const i of openIssues().filter((i2) => i2.kind === "counter")) {
+      const e = S.employees.find((x) => x.id === i.data.eid);
+      if (e && S.day >= i.until - 1) {
+        const keep = e.skill >= 8 && S.cash > i.data.raise * 2;
+        log(`Autopilot: ${keep ? "countered to keep" : "let go of"} ${e.name}.`);
+        resolveIssue(i.id, keep ? 0 : 1);
+      }
+    }
+    if (wsCount("recruit") >= 1) return;
     const headroom = () => S.cash + creditLimit() - burn() * 2;
     for (const g of staffingGaps()) {
       const filled = fillFromBench(g.c, g.fn, g.short, "Autopilot");
