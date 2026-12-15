@@ -49,6 +49,10 @@ const LOGIC = {
   gym: (d) => {
     const npcs = [{ name: 'Coach Dre', role: 'Trainer', spot: 'coach', look: { skin: '#5e3a24', hair: 'Buzz', hairColor: '#1c1a19', outfit: 'Polo', outfitColor: '#6b2d3a' },
       talk: () => ({ text: pick(['Energy is a muscle. Train it every day and your ceiling keeps rising. Skip two days and it starts to slip.', 'Founders who skip the gym burn out by year two. Do not be that founder.', 'Consistency beats intensity. Show up tomorrow.']) }) }];
+    // members on the treadmills: packed before and after work, a couple at lunch
+    { const h = G.S.hour, n = h < 5.5 || h >= 22 ? 0 : (h < 9 || (h >= 17 && h < 20)) ? 3 : (h >= 11.5 && h < 13.5) ? 2 : 1;
+      ['tm1', 'tm3', 'tm0', 'tm2'].slice(0, n).forEach((id, k) => { const t = (d.props || []).find(p => p.id === id); if (!t) return; const sd = G.S.day * 11 + k * 5 + 3;
+        npcs.push({ name: randomNameSeed(sd), role: 'Member', at: { x: t.x + 0.3, y: t.y - 0.1 }, face: 'nw', treadmill: true, look: randomLookSeed(sd), talk: () => ({ text: pick(['Can not talk, interval set.', 'Mile four. Ask me after.', 'Morning. Big pitch today?']) }) }); }); }
     if (G.S.day % 3 === 0) npcs.push({ name: randomNameSeed(G.S.day * 5), role: 'VP of Growth, ' + PRIMES[G.S.day % PRIMES.length], spot: 'npc', look: randomLookSeed(G.S.day),
       talk: () => ({ text: 'You run a small business? We always need small business partners for our subcontracting goals. Let us talk.', choices: [{ label: 'Pitch your company', fn: () => doAction('network') }] }) });
     return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: 'Squat rack', fn: () => UI.showDialog({ name: 'Squat rack', role: 'Free weights', text: 'A full workout builds fitness. The power lift challenge is a quick timing game that builds lift mastery and can leave you pumped.', choices: [{ label: 'Work out (90 min)', fn: () => doAction('workout') }, { label: 'Power lift challenge (30 min)', fn: () => UI.openMinigame('lift') }] }) }, bench: { label: 'Bench press (90 min)', fn: () => doAction('workout') } }, npcs };
@@ -218,6 +222,7 @@ function updateWorld(dt) {
   tickOfficeLife(W.scene, dt, G.S.hour);
   audioTick(W.scene.id, { hour: G.S.hour, people: W.scene.npcs.filter(n => n.office).length });
   for (const n of W.scene.npcs) {
+    if (n.treadmill) { n.moving = true; n.t += dt * 1.6; continue; }
     if (!n.wander) continue;
     const nx = n.x + n.vx * dt;
     if (nx < 1 || nx > W.scene.d.w - 1) n.vx *= -1; else n.x = nx;

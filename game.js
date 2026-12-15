@@ -8498,6 +8498,15 @@ ${lines}`, choices: ch });
         look: { skin: "#5e3a24", hair: "Buzz", hairColor: "#1c1a19", outfit: "Polo", outfitColor: "#6b2d3a" },
         talk: () => ({ text: pick3(["Energy is a muscle. Train it every day and your ceiling keeps rising. Skip two days and it starts to slip.", "Founders who skip the gym burn out by year two. Do not be that founder.", "Consistency beats intensity. Show up tomorrow."]) })
       }];
+      {
+        const h2 = G3.S.hour, n = h2 < 5.5 || h2 >= 22 ? 0 : h2 < 9 || h2 >= 17 && h2 < 20 ? 3 : h2 >= 11.5 && h2 < 13.5 ? 2 : 1;
+        ["tm1", "tm3", "tm0", "tm2"].slice(0, n).forEach((id, k) => {
+          const t = (d.props || []).find((p) => p.id === id);
+          if (!t) return;
+          const sd = G3.S.day * 11 + k * 5 + 3;
+          npcs.push({ name: randomNameSeed(sd), role: "Member", at: { x: t.x + 0.3, y: t.y - 0.1 }, face: "nw", treadmill: true, look: randomLookSeed(sd), talk: () => ({ text: pick3(["Can not talk, interval set.", "Mile four. Ask me after.", "Morning. Big pitch today?"]) }) });
+        });
+      }
       if (G3.S.day % 3 === 0) npcs.push({
         name: randomNameSeed(G3.S.day * 5),
         role: "VP of Growth, " + PRIMES2[G3.S.day % PRIMES2.length],
@@ -8786,6 +8795,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     tickOfficeLife(W2.scene, dt, G3.S.hour);
     audioTick(W2.scene.id, { hour: G3.S.hour, people: W2.scene.npcs.filter((n) => n.office).length });
     for (const n of W2.scene.npcs) {
+      if (n.treadmill) {
+        n.moving = true;
+        n.t += dt * 1.6;
+        continue;
+      }
       if (!n.wander) continue;
       const nx = n.x + n.vx * dt;
       if (nx < 1 || nx > W2.scene.d.w - 1) n.vx *= -1;
