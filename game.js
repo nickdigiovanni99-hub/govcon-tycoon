@@ -7798,7 +7798,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     const names = /* @__PURE__ */ new Set();
     for (const sp of C.sprites || []) if (sp.model) {
       names.add("b_" + sp.model);
-      if (C.meta.buildings[sp.model]?.night && (G2.S.hour >= 17 || G2.S.hour < 7.5)) names.add("b_" + sp.model + "_n");
+      if (C.meta.buildings[sp.model]?.night && (G2.S.hour >= sunTimes().set - 1 || G2.S.hour < sunTimes().rise + 0.5)) names.add("b_" + sp.model + "_n");
     }
     for (const c of [C.car, ...C.ai]) names.add("car_" + c.model);
     const list2 = [...names], L2 = { label, total: list2.length, done: 0, t0: performance.now() };
@@ -8271,7 +8271,7 @@ ${lines}`, choices: ch });
       drawCar(ctx, car, csx, csy, z, dark > 0.1 ? dstep(dark) : 0);
       ctx.globalAlpha = 1;
     }
-    if (G2.S.hour > 7 && G2.S.hour < 18.5) {
+    if (C.dark < 0.05) {
       ctx.save();
       for (let k = 0; k < 5; k++) {
         const wx = (hash2(k * 7.3) * 2200 + C.t * 6 * (1 + hash2(k) * 0.6)) % 2400 - 300, wy = hash2(k * 3.1) * 1600 - 200;
@@ -8429,7 +8429,19 @@ ${lines}`, choices: ch });
       return true;
     }).map((p) => p.id + (solidAt(p.ex, p.ey) ? " (solid)" : ""));
   }
-  var darkness = (h2) => h2 >= 18.5 ? Math.min(1, (h2 - 18.5) / 1.5) : h2 < 6 ? 1 : h2 < 7.25 ? (7.25 - h2) / 1.25 : 0;
+  var SUN = { day: -1, rise: 6.6, set: 18.7 };
+  function sunTimes() {
+    const S = G2.S;
+    if (S && SUN.day !== S.day) {
+      const d = gameDate(S.day), doy = (d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 864e5, k = Math.cos((doy - 172) / 365.25 * 2 * Math.PI);
+      SUN = { day: S.day, rise: 6.6 - 0.85 * k, set: 18.7 + 1.9 * k };
+    }
+    return SUN;
+  }
+  var darkness = (h2) => {
+    const { rise, set } = sunTimes();
+    return h2 >= set + 0.2 ? Math.min(1, (h2 - set - 0.2) / 1.2) : h2 < rise - 1 ? 1 : h2 < rise + 0.2 ? (rise + 0.2 - h2) / 1.2 : 0;
+  };
   var dimC = /* @__PURE__ */ new Map();
   var dstep = (d) => Math.round(d * 4) / 4;
   function dimmed(key, w, h2, d, paint) {

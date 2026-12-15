@@ -393,7 +393,7 @@ export function placeNear() { return C.near; }
 // ---------- loading: fetch every picture this city needs before the first frame ----------
 function startLoading(label) {
   const names = new Set();
-  for (const sp of C.sprites || []) if (sp.model) { names.add('b_' + sp.model); if (C.meta.buildings[sp.model]?.night && (G.S.hour >= 17 || G.S.hour < 7.5)) names.add('b_' + sp.model + '_n'); }
+  for (const sp of C.sprites || []) if (sp.model) { names.add('b_' + sp.model); if (C.meta.buildings[sp.model]?.night && (G.S.hour >= sunTimes().set - 1 || G.S.hour < sunTimes().rise + 0.5)) names.add('b_' + sp.model + '_n'); }
   for (const c of [C.car, ...C.ai]) names.add('car_' + c.model);
   const list = [...names], L = { label, total: list.length, done: 0, t0: performance.now() };
   C.loading = L;
@@ -662,7 +662,7 @@ export function drawCity(ctx, cw, ch, dpr) {
   // if anything still covers your car, draw a faint ghost of it on top so you never lose it
   if (hidden) { ctx.globalAlpha = 0.5; drawCar(ctx, car, csx, csy, z, dark > 0.1 ? dstep(dark) : 0); ctx.globalAlpha = 1; }
   // drifting cloud shadows give the streets a little weather
-  if (G.S.hour > 7 && G.S.hour < 18.5) {
+  if (C.dark < 0.05) {
     ctx.save();
     for (let k = 0; k < 5; k++) {
       const wx = ((hash(k * 7.3) * 2200 + C.t * 6 * (1 + hash(k) * 0.6)) % 2400) - 300, wy = hash(k * 3.1) * 1600 - 200;
@@ -729,7 +729,17 @@ export function unreachablePlaces() {
 }
 
 /** Evening and night: streetlights at intersections, headlights, and a soft vignette. Drawn over the day tint. */
-export const darkness = (h) => h >= 18.5 ? Math.min(1, (h - 18.5) / 1.5) : h < 6 ? 1 : h < 7.25 ? (7.25 - h) / 1.25 : 0;
+// Sunrise and sunset follow the season (Washington's latitude): about 5:45 AM to 8:35 PM in June,
+// 7:25 AM to 4:50 PM in December. Dusk and dawn each take a little over an hour.
+let SUN = { day: -1, rise: 6.6, set: 18.7 };
+export function sunTimes() {
+  const S = G.S; if (S && SUN.day !== S.day) {
+    const d = A.gameDate(S.day), doy = (d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 864e5, k = Math.cos((doy - 172) / 365.25 * 2 * Math.PI);
+    SUN = { day: S.day, rise: 6.6 - 0.85 * k, set: 18.7 + 1.9 * k };
+  }
+  return SUN;
+}
+export const darkness = (h) => { const { rise, set } = sunTimes(); return h >= set + 0.2 ? Math.min(1, (h - set - 0.2) / 1.2) : h < rise - 1 ? 1 : h < rise + 0.2 ? (rise + 0.2 - h) / 1.2 : 0; };
 // Light pools on the ground at night: street lamps at the sidewalk corners and headlight beams.
 // Drawn before the sprites so buildings in front hide them.
 // Night dimming without per-draw ctx.filter (very slow): sprites are darkened once per darkness
