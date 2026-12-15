@@ -1,4 +1,5 @@
 import { G, log, toast, money } from './ctx';
+import { clearAmenities } from './amenities';
 import { OFFICES } from '../config/balance';
 import { BALANCE as B, LEVELS } from '../config/balance';
 import { AGENCIES, COMPANY_PREFIX, COMPANY_SUFFIX, FUNCTIONS, SERVICES, type ServiceDomain } from '../config/content';
@@ -15,6 +16,7 @@ export function leaseOffice(id: string) {
   if (S.cash < deposit) { toast(`You need ${money(deposit)} for the deposit.`, 'bad'); return; }
   if (deposit) post(S, { d: S.day, a: 'facilities', pl: -deposit, cash: -deposit, m: 'Deposit: ' + o.name });
   S.office = id;
+  if (clearAmenities()) log('Your old build-out stays with the old lease. The new space starts bare.');
   log(`You moved into a ${o.name.toLowerCase()} for ${money(o.rent)} a month.`, 'big'); checkAchievements();
 }
 export function genAcqTarget() {

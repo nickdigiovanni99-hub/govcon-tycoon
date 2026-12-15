@@ -18,6 +18,7 @@
     ADJACENT: () => ADJACENT,
     AGENCIES: () => AGENCIES,
     ALL_CITIES: () => ALL_CITIES,
+    AMENITIES: () => AMENITIES,
     BACKGROUNDS: () => BACKGROUNDS,
     BALANCE: () => BALANCE,
     BLOCKS: () => BLOCKS,
@@ -92,6 +93,10 @@
     agency: () => agency,
     agencyRel: () => agencyRel,
     altOf: () => altOf,
+    amenity: () => amenity,
+    amenityBlock: () => amenityBlock,
+    amenityList: () => amenityList,
+    amenityUpkeep: () => amenityUpkeep,
     applyForVehicle: () => applyForVehicle,
     applyStateCert: () => applyStateCert,
     away: () => away,
@@ -109,6 +114,7 @@
     burn: () => burn,
     bus: () => bus,
     busyToday: () => busyToday,
+    buyAmenity: () => buyAmenity,
     buyCondo: () => buyCondo,
     buyProperty: () => buyProperty,
     buyer: () => buyer,
@@ -123,6 +129,7 @@
     chooseTier: () => chooseTier,
     cityOf: () => cityOf,
     clamp: () => clamp,
+    clearAmenities: () => clearAmenities,
     clockLabel: () => clockLabel,
     closeBranch: () => closeBranch,
     closeDay: () => closeDay,
@@ -177,6 +184,7 @@
     genVehicleOpp: () => genVehicleOpp,
     goalsDone: () => goalsDone,
     goalsLeft: () => goalsLeft,
+    hasAmenity: () => hasAmenity,
     hasBranch: () => hasBranch,
     hasCert: () => hasCert,
     hasCred: () => hasCred,
@@ -230,7 +238,7 @@
     nextEnergyTier: () => nextEnergyTier,
     nightAway: () => nightAway,
     offer: () => offer,
-    office: () => office,
+    office: () => office2,
     officeProfile: () => officeProfile,
     officesOf: () => officesOf,
     openCEvents: () => openCEvents,
@@ -291,7 +299,7 @@
     setPrice: () => setPrice,
     setReqAuto: () => setReqAuto,
     setState: () => setState,
-    sizeReceipts: () => sizeReceipts,
+    sizeReceipts: () => sizeReceipts2,
     skillGuess: () => skillGuess,
     sledBlock: () => sledBlock,
     sleep: () => sleep,
@@ -972,6 +980,217 @@
     return "";
   }
 
+  // src/core/ledger.ts
+  var ACCOUNT_NAMES = {
+    revenue: "Contract revenue",
+    directLabor: "Direct labor",
+    fringe: "Fringe benefits",
+    overhead: "Overhead (IT, insurance, support)",
+    bench: "Unbilled bench labor",
+    facilities: "Rent and facilities",
+    ga: "G&A labor",
+    bp: "Bid and proposal",
+    bd: "Business development",
+    recruiting: "Recruiting and placement fees",
+    training: "Training",
+    severance: "Severance",
+    interest: "Interest",
+    collections: "Customer payments received",
+    acquisition: "Acquisitions",
+    personal: "Founder expenses",
+    owner: "Owner distributions",
+    bonus: "Employee bonuses",
+    equity: "Equity investment",
+    fees: "Placement fees received"
+  };
+  var cents = (x) => Math.round(x * 100) / 100;
+  function post(S, t) {
+    t.pl = cents(t.pl);
+    t.cash = cents(t.cash);
+    if (!t.pl && !t.cash) return;
+    S.ledger.push(t);
+    S.cash = cents(S.cash + t.cash);
+  }
+  function closeDay(S, d) {
+    let i = 0, o = 0;
+    for (let k = S.ledger.length - 1; k >= 0 && S.ledger[k].d >= d; k--) {
+      const t = S.ledger[k];
+      if (t.d !== d) continue;
+      if (t.cash > 0) i += t.cash;
+      else o -= t.cash;
+    }
+    (S.days || (S.days = [])).push({ d, in: cents(i), out: cents(o), end: cents(S.cash), r: Math.round(S.rep * 10) / 10 });
+    if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
+  }
+  var monthIndex = (day2) => Math.floor((day2 - 1) / 30) + 1;
+  function summarize(S, month) {
+    var _a, _b;
+    const sum = { m: month, pl: {}, cash: {}, byContract: {}, endCash: Math.round(S.cash), ar: Math.round(S.ar), heads: S.employees.length };
+    for (const t of S.ledger) {
+      if (monthIndex(t.d) !== month) continue;
+      sum.pl[t.a] = (sum.pl[t.a] || 0) + t.pl;
+      sum.cash[t.a] = (sum.cash[t.a] || 0) + t.cash;
+      if (t.c) {
+        const k = (_a = sum.byContract)[_b = t.c] || (_a[_b] = { title: t.m || t.c, rev: 0, cost: 0 });
+        if (t.a === "revenue") {
+          k.rev += t.pl;
+          k.title = t.m || k.title;
+        } else k.cost -= t.pl;
+      }
+    }
+    return sum;
+  }
+  function compact(S) {
+    const keepFrom = monthIndex(S.day) - 3;
+    if (keepFrom > 0) S.ledger = S.ledger.filter((t) => monthIndex(t.d) >= keepFrom);
+  }
+  function pnl(m) {
+    const g = (a) => -(m.pl[a] || 0);
+    const revenue = m.pl.revenue || 0;
+    const direct = g("directLabor");
+    const fringe = g("fringe"), overhead = g("overhead") + g("bench") + g("facilities");
+    const ga = g("ga") + g("recruiting") + g("training") + g("severance") + g("personal") + g("bonus");
+    const bpbd = g("bp") + g("bd");
+    const grossProfit = revenue - direct - fringe * (direct / Math.max(1, direct + g("ga") + g("bp") + g("bd") + g("bench")));
+    const operating = revenue - direct - fringe - overhead - ga - bpbd;
+    const interest = g("interest");
+    return { revenue, direct, fringe, overhead, ga, bpbd, grossProfit, operating, ebitda: operating, interest, net: operating - interest };
+  }
+  function rates(m) {
+    const g = (a) => -(m.pl[a] || 0);
+    const labor = g("directLabor") + g("ga") + g("bp") + g("bd") + g("bench");
+    const direct = g("directLabor");
+    const fringeRate = labor ? g("fringe") / labor : 0;
+    const overheadRate = direct ? (g("overhead") + g("bench") + g("facilities") + g("fringe") * (direct / Math.max(1, labor))) / direct - fringeRate : 0;
+    const costInput = direct * (1 + fringeRate) + direct * overheadRate;
+    const gaRate = costInput ? (g("ga") + g("bp") + g("bd") + g("recruiting") + g("training") + g("severance") + g("personal")) / costInput : 0;
+    return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };
+  }
+
+  // src/sim/credentials.ts
+  var CREDS = [
+    { id: "iso9001", name: "ISO 9001 quality management", cost: 25e3, days: 90, minHeads: 5, minTtm: 0, blurb: "+2 win chance on every prime bid. Evaluators like a documented quality system." },
+    { id: "iso27001", name: "ISO 27001 information security", cost: 6e4, days: 120, minHeads: 10, minTtm: 1e6, blurb: "+4 win chance on cybersecurity bids, +1 on everything else." },
+    { id: "dcaa", name: "DCAA-compliant accounting system", cost: 4e4, days: 90, minHeads: 8, minTtm: 2e6, needs: "finance", blurb: "+3 win chance on bids of $10M a year or more, where cost-type contracts need an audited system. Needs a Finance team." },
+    { id: "cmmc2", name: "CMMC Level 2", cost: 9e4, days: 150, minHeads: 10, minTtm: 2e6, blurb: "Defense customers increasingly require it: without it, defense bids over $1M lose 6 points from your second year on. With it, +2." },
+    { id: "cmmi3", name: "CMMI Maturity Level 3", cost: 12e4, days: 180, minHeads: 25, minTtm: 5e6, blurb: "+4 win chance on software, data and IT bids. The mark of a mature delivery shop." }
+  ];
+  var held = () => {
+    var _a;
+    return (_a = G.S).creds || (_a.creds = {});
+  };
+  var hasCred = (id) => held()[id]?.status === "held";
+  var credStatus = (id) => held()[id];
+  function credBlocker(c) {
+    const S = G.S;
+    if (held()[c.id]) return "";
+    if (S.employees.length < c.minHeads) return `Needs ${c.minHeads} employees`;
+    if (ttm() < c.minTtm) return `Needs ${moneyShort(c.minTtm)} in yearly revenue`;
+    if (c.needs === "finance" && wsCount("finance") <= 0) return "Needs someone on the Finance team";
+    if (S.cash < c.cost) return `Needs ${moneyShort(c.cost)} cash`;
+    return "";
+  }
+  function startCred(id) {
+    const S = G.S, c = CREDS.find((x) => x.id === id);
+    if (!c) return "Unknown certification.";
+    const why = credBlocker(c);
+    if (why) return why;
+    if (held()[id]) return "Already under way.";
+    post(S, { d: S.day, a: "ga", pl: -c.cost, cash: -c.cost, m: `${c.name}: consultants and audit` });
+    held()[id] = { status: "pending", done: S.day + c.days };
+    log(`You started ${c.name}. The audit is set for ${dateLabel(S.day + c.days, { month: "short", day: "numeric", year: "numeric" })}.`, "good");
+    return "";
+  }
+  function dailyCreds() {
+    const S = G.S;
+    for (const [id, h2] of Object.entries(held())) if (h2.status === "pending" && S.day >= h2.done) {
+      const c = CREDS.find((x) => x.id === id);
+      h2.status = "held";
+      log(`Audit passed: you now hold ${c.name}.`, "big");
+      toast(`Certified: ${c.name}`);
+    }
+  }
+  function credEffects(o) {
+    const out = [];
+    if (o.tier === "vehicle" || o.tier === "micro") return out;
+    const prime = o.tier !== "sub", def = AGENCIES.find((a) => a.id === o.agency)?.defense;
+    if (hasCred("iso9001") && prime) out.push(["ISO 9001 certified", 2]);
+    if (hasCred("iso27001")) out.push(["ISO 27001 certified", o.domain === "cyber" ? 4 : 1]);
+    if (hasCred("dcaa") && o.value >= 1e7) out.push(["DCAA-compliant accounting system", 3]);
+    if (def && o.value >= 1e6) {
+      if (hasCred("cmmc2")) out.push(["CMMC Level 2", 2]);
+      else if (G.S.day > 365) out.push(["No CMMC Level 2 on a defense bid", -6]);
+    }
+    if (hasCred("cmmi3") && ["swe", "data", "itops"].includes(o.domain)) out.push(["CMMI Maturity Level 3", 4]);
+    return out;
+  }
+
+  // src/sim/intel.ts
+  var PEEVES = {
+    turnover: { name: "staff turnover", text: "They were burned when an incumbent swapped out its key people. A retention plan in your proposal lands well." },
+    price: { name: "cost overruns", text: "Their budget office reviews every dollar. A clear, defensible price build earns trust." },
+    late: { name: "late deliverables", text: "They track schedule above all. A realistic transition plan with milestones scores points." },
+    risk: { name: "unproven approaches", text: "They want things that worked somewhere else. Lead with past performance and low-risk methods." },
+    buzzwords: { name: "buzzword proposals", text: "Evaluators roll their eyes at hype. Plain, specific writing stands out." }
+  };
+  var LEAN_NAME = { lpta: "lowest price technically acceptable", tradeoff: "best-value tradeoffs", tech: "technical merit over price" };
+  var FACTS = ["lean", "peeve", "vehicle", "sb"];
+  var INTEL_FACTS = FACTS.length;
+  function hash(s, seed) {
+    let h2 = seed;
+    for (const c of s) h2 = h2 * 33 + c.charCodeAt(0) >>> 0;
+    return h2;
+  }
+  var cache = {};
+  function officeProfile(office4) {
+    if (cache[office4]) return cache[office4];
+    const b = BUYERS.find((x) => x.id === office4), ag = b?.agency || office4, h2 = hash(office4, 5381), h22 = hash(office4, 977);
+    const vs = VEHICLES.filter((v) => v.agencies === "all" || v.agencies.includes(ag));
+    const own = vs.filter((v) => v.agencies !== "all");
+    const pool = own.length && h22 % 3 ? own : vs;
+    const leans = ["lpta", "tradeoff", "tradeoff", "tech"];
+    return cache[office4] = {
+      lean: ag === "sled" ? h2 % 2 ? "lpta" : "tradeoff" : leans[h2 % leans.length],
+      peeve: Object.keys(PEEVES)[(h2 >>> 4) % 5],
+      vehicle: pool.length ? pool[(h22 >>> 3) % pool.length].id : "mas",
+      sb: ["high", "mid", "mid", "low"][(h2 >>> 9) % 4]
+    };
+  }
+  var store = () => {
+    var _a;
+    return (_a = G.S).officeIntel || (_a.officeIntel = {});
+  };
+  var intelKnown = (office4) => store()[office4] || 0;
+  var knows = (office4, fact) => intelKnown(office4) > FACTS.indexOf(fact);
+  function learnIntel(office4) {
+    const n = intelKnown(office4);
+    if (n >= FACTS.length) return "";
+    store()[office4] = n + 1;
+    const p = officeProfile(office4), f = FACTS[n];
+    if (f === "lean") return ` You learned they usually buy on ${LEAN_NAME[p.lean]}.`;
+    if (f === "peeve") return ` You learned what they hate most: ${PEEVES[p.peeve].name}. ${PEEVES[p.peeve].text}`;
+    if (f === "vehicle") return ` You learned their favorite contract vehicle is ${VEHICLES.find((v) => v.id === p.vehicle)?.name}.`;
+    return ` You learned they are ${p.sb === "high" ? "very friendly to small businesses" : p.sb === "low" ? "cool toward small businesses" : "neutral on small businesses"}.`;
+  }
+  function intelLines(office4) {
+    const p = officeProfile(office4), v = VEHICLES.find((x) => x.id === p.vehicle);
+    return [
+      ["Usually buys on", knows(office4, "lean") ? LEAN_NAME[p.lean] : null],
+      ["Hates", knows(office4, "peeve") ? PEEVES[p.peeve].name : null],
+      ["Favorite vehicle", knows(office4, "vehicle") ? v?.name || "" : null],
+      ["Small business", knows(office4, "sb") ? p.sb === "high" ? "very friendly" : p.sb === "low" ? "cool" : "neutral" : null]
+    ];
+  }
+  function intelEffects(o) {
+    const out = [], S = G.S, p = officeProfile(o.office);
+    if (o.tier === "micro" || o.tier === "vehicle" || o.tier === "sub") return out;
+    if (knows(o.office, "peeve") && (o.capture || 0) >= 30) out.push([`Proposal addresses what ${BUYERS.find((b) => b.id === o.office)?.short || "they"} hate: ${PEEVES[p.peeve].name}`, 4]);
+    if (knows(o.office, "vehicle") && S.vehicles[p.vehicle]?.status === "held" && o.tier !== "to") out.push([`You hold their favorite vehicle (${VEHICLES.find((v) => v.id === p.vehicle)?.name})`, 2]);
+    if (p.sb === "high" && o.setAside !== "F&O") out.push(["Small-business-friendly office", 2]);
+    if (p.sb === "low" && o.setAside === "F&O") out.push(["Office favors large, proven firms", -3]);
+    return out;
+  }
+
   // src/sim/perks.ts
   var PERKS = [
     { id: "warmIntro", skill: "bd", at: 3, name: "Warm intro", text: "Customer meetings build 25% more capture." },
@@ -1260,387 +1479,6 @@
     }
   };
   var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-  // src/sim/derived.ts
-  var levelOf = (id) => LEVELS.find((l) => l.id === id);
-  var office = () => OFFICES.find((o) => o.id === G.S.office);
-  var branchList = () => Object.entries(G.S.branches || {}).map(([city, b]) => ({ city, ...b }));
-  var branchSeats = () => branchList().reduce((a, b) => a + b.seats, 0);
-  var branchRent = () => branchList().reduce((a, b) => a + b.rent, 0);
-  var totalSeats = () => office().seats + branchSeats();
-  function ttm() {
-    return G.S.months.slice(-12).reduce((a, m) => a + (m.pl.revenue || 0), 0);
-  }
-  function pastPerfCount() {
-    const S = G.S;
-    return S.pastPerf.filter((p) => !p.bad).length + S.contracts.filter((c) => c.monthsDone >= 3 && c.avgCpars >= 3).length;
-  }
-  function hasCert(c) {
-    const p = G.S.player;
-    if (!p.certs.includes(c)) return false;
-    if (c === "8(a)" && p.eightAEnds && G.S.day > p.eightAEnds) return false;
-    return true;
-  }
-  function sizeReceipts() {
-    const m = G.S.months.slice(-36);
-    if (!m.length) return 0;
-    return m.reduce((a, x) => a + (x.pl.revenue || 0), 0) / Math.max(1, m.length / 12);
-  }
-  function isSmall() {
-    return sizeReceipts() < BALANCE.size.standard;
-  }
-  function bureaucracy() {
-    const n = G.S.employees.length, Z = BALANCE.size;
-    return n > Z.bureaucracyFrom ? 1 + Z.bureaucracyPerDoubling * Math.log2(n / Z.bureaucracyFrom) : 1;
-  }
-  function eligibleSetAside(sa) {
-    if (["SDVOSB", "WOSB", "HUBZone", "8(a)", "SB"].includes(sa) && !isSmall()) return false;
-    if (["SDVOSB", "WOSB", "HUBZone", "8(a)"].includes(sa)) return hasCert(sa);
-    return true;
-  }
-  function fitnessBonus(f) {
-    const c = BALANCE.energy.curve;
-    for (let i = 1; i < c.length; i++) if (f <= c[i][0]) {
-      const [x0, y0] = c[i - 1], [x1, y1] = c[i];
-      return Math.round(y0 + (y1 - y0) * (f - x0) / (x1 - x0));
-    }
-    return c[c.length - 1][1];
-  }
-  function baseEnergy() {
-    return G.S.player.bg === "grad" ? BALANCE.energy.grad : BALANCE.energy.base;
-  }
-  function nextEnergyTier(f) {
-    const c = BALANCE.energy.curve;
-    const n = c.find((p) => p[0] > f);
-    return n ? { at: n[0], energy: baseEnergy() + n[1] } : null;
-  }
-  function personOutput(e) {
-    return levelOf(e.level).out * (0.6 + e.skill * 0.08);
-  }
-  function altOf(e) {
-    const x = e;
-    if (x.alt !== void 0) return x.alt;
-    let h2 = 11;
-    for (const c of e.id) h2 = h2 * 31 + c.charCodeAt(0) >>> 0;
-    const adj = ADJACENT[e.fn] || [];
-    return x.alt = h2 % 100 < 50 && adj.length ? adj[(h2 >>> 8) % adj.length] : null;
-  }
-  function fnCredit(e, fn) {
-    return e.fn === fn ? 1 : altOf(e) === fn ? BALANCE.delivery.altFunctionCredit : BALANCE.delivery.offFunctionCredit;
-  }
-  var wsFnCredit = (e, ws) => FUNCTIONS[e.fn].ws === ws ? 1 : (() => {
-    const a = altOf(e);
-    return a && FUNCTIONS[a].ws === ws ? BALANCE.delivery.altFunctionCredit : 0.6;
-  })();
-  function wsCount(ws) {
-    return G.S.employees.filter((e) => e.assign === ws).reduce((a, e) => a + personOutput(e) * wsFnCredit(e, ws), 0);
-  }
-  function seatsUsed() {
-    return G.S.employees.filter((e) => e.mode !== "remote").length;
-  }
-  function creditLimit() {
-    return (BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm) * (hasPerk("banker") ? 1.25 : 1);
-  }
-  function capacity() {
-    return BALANCE.win.capacityBase + ttm() * BALANCE.win.capacityTtm + G.S.employees.length * BALANCE.win.capacityPerHead;
-  }
-  function overheadSavings() {
-    const f = BALANCE.finance;
-    return Math.min(f.financeWsMax + (G.S.player.bg === "finance" ? f.financePerk : 0), wsCount("finance") * f.financeWsDiscount + (G.S.player.bg === "finance" ? f.financePerk : 0));
-  }
-  function titleOf(e) {
-    const F = FUNCTIONS[e.fn];
-    switch (e.level) {
-      case "c":
-        return F.c;
-      case "svp":
-        return "SVP, " + F.name;
-      case "director":
-        return "Director of " + F.name;
-      case "manager":
-        return F.name + " Manager";
-      case "senior":
-        return "Senior " + F.noun;
-      case "junior":
-        return "Junior " + F.noun;
-      case "intern":
-        return F.noun + " Intern";
-      default:
-        return F.noun;
-    }
-  }
-  var staffVer = 0;
-  var staffKey = "";
-  var staffMap = null;
-  var staffArr = null;
-  function staffChanged() {
-    staffVer++;
-  }
-  function staffIndex() {
-    const S = G.S, k = `${S.day}|${S.employees.length}|${staffVer}`;
-    if (k !== staffKey || !staffMap || staffArr !== S.employees) {
-      staffMap = staffByContract();
-      staffKey = k;
-      staffArr = S.employees;
-    }
-    return staffMap;
-  }
-  function staffByContract() {
-    const m = /* @__PURE__ */ new Map();
-    for (const e of G.S.employees) if (e.assign.startsWith("c:")) {
-      const k = e.assign.slice(2);
-      let a = m.get(k);
-      if (!a) m.set(k, a = []);
-      a.push(e);
-    }
-    return m;
-  }
-  function coverage(c, byC) {
-    const S = G.S, D = BALANCE.delivery;
-    const req = c.lcats.reduce((a, l) => a + l.n, 0);
-    const fns = c.lcats.map((l) => l.fn);
-    let have = c.selfDays / D.fteDays;
-    let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
-    const staff = (byC || staffIndex()).get(c.id) || [];
-    for (const e of staff) {
-      const f = (e.level === "intern" ? D.internCredit : 1) * Math.max(...fns.map((fn) => fnCredit(e, fn)));
-      have += f;
-      skill += e.skill * f;
-      w += f;
-    }
-    return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
-  }
-  function burn() {
-    const S = G.S, P4 = BALANCE.people;
-    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office().rent + branchRent() + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
-  }
-  function monthlyBilling() {
-    return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
-  }
-  function moraleTarget(e, ctx) {
-    const S = G.S, P4 = BALANCE.people, hr = ctx ? ctx.hr : wsCount("hr"), ops = ctx ? ctx.ops : wsCount("ops");
-    const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", hr * P4.moraleHr);
-    if (hasPerk("mentor")) b.add("Your leadership (Mentor perk)", 4);
-    for (const [l, v] of politicsMorale(e)) b.add(l, v);
-    if (traitOf(e) === "mentor") b.add("Mentor: enjoys helping others", 2);
-    if (S.office === "floor" || S.office === "hq") b.add("Nice office", P4.moraleBigOffice);
-    if (S.employees.length > 25 && ops < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
-    if (e.assign === "bench") b.add("Sitting on the bench", P4.moraleBench);
-    if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P4.moraleWrongMode);
-    if (e.wantsMode !== "any" && e.wantsMode !== e.mode && !(e.mode === "remote" && e.wantsMode === "onsite")) b.add("Not their preferred work mode", -4);
-    return b;
-  }
-
-  // src/core/ledger.ts
-  var ACCOUNT_NAMES = {
-    revenue: "Contract revenue",
-    directLabor: "Direct labor",
-    fringe: "Fringe benefits",
-    overhead: "Overhead (IT, insurance, support)",
-    bench: "Unbilled bench labor",
-    facilities: "Rent and facilities",
-    ga: "G&A labor",
-    bp: "Bid and proposal",
-    bd: "Business development",
-    recruiting: "Recruiting and placement fees",
-    training: "Training",
-    severance: "Severance",
-    interest: "Interest",
-    collections: "Customer payments received",
-    acquisition: "Acquisitions",
-    personal: "Founder expenses",
-    owner: "Owner distributions",
-    bonus: "Employee bonuses",
-    equity: "Equity investment",
-    fees: "Placement fees received"
-  };
-  var cents = (x) => Math.round(x * 100) / 100;
-  function post(S, t) {
-    t.pl = cents(t.pl);
-    t.cash = cents(t.cash);
-    if (!t.pl && !t.cash) return;
-    S.ledger.push(t);
-    S.cash = cents(S.cash + t.cash);
-  }
-  function closeDay(S, d) {
-    let i = 0, o = 0;
-    for (let k = S.ledger.length - 1; k >= 0 && S.ledger[k].d >= d; k--) {
-      const t = S.ledger[k];
-      if (t.d !== d) continue;
-      if (t.cash > 0) i += t.cash;
-      else o -= t.cash;
-    }
-    (S.days || (S.days = [])).push({ d, in: cents(i), out: cents(o), end: cents(S.cash), r: Math.round(S.rep * 10) / 10 });
-    if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
-  }
-  var monthIndex = (day2) => Math.floor((day2 - 1) / 30) + 1;
-  function summarize(S, month) {
-    var _a, _b;
-    const sum = { m: month, pl: {}, cash: {}, byContract: {}, endCash: Math.round(S.cash), ar: Math.round(S.ar), heads: S.employees.length };
-    for (const t of S.ledger) {
-      if (monthIndex(t.d) !== month) continue;
-      sum.pl[t.a] = (sum.pl[t.a] || 0) + t.pl;
-      sum.cash[t.a] = (sum.cash[t.a] || 0) + t.cash;
-      if (t.c) {
-        const k = (_a = sum.byContract)[_b = t.c] || (_a[_b] = { title: t.m || t.c, rev: 0, cost: 0 });
-        if (t.a === "revenue") {
-          k.rev += t.pl;
-          k.title = t.m || k.title;
-        } else k.cost -= t.pl;
-      }
-    }
-    return sum;
-  }
-  function compact(S) {
-    const keepFrom = monthIndex(S.day) - 3;
-    if (keepFrom > 0) S.ledger = S.ledger.filter((t) => monthIndex(t.d) >= keepFrom);
-  }
-  function pnl(m) {
-    const g = (a) => -(m.pl[a] || 0);
-    const revenue = m.pl.revenue || 0;
-    const direct = g("directLabor");
-    const fringe = g("fringe"), overhead = g("overhead") + g("bench") + g("facilities");
-    const ga = g("ga") + g("recruiting") + g("training") + g("severance") + g("personal") + g("bonus");
-    const bpbd = g("bp") + g("bd");
-    const grossProfit = revenue - direct - fringe * (direct / Math.max(1, direct + g("ga") + g("bp") + g("bd") + g("bench")));
-    const operating = revenue - direct - fringe - overhead - ga - bpbd;
-    const interest = g("interest");
-    return { revenue, direct, fringe, overhead, ga, bpbd, grossProfit, operating, ebitda: operating, interest, net: operating - interest };
-  }
-  function rates(m) {
-    const g = (a) => -(m.pl[a] || 0);
-    const labor = g("directLabor") + g("ga") + g("bp") + g("bd") + g("bench");
-    const direct = g("directLabor");
-    const fringeRate = labor ? g("fringe") / labor : 0;
-    const overheadRate = direct ? (g("overhead") + g("bench") + g("facilities") + g("fringe") * (direct / Math.max(1, labor))) / direct - fringeRate : 0;
-    const costInput = direct * (1 + fringeRate) + direct * overheadRate;
-    const gaRate = costInput ? (g("ga") + g("bp") + g("bd") + g("recruiting") + g("training") + g("severance") + g("personal")) / costInput : 0;
-    return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };
-  }
-
-  // src/sim/credentials.ts
-  var CREDS = [
-    { id: "iso9001", name: "ISO 9001 quality management", cost: 25e3, days: 90, minHeads: 5, minTtm: 0, blurb: "+2 win chance on every prime bid. Evaluators like a documented quality system." },
-    { id: "iso27001", name: "ISO 27001 information security", cost: 6e4, days: 120, minHeads: 10, minTtm: 1e6, blurb: "+4 win chance on cybersecurity bids, +1 on everything else." },
-    { id: "dcaa", name: "DCAA-compliant accounting system", cost: 4e4, days: 90, minHeads: 8, minTtm: 2e6, needs: "finance", blurb: "+3 win chance on bids of $10M a year or more, where cost-type contracts need an audited system. Needs a Finance team." },
-    { id: "cmmc2", name: "CMMC Level 2", cost: 9e4, days: 150, minHeads: 10, minTtm: 2e6, blurb: "Defense customers increasingly require it: without it, defense bids over $1M lose 6 points from your second year on. With it, +2." },
-    { id: "cmmi3", name: "CMMI Maturity Level 3", cost: 12e4, days: 180, minHeads: 25, minTtm: 5e6, blurb: "+4 win chance on software, data and IT bids. The mark of a mature delivery shop." }
-  ];
-  var held = () => {
-    var _a;
-    return (_a = G.S).creds || (_a.creds = {});
-  };
-  var hasCred = (id) => held()[id]?.status === "held";
-  var credStatus = (id) => held()[id];
-  function credBlocker(c) {
-    const S = G.S;
-    if (held()[c.id]) return "";
-    if (S.employees.length < c.minHeads) return `Needs ${c.minHeads} employees`;
-    if (ttm() < c.minTtm) return `Needs ${moneyShort(c.minTtm)} in yearly revenue`;
-    if (c.needs === "finance" && wsCount("finance") <= 0) return "Needs someone on the Finance team";
-    if (S.cash < c.cost) return `Needs ${moneyShort(c.cost)} cash`;
-    return "";
-  }
-  function startCred(id) {
-    const S = G.S, c = CREDS.find((x) => x.id === id);
-    if (!c) return "Unknown certification.";
-    const why = credBlocker(c);
-    if (why) return why;
-    if (held()[id]) return "Already under way.";
-    post(S, { d: S.day, a: "ga", pl: -c.cost, cash: -c.cost, m: `${c.name}: consultants and audit` });
-    held()[id] = { status: "pending", done: S.day + c.days };
-    log(`You started ${c.name}. The audit is set for ${dateLabel(S.day + c.days, { month: "short", day: "numeric", year: "numeric" })}.`, "good");
-    return "";
-  }
-  function dailyCreds() {
-    const S = G.S;
-    for (const [id, h2] of Object.entries(held())) if (h2.status === "pending" && S.day >= h2.done) {
-      const c = CREDS.find((x) => x.id === id);
-      h2.status = "held";
-      log(`Audit passed: you now hold ${c.name}.`, "big");
-      toast(`Certified: ${c.name}`);
-    }
-  }
-  function credEffects(o) {
-    const out = [];
-    if (o.tier === "vehicle" || o.tier === "micro") return out;
-    const prime = o.tier !== "sub", def = AGENCIES.find((a) => a.id === o.agency)?.defense;
-    if (hasCred("iso9001") && prime) out.push(["ISO 9001 certified", 2]);
-    if (hasCred("iso27001")) out.push(["ISO 27001 certified", o.domain === "cyber" ? 4 : 1]);
-    if (hasCred("dcaa") && o.value >= 1e7) out.push(["DCAA-compliant accounting system", 3]);
-    if (def && o.value >= 1e6) {
-      if (hasCred("cmmc2")) out.push(["CMMC Level 2", 2]);
-      else if (G.S.day > 365) out.push(["No CMMC Level 2 on a defense bid", -6]);
-    }
-    if (hasCred("cmmi3") && ["swe", "data", "itops"].includes(o.domain)) out.push(["CMMI Maturity Level 3", 4]);
-    return out;
-  }
-
-  // src/sim/intel.ts
-  var PEEVES = {
-    turnover: { name: "staff turnover", text: "They were burned when an incumbent swapped out its key people. A retention plan in your proposal lands well." },
-    price: { name: "cost overruns", text: "Their budget office reviews every dollar. A clear, defensible price build earns trust." },
-    late: { name: "late deliverables", text: "They track schedule above all. A realistic transition plan with milestones scores points." },
-    risk: { name: "unproven approaches", text: "They want things that worked somewhere else. Lead with past performance and low-risk methods." },
-    buzzwords: { name: "buzzword proposals", text: "Evaluators roll their eyes at hype. Plain, specific writing stands out." }
-  };
-  var LEAN_NAME = { lpta: "lowest price technically acceptable", tradeoff: "best-value tradeoffs", tech: "technical merit over price" };
-  var FACTS = ["lean", "peeve", "vehicle", "sb"];
-  var INTEL_FACTS = FACTS.length;
-  function hash(s, seed) {
-    let h2 = seed;
-    for (const c of s) h2 = h2 * 33 + c.charCodeAt(0) >>> 0;
-    return h2;
-  }
-  var cache = {};
-  function officeProfile(office4) {
-    if (cache[office4]) return cache[office4];
-    const b = BUYERS.find((x) => x.id === office4), ag = b?.agency || office4, h2 = hash(office4, 5381), h22 = hash(office4, 977);
-    const vs = VEHICLES.filter((v) => v.agencies === "all" || v.agencies.includes(ag));
-    const own = vs.filter((v) => v.agencies !== "all");
-    const pool = own.length && h22 % 3 ? own : vs;
-    const leans = ["lpta", "tradeoff", "tradeoff", "tech"];
-    return cache[office4] = {
-      lean: ag === "sled" ? h2 % 2 ? "lpta" : "tradeoff" : leans[h2 % leans.length],
-      peeve: Object.keys(PEEVES)[(h2 >>> 4) % 5],
-      vehicle: pool.length ? pool[(h22 >>> 3) % pool.length].id : "mas",
-      sb: ["high", "mid", "mid", "low"][(h2 >>> 9) % 4]
-    };
-  }
-  var store = () => {
-    var _a;
-    return (_a = G.S).officeIntel || (_a.officeIntel = {});
-  };
-  var intelKnown = (office4) => store()[office4] || 0;
-  var knows = (office4, fact) => intelKnown(office4) > FACTS.indexOf(fact);
-  function learnIntel(office4) {
-    const n = intelKnown(office4);
-    if (n >= FACTS.length) return "";
-    store()[office4] = n + 1;
-    const p = officeProfile(office4), f = FACTS[n];
-    if (f === "lean") return ` You learned they usually buy on ${LEAN_NAME[p.lean]}.`;
-    if (f === "peeve") return ` You learned what they hate most: ${PEEVES[p.peeve].name}. ${PEEVES[p.peeve].text}`;
-    if (f === "vehicle") return ` You learned their favorite contract vehicle is ${VEHICLES.find((v) => v.id === p.vehicle)?.name}.`;
-    return ` You learned they are ${p.sb === "high" ? "very friendly to small businesses" : p.sb === "low" ? "cool toward small businesses" : "neutral on small businesses"}.`;
-  }
-  function intelLines(office4) {
-    const p = officeProfile(office4), v = VEHICLES.find((x) => x.id === p.vehicle);
-    return [
-      ["Usually buys on", knows(office4, "lean") ? LEAN_NAME[p.lean] : null],
-      ["Hates", knows(office4, "peeve") ? PEEVES[p.peeve].name : null],
-      ["Favorite vehicle", knows(office4, "vehicle") ? v?.name || "" : null],
-      ["Small business", knows(office4, "sb") ? p.sb === "high" ? "very friendly" : p.sb === "low" ? "cool" : "neutral" : null]
-    ];
-  }
-  function intelEffects(o) {
-    const out = [], S = G.S, p = officeProfile(o.office);
-    if (o.tier === "micro" || o.tier === "vehicle" || o.tier === "sub") return out;
-    if (knows(o.office, "peeve") && (o.capture || 0) >= 30) out.push([`Proposal addresses what ${BUYERS.find((b) => b.id === o.office)?.short || "they"} hate: ${PEEVES[p.peeve].name}`, 4]);
-    if (knows(o.office, "vehicle") && S.vehicles[p.vehicle]?.status === "held" && o.tier !== "to") out.push([`You hold their favorite vehicle (${VEHICLES.find((v) => v.id === p.vehicle)?.name})`, 2]);
-    if (p.sb === "high" && o.setAside !== "F&O") out.push(["Small-business-friendly office", 2]);
-    if (p.sb === "low" && o.setAside === "F&O") out.push(["Office favors large, proven firms", -3]);
-    return out;
-  }
 
   // src/config/city.ts
   var GRID = { cols: 13, rows: 9, pitch: 90, road: 18, block: 72 };
@@ -2578,8 +2416,9 @@
     if (e.xtrain) return "Already in training.";
     if (S.cash < D.crossTrainCost) return `Training costs ${money(D.crossTrainCost)}.`;
     post(S, { d: S.day, a: "training", pl: -D.crossTrainCost, cash: -D.crossTrainCost, m: `Cross-training: ${e.name}` });
-    e.xtrain = { fn, done: S.day + D.crossTrainDays };
-    log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${D.crossTrainDays} days.`);
+    const days = Math.round(D.crossTrainDays * (hasAmenity("train") ? 0.5 : 1));
+    e.xtrain = { fn, done: S.day + days };
+    log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
     return "";
   }
   function dailyCrossTrain() {
@@ -2875,70 +2714,6 @@
     return "";
   }
 
-  // src/sim/goals.ts
-  var GOALS = [
-    { id: "sam", name: "Register in SAM", how: "From the Dashboard or your Founder screen. Nothing federal happens without it.", done: () => G.S.registered, reward: { rep: 2 } },
-    { id: "office", name: "Get to know a buying office", how: "Customers, then research an office until your relationship reaches 15.", done: () => BUYERS.some((b) => rel(b.id) >= 15), reward: { contacts: 3 } },
-    { id: "track", name: "Track a pursuit before its RFP", how: "In the Pipeline, track a forecast or sources-sought lead.", done: () => G.S.opps.some((o) => o.tracked && o.stage !== "rfp") || G.S.stats.bids > 0, reward: { rep: 2 } },
-    { id: "bid", name: "Submit your first proposal", how: "Start a proposal on an RFP, write it to 100% and submit before the due date.", done: () => G.S.stats.bids > 0, reward: { cash: 2500 } },
-    { id: "win", name: "Win your first contract", how: "Micro-purchases and subcontracts are the easiest first wins.", done: () => G.S.stats.wins > 0, reward: { cash: 5e3, rep: 3 } },
-    { id: "hire", name: "Hire your first employee", how: "Open a requisition in Hiring once you have work to staff.", done: () => G.S.stats.hires > 0 || G.S.employees.length > 0, reward: { rep: 2 } },
-    { id: "gym", name: "Work out three days in a row", how: "Drive to the gym. A streak raises your max energy faster.", done: () => (G.S.streak || 0) >= 3, reward: { contacts: 2 } }
-  ];
-  var doneSet = () => {
-    var _a;
-    return (_a = G.S).goalsDone || (_a.goalsDone = []);
-  };
-  var goalsLeft = () => GOALS.filter((g) => !doneSet().includes(g.id));
-  var goalsDone = () => doneSet().length;
-  function checkGoals() {
-    const S = G.S;
-    if (!S || S.day > 400) return;
-    for (const g of goalsLeft()) if (g.done()) {
-      doneSet().push(g.id);
-      const r = g.reward, bits = [];
-      if (r.cash) {
-        post(S, { d: S.day, a: "equity", pl: 0, cash: r.cash, m: `Small business grant: ${g.name}` });
-        bits.push(money(r.cash) + " grant");
-      }
-      if (r.rep) {
-        S.rep = Math.min(100, S.rep + r.rep);
-        bits.push(`+${r.rep} reputation`);
-      }
-      if (r.contacts) {
-        S.contacts += r.contacts;
-        bits.push(`+${r.contacts} contacts`);
-      }
-      log(`Goal complete: ${g.name}. ${bits.join(", ")}.`, "big");
-      toast(`Goal complete: ${g.name}`);
-    }
-  }
-
-  // src/sim/achievements.ts
-  var ACHIEVEMENTS = [
-    { id: "sam", name: "Open for business", how: "Register your company in SAM", test: (s) => s.registered },
-    { id: "firstbid", name: "First bid", how: "Submit your first proposal", test: (s) => s.stats.bids >= 1 },
-    { id: "firstwin", name: "Ink on paper", how: "Win your first contract", test: (s) => s.stats.wins >= 1 },
-    { id: "gymrat", name: "Gym rat", how: "Work out 10 times", test: (s) => s.stats.workouts >= 10 },
-    { id: "payroll", name: "Payroll", how: "Make your first hire", test: (s) => s.employees.length >= 1 },
-    { id: "office", name: "Corner office", how: "Lease a real office", test: (s) => ["suite", "floor", "hq"].includes(s.office) },
-    { id: "six", name: "Six figures", how: "Reach $100k trailing revenue", test: () => ttm() >= 1e5 },
-    { id: "exc", name: "Exceptional", how: "Earn an Exceptional CPARS", test: (s) => s.stats.exceptional >= 1 },
-    { id: "seven", name: "Seven figures", how: "Reach $1M trailing revenue", test: () => ttm() >= 1e6 },
-    { id: "deal", name: "Deal maker", how: "Acquire a company", test: (s) => s.stats.acquisitions >= 1 },
-    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 }
-  ];
-  function checkAchievements() {
-    checkGoals();
-    const S = G.S;
-    for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
-      S.achievements[a.id] = S.day;
-      S.rep = clamp(S.rep + 1, 0, 100);
-      log(`Achievement unlocked: ${a.name}.`, "big");
-      toast(`Achievement: ${a.name}`, "ach");
-    }
-  }
-
   // src/sim/bids.ts
   function proposalSessionPreview(p) {
     const S = G.S, P4 = BALANCE.proposal, sk = S.player.skills.prop;
@@ -2956,6 +2731,7 @@
     const quality = new Breakdown("Session quality").add("Base", P4.qualityBase).add("Your Proposals skill", sk * P4.qualityPerSkill).add("Good day or bad day", G.rng.range(-P4.qualityNoise, P4.qualityNoise));
     if (mastery("pitch")) quality.add(`Orals pitch mastery ${mastery("pitch")}`, 0.5 * mastery("pitch"));
     if (buffActive("poised")) quality.add("Poised", 5);
+    if (hasAmenity("war")) quality.add("Proposal war room", 3);
     return { progress, quality };
   }
   function addPropWork(p, prog, qual) {
@@ -3081,7 +2857,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     if (pw.length && open.length) {
       const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
       for (const p of open) {
-        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100, 30 + avgSk * 6.5 + G.rng.range(-5, 5));
+        const war = hasAmenity("war");
+        addPropWork(p, out * BALANCE.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
         if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
       }
     }
@@ -3223,6 +3000,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     if (deposit) post(S, { d: S.day, a: "facilities", pl: -deposit, cash: -deposit, m: "Deposit: " + o.name });
     S.office = id;
+    if (clearAmenities()) log("Your old build-out stays with the old lease. The new space starts bare.");
     log(`You moved into a ${o.name.toLowerCase()} for ${money(o.rent)} a month.`, "big");
     checkAchievements();
   }
@@ -4115,9 +3893,10 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   }
   function postCosts(day2) {
     const S = G.S, P4 = BALANCE.people;
-    const rent = office().rent;
-    if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office().name + " rent" });
+    const rent = office2().rent;
+    if (rent) post(S, { d: day2, a: "facilities", pl: -rent, cash: -rent, m: office2().name + " rent" });
     for (const b of branchList()) post(S, { d: day2, a: "facilities", pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
+    amenityUpkeep(day2);
     const oh = Math.round(BALANCE.finance.baseMonthlyOverhead + (S.registered ? BALANCE.finance.samUpkeep : 0) + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
     post(S, { d: day2, a: "overhead", pl: -oh, cash: -oh, m: "Insurance, software, IT, phones" });
   }
@@ -4579,7 +4358,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
       S.lastWorkout = S.day;
       S.stats.workouts++;
-      S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery("lift")) * (buffActive("pumped") ? 1.3 : 1)).toFixed(2);
+      S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery("lift")) * (buffActive("pumped") ? 1.3 : 1) * (hasAmenity("gym") ? 1.1 : 1)).toFixed(2);
       const up = updateMaxEnergy(), nx = nextEnergyTier(S.fitness);
       if (up > 0) {
         log(`Workout streak ${S.streak}. Max energy is now ${S.maxEnergy}.`, "good");
@@ -4590,7 +4369,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     },
     coffee: () => {
       const S = G.S, E = BALANCE.energy;
-      if (S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
+      const bar = hasAmenity("coffee");
+      if (!bar && S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
       if (S.coffeeDay !== S.day) {
         S.coffeeDay = S.day;
         S.coffees = 0;
@@ -4599,8 +4379,8 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       const e = spend(0, A.coffee.h);
       if (e) return e;
       S.coffees = (S.coffees || 0) + 1;
-      payPersonal(E.coffeeCost, "Coffee");
-      S.energy = Math.min(S.maxEnergy, S.energy + E.coffee);
+      if (!bar) payPersonal(E.coffeeCost, "Coffee");
+      S.energy = Math.min(S.maxEnergy, S.energy + E.coffee + (bar ? 4 : 0));
       return "";
     },
     network: () => {
@@ -5091,7 +4871,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     else b.add(T.name + " competition", T.bonus);
     if (opp.sole) b.add("8(a) sole-source award, no competition", W3.soleSource);
     if (!isSmall() && (opp.tier === "fo" || opp.tier === "to")) {
-      const Z = BALANCE.size, r = sizeReceipts(), t = Math.min(1, Math.max(0, (r - Z.standard) / (Z.midTierTop - Z.standard)));
+      const Z = BALANCE.size, r = sizeReceipts2(), t = Math.min(1, Math.max(0, (r - Z.standard) / (Z.midTierTop - Z.standard)));
       b.add(t < 1 ? "Mid-tier: too big for set-asides, too small to beat the giants" : "Large business, competing with the giants", Z.midTierPenalty * (1 - 0.6 * t));
     }
     if (isBlueBird(opp)) b.add("Blue bird: you never met this customer", W3.blueBird);
@@ -5156,6 +4936,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     }
     if (opp.tier !== "sub" && opp.tier !== "micro" && mentors()) b.add("Mentor-protege past performance from a partner prime", Math.min(2, mentors()) * W3.ppEach);
     if (opp.tier === "sub") b.add(S.contacts ? `People you know at primes (${S.contacts})` : "No contacts at the prime", S.contacts ? Math.min(W3.contactMax, S.contacts * W3.contactEach) : W3.noContacts);
+    if (opp.reqClear && hasAmenity("scif")) b.add("Your accredited SCIF", 5);
     if (opp.reqClear && S.player.clearance === "None" && !S.employees.some((e) => e.clearance !== "None")) b.add("No cleared staff", W3.noClearance);
     if (S.player.bg === "co") b.add("You know the FAR (background)", W3.coPerk);
     if (opp.recompete) b.add("Incumbent advantage", W3.incumbent);
@@ -5200,6 +4981,294 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
     return "";
   }
 
+  // src/sim/goals.ts
+  var GOALS = [
+    { id: "sam", name: "Register in SAM", how: "From the Dashboard or your Founder screen. Nothing federal happens without it.", done: () => G.S.registered, reward: { rep: 2 } },
+    { id: "office", name: "Get to know a buying office", how: "Customers, then research an office until your relationship reaches 15.", done: () => BUYERS.some((b) => rel(b.id) >= 15), reward: { contacts: 3 } },
+    { id: "track", name: "Track a pursuit before its RFP", how: "In the Pipeline, track a forecast or sources-sought lead.", done: () => G.S.opps.some((o) => o.tracked && o.stage !== "rfp") || G.S.stats.bids > 0, reward: { rep: 2 } },
+    { id: "bid", name: "Submit your first proposal", how: "Start a proposal on an RFP, write it to 100% and submit before the due date.", done: () => G.S.stats.bids > 0, reward: { cash: 2500 } },
+    { id: "win", name: "Win your first contract", how: "Micro-purchases and subcontracts are the easiest first wins.", done: () => G.S.stats.wins > 0, reward: { cash: 5e3, rep: 3 } },
+    { id: "hire", name: "Hire your first employee", how: "Open a requisition in Hiring once you have work to staff.", done: () => G.S.stats.hires > 0 || G.S.employees.length > 0, reward: { rep: 2 } },
+    { id: "gym", name: "Work out three days in a row", how: "Drive to the gym. A streak raises your max energy faster.", done: () => (G.S.streak || 0) >= 3, reward: { contacts: 2 } }
+  ];
+  var doneSet = () => {
+    var _a;
+    return (_a = G.S).goalsDone || (_a.goalsDone = []);
+  };
+  var goalsLeft = () => GOALS.filter((g) => !doneSet().includes(g.id));
+  var goalsDone = () => doneSet().length;
+  function checkGoals() {
+    const S = G.S;
+    if (!S || S.day > 400) return;
+    for (const g of goalsLeft()) if (g.done()) {
+      doneSet().push(g.id);
+      const r = g.reward, bits = [];
+      if (r.cash) {
+        post(S, { d: S.day, a: "equity", pl: 0, cash: r.cash, m: `Small business grant: ${g.name}` });
+        bits.push(money(r.cash) + " grant");
+      }
+      if (r.rep) {
+        S.rep = Math.min(100, S.rep + r.rep);
+        bits.push(`+${r.rep} reputation`);
+      }
+      if (r.contacts) {
+        S.contacts += r.contacts;
+        bits.push(`+${r.contacts} contacts`);
+      }
+      log(`Goal complete: ${g.name}. ${bits.join(", ")}.`, "big");
+      toast(`Goal complete: ${g.name}`);
+    }
+  }
+
+  // src/sim/achievements.ts
+  var ACHIEVEMENTS = [
+    { id: "sam", name: "Open for business", how: "Register your company in SAM", test: (s) => s.registered },
+    { id: "firstbid", name: "First bid", how: "Submit your first proposal", test: (s) => s.stats.bids >= 1 },
+    { id: "firstwin", name: "Ink on paper", how: "Win your first contract", test: (s) => s.stats.wins >= 1 },
+    { id: "gymrat", name: "Gym rat", how: "Work out 10 times", test: (s) => s.stats.workouts >= 10 },
+    { id: "payroll", name: "Payroll", how: "Make your first hire", test: (s) => s.employees.length >= 1 },
+    { id: "office", name: "Corner office", how: "Lease a real office", test: (s) => ["suite", "floor", "hq"].includes(s.office) },
+    { id: "six", name: "Six figures", how: "Reach $100k trailing revenue", test: () => ttm() >= 1e5 },
+    { id: "exc", name: "Exceptional", how: "Earn an Exceptional CPARS", test: (s) => s.stats.exceptional >= 1 },
+    { id: "seven", name: "Seven figures", how: "Reach $1M trailing revenue", test: () => ttm() >= 1e6 },
+    { id: "deal", name: "Deal maker", how: "Acquire a company", test: (s) => s.stats.acquisitions >= 1 },
+    { id: "hundred", name: "Hundred club", how: "Reach 100 employees", test: (s) => s.employees.length >= 100 }
+  ];
+  function checkAchievements() {
+    checkGoals();
+    const S = G.S;
+    for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
+      S.achievements[a.id] = S.day;
+      S.rep = clamp(S.rep + 1, 0, 100);
+      log(`Achievement unlocked: ${a.name}.`, "big");
+      toast(`Achievement: ${a.name}`, "ach");
+    }
+  }
+
+  // src/sim/amenities.ts
+  var SIZE = ["home", "cowork", "suite", "floor", "hq"];
+  var AMENITIES = [
+    { id: "coffee", name: "Espresso bar", cost: 6e3, upkeep: 350, min: "suite", text: "Morale +2 for people who come in. Your coffee is free and gives +4 more energy." },
+    { id: "lounge", name: "Break room and game lounge", cost: 18e3, upkeep: 500, min: "suite", text: "Morale +3 for people who come in. A place to unwind." },
+    { id: "pods", name: "Focus pods", cost: 24e3, upkeep: 400, min: "suite", text: "Quiet rooms for deep work. Contract delivery counts 5% more staff on site." },
+    { id: "war", name: "Proposal war room", cost: 3e4, upkeep: 600, min: "suite", text: "Your proposal team writes 15% faster with +4 quality. Your own sessions get +3 quality." },
+    { id: "gym", name: "Fitness center", cost: 55e3, upkeep: 1200, min: "floor", text: "Morale +3 for people who come in. Your own workouts build 10% more fitness." },
+    { id: "train", name: "Training classroom", cost: 4e4, upkeep: 700, min: "floor", text: "Cross-training takes half as long. Morale +1 for everyone." },
+    { id: "scif", name: "Accredited SCIF", cost: 35e4, upkeep: 6e3, min: "floor", text: "A secure room for classified work. +5 on bids that need cleared staff." }
+  ];
+  var amenity = (id) => AMENITIES.find((a) => a.id === id);
+  var list = () => {
+    var _a;
+    return (_a = G.S).amen || (_a.amen = []);
+  };
+  var hasAmenity = (id) => list().includes(id);
+  var amenityList = () => list().map(amenity);
+  function amenityBlock(a) {
+    const S = G.S;
+    if (hasAmenity(a.id)) return "Installed.";
+    if (SIZE.indexOf(S.office) < SIZE.indexOf(a.min)) return `Needs a ${a.min === "suite" ? "small office suite" : "corporate floor"} or bigger.`;
+    if (S.cash < a.cost) return `Costs ${money(a.cost)}.`;
+    return "";
+  }
+  function buyAmenity(id) {
+    const S = G.S, a = amenity(id), why = amenityBlock(a);
+    if (why) {
+      toast(why, "bad");
+      return why;
+    }
+    post(S, { d: S.day, a: "facilities", pl: -a.cost, cash: -a.cost, m: "Office build-out: " + a.name });
+    list().push(id);
+    log(`Contractors finished the ${a.name.toLowerCase()}. ${a.text}`, "good");
+    checkAchievements();
+    return "";
+  }
+  function amenityUpkeep(day2) {
+    const S = G.S, total2 = amenityList().reduce((s, a) => s + a.upkeep, 0);
+    if (total2) post(S, { d: day2, a: "facilities", pl: -total2, cash: -total2, m: "Office amenities upkeep" });
+  }
+  function clearAmenities() {
+    const n = list().length;
+    G.S.amen = [];
+    return n;
+  }
+
+  // src/sim/derived.ts
+  var levelOf = (id) => LEVELS.find((l) => l.id === id);
+  var office2 = () => OFFICES.find((o) => o.id === G.S.office);
+  var branchList = () => Object.entries(G.S.branches || {}).map(([city, b]) => ({ city, ...b }));
+  var branchSeats = () => branchList().reduce((a, b) => a + b.seats, 0);
+  var branchRent = () => branchList().reduce((a, b) => a + b.rent, 0);
+  var totalSeats = () => office2().seats + branchSeats();
+  function ttm() {
+    return G.S.months.slice(-12).reduce((a, m) => a + (m.pl.revenue || 0), 0);
+  }
+  function pastPerfCount() {
+    const S = G.S;
+    return S.pastPerf.filter((p) => !p.bad).length + S.contracts.filter((c) => c.monthsDone >= 3 && c.avgCpars >= 3).length;
+  }
+  function hasCert(c) {
+    const p = G.S.player;
+    if (!p.certs.includes(c)) return false;
+    if (c === "8(a)" && p.eightAEnds && G.S.day > p.eightAEnds) return false;
+    return true;
+  }
+  function sizeReceipts2() {
+    const m = G.S.months.slice(-36);
+    if (!m.length) return 0;
+    return m.reduce((a, x) => a + (x.pl.revenue || 0), 0) / Math.max(1, m.length / 12);
+  }
+  function isSmall() {
+    return sizeReceipts2() < BALANCE.size.standard;
+  }
+  function bureaucracy() {
+    const n = G.S.employees.length, Z = BALANCE.size;
+    return n > Z.bureaucracyFrom ? 1 + Z.bureaucracyPerDoubling * Math.log2(n / Z.bureaucracyFrom) : 1;
+  }
+  function eligibleSetAside(sa) {
+    if (["SDVOSB", "WOSB", "HUBZone", "8(a)", "SB"].includes(sa) && !isSmall()) return false;
+    if (["SDVOSB", "WOSB", "HUBZone", "8(a)"].includes(sa)) return hasCert(sa);
+    return true;
+  }
+  function fitnessBonus(f) {
+    const c = BALANCE.energy.curve;
+    for (let i = 1; i < c.length; i++) if (f <= c[i][0]) {
+      const [x0, y0] = c[i - 1], [x1, y1] = c[i];
+      return Math.round(y0 + (y1 - y0) * (f - x0) / (x1 - x0));
+    }
+    return c[c.length - 1][1];
+  }
+  function baseEnergy() {
+    return G.S.player.bg === "grad" ? BALANCE.energy.grad : BALANCE.energy.base;
+  }
+  function nextEnergyTier(f) {
+    const c = BALANCE.energy.curve;
+    const n = c.find((p) => p[0] > f);
+    return n ? { at: n[0], energy: baseEnergy() + n[1] } : null;
+  }
+  function personOutput(e) {
+    return levelOf(e.level).out * (0.6 + e.skill * 0.08);
+  }
+  function altOf(e) {
+    const x = e;
+    if (x.alt !== void 0) return x.alt;
+    let h2 = 11;
+    for (const c of e.id) h2 = h2 * 31 + c.charCodeAt(0) >>> 0;
+    const adj = ADJACENT[e.fn] || [];
+    return x.alt = h2 % 100 < 50 && adj.length ? adj[(h2 >>> 8) % adj.length] : null;
+  }
+  function fnCredit(e, fn) {
+    return e.fn === fn ? 1 : altOf(e) === fn ? BALANCE.delivery.altFunctionCredit : BALANCE.delivery.offFunctionCredit;
+  }
+  var wsFnCredit = (e, ws) => FUNCTIONS[e.fn].ws === ws ? 1 : (() => {
+    const a = altOf(e);
+    return a && FUNCTIONS[a].ws === ws ? BALANCE.delivery.altFunctionCredit : 0.6;
+  })();
+  function wsCount(ws) {
+    return G.S.employees.filter((e) => e.assign === ws).reduce((a, e) => a + personOutput(e) * wsFnCredit(e, ws), 0);
+  }
+  function seatsUsed() {
+    return G.S.employees.filter((e) => e.mode !== "remote").length;
+  }
+  function creditLimit() {
+    return (BALANCE.finance.creditBase + G.S.ar * BALANCE.finance.creditAr + ttm() * BALANCE.finance.creditTtm) * (hasPerk("banker") ? 1.25 : 1);
+  }
+  function capacity() {
+    return BALANCE.win.capacityBase + ttm() * BALANCE.win.capacityTtm + G.S.employees.length * BALANCE.win.capacityPerHead;
+  }
+  function overheadSavings() {
+    const f = BALANCE.finance;
+    return Math.min(f.financeWsMax + (G.S.player.bg === "finance" ? f.financePerk : 0), wsCount("finance") * f.financeWsDiscount + (G.S.player.bg === "finance" ? f.financePerk : 0));
+  }
+  function titleOf(e) {
+    const F = FUNCTIONS[e.fn];
+    switch (e.level) {
+      case "c":
+        return F.c;
+      case "svp":
+        return "SVP, " + F.name;
+      case "director":
+        return "Director of " + F.name;
+      case "manager":
+        return F.name + " Manager";
+      case "senior":
+        return "Senior " + F.noun;
+      case "junior":
+        return "Junior " + F.noun;
+      case "intern":
+        return F.noun + " Intern";
+      default:
+        return F.noun;
+    }
+  }
+  var staffVer = 0;
+  var staffKey = "";
+  var staffMap = null;
+  var staffArr = null;
+  function staffChanged() {
+    staffVer++;
+  }
+  function staffIndex() {
+    const S = G.S, k = `${S.day}|${S.employees.length}|${staffVer}`;
+    if (k !== staffKey || !staffMap || staffArr !== S.employees) {
+      staffMap = staffByContract();
+      staffKey = k;
+      staffArr = S.employees;
+    }
+    return staffMap;
+  }
+  function staffByContract() {
+    const m = /* @__PURE__ */ new Map();
+    for (const e of G.S.employees) if (e.assign.startsWith("c:")) {
+      const k = e.assign.slice(2);
+      let a = m.get(k);
+      if (!a) m.set(k, a = []);
+      a.push(e);
+    }
+    return m;
+  }
+  function coverage(c, byC) {
+    const S = G.S, D = BALANCE.delivery;
+    const req = c.lcats.reduce((a, l) => a + l.n, 0);
+    const fns = c.lcats.map((l) => l.fn);
+    let have = c.selfDays / D.fteDays;
+    let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
+    const staff = (byC || staffIndex()).get(c.id) || [];
+    const pods = hasAmenity("pods");
+    for (const e of staff) {
+      const f = (pods && e.mode !== "remote" ? 1.05 : 1) * (e.level === "intern" ? D.internCredit : 1) * Math.max(...fns.map((fn) => fnCredit(e, fn)));
+      have += f;
+      skill += e.skill * f;
+      w += f;
+    }
+    return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
+  }
+  function burn() {
+    const S = G.S, P4 = BALANCE.people;
+    return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P4.fringe) + office2().rent + branchRent() + amenityList().reduce((a, x) => a + x.upkeep, 0) + BALANCE.finance.baseMonthlyOverhead + S.employees.length * P4.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
+  }
+  function monthlyBilling() {
+    return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0);
+  }
+  function moraleTarget(e, ctx) {
+    const S = G.S, P4 = BALANCE.people, hr = ctx ? ctx.hr : wsCount("hr"), ops = ctx ? ctx.ops : wsCount("ops");
+    const b = new Breakdown("Morale target").add("Baseline", P4.moraleBase).add("HR team", hr * P4.moraleHr);
+    if (hasPerk("mentor")) b.add("Your leadership (Mentor perk)", 4);
+    for (const [l, v] of politicsMorale(e)) b.add(l, v);
+    if (traitOf(e) === "mentor") b.add("Mentor: enjoys helping others", 2);
+    if (S.office === "floor" || S.office === "hq") b.add("Nice office", P4.moraleBigOffice);
+    if (e.mode !== "remote") {
+      if (hasAmenity("coffee")) b.add("Espresso bar", 2);
+      if (hasAmenity("lounge")) b.add("Break room and lounge", 3);
+      if (hasAmenity("gym")) b.add("Fitness center", 3);
+    }
+    if (hasAmenity("train")) b.add("Training classroom", 1);
+    if (S.employees.length > 25 && ops < S.employees.length / 40) b.add("No operations support", P4.moraleNoOps);
+    if (e.assign === "bench") b.add("Sitting on the bench", P4.moraleBench);
+    if (e.mode === "remote" && e.wantsMode === "onsite") b.add("Wants to be in the office", P4.moraleWrongMode);
+    if (e.wantsMode !== "any" && e.wantsMode !== e.mode && !(e.mode === "remote" && e.wantsMode === "onsite")) b.add("Not their preferred work mode", -4);
+    return b;
+  }
+
   // src/sim/branches.ts
   var BRANCH = { seats: 12, baseRent: 4e3, rentPerCondoDollar: 6e-3, setupMonths: 1.5 };
   var branchCost = (city) => Math.round((BRANCH.baseRent + cityOf(city).condo * BRANCH.rentPerCondoDollar) / 100) * 100;
@@ -5220,7 +5289,7 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
   function closeBranch(city) {
     const S = G.S;
     if (!hasBranch(city)) return "No branch there.";
-    if (seatsUsed() > office().seats + branchSeats() - S.branches[city].seats) return "Move people to remote work first: there would not be enough seats.";
+    if (seatsUsed() > office2().seats + branchSeats() - S.branches[city].seats) return "Move people to remote work first: there would not be enough seats.";
     delete S.branches[city];
     log(`You closed the ${cityOf(city).name} branch.`);
     changed();
@@ -6963,9 +7032,9 @@ It still counts: ${buyer(o.office).short} knows you better (+4 relationship), th
       if (C.meta.buildings[sp.model]?.night && (G2.S.hour >= 17 || G2.S.hour < 7.5)) names.add("b_" + sp.model + "_n");
     }
     for (const c of [C.car, ...C.ai]) names.add("car_" + c.model);
-    const list = [...names], L2 = { label, total: list.length, done: 0, t0: performance.now() };
+    const list2 = [...names], L2 = { label, total: list2.length, done: 0, t0: performance.now() };
     C.loading = L2;
-    for (const n of list) {
+    for (const n of list2) {
       let im = C.imgs.get(n);
       if (!im) {
         im = new Image();
@@ -7342,14 +7411,14 @@ ${lines}`, choices: ch });
     const movers = [{ car, x: car.x, y: car.y, me: true }];
     for (const c of C.ai) if (c.p) movers.push({ car: { ...c.p, model: c.model, color: c.color }, x: c.p.x, y: c.p.y });
     for (const p of C.peds) movers.push({ ped: p, x: p.x, y: p.y });
-    const list = items.slice();
+    const list2 = items.slice();
     for (const mv of movers) {
       const [sx, sy] = P2(mv.x, mv.y);
       if (sx < view[0] || sx > view[2] || sy < view[1] || sy > view[3]) continue;
       const X = mv.x + mv.y;
       let at = 0;
-      for (let i = 0; i < list.length; i++) {
-        const it = list[i];
+      for (let i = 0; i < list2.length; i++) {
+        const it = list2[i];
         if (!it.foot) {
           if (it.x - it.y < mv.x - mv.y) at = i + 1;
           continue;
@@ -7358,12 +7427,12 @@ ${lines}`, choices: ch });
         if (X < f[0] + f[1] - 3 || X > f[2] + f[3] + 3) continue;
         if (inFront(mv, f)) at = i + 1;
       }
-      list.splice(at, 0, mv);
+      list2.splice(at, 0, mv);
     }
     const pscale = z * PPM / 144;
     const [csx, csy] = toS(car.x, car.y);
     let passed = false, hidden = false;
-    for (const it of list) {
+    for (const it of list2) {
       if (it.me) passed = true;
       if (it.model) {
         const b = C.meta.buildings[it.model], im = b && img("b_" + it.model);
@@ -8095,17 +8164,17 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     chars.push({ c: true, me: true, x: G3.S.px, y: G3.S.py, look: G3.S.player.look, dir: W2.dir, fr: frameOf(W2.moving, W2.walkT, false) });
     const props = d.props.slice().sort((a, b) => a.foot[0] + a.foot[2] - (a.foot[1] + a.foot[3]) - (b.foot[0] + b.foot[2] - (b.foot[1] + b.foot[3])));
     chars.sort((a, b) => a.x - a.y - (b.x - b.y));
-    const list = props.map((p) => ({ p }));
+    const list2 = props.map((p) => ({ p }));
     for (const c of chars) {
       let at = 0;
-      for (let i = 0; i < list.length; i++) {
-        const it = list[i];
+      for (let i = 0; i < list2.length; i++) {
+        const it = list2[i];
         if (it.p ? inFront2(c, it.p) : true) at = i + 1;
       }
-      list.splice(at, 0, c);
+      list2.splice(at, 0, c);
     }
     const s = d.ppm / 144;
-    for (const it of list) {
+    for (const it of list2) {
       if (it.p) {
         const im = img2(d.atlas), a = it.p.a;
         if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]);
@@ -9434,7 +9503,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       const tin = today.filter((t) => t.cash > 0).reduce((a, t) => a + t.cash, 0), tout = -today.filter((t) => t.cash < 0).reduce((a, t) => a + t.cash, 0);
       const days = (S.days || []).slice(-30).reverse();
       const dueSoon = (S.arq || []).filter((x) => x.due <= S.day + 7).reduce((a, x) => a + x.amt, 0);
-      const txRows = (list) => list.map((t) => `<tr class="sub"><td></td><td>${esc2(t.m || ACC[t.a])}</td><td class="num">${t.cash > 0 ? usd(t.cash) : ""}</td><td class="num">${t.cash < 0 ? usd(-t.cash) : ""}</td><td></td></tr>`).join("");
+      const txRows = (list2) => list2.map((t) => `<tr class="sub"><td></td><td>${esc2(t.m || ACC[t.a])}</td><td class="num">${t.cash > 0 ? usd(t.cash) : ""}</td><td class="num">${t.cash < 0 ? usd(-t.cash) : ""}</td><td></td></tr>`).join("");
       return head + `<section class="figs">
       ${kpi("Cash right now", usd(S.cash), S.cash < 0 ? "Drawing on the credit line" : "In the bank", S.cash < 0 ? "neg" : "")}
       ${kpi("In today", usd(tin), today.length + " transactions so far")}
@@ -9494,9 +9563,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         }
         if (v.rev) a.title = v.title;
       }));
-      const list = Object.values(agg).sort((a, b) => b.rev - a.rev);
+      const list2 = Object.values(agg).sort((a, b) => b.rev - a.rev);
       return head + `<section class="card scroll"><p class="sub">Direct cost is the salary and fringe of the people you assigned. Overhead and G&A are not spread here yet.</p><table class="fin"><thead><tr><th>Contract</th><th class="num">Revenue, month ${last.m}</th><th class="num">Direct cost</th><th class="num">Revenue, 12 months</th><th class="num">Direct margin</th></tr></thead><tbody>
-      ${list.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money4(a.lastRev)}</td><td class="num">${money4(a.lastCost)}</td><td class="num">${money4(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
+      ${list2.map((a) => `<tr><td>${esc2(a.title)}</td><td class="num">${money4(a.lastRev)}</td><td class="num">${money4(a.lastCost)}</td><td class="num">${money4(a.rev)}</td><td class="num ${a.rev - a.cost < 0 ? "bad" : ""}">${a.rev ? pctf((a.rev - a.cost) / a.rev) : "\u2013"}</td></tr>`).join("") || '<tr><td colspan="5">No contract activity yet.</td></tr>'}
     </tbody></table></section>`;
     }
     const tx = S.ledger.slice(-80).reverse();
@@ -9577,7 +9646,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       <section class="figs">
         ${fig("Cash", moneyShort2(S.cash), S.cash < 0 ? `Credit line ${moneyShort2(-S.cash)} of ${moneyShort2(creditLimit2())}` : runway === null ? "Cash positive" : `${runway.toFixed(1)} months runway`, S.cash < 0 ? "neg" : "")}
         ${fig("Backlog", moneyShort2(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? "" : "s"}`)}
-        ${fig("Revenue, 12 months", moneyShort2(ttm2()), isSmall() ? `${moneyShort2(monthlyRev())} now, ${Math.round(sizeReceipts() / BALANCE.size.standard * 100)}% of SB cap` : `${moneyShort2(monthlyRev())} now, other than small`)}
+        ${fig("Revenue, 12 months", moneyShort2(ttm2()), isSmall() ? `${moneyShort2(monthlyRev())} now, ${Math.round(sizeReceipts2() / BALANCE.size.standard * 100)}% of SB cap` : `${moneyShort2(monthlyRev())} now, other than small`)}
         ${fig("Win rate", wr === null ? "\u2013" : wr + "%", `${S.stats.wins} won, ${S.stats.losses} lost`)}
         ${fig("Reputation", Math.round(S.rep), `${pastPerfCount2()} past performance`)}
         ${fig("People", S.employees.length + 1, `${moneyShort2(burn2())} monthly burn`)}
@@ -9594,7 +9663,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
     pipe() {
       const S = G5.S;
       const tracked = S.opps.filter((o) => o.tracked), leads = S.opps.filter((o) => !o.tracked);
-      const list = (PIPE === "tracked" ? tracked : leads).sort((a, b) => (a.stage === "rfp" ? a.due : a.rfpDay) - (b.stage === "rfp" ? b.due : b.rfpDay));
+      const list2 = (PIPE === "tracked" ? tracked : leads).sort((a, b) => (a.stage === "rfp" ? a.due : a.rfpDay) - (b.stage === "rfp" ? b.due : b.rfpDay));
       const C2 = BALANCE2.capture;
       return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
       <div class="ph-act">${btn("Scan SAM " + cost("scan"), "do", "scan")} ${btn("Research offices", "app", "offices", "pri")}</div></header>
@@ -9611,7 +9680,7 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         <label><input type="checkbox" data-act="rule" data-id="tracked" ${r.tracked ? "checked" : ""}> Only pursuits you track</label></div></section>`;
       })()}
       <div class="tabs"><button class="${PIPE === "tracked" ? "on" : ""}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === "leads" ? "on" : ""}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
-      ${list.length ? `<div class="list">${list.map((o) => {
+      ${list2.length ? `<div class="list">${list2.map((o) => {
         const ch = winChance2(o, null), why = canBid2(o), r = Math.round(rel2(o.office)), v = o.vehicle ? vehicle2(o.vehicle) : null;
         const meetWhy = r < C2.meetMinRel ? `needs relationship ${C2.meetMinRel}` : o.lastMeet && S.day - o.lastMeet < C2.meetCooldown ? `again ${day(o.lastMeet + C2.meetCooldown)}` : "";
         const acts = [];
@@ -9819,6 +9888,11 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
       return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
       <div class="offices">${OFFICES2.map((o) => `<article class="off ${S.office === o.id ? "on" : ""}"><img alt="" class="offthumb" src="assets/scenes/${o.id === "home" ? "apartment" : "office_" + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money4(o.rent) + "/month" : "Free"}</b> \xB7 ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money4(o.rent * 2)} deposit)` : "Move back home", "lease", o.id, "pri")}</article>`).join("")}</div>
+      <section class="card"><h2>Build-out</h2><p class="sub">Upgrades for your current office. They stay behind if you move.${amenityList().length ? ` Upkeep now ${money4(amenityList().reduce((a, x) => a + x.upkeep, 0))} a month.` : ""}</p>
+        <div class="amens">${AMENITIES.map((a) => {
+        const why = amenityBlock(a), own = hasAmenity(a.id);
+        return `<article class="amen ${own ? "own" : ""}"><h3>${esc2(a.name)}</h3><p class="sub">${esc2(a.text)}</p><p class="price"><b>${money4(a.cost)}</b> + ${money4(a.upkeep)}/mo</p>${own ? '<span class="pill good">Installed</span>' : why && !why.startsWith("Costs") ? `<em class="why">${esc2(why)}</em>` : btn("Build it", "amen", a.id, "sm", !!why)}</article>`;
+      }).join("")}</div></section>
       <section class="card"><h2>Branch offices</h2>${branchList().length ? `<ul class="gaps">${branchList().map((b) => `<li><b>${esc2(cityOf(b.city).name)}</b>: ${b.seats} seats, ${money4(b.rent)} a month, open since ${day(b.opened)}</li>`).join("")}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
     },
     acq() {
@@ -10023,6 +10097,9 @@ Morale ${Math.round(e.morale)} (${mood}). Working on: ${asg || "nothing yet"}.`,
         if (r) toast(r, "bad");
         break;
       }
+      case "amen":
+        buyAmenity(id);
+        break;
       case "issue": {
         const [i, c] = id.split("|");
         const r = resolveIssue(i, +c);

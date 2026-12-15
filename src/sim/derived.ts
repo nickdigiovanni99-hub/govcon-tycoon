@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { hasAmenity, amenityList } from './amenities';
 import { hasPerk } from './perks';
 import { G } from './ctx';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
@@ -84,12 +85,13 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   let have = c.selfDays / D.fteDays;
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
   const staff = (byC || staffIndex()).get(c.id) || [];
-  for (const e of staff) { const f = (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))); have += f; skill += e.skill * f; w += f; }
+  const pods = hasAmenity('pods');
+  for (const e of staff) { const f = (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))); have += f; skill += e.skill * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + amenityList().reduce((a, x) => a + x.upkeep, 0) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
@@ -99,6 +101,8 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
+  if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }
+  if (hasAmenity('train')) b.add('Training classroom', 1);
   if (S.employees.length > 25 && ops < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);

@@ -1,4 +1,5 @@
 import { credEffects } from './credentials';
+import { hasAmenity } from './amenities';
 import { officeProfile, intelEffects } from './intel';
 import { hasPerk } from './perks';
 import { G, moneyShort } from './ctx';
@@ -173,6 +174,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.tier !== 'sub' && opp.tier !== 'micro') { const n = S.contracts.filter(c => c.office === opp.office && c.tier !== 'sub' && c.tier !== 'micro').length; if (n >= 3) b.add(`You already hold ${n} contracts with ${buyer(opp.office).short}; contracting officers spread awards`, -Math.min(18, (n - 2) * 3)); }
   if (opp.tier !== 'sub' && opp.tier !== 'micro' && mentors()) b.add('Mentor-protege past performance from a partner prime', Math.min(2, mentors()) * W.ppEach);
   if (opp.tier === 'sub') b.add(S.contacts ? `People you know at primes (${S.contacts})` : 'No contacts at the prime', S.contacts ? Math.min(W.contactMax, S.contacts * W.contactEach) : W.noContacts);
+  if (opp.reqClear && hasAmenity('scif')) b.add('Your accredited SCIF', 5);
   if (opp.reqClear && S.player.clearance === 'None' && !S.employees.some(e => e.clearance !== 'None')) b.add('No cleared staff', W.noClearance);
   if (S.player.bg === 'co') b.add('You know the FAR (background)', W.coPerk);
   if (opp.recompete) b.add('Incumbent advantage', W.incumbent);

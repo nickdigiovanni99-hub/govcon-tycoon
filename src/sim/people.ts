@@ -1,4 +1,5 @@
 import { hasPerk } from './perks';
+import { hasAmenity } from './amenities';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
 import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
@@ -179,8 +180,9 @@ export function crossTrain(eid: string, fn: Person['fn']) {
   if ((e as any).xtrain) return 'Already in training.';
   if (S.cash < D.crossTrainCost) return `Training costs ${money(D.crossTrainCost)}.`;
   post(S, { d: S.day, a: 'training', pl: -D.crossTrainCost, cash: -D.crossTrainCost, m: `Cross-training: ${e.name}` });
-  (e as any).xtrain = { fn, done: S.day + D.crossTrainDays };
-  log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${D.crossTrainDays} days.`);
+  const days = Math.round(D.crossTrainDays * (hasAmenity('train') ? 0.5 : 1));
+  (e as any).xtrain = { fn, done: S.day + days };
+  log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
   return '';
 }
 export function dailyCrossTrain() {

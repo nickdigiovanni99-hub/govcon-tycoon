@@ -79,6 +79,7 @@ function manage(st: Strategy) {
   const S = G.S, burn = A.burn();
   const reserve = st.greedy ? 20000 : burn * 2;
   for (const c of A.CREDS) if (!A.credStatus(c.id) && !A.credBlocker(c) && S.cash > reserve + c.cost * 2) A.startCred(c.id);
+  if (st.corp) for (const a of A.AMENITIES) if (a.id !== 'scif' && !A.amenityBlock(a) && S.cash > reserve + a.cost * 3 && S.employees.length >= 8) A.buyAmenity(a.id);
   const byC = A.staffByContract();
   for (const c of S.contracts) {
     const k = A.coverage(c, byC);

@@ -1,4 +1,5 @@
 import { hasPerk } from './perks';
+import { hasAmenity } from './amenities';
 import { recordLoss, recordWin, rivalByName } from './rivals';
 import { marketPay } from './people';
 import { addPrel } from './partners';
@@ -29,6 +30,7 @@ export function proposalSession(p: Proposal) {
   const quality = new Breakdown('Session quality').add('Base', P.qualityBase).add('Your Proposals skill', sk * P.qualityPerSkill).add('Good day or bad day', G.rng.range(-P.qualityNoise, P.qualityNoise));
   if (mastery('pitch')) quality.add(`Orals pitch mastery ${mastery('pitch')}`, 0.5 * mastery('pitch'));
   if (buffActive('poised')) quality.add('Poised', 5);
+  if (hasAmenity('war')) quality.add('Proposal war room', 3);
   return { progress, quality };
 }
 export function addPropWork(p: Proposal, prog: number, qual: number) {
@@ -100,7 +102,8 @@ export function dailyBids() {
   if (pw.length && open.length) {
     const out = pw.reduce((a, e) => a + personOutput(e), 0), avgSk = pw.reduce((a, e) => a + e.skill, 0) / pw.length;
     for (const p of open) {
-      addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100, 30 + avgSk * 6.5 + G.rng.range(-5, 5));
+      const war = hasAmenity('war');
+      addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
       if (p.progress >= 100) doSubmit(p, `Your proposal team submitted ${p.opp.title}.`);
     }
   }

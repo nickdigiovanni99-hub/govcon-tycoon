@@ -1,4 +1,5 @@
 import { hasPerk, PERKS } from './perks';
+import { hasAmenity } from './amenities';
 import { learnIntel } from './intel';
 import { G, log, toast, changed, clockLabel, dateLabel, money } from './ctx';
 import { mastery, buffActive, MINIGAMES } from './minigames';
@@ -180,7 +181,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const e = spend(A.workout.e, A.workout.h); if (e) return e;
     S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
     S.lastWorkout = S.day; S.stats.workouts++;
-    S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery('lift')) * (buffActive('pumped') ? 1.3 : 1)).toFixed(2);
+    S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery('lift')) * (buffActive('pumped') ? 1.3 : 1) * (hasAmenity('gym') ? 1.1 : 1)).toFixed(2);
     const up = updateMaxEnergy(), nx = nextEnergyTier(S.fitness);
     if (up > 0) { log(`Workout streak ${S.streak}. Max energy is now ${S.maxEnergy}.`, 'good'); if (up >= 5 || S.maxEnergy % 50 === 0) toast(`Max energy ${S.maxEnergy}`); }
     else log(`Solid workout. Streak ${S.streak} day${S.streak > 1 ? 's' : ''}.${nx ? ` Keep going: ${nx.energy} max energy at fitness ${nx.at}.` : ''}`);
@@ -188,12 +189,13 @@ export const ACTIONS: Record<string, ActionFn> = {
   },
   coffee: () => {
     const S = G.S, E = B.energy;
-    if (S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
+    const bar = hasAmenity('coffee');
+    if (!bar && S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
     if (S.coffeeDay !== S.day) { S.coffeeDay = S.day; S.coffees = 0; }
     if ((S.coffees || 0) >= E.coffeeMax) return 'Two coffees is your limit. Your hands are shaking.';
     const e = spend(0, A.coffee.h); if (e) return e;
-    S.coffees = (S.coffees || 0) + 1; payPersonal(E.coffeeCost, 'Coffee');
-    S.energy = Math.min(S.maxEnergy, S.energy + E.coffee); return '';
+    S.coffees = (S.coffees || 0) + 1; if (!bar) payPersonal(E.coffeeCost, 'Coffee');
+    S.energy = Math.min(S.maxEnergy, S.energy + E.coffee + (bar ? 4 : 0)); return '';
   },
   network: () => {
     const S = G.S, e = spend(A.network.e, A.network.h); if (e) return e;

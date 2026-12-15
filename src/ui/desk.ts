@@ -448,6 +448,8 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
       <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" class="offthumb" src="assets/scenes/${o.id === 'home' ? 'apartment' : 'office_' + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
+      <section class="card"><h2>Build-out</h2><p class="sub">Upgrades for your current office. They stay behind if you move.${A.amenityList().length ? ` Upkeep now ${money(A.amenityList().reduce((a, x) => a + x.upkeep, 0))} a month.` : ''}</p>
+        <div class="amens">${A.AMENITIES.map(a => { const why = A.amenityBlock(a), own = A.hasAmenity(a.id); return `<article class="amen ${own ? 'own' : ''}"><h3>${esc(a.name)}</h3><p class="sub">${esc(a.text)}</p><p class="price"><b>${money(a.cost)}</b> + ${money(a.upkeep)}/mo</p>${own ? '<span class="pill good">Installed</span>' : why && !why.startsWith('Costs') ? `<em class="why">${esc(why)}</em>` : btn('Build it', 'amen', a.id, 'sm', !!why)}</article>`; }).join('')}</div></section>
       <section class="card"><h2>Branch offices</h2>${A.branchList().length ? `<ul class="gaps">${A.branchList().map(b => `<li><b>${esc(A.cityOf(b.city).name)}</b>: ${b.seats} seats, ${money(b.rent)} a month, open since ${day(b.opened)}</li>`).join('')}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
   },
   acq() {
@@ -557,6 +559,7 @@ export function onDeskClick(ev) {
     case 'fin': FIN = id; break;
     case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'cred': { const r = A.startCred(id); if (r) A.toast(r, 'bad'); break; }
+    case 'amen': A.buyAmenity(id); break;
     case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }
     case 'mg': openMinigame(id); return;
