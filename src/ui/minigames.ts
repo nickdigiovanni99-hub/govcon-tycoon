@@ -520,45 +520,65 @@ export function minigameCards() {
 
 // ---------- blackjack: personal money, no perks, just a table ----------
 const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const BJ = { shoe: [], player: [], dealer: [], bet: 0, state: 'bet', msg: '' };
+const BJ = { shoe: [], player: [], dealer: [], bet: 0, state: 'bet', msg: '', seenP: 0, seenD: 0, streak: 0, busy: false, net: 0 };
 const cardVal = c => c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
 function total(h) { let t = h.reduce((a, c) => a + cardVal(c), 0), aces = h.filter(c => c.r === 'A').length; while (t > 21 && aces--) t -= 10; return t; }
 function draw() { if (BJ.shoe.length < 15) { BJ.shoe = []; for (let d = 0; d < 6; d++) for (const s of SUITS) for (const r of RANKS) BJ.shoe.push({ s, r }); for (let i = BJ.shoe.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [BJ.shoe[i], BJ.shoe[j]] = [BJ.shoe[j], BJ.shoe[i]]; } } return BJ.shoe.pop(); }
-const cardHTML = (c, hide, i) => hide ? `<div class="pcard back" style="--i:${i}"></div>` : `<div class="pcard ${'♥♦'.includes(c.s) ? 'red' : ''}" style="--i:${i}"><b>${c.r}</b><span>${c.s}</span><em>${c.r}</em></div>`;
+const cardHTML = (c, hide, i, fresh = true, flip = false) => hide ? `<div class="pcard back ${fresh ? '' : 'old'}" style="--i:${i}"></div>` : `<div class="pcard ${'♥♦'.includes(c.s) ? 'red' : ''} ${fresh ? '' : 'old'} ${flip ? 'flip' : ''}" style="--i:${i}"><b>${c.r}</b><span>${c.s}</span><em>${c.r}</em></div>`;
 function bjRender() {
   const bank = A.personal(), hideHole = BJ.state === 'play';
+  const flipHole = !hideHole && BJ.hidWas; BJ.hidWas = hideHole && BJ.dealer.length > 1;
+  const seenD = BJ.seenD, seenP = BJ.seenP; BJ.seenD = BJ.dealer.length; BJ.seenP = BJ.player.length;
   const dTot = hideHole ? cardVal(BJ.dealer[0] || { r: '2' }) : total(BJ.dealer), pTot = total(BJ.player);
   const bets = [100, 500, 2500, 10000].filter(b => b <= bank);
   $('#mgBody').innerHTML = `<div class="bj">
     <div class="felt">
-      <div class="bjrow"><span class="bjlab">Dealer${BJ.dealer.length ? ` · ${dTot}${hideHole ? '+' : ''}` : ''}</span><div class="hand">${BJ.dealer.map((c, i) => cardHTML(c, hideHole && i === 1, i)).join('')}</div></div>
+      <div class="bjrow"><span class="bjlab">Dealer${BJ.dealer.length ? ` · ${dTot}${hideHole ? '+' : ''}` : ''}</span><div class="hand">${BJ.dealer.map((c, i) => cardHTML(c, hideHole && i === 1, i - seenD, i >= seenD, flipHole && i === 1)).join('')}</div></div>
+      ${BJ.net ? `<div class="chips ${BJ.net > 0 ? 'in' : 'out'}" aria-hidden="true">${'<i></i>'.repeat(Math.min(8, 2 + Math.round(Math.log10(Math.abs(BJ.net)))))}</div>` : ''}
       <div class="bjmsg ${BJ.msg.startsWith('You win') || BJ.msg.startsWith('Blackjack') ? 'win' : BJ.msg.startsWith('Dealer wins') || BJ.msg.startsWith('Bust') ? 'lose' : ''}">${esc(BJ.msg || 'Blackjack pays 3 to 2. Dealer stands on 17.')}</div>
-      <div class="bjrow"><span class="bjlab">You${BJ.player.length ? ` · ${pTot}` : ''}${BJ.bet ? ` · bet ${A.money(BJ.bet)}` : ''}</span><div class="hand">${BJ.player.map((c, i) => cardHTML(c, false, i)).join('')}</div></div>
+      <div class="bjrow"><span class="bjlab">You${BJ.player.length ? ` · ${pTot}` : ''}${BJ.bet ? ` · bet ${A.money(BJ.bet)}` : ''}</span><div class="hand">${BJ.player.map((c, i) => cardHTML(c, false, i - seenP, i >= seenP)).join('')}</div></div>
     </div>
     <div class="bjside"><p class="bjbank">Personal account<strong>${A.money(bank)}</strong></p>
+      ${BJ.streak >= 2 ? `<p class="bjhot">${BJ.streak} wins in a row${BJ.streak >= 4 ? '. The pit boss is watching.' : '.'}</p>` : BJ.streak <= -3 ? `<p class="sub">${-BJ.streak} losses in a row. Maybe call it a night.</p>` : ''}
       <p class="sub">Tonight: <b class="${(G.S.casinoTonight || 0) >= 0 ? 'pos' : 'neg'}">${(G.S.casinoTonight || 0) >= 0 ? '+' : ''}${A.money(G.S.casinoTonight || 0)}</b></p>
-      ${BJ.state === 'play' ? `<div class="bjact"><button class="btn gold big" data-bj="hit">Hit</button><button class="btn big" data-bj="stand">Stand</button>${BJ.player.length === 2 && bank >= BJ.bet ? '<button class="btn big" data-bj="double">Double</button>' : ''}</div>`
+      ${BJ.busy ? '<p class="sub">Dealer is drawing…</p>' : BJ.state === 'play' ? `<div class="bjact"><button class="btn gold big" data-bj="hit">Hit</button><button class="btn big" data-bj="stand">Stand</button>${BJ.player.length === 2 && bank >= BJ.bet ? '<button class="btn big" data-bj="double">Double</button>' : ''}</div>`
         : bets.length ? `<p class="sub">Place a bet</p><div class="bjact">${bets.map(b => `<button class="btn ${b >= 2500 ? 'gold' : 'pri'}" data-bj="bet" data-v="${b}">${A.money(b)}</button>`).join('')}</div>`
         : '<p class="warn">Your personal account is empty. Pay yourself from the Founder screen if you want to keep playing.</p>'}
       <button class="btn ghost" data-bj="leave">Cash out and leave</button></div></div>`;
   $('#mgBody').onclick = e => { const b = e.target.closest('[data-bj]'); if (b) bjAct(b.dataset.bj, +b.dataset.v); };
 }
-function bjSettle(mult, msg) { const net = BJ.bet * mult; A.casinoSettle(net); G.S.casinoTonight = (G.S.casinoTonight || 0) + net; BJ.msg = msg; BJ.state = 'bet'; }
-function dealerPlay() { while (total(BJ.dealer) < 17) BJ.dealer.push(draw()); const d = total(BJ.dealer), p = total(BJ.player);
-  if (d > 21 || p > d) bjSettle(1, `You win ${A.money(BJ.bet)}. Dealer ${d > 21 ? 'busts' : 'has ' + d}.`); else if (p === d) bjSettle(0, `Push at ${p}. Your bet comes back.`); else bjSettle(-1, `Dealer wins with ${d}.`); }
+function bjSettle(mult, msg) {
+  const net = BJ.bet * mult; A.casinoSettle(net); G.S.casinoTonight = (G.S.casinoTonight || 0) + net; BJ.msg = msg; BJ.state = 'bet'; BJ.net = net;
+  if (net > 0) { BJ.streak = Math.max(0, BJ.streak) + 1; sfx(mult >= 1.5 ? 'win' : 'cash'); } else if (net < 0) { BJ.streak = Math.min(0, BJ.streak) - 1; sfx('bad'); }
+}
+// the dealer flips the hole card, then draws one card at a time so you can sweat each one
+function dealerPlay() {
+  BJ.state = 'reveal'; BJ.busy = true; BJ.net = 0; bjRender(); mgTick(false);
+  const stepD = () => {
+    if (MG.open === false || cur !== 'blackjack') return;
+    if (total(BJ.dealer) < 17) { BJ.dealer.push(draw()); mgTick(false); bjRender(); setTimeout(stepD, 650); return; }
+    BJ.busy = false; const d = total(BJ.dealer), p = total(BJ.player);
+    if (d > 21 || p > d) bjSettle(1, `You win ${A.money(BJ.bet)}. Dealer ${d > 21 ? 'busts' : 'has ' + d}.`); else if (p === d) bjSettle(0, `Push at ${p}. Your bet comes back.`); else bjSettle(-1, `Dealer wins with ${d}.`);
+    bjRender();
+  };
+  setTimeout(stepD, 700);
+}
 function bjAct(a, v) {
   if (a === 'leave') { closeMinigame(); return; }
+  if (BJ.busy) return;
+  if (a === 'bet') { BJ.seenP = BJ.seenD = 0; BJ.net = 0; mgTick(false); }
+  if (a === 'hit' || a === 'double') mgTick(false);
   if (a === 'bet') { if (v > A.personal()) return; BJ.bet = v; BJ.player = [draw(), draw()]; BJ.dealer = [draw(), draw()]; BJ.msg = ''; BJ.state = 'play';
     const pb = total(BJ.player) === 21, db = total(BJ.dealer) === 21;
     if (pb || db) { BJ.state = 'done'; if (pb && db) bjSettle(0, 'Both blackjack. Push.'); else if (pb) bjSettle(1.5, `Blackjack! You win ${A.money(BJ.bet * 1.5)}.`); else bjSettle(-1, 'Dealer wins with blackjack.'); } }
-  if (a === 'hit') { BJ.player.push(draw()); if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`); else if (total(BJ.player) === 21) dealerPlay(); }
-  if (a === 'stand') dealerPlay();
-  if (a === 'double') { BJ.bet *= 2; BJ.player.push(draw()); if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`); else dealerPlay(); }
+  if (a === 'hit') { BJ.player.push(draw()); if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`); else if (total(BJ.player) === 21) { dealerPlay(); return; } }
+  if (a === 'stand') { dealerPlay(); return; }
+  if (a === 'double') { BJ.bet *= 2; BJ.player.push(draw()); if (total(BJ.player) > 21) bjSettle(-1, `Bust at ${total(BJ.player)}.`); else { dealerPlay(); return; } }
   bjRender();
 }
 function openBlackjack() {
   cur = 'blackjack'; MG.open = true; const el = root(); el.hidden = false; el.dataset.game = 'blackjack';
   $('#mgTitle').textContent = 'Blackjack'; $('#mgSub').textContent = 'The Golden Mirage · your personal money only';
   if (G.S.casinoDay !== G.S.day) { G.S.casinoDay = G.S.day; G.S.casinoTonight = 0; }
-  BJ.player = []; BJ.dealer = []; BJ.bet = 0; BJ.state = 'bet'; BJ.msg = ''; bjRender();
+  BJ.player = []; BJ.dealer = []; BJ.bet = 0; BJ.state = 'bet'; BJ.msg = ''; BJ.busy = false; BJ.net = 0; BJ.streak = 0; BJ.seenP = BJ.seenD = 0; bjRender();
 }

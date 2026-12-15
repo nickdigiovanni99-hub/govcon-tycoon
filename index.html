@@ -388,7 +388,17 @@ table.fin td.bad{color:var(--red)}
 .pcard.red{color:#b3261e}.pcard b{position:absolute;left:7px;top:5px;font-size:17px}.pcard em{position:absolute;right:7px;bottom:5px;font-size:17px;font-style:normal}.pcard span{position:absolute;inset:0;display:grid;place-items:center;font-size:34px}
 .pcard.back{background:repeating-linear-gradient(45deg,#7a2230 0 6px,#5b1824 6px 12px);border:4px solid #fbfaf6}
 @keyframes deal{from{transform:translate(40px,-30px) rotate(8deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){.pcard{animation:none}}
+.pcard.old{animation:none}
+.pcard.flip{animation:flip .4s ease-out both}
+@keyframes flip{0%{transform:rotateY(90deg)}100%{transform:none}}
+.felt{position:relative}
+.chips{position:absolute;left:50%;top:50%;display:flex;gap:0;pointer-events:none}
+.chips i{width:26px;height:26px;border-radius:50%;margin-left:-14px;background:radial-gradient(circle,#fff 0 30%,transparent 31%),repeating-conic-gradient(#c9a23a 0 30deg,#f6f3ea 30deg 60deg);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.chips.in{animation:chipin .9s ease-out forwards}.chips.out{animation:chipout .9s ease-in forwards}
+@keyframes chipin{from{transform:translate(-50%,-160px);opacity:1}70%{opacity:1}to{transform:translate(-50%,110px);opacity:0}}
+@keyframes chipout{from{transform:translate(-50%,110px);opacity:1}70%{opacity:1}to{transform:translate(-50%,-160px);opacity:0}}
+.bjhot{margin:0;color:var(--gold);font-weight:700}
+@media (prefers-reduced-motion:reduce){.pcard,.chips{animation:none}.chips{display:none}}
 .bjmsg{text-align:center;color:#e9f3ec;font-weight:600;font-size:15px;padding:6px}.bjmsg.win{color:#f6d36b}.bjmsg.lose{color:#f3b0a8}
 .bjside{display:flex;flex-direction:column;gap:12px;justify-content:center}.bjbank{margin:0;font-size:13px;color:var(--mut)}.bjbank strong{display:block;font-size:28px;color:var(--ink)}
 .bjact{display:flex;flex-wrap:wrap;gap:8px}.pos{color:#2f8a5b}.neg{color:var(--red)}
