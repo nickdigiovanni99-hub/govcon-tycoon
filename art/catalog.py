@@ -7,6 +7,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 import scenes as SC
 from scenes import prop_builder, box, cyl, ellipsoid, mat, WOOD, OAK, WHITE, BLACK, STEEL, DARKSTEEL, FABRIC, SCREEN, LEAF, LEAF2, glass, desk, office_chair, side_chair, sofa, R
 import random
+import catmats
+from catmats import wood as _wood, fabric as _fabric
+# richer materials for the classic pieces too: real wood grain and woven upholstery
+SC.WOOD = WOOD = lambda: _wood('#9a6b43', 0.45)
+SC.OAK = OAK = lambda: _wood('#c79b6b', 0.45)
+SC.FABRIC = FABRIC = lambda c: _fabric(c)
+import catmore
 
 # ---------- new furniture ----------
 @prop_builder
@@ -149,16 +156,19 @@ ITEMS = {
     'dumbbell_rack': ('weight_rack', dict(w=1.2), FOUR), 'rower': ('rower', {}, FOUR), 'yoga_mat': ('yoga_mat', {}, TWO),
 }
 
+from catalog_items import MORE
+ITEMS.update(MORE)
+_faces = lambda m: FOUR if m == 'face' else m[1]
 def catalog_scene(only=None):
     ids = [k for k in ITEMS if not only or k in only]
-    rots = lambda k: FOUR if ITEMS[k][2] == 'face' else ITEMS[k][2]
+    rots = lambda k: _faces(ITEMS[k][2]) if (ITEMS[k][2] == 'face' or isinstance(ITEMS[k][2], tuple)) else ITEMS[k][2]
     cells = [(k, r) for k in ids for r in rots(k)]
-    cols = 8; sp = 6.0
+    cols = 10; sp = 7.0
     S = SC.Scene('catalog', 'Catalog', cols * sp, (len(cells) // cols + 1) * sp, 'oak', exterior=False)
     S.skip_bg = True
     for i, (k, r) in enumerate(cells):
         b, kw, mode = ITEMS[k]
-        if mode == 'face': S.prop(b, (i % cols) * sp + sp / 2, (i // cols) * sp + sp / 2, 0, f'{k}_{r}', face=r, **kw)
+        if mode == 'face' or isinstance(mode, tuple): S.prop(b, (i % cols) * sp + sp / 2, (i // cols) * sp + sp / 2, 0, f'{k}_{r}', face=r, **kw)
         else: S.prop(b, (i % cols) * sp + sp / 2, (i // cols) * sp + sp / 2, r, f'{k}_{r}', **kw)
     return S
 
@@ -166,8 +176,10 @@ if __name__ == '__main__':
     only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
     S = catalog_scene(only)
     import bpy
+    catmats.reset_cache()
     def floor_only():
-        box('floor', (S.w, S.d, 0.1), (S.w / 2, S.d / 2, -0.1), SC.floor_mat('oak'), 0.0)
+        # a neutral floor so metal and gloss reflect grey, not wood, and fit any room
+        box('floor', (S.w, S.d, 0.1), (S.w / 2, S.d / 2, -0.1), SC.mat('catfloor', '#8d8b87', 0.6), 0.0)
     info = SC.build_and_render(S, floor_only)
     path = f'{SC.OUT}/catalog.json'
     meta = json.load(open(path))['items'] if os.path.exists(path) else {}

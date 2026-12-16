@@ -245,12 +245,13 @@ export const ACTIONS: Record<string, ActionFn> = {
     log(G.rng.pick(['You cooked. It was edible.', 'Pasta again. Reliable, like a firm-fixed-price contract.', 'You made a real meal. Your mother would be proud.'])); return '';
   },
   unwind: (arg) => {
-    const S = G.S as any, what = arg === 'tv' ? 'tv' : 'play';
-    if (!haveHere(what)) return what === 'tv' ? 'There is no TV here. Buy one in build mode (B).' : 'Nothing fun here yet. Buy a gaming setup, an arcade cabinet or a pool table in build mode (B).';
+    const S = G.S as any, what = arg === 'tv' ? 'tv' : arg === 'relax' ? 'relax' : 'play';
+    if (!haveHere(what)) return what === 'tv' ? 'There is no TV here. Buy one in build mode (B).' : what === 'relax' ? 'Nothing to relax in here yet. Try a bath, a sauna, a hot tub or a massage chair from build mode (B).' : 'Nothing fun here yet. Buy a gaming setup, an arcade cabinet or a pool table in build mode (B).';
     if (S.unwindDay !== S.day) { S.unwindDay = S.day; S.unwinds = 0; }
     const e = spend(0, 1); if (e) return e;
-    if (S.unwinds < 2 && S.wb) S.wb.burn = Math.max(0, S.wb.burn - 1.5);
+    if (S.unwinds < 2 && S.wb) S.wb.burn = Math.max(0, S.wb.burn - (what === 'relax' ? 2 : 1.5));
     S.unwinds++;
+    if (what === 'relax') { log(G.rng.pick(['An hour of doing absolutely nothing. You feel human again.', 'The heat did its job. Your shoulders came down from your ears.', 'You stopped thinking about the protest for a whole hour.'])); return ''; }
     log(what === 'tv' ? G.rng.pick(['You watched an episode. Then three more.', 'A documentary about the Pentagon budget. Relaxing, somehow.', 'You fell asleep during the opening credits.']) : G.rng.pick(['You played for an hour and won nothing. Perfect.', 'New high score. Nobody will ever know.', 'You ran the table. Rack them up again.'])); return '';
   },
   nap: () => {

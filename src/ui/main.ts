@@ -335,7 +335,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
   // a field typed in on the desk can keep focus after switching to the world (or after clicking back into the
   // window); hidden fields must never swallow driving keys
-  if (e.target.matches('input,select,textarea')) { if (MODE === 'world' && !e.target.closest('#dialog,#quirk,#event,#jump') ) { e.target.blur(); $('#world').focus(); } else return; }
+  if (e.target.matches('input,select,textarea')) { if (MODE === 'world' && !e.target.closest('#dialog,#quirk,#event,#jump,#build') ) { e.target.blur(); $('#world').focus(); } else return; }
   if (e.key === '/' && !MG.open && !W.dialogOpen && MODE === 'desk') { e.preventDefault(); openJump(); return; }
   if (e.key === '?') { e.preventDefault(); toggleKeys(); return; }
   if (e.key === 'Escape' && $('#keys') && !$('#keys').hidden) { $('#keys').hidden = true; return; }

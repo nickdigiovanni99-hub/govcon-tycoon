@@ -4,7 +4,7 @@ export * from './sim/ctx';
 export * from './sim/wellbeing';
 export * from './sim/backoffice';
 export * from './sim/rooms';
-export { FURN, FURN_BY_ID } from './config/furniture';
+export { FURN, FURN_BY_ID, CATEGORIES } from './config/furniture';
 export { DEFAULT_ROOMS } from './config/rooms_default';
 export * from './sim/derived';
 export * from './sim/opps';

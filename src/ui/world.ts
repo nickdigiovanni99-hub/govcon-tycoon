@@ -31,9 +31,16 @@ function img(name) {
   if (!i) { i = new Image(); i.src = SCENE_ROOT + name + '.webp'; W.imgs.set(name, i); }
   return i;
 }
-const CAT_IMG = new Image();
-export function catImg() { if (!CAT_IMG.src) CAT_IMG.src = 'assets/catalog/catalog__atlas.webp'; return CAT_IMG; }
-function preloadScene(d) { if (d.layout) catImg(); img(d.img); img(d.atlas); if (d.keep) { img(d.bare); img(d.shadows); } }
+// The furniture catalog spans a few big atlas pages; each sprite says which page it is on (i).
+const CAT_IMGS: HTMLImageElement[] = [];
+export function catPages() { let n = 1; for (const k in W.cat || {}) n = Math.max(n, (W.cat[k].i || 0) + 1); return n; }
+export function catImg(i = 0) {
+  let im = CAT_IMGS[i];
+  if (!im) { im = CAT_IMGS[i] = new Image(); im.src = `assets/catalog/catalog__atlas${i}.webp`; }
+  return im;
+}
+const catOk = (i) => { const im = catImg(i); return im.complete && im.naturalWidth ? im : null; };
+function preloadScene(d) { if (d.layout) for (let i = 0; i < catPages(); i++) catImg(i); img(d.img); img(d.atlas); if (d.keep) { img(d.bare); img(d.shadows); } }
 
 // ---------- helpers ----------
 const hashStr = hash01;
@@ -177,7 +184,7 @@ function visitorNpc(d) {
   const it = A.roomItems(d.layout).find(i => (A.FURN_BY_ID[i.f] || {}).space === v.where) || A.roomItems(d.layout).find(i => (A.FURN_BY_ID[i.f] || {}).space);
   if (!it) return null;
   // in a chair at the far side of the table, or on the sofa; otherwise standing next to the piece
-  const f = A.FURN_BY_ID[it.f], seat = f.space === 'meet' ? [-0.8, (f.id === 'conf_big' ? 1.3 : 1.1) / 2 + 0.25] : /sofa|lounge/.test(f.id) ? [-0.45, -0.05] : null;
+  const f = A.FURN_BY_ID[it.f], seat = f.guestSeat ? f.guestSeat : f.space === 'meet' ? [-0.8, (f.id === 'conf_big' ? 1.3 : 1.1) / 2 + 0.25] : /sofa|lounge/.test(f.id) ? [-0.45, -0.05] : null;
   let at = null, sit = false;
   if (seat) { const [ox, oy] = rot(seat[0], seat[1], it.r), [fx, fy] = rot(0, -1, it.r); at = { x: it.x + ox, y: it.y + oy, face: dirOf(fx, fy) }; sit = true; }
   else at = spotBeside(d, it.u);
@@ -233,6 +240,18 @@ function staffedOffice(d) {
   return { ...d, keep, props: d.props.filter(p => !gone.has(p.id)), spots: { ...d.spots, seats: d.spots.seats.slice(0, keep) } };
 }
 // ---------- furnished rooms: your home and office are built from the furniture you own ----------
+/** What office life treats a piece as (lounge spots, tables to stand at). */
+function kindOf(f) {
+  if (KIND[f.id]) return KIND[f.id];
+  if (f.act === 'coffee' && f.where !== 'home') return 'coffee_bar';
+  if (f.space === 'lounge' || (f.act === 'nap' && /sofa|loveseat|chesterfield|sectional/.test(f.id))) return 'sofa';
+  if (f.space === 'meet') return 'conf_table';
+  if (/whiteboard|mobile_wb|flipchart/.test(f.id)) return 'whiteboard';
+  if (/copier|printer/.test(f.id)) return 'printer';
+  if (/glass_fridge|tea_bar|snack_wall|kegerator/.test(f.id)) return 'water_cooler';
+  if (/table|dining|bistro|communal/.test(f.id)) return 'table';
+  return undefined;
+}
 const KIND = { coffee_bar: 'coffee_bar', sofa: 'sofa', sofa_big: 'sofa', lounge_set: 'sofa', water_cooler: 'water_cooler', printer: 'printer', conf_table: 'conf_table', conf_big: 'conf_table', whiteboard: 'whiteboard', dining_table: 'table', coffee_table: 'table' };
 export function catKey(s, r) {
   r = ((Math.round(r) % 360) + 360) % 360; const c = W.cat || {};
@@ -248,16 +267,28 @@ export function itemProps(d, it) {
     const key = catKey(pt.s, it.r + (pt.dr || 0)); if (!key) return null;
     const m = W.cat[key], [sx, sy] = P(d, x, y, 0);
     return { id: it.u + ':' + k, u: it.u, f: f.id, x, y, cat: true, a: m.a, px: [sx + m.off[0], sy + m.off[1]], foot: [x + m.foot[0], y + m.foot[1], x + m.foot[2], y + m.foot[3]],
-      solid: pt.solid !== false && !f.flat, flat: !!f.flat, kind: KIND[f.id], walls: roomWalls(f.id, x, y, it.r) };
+      ai: m.i || 0, solid: pt.solid !== false && !f.flat, flat: !!f.flat, kind: k === 0 ? kindOf(f) : undefined, walls: k === 0 ? roomWalls(f.id, x, y, it.r) : undefined };
   }).filter(Boolean);
 }
 // Walk-in pieces block only their walls and furniture, not the floor inside.
 // The glass office never turns (only its desk does); its doorway is the gap on the front-right of the near wall.
+// Walk-in rooms: half width, half depth, the doorway gap on the near wall, and the furniture inside (before turning).
+const WALK = {
+  private_office: { hw: 1.5, hd: 1.5, door: [0.2, 1.5], inside: [[-0.8, 0.22, 0.8, 0.98]] },
+  walled_office: { hw: 1.5, hd: 1.5, door: [0.2, 1.5], inside: [[-0.8, 0.22, 0.8, 0.98], [-0.62, -1.15, 0.62, -0.68]], fixed: [[-1.5, -0.25, -1.1, 0.75]] },
+  exec_office: { hw: 1.8, hd: 1.8, door: [0.4, 1.8], inside: [[-1.05, 0.05, 1.05, 0.98], [-1.2, -1.2, -0.3, -0.35], [0.3, -1.2, 1.2, -0.35]] },
+  conf_room: { hw: 2.25, hd: 1.75, door: [0.9, 2.25], inside: [[-1.65, -0.85, 1.65, 0.95]] },
+};
 function roomWalls(fid, x, y, r) {
-  if (fid !== 'private_office') return undefined;
-  const w = [[-1.5, 1.42, 1.5, 1.55], [-1.55, -1.5, -1.42, 1.5], [1.42, -1.5, 1.55, 1.5], [-1.5, -1.55, 0.2, -1.42]];
-  const c = [[-0.8, 0.22], [0.8, 0.22], [0.8, 0.98], [-0.8, 0.98]].map(([a, b]) => rot(a, b, r));
-  w.push([Math.min(...c.map(q => q[0])), Math.min(...c.map(q => q[1])), Math.max(...c.map(q => q[0])), Math.max(...c.map(q => q[1]))]);
+  const R = WALK[fid]; if (!R) return undefined;
+  const { hw, hd } = R, t = 0.08;
+  const w = [[-hw, hd - t, hw, hd + t], [-hw - t, -hd, -hw + t, hd], [hw - t, -hd, hw + t, hd], [-hw, -hd - t, R.door[0], -hd + t]];
+  if (hw - R.door[1] > 0.05) w.push([R.door[1], -hd - t, hw, -hd + t]);
+  for (const q of R.inside) {
+    const c = [[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]].map(([a, b]) => rot(a, b, r));
+    w.push([Math.min(...c.map(v => v[0])), Math.min(...c.map(v => v[1])), Math.max(...c.map(v => v[0])), Math.max(...c.map(v => v[1]))]);
+  }
+  for (const q of R.fixed || []) w.push(q);
   return w.map(q => [x + q[0], y + q[1], x + q[2], y + q[3]]);
 }
 export function propBlocks(p, x, y, pad = 0) { return p.walls ? p.walls.some(q => inRect(x, y, q, pad)) : inRect(x, y, p.foot, pad); }
@@ -268,13 +299,13 @@ function layoutScene(id, base) {
     const f = A.FURN_BY_ID[it.f]; if (!f) continue;
     const ps = itemProps(base, it); props.push(...ps);
     if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), u: it.u }; continue; }
-    (f.seats || []).forEach((st, k) => { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : dirOf(-ox, -oy), key: it.u + '#' + k }); });
+    (f.seats || []).forEach((st, k) => { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : WALK[f.id] ? dirOf(...rot(0, 1, it.r)) : dirOf(-ox, -oy), key: it.u + '#' + k }); });
   }
   const d = { ...base, img: key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
   return { d, mydeskU: mydesk && mydesk.u };
 }
 const GYM_NAMES = { tread: 'treadmill', row: 'rowing', squat: 'squats', bench: 'bench press', dead: 'deadlifts', curl: 'curls' };
-const ACT_LABEL = { sleep: 'Sleep until morning', laptop: 'Open your laptop', wardrobe: 'Change clothes', cook: 'Cook a meal ($7, counts as lunch)', tv: 'Watch TV (1h, eases burnout)', play: 'Play a game (1h, eases burnout)', nap: 'Take a power nap' };
+const ACT_LABEL = { relax: 'Relax (1h, eases burnout)', sleep: 'Sleep until morning', laptop: 'Open your laptop', wardrobe: 'Change clothes', cook: 'Cook a meal ($7, counts as lunch)', tv: 'Watch TV (1h, eases burnout)', play: 'Play a game (1h, eases burnout)', nap: 'Take a power nap' };
 function layoutActs(id, d, mydeskU) {
   const acts = {}, home = id === 'apartment';
   for (const p of d.props) {
@@ -286,9 +317,9 @@ function layoutActs(id, d, mydeskU) {
       case 'mydesk': if (!home && p.u === mydeskU) a = { label: 'Sit at your desk', fn: () => setMode('desk') }; else if (home) a = { label: ACT_LABEL.laptop, fn: () => setMode('desk') }; break;
       case 'wardrobe': if (home) a = { label: ACT_LABEL.wardrobe, fn: () => (UI as any).openWardrobe() }; break;
       case 'coffee': a = home ? { label: 'Make an espresso ($1)', fn: () => doAction('coffee', 'home') } : { label: 'Grab a coffee (free)', fn: () => doAction('coffee', 'office') }; break;
-      case 'gym': if (home) a = { label: `Work out: ${(f.gym || []).map(x => GYM_NAMES[x]).join(', ')}`, fn: () => UI.openGym('home', (f.gym || []).length === 1 ? f.gym[0] : null) }; break;
+      case 'gym': if (home && f.label) a = { label: f.label, fn: () => UI.openGym('home', (f.gym || []).length === 1 ? f.gym[0] : null) }; else if (home) a = { label: `Work out: ${(f.gym || []).map(x => GYM_NAMES[x]).join(', ')}`, fn: () => UI.openGym('home', (f.gym || []).length === 1 ? f.gym[0] : null) }; break;
       case 'stretch': if (home) a = { label: 'Stretch (30 min, eases burnout)', fn: () => doAction('stretch') }; break;
-      default: a = { label: ACT_LABEL[f.act], fn: () => f.act === 'cook' ? doAction('cook') : f.act === 'nap' ? doAction('nap') : doAction('unwind', f.act) };
+      default: a = { label: f.label || ACT_LABEL[f.act], fn: () => f.act === 'cook' ? doAction('cook') : f.act === 'nap' ? doAction('nap') : doAction('unwind', f.act) };
     }
     if (a) acts[p.id] = a;
   }
@@ -472,8 +503,7 @@ function drawWorld(ctx, cw, ch, dpr) {
     if (!d.exterior || Math.hypot((r[0] + r[2]) / 2 - G.S.px, (y0 + y1) / 2 - G.S.py) < 2.2) labels.push([P(d, (r[0] + r[2]) / 2, (y0 + y1) / 2, 0.1), e.label]);
   }
   // rugs and other flat pieces lie under everything
-  const cim = d.layout ? catImg() : null, cok = cim && cim.complete && cim.naturalWidth;
-  if (cok) for (const p of d.props) if (p.flat && !(BUILD.hide && BUILD.hide === p.u)) ctx.drawImage(cim, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]);
+  if (d.layout) for (const p of d.props) if (p.flat && !(BUILD.hide && BUILD.hide === p.u)) { const cim = catOk(p.ai || 0); if (cim) ctx.drawImage(cim, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]); }
   // depth-sorted props and people
   const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
   chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false, 2.5), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
@@ -488,7 +518,7 @@ function drawWorld(ctx, cw, ch, dpr) {
   }
   const s = d.ppm / 144;
   for (const it of list) {
-    if (it.p && it.p.cat) { if (cok) ctx.drawImage(cim, it.p.a[0], it.p.a[1], it.p.a[2], it.p.a[3], it.p.px[0], it.p.px[1], it.p.a[2], it.p.a[3]); continue; }
+    if (it.p && it.p.cat) { const cim = catOk(it.p.ai || 0); if (cim) ctx.drawImage(cim, it.p.a[0], it.p.a[1], it.p.a[2], it.p.a[3], it.p.px[0], it.p.px[1], it.p.a[2], it.p.a[3]); continue; }
     if (it.p) { const im = img(d.atlas), a = it.p.a; if (im.complete && im.naturalWidth) ctx.drawImage(im, a[0], a[1], a[2], a[3], it.p.px[0], it.p.px[1], a[2], a[3]); continue; }
     const [x, y] = P(d, it.x, it.y, 0);
     drawChar(ctx, it.look, it.dir, it.fr, x, y, s, it.br || 0);
