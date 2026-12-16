@@ -40,6 +40,27 @@ export function genCandidate(): Person {
     salary: salaryFor(fn, L.id, clear), clearance: clear, look: randomLook(), morale: 70, mode: 'remote', assign: FUNCTIONS[fn].ws,
     wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']) });
 }
+/** A passer-by who does this kind of work (street recruiting): junior to mid, rarely cleared. */
+export function streetCandidate(fn?: Person['fn']): Person {
+  const rng = G.rng, need = staffingGaps().map(g => g.fn);
+  const f = fn || (need.length && rng.chance(0.7) ? rng.pick(need) : rng.pick(FN_IDS));
+  const lv = rng.pick(['junior', 'junior', 'mid', 'mid', 'senior'].filter(id => LEVELS.some(L => L.id === id)));
+  const L = levelOf(lv), clear = rng.chance(0.12) ? 'Secret' : 'None', tl = titlesFor(f, L.id);
+  return withContacts({ id: rng.id(), name: randomName(), fn: f, level: L.id, title: tl.length ? rng.pick(tl) : undefined,
+    skill: clamp(rng.int(L.skill[0], L.skill[1]) - (rng.chance(0.4) ? 1 : 0), 1, 10), salary: Math.round(salaryFor(f, L.id, clear) * 0.95 / 1000) * 1000,
+    clearance: clear, look: randomLook(), morale: 72, mode: 'remote', assign: FUNCTIONS[f].ws, wantsMode: rng.pick(['hybrid', 'onsite', 'any', 'remote']) });
+}
+/** Hire someone you met on the street straight onto a contract seat (or the bench): no placement fee, no reputation gate below senior. */
+export function hireOffStreet(c: Person, contractId: string | null) {
+  const S = G.S;
+  if (S.cash < c.salary / 26) return `You can't cover ${c.name}'s first paycheck right now.`;
+  const ct = contractId ? S.contracts.find(x => x.id === contractId && !x.terminated) : null;
+  c.mode = c.wantsMode === 'onsite' || c.wantsMode === 'hybrid' ? (seatsUsed() < totalSeats() ? c.wantsMode as any : 'remote') : 'remote';
+  c.assign = ct ? 'c:' + ct.id : 'bench'; c.hiredDay = S.day; c.morale = 76; (c as any).street = true;
+  S.employees.push(c); S.stats.hires++; bringContacts(c); staffChanged();
+  log(`You recruited ${c.name} off the street as ${titleOf(c)} at ${money(c.salary)}${ct ? `, starting on ${ct.title}` : ''}. No placement fee.`, 'good');
+  return '';
+}
 export function refreshCandidates() {
   const P = B.people, n = Math.min(P.candidatesMax, P.candidatesBase + Math.floor(wsCount('recruit') * P.candidatesPerRecruiter));
   const met = G.S.candidates.filter(c => c.met);

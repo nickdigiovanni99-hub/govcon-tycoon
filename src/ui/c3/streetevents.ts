@@ -36,6 +36,7 @@ interface Ev {
 }
 // The cast. Each builds a fresh event so numbers and names vary.
 const EVENTS: (() => Ev)[] = [
+  () => recruitEv(false),
   () => ({ id: 'binders', who: 'Contracting staffer', title: 'Binder avalanche', line: 'Oh no. Oh no no no. That was Section L.',
     qte: { prompt: 'Help pick them up', time: 2.6,
       hit: () => { const b = fx.office(); fx.energy(-3); fx.rep(0.5); (A as any).addRel(b.id, 2); return done(`You helped a ${b.short} staffer restack fourteen binders of RFP. They noticed your lanyard. Rep up, relationship with ${b.short} +2, energy -3.`, 'good'); },
@@ -83,6 +84,22 @@ const EVENTS: (() => Ev)[] = [
 ];
 
 type Ped = any;
+// Street recruiting: anyone on the sidewalk might do the work an open contract seat needs. 'pitch' is you walking up (T);
+// 'jobseeker' is them hearing you run a contracting shop.
+function recruitEv(pitch: boolean): Ev {
+  const a = A as any, gaps = a.staffingGaps() as { c: any; fn: string; short: number }[];
+  const g = gaps.length ? gaps[Math.floor(Math.random() * Math.min(3, gaps.length))] : null;
+  const c = a.streetCandidate(g ? g.fn : undefined), fnName = a.FUNCTIONS[c.fn].name.toLowerCase(), title = a.titleOf(c);
+  const sal = a.money(c.salary), lines = pitch
+    ? [`Me? I'm a ${title.toLowerCase()}, actually. Between gigs. Why, are you hiring?`, `I do ${fnName} work. Contracting? Tell me more.`, `Funny you ask. My program just got cut in the CR.`]
+    : [`Sorry, are you the one starting a contracting firm? I'm a ${title.toLowerCase()} looking for my next seat.`, `I overheard you on the phone. I do ${fnName}, ${c.clearance === 'None' ? 'no clearance yet' : 'Secret clearance'}. Any openings?`];
+  const ch: Choice[] = [];
+  if (g) ch.push({ label: `Hire for ${g.c.title.slice(0, 34)} (${sal}/yr, skill ${c.skill}, 20 min)`, run: () => { fx.minutes(20); fx.energy(-4); const err = a.hireOffStreet(c, g.c.id); return err ? done(err, 'bad') : done(`${c.name} shakes on it. They start on ${g.c.title} tomorrow.`, 'good'); } });
+  else ch.push({ label: `Hire them now for the bench (${sal}/yr, skill ${c.skill})`, run: () => { fx.minutes(20); fx.energy(-4); const err = a.hireOffStreet(c, null); return err ? done(err, 'bad') : done(`${c.name} is on the team. They're on the bench until a seat opens.`, 'good'); } });
+  ch.push({ label: 'Take their résumé (shows up in Hiring)', run: () => { c.met = true; const S = a.G.S; S.candidates = [c, ...S.candidates]; return done(`${c.name}'s résumé is in your Hiring app, marked as met.`); } });
+  ch.push({ label: 'Not right now', run: () => done(pitch ? 'You wish them luck and keep walking.' : 'You say you\'ll keep them in mind. You probably won\'t.') });
+  return { id: pitch ? 'pitch' : 'jobseeker', who: title, title: pitch ? 'You pitch a stranger' : 'A job seeker', line: pick(lines), time: 10, choices: ch };
+}
 export class StreetEvents {
   c3: City3D; foot: OnFoot;
   ev: Ev | null = null; npc: Ped | null = null; t = 0; tMax = 1; key = ''; result = ''; resT = 0;
@@ -116,7 +133,8 @@ export class StreetEvents {
   /** Start an event now (also used by tests: window.__c3.events.start()). */
   start(inCar = false, id?: string) {
     const who = inCar ? this.c3.st : this.foot;
-    const list = EVENTS.map(f => f()).filter(e => (!inCar || e.car) && e.id !== this.lastId && (!id || e.id === id));
+    if (!id && !inCar && (A as any).staffingGaps().length && Math.random() < 0.35) id = 'jobseeker';   // open seats: people find you
+    const list = id === 'pitch' ? [recruitEv(true)] : EVENTS.map(f => f()).filter(e => (!inCar || e.car) && e.id !== this.lastId && (!id || e.id === id));
     if (!list.length) return false;
     // the speaker: the nearest pedestrian a few steps away
     let best: Ped = null, bd = 16;
@@ -186,6 +204,13 @@ export class StreetEvents {
     if (!silent) this.foot.talking = 0;
   }
   onKey(e: KeyboardEvent) {
+    if (!this.ev && (e.key === 't' || e.key === 'T') && this.foot.active && !(e.target as any)?.matches?.('input,select,textarea')) {
+      // walk up to the nearest passer-by and ask what they do
+      const near = (this.c3.peds as Ped[]).some(p => p.on && Math.hypot(p.o.position.x - this.foot.x, p.o.position.z - this.foot.z) < 6);
+      if (near && this.start(false, 'pitch')) { e.preventDefault(); e.stopPropagation(); }
+      else (A as any).toast('Walk up to someone on the sidewalk, then press T to ask what they do.');
+      return;
+    }
     if (!this.ev || this.result) return;
     if ((e.target as any)?.matches?.('input,select,textarea')) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
