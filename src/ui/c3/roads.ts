@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type RoadNet, type RoadEdge, type RoadNode, type SuperBlock, SIDEWALK, KERB, fwPierXs } from './roadnet';
+import { weather } from './weathering'; // [surfaces]
 
 type V3 = [number, number, number];
 const UP = new THREE.Vector3(0, 1, 0);
@@ -346,6 +347,8 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   const mWater = new THREE.MeshStandardMaterial({ color: '#2e5468', roughness: 0.08, metalness: 0.15, normalMap: waterN, normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.0 });
   const lampMat = new THREE.MeshStandardMaterial({ color: '#f3efe4', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.25 });
   const mRailing = new THREE.MeshStandardMaterial({ color: '#2b302e', roughness: 0.5, metalness: 0.6 });
+  // [surfaces] weathering, asphalt ages, worn paint and wet-weather patch (src/ui/c3/weathering.ts)
+  weather(mAsphalt, 'asphalt'); weather(mPaint, 'paint'); weather(mWalk, 'walk'); weather(mBrick, 'walk'); weather(mKerb, 'kerb');
 
   // ---------- asphalt, kerbed sidewalks, paint ----------
   const asph = new GB(); asph.uvs = 1; const grime = new GB();

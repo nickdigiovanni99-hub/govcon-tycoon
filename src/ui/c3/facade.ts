@@ -4,6 +4,7 @@
 // A texture covers `cols` bays x `rows` floors; buildings map one bay / one floor to one cell, so windows
 // always land whole on a face. Materials made here share one shader patch (lit windows that vary per window).
 import * as THREE from 'three';
+import { weather } from './weathering';
 
 export interface Facade { map: THREE.Texture; data: THREE.Texture; cols: number; rows: number }
 type Ctx = CanvasRenderingContext2D;
@@ -375,34 +376,146 @@ export function facade(name: string): Facade {
   f = { map, data, cols, rows }; cache.set(name, f); return f;
 }
 
+// ---------- night interiors [surfaces] ----------
+/**
+ * Interior cards for lit windows, 4 x 2 cards of 256 px, each the back wall of a room seen through a window:
+ *   0 office cubicles, 1 open office, 2 office with a late worker, 3 living room with TV,
+ *   4 kitchen, 5 bedroom, 6 plants and bookshelf, 7 someone standing at a lamp.
+ * The facade shader ray-casts a room box behind every window (interior mapping) and puts the card on its back wall.
+ */
+let interiorTex: THREE.CanvasTexture | null = null;
+export function interiorAtlas(): THREE.CanvasTexture {
+  if (interiorTex) return interiorTex;
+  const S = 256, c = document.createElement('canvas'); c.width = S * 4; c.height = S * 2; const g = c.getContext('2d')!;
+  seed = 4242;
+  const R = (x: number, y: number, w: number, h: number, col: string) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const glow = (x: number, y: number, r: number, col: string) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  const person = (x: number, y: number, s: number, col = '#141210') => { g.fillStyle = col; g.beginPath(); g.arc(x, y - 52 * s, 11 * s, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 20 * s, y); g.lineTo(x - 17 * s, y - 36 * s); g.quadraticCurveTo(x, y - 46 * s, x + 17 * s, y - 36 * s); g.lineTo(x + 20 * s, y); g.fill(); };
+  const wallGrad = (x: number, top: string, bot: string) => { const gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(x, 0, S, S); };
+  for (let k = 0; k < 8; k++) {
+    const x0 = (k % 4) * S, y0 = Math.floor(k / 4) * S; g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, S, S); g.clip();
+    if (k <= 2) {
+      // office: pale walls, fluorescent strips, carpet
+      wallGrad(0, '#e8ecef', '#b9bec4');
+      R(0, 0, S, 16, '#f4f6f8'); for (let t = 0; t < 3; t++) { R(20 + t * 80, 4, 56, 8, '#ffffff'); glow(48 + t * 80, 12, 60, 'rgba(255,255,255,0.35)'); }
+      R(0, S - 40, S, 40, '#5d636b');
+      if (k === 0) { // cubicle partitions with monitors peeking over
+        for (let t = 0; t < 4; t++) { R(t * 66 + 4, 150, 60, 70, '#7a8796'); R(t * 66 + 4, 150, 60, 5, '#4d5660'); R(t * 66 + 18, 128, 30, 22, '#1c2228'); R(t * 66 + 20, 130, 26, 17, '#9cc6ec'); }
+        R(30, 40, 70, 46, '#f0f0ee'); R(34, 44, 62, 38, '#ffffff'); g.fillStyle = '#3a6ac0'; g.fillRect(40, 52, 30, 3); g.fillRect(40, 60, 44, 3);
+      } else if (k === 1) { // open plan: desks, screens, a whiteboard and a plant
+        R(140, 36, 100, 60, '#fafafa'); g.strokeStyle = '#c33'; g.lineWidth = 2; g.beginPath(); g.moveTo(150, 60); g.lineTo(190, 50); g.lineTo(220, 75); g.stroke();
+        for (let t = 0; t < 3; t++) { R(10 + t * 82, 168, 74, 8, '#d9cdb5'); R(16 + t * 82, 176, 4, 40, '#555'); R(70 + t * 82, 176, 4, 40, '#555'); R(28 + t * 82, 138, 40, 28, '#1a1f25'); R(30 + t * 82, 140, 36, 23, '#a8d0f0'); }
+        g.fillStyle = '#2f5a2a'; for (let t = 0; t < 9; t++) { g.beginPath(); g.ellipse(24 + rr(-12, 12), 110 + rr(-20, 20), 10, 18, rr(-1, 1), 0, 7); g.fill(); } R(16, 128, 16, 30, '#6a4a30');
+      } else { // late worker: dimmer room, one desk lamp, one screen, a person at the desk
+        g.fillStyle = 'rgba(10,14,22,0.55)'; g.fillRect(0, 0, S, S);
+        glow(90, 150, 110, 'rgba(255,214,150,0.55)'); glow(170, 150, 70, 'rgba(150,200,255,0.45)');
+        R(40, 180, 190, 10, '#3a3530'); R(150, 136, 50, 34, '#12161b'); R(153, 139, 44, 28, '#bfe0ff'); R(70, 150, 6, 30, '#2a2a2a'); R(60, 144, 26, 8, '#e8c890');
+        person(118, 215, 1.05);
+      }
+    } else {
+      const walls = ['#d9b98c', '#e7d7b4', '#c9a8a0', '#d4c8a4', '#e0c49a'];
+      wallGrad(0, walls[k - 3], '#6b5a48'); R(0, S - 34, S, 34, '#5a3c26');
+      glow(S * 0.5, 30, 170, 'rgba(255,210,150,0.35)');
+      if (k === 3) { // living room: framed pictures, sofa, TV glow on the side
+        R(40, 60, 46, 34, '#3a2a20'); R(44, 64, 38, 26, '#8aa0b0'); R(100, 70, 30, 40, '#3a2a20'); R(103, 73, 24, 34, '#c09060');
+        R(20, 160, 170, 56, '#4a3a5a'); R(10, 150, 26, 66, '#3f3150'); R(174, 150, 26, 66, '#3f3150'); R(30, 140, 150, 28, '#54426a');
+        person(110, 175, 0.8, '#1a1418');
+        R(206, 120, 46, 34, '#0a0c10'); R(209, 123, 40, 28, '#6a9ad8'); glow(230, 137, 80, 'rgba(110,160,255,0.45)');
+      } else if (k === 4) { // kitchen: upper and lower cabinets, under-cabinet light, fridge
+        R(0, 40, 180, 64, '#efe8da'); for (let t = 0; t < 4; t++) R(4 + t * 44, 44, 40, 56, '#f7f2e8');
+        R(0, 104, 180, 10, '#fff3d0'); glow(90, 112, 90, 'rgba(255,236,180,0.6)');
+        R(0, 150, 180, 70, '#e8e0d0'); R(0, 146, 180, 6, '#6a6a6a'); for (let t = 0; t < 4; t++) R(8 + t * 44, 160, 34, 50, '#f3ece0');
+        R(196, 30, 56, 190, '#d8dcde'); R(196, 100, 56, 3, '#a0a4a8'); R(244, 50, 3, 30, '#888');
+        R(60, 120, 30, 26, '#c06030');
+      } else if (k === 5) { // bedroom: headboard, bedside lamp, curtains
+        R(50, 150, 160, 70, '#e8e2d8'); R(44, 120, 172, 40, '#6a4a34'); R(60, 140, 60, 22, '#f4f0e8'); R(140, 140, 60, 22, '#f4f0e8');
+        R(220, 160, 30, 40, '#5a4030'); R(228, 130, 14, 30, '#f8e0b0'); glow(235, 140, 70, 'rgba(255,200,130,0.7)');
+        R(0, 0, 30, S, '#8a3a3a'); R(30, 0, 6, S, '#6a2a2a');
+      } else if (k === 6) { // bookshelf behind, plants on the sill in front
+        R(30, 30, 196, 170, '#5a3c24'); for (let t = 0; t < 4; t++) { R(34, 40 + t * 42, 188, 4, '#3a2414'); for (let b = 36; b < 218; b += rr(6, 12)) R(b, 44 + t * 42 + rr(0, 8), rr(4, 9), 34 - rr(0, 8), ['#8a2a2a', '#2a4a7a', '#c9a23a', '#3a6a3a', '#e0d8c8', '#4a3a5a'][Math.floor(rnd() * 6)]); }
+        for (let p = 0; p < 4; p++) { const px = 30 + p * 60; R(px - 12, 200, 24, 24, '#a0522d'); g.fillStyle = '#1e3a1a'; for (let t = 0; t < 10; t++) { g.beginPath(); g.ellipse(px + rr(-16, 16), 190 + rr(-30, 6), 6, 14, rr(-1.2, 1.2), 0, 7); g.fill(); } }
+      } else { // someone standing by a floor lamp
+        R(170, 70, 8, 150, '#2a2622'); R(156, 52, 36, 24, '#f6dcae'); glow(174, 64, 110, 'rgba(255,205,140,0.7)');
+        R(20, 160, 110, 56, '#6a5040'); person(95, 228, 1.6);
+        R(30, 50, 60, 44, '#2a2420'); R(34, 54, 52, 36, '#a07a50');
+      }
+    }
+    g.restore();
+  }
+  const t = interiorTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  return t;
+}
+/** 0 = shops, lobbies, garages (glow as drawn); 1 = offices; 2 = homes and hotels */
+function windowMode(name: string) {
+  const st = STYLES[name]; if (!st || st.kind === 'store' || st.kind === 'lobby' || st.kind === 'garage') return 0;
+  return /^(apt_|row_|hotel|stucco)/.test(name) ? 2 : 1;
+}
+const INTERIOR_GLSL = /* glsl */`
+#ifdef USE_EMISSIVEMAP
+  { float msk = texture2D(emissiveMap, vEmissiveMapUv).r;
+    vec2 cu = vEmissiveMapUv * uGrid, cell = floor(cu), f = fract(cu);
+    vec3 nW = normalize(vSurfN);
+    vec2 bq = floor((vSurfW.xz - nW.xz * 0.8) / 36.0); float bs = sh21(bq + 0.5);   // one seed per building
+    float h = bh21(cell + bs * 91.0), h2 = bh21(cell + 17.3 + bs * 13.0), h3 = bh21(cell * 1.7 + 5.1 + bs * 7.0);
+    float hr = uHour, share = uLit;
+    if (uMode > 0.5 && uMode < 1.5) { // offices: busy by day, dim after 7 PM but for a few late workers
+      share = hr >= 7.0 && hr < 18.0 ? 0.55 : hr >= 18.0 && hr < 19.0 ? mix(0.55, 0.3, hr - 18.0) : hr >= 19.0 && hr < 21.0 ? mix(0.3, 0.05, (hr - 19.0) / 2.0) : (hr >= 21.0 || hr < 6.0) ? 0.05 : mix(0.05, 0.55, hr - 6.0);
+      share *= uLit / 0.42;
+    } else if (uMode > 1.5) { // homes: 30-60% lit by hour
+      share = hr >= 17.0 && hr < 23.0 ? 0.6 : hr >= 23.0 ? mix(0.6, 0.45, hr - 23.0) : hr < 1.0 ? 0.45 : hr < 5.0 ? mix(0.45, 0.3, (hr - 1.0) / 4.0) : hr < 7.0 ? mix(0.3, 0.45, (hr - 5.0) / 2.0) : 0.35;
+      share *= uLit / 0.42;
+    }
+    float lit = step(h, share);
+    vec3 wc = h2 < 0.55 ? vec3(1.0, 0.72, 0.42) : (h2 < 0.85 ? vec3(0.95, 0.9, 0.78) : vec3(0.72, 0.84, 1.0));
+    vec3 col = wc * (0.16 + 0.4 * fract(h * 37.1));
+    if (uMode > 0.5) {
+      bool office = uMode < 1.5;
+      if (office) wc = h2 < 0.7 ? vec3(0.86, 0.93, 1.0) : vec3(1.0, 0.9, 0.74);
+      // interior mapping: cast the view ray into a room box behind the window (one cell wide, ~1 bay deep)
+      vec3 V = normalize(vSurfW - cameraPosition), T = vec3(nW.z, 0.0, -nW.x);
+      vec3 d = vec3(dot(V, T) / 3.0, V.y / 3.6, max(1e-3, -dot(V, nW)) / 3.4);
+      vec3 p0 = vec3(f, 0.0);
+      vec3 tt = vec3(d.x > 0.0 ? (1.0 - p0.x) / d.x : -p0.x / min(d.x, -1e-4), d.y > 0.0 ? (1.0 - p0.y) / d.y : -p0.y / min(d.y, -1e-4), 1.0 / d.z);
+      float t = min(tt.x, min(tt.y, tt.z)); vec3 hit = p0 + d * t;
+      float card = office ? (share < 0.12 ? 2.0 : floor(h3 * 2.0)) : 3.0 + floor(fract(h3 * 3.7) * 5.0);
+      vec3 room;
+      vec3 wallC = office ? vec3(0.62, 0.64, 0.67) : vec3(0.62, 0.48, 0.32), floorC = office ? vec3(0.16, 0.17, 0.19) : vec3(0.26, 0.15, 0.08), ceilC = office ? vec3(0.95) : vec3(0.42, 0.36, 0.3);
+      if (t == tt.z) room = texture2D(uInterior, (vec2(mod(card, 4.0), 1.0 - floor(card / 4.0)) + clamp(hit.xy, 0.004, 0.996)) / vec2(4.0, 2.0)).rgb;
+      else if (t == tt.y) room = d.y < 0.0 ? floorC * (0.6 + 0.4 * hit.z) : ceilC * (office ? (0.6 + 0.4 * step(0.5, fract(hit.x * 2.0 + 0.25)) * step(0.3, fract(hit.z * 1.5))) : 1.0 - 0.4 * hit.z);
+      else room = wallC * (1.0 - 0.45 * hit.z);
+      // TV glow flickers across the living room
+      if (card == 3.0) room += vec3(0.2, 0.35, 0.85) * (0.55 + 0.45 * sin(uSurfTime * 7.0 + h * 50.0) * sin(uSurfTime * 2.3 + h * 20.0)) * 0.35;
+      // blinds half down on some windows, lit from behind
+      if (h3 > 0.74) { float bl = mix(0.9, 0.5, fract(h3 * 7.3)); if (f.y > bl) room = vec3(0.72, 0.66, 0.55) * (0.7 + 0.3 * step(0.4, fract(f.y * 40.0))); }
+      col = room * wc * (0.85 + 0.5 * fract(h * 37.1));
+    }
+    totalEmissiveRadiance *= msk * lit * col; }
+#endif
+`;
+
 // ---------- materials ----------
 const hashGLSL = 'float bh21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n';
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 /**
- * A facade material: lit windows at night vary per window (hash of the window cell), warm or cool.
- * emissiveIntensity is the host's night factor (0 by day).
+ * A facade material: lit windows at night vary per window (hash of the window cell and building), warm or cool,
+ * with a ray-cast room behind offices and homes. emissiveIntensity is the host's night factor (0 by day).
+ * [surfaces] every facade also gets the weathering patch (weathering.ts).
  */
 export function facadeMaterial(name: string, env: THREE.Texture | null, litShare = 0.36): THREE.MeshStandardMaterial {
   const key = name + litShare + (env ? env.uuid : ''); let m = matCache.get(key); if (m) return m;
   const f = facade(name), st = STYLES[name] || STYLES.limestone;
   m = new THREE.MeshStandardMaterial({ map: f.map, roughnessMap: f.data, metalnessMap: f.data, roughness: 1, metalness: 1, vertexColors: true,
     emissive: '#ffffff', emissiveMap: st.kind === 'plain' ? null : f.data, emissiveIntensity: 0, envMap: env, envMapIntensity: 1 });
+  const grid = new THREE.Vector2(f.cols, f.rows);
   if (st.kind !== 'plain') {
-    const grid = new THREE.Vector2(f.cols, f.rows), share = { value: litShare };
+    const share = { value: litShare }, mode = { value: windowMode(name) }, interior = { value: interiorAtlas() };
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uGrid = { value: grid }; sh.uniforms.uLit = share;
-      sh.fragmentShader = 'uniform vec2 uGrid; uniform float uLit;\n' + hashGLSL + sh.fragmentShader.replace('#include <emissivemap_fragment>', `
-        #ifdef USE_EMISSIVEMAP
-          { float msk = texture2D(emissiveMap, vEmissiveMapUv).r;
-            vec2 cell = floor(vEmissiveMapUv * uGrid);
-            float h = bh21(cell), h2 = bh21(cell + 17.3);
-            float lit = step(h, uLit);
-            vec3 wc = h2 < 0.55 ? vec3(1.0, 0.72, 0.42) : (h2 < 0.85 ? vec3(0.95, 0.9, 0.78) : vec3(0.72, 0.84, 1.0));
-            totalEmissiveRadiance *= msk * lit * wc * (0.16 + 0.4 * fract(h * 37.1)); }
-        #endif`);
+      sh.uniforms.uGrid = { value: grid }; sh.uniforms.uLit = share; sh.uniforms.uMode = mode; sh.uniforms.uInterior = interior;
+      sh.fragmentShader = 'uniform vec2 uGrid; uniform float uLit; uniform float uMode; uniform sampler2D uInterior;\n' + hashGLSL + sh.fragmentShader.replace('#include <emissivemap_fragment>', INTERIOR_GLSL);
     };
     m.customProgramCacheKey = () => 'facade';
-  }
+    weather(m, 'wall', { facade: true });
+  } else weather(m, name === 'roof' || name === 'roof_tile' || name === 'slate' || name === 'copper' ? 'trim' : 'wall');
   matCache.set(key, m); return m;
 }
 const plainCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -417,7 +530,9 @@ export function plainMaterial(key: 'stone' | 'metal' | 'glass' | 'dark' | 'emiss
   if (key === 'glass') Object.assign(o, { roughness: 0.05, metalness: 0.6, envMapIntensity: 1.3 });
   if (key === 'railglass') Object.assign(o, { roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.45, depthWrite: false });
   if (key === 'emissive') Object.assign(o, { roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0 });
-  m = new THREE.MeshStandardMaterial(o); plainCache.set(ck, m); return m;
+  m = new THREE.MeshStandardMaterial(o);
+  if (key === 'stone' || key === 'concrete' || key === 'dark') weather(m, 'trim'); // [surfaces]
+  plainCache.set(ck, m); return m;
 }
 
 /** A sky-and-city environment for reflections in glass (a gradient sky with a ring of dark towers). */

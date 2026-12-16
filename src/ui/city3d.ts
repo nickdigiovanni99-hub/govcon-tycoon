@@ -15,6 +15,7 @@ import { newVehState, specFor, stepVehicle, VehState, DriveWorld } from './c3/ve
 import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
+import { Surfaces } from './c3/weathering';                      // [surfaces]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -82,8 +83,10 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
+    try { this.surf = new Surfaces(this); } catch (e) { console.warn('surfaces failed', e); } // [surfaces] weathering, decals, wet roads, steam
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
+  surf: Surfaces | null = null; // [surfaces]
   // ---------- static city ----------
   bld!: Buildings; lm!: Landmarks; // [buildings module] merged buildings, landmarks, parks and trees
   build() {
@@ -339,6 +342,7 @@ export class City3D {
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     if (this.foot && this.foot.active) this.foot.camera(dt);   // [onfoot] walking camera replaces the chase camera
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
+    if (this.surf) this.surf.update(dt, hour); // [surfaces]
     this.renderer.render(this.scene, this.cam);
   }
   // ---------- chase camera: spring follow that swings into turns, eases back with speed, avoids buildings ----------
