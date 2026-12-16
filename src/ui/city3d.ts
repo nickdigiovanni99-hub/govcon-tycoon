@@ -15,6 +15,7 @@ import { newVehState, specFor, stepVehicle, VehState, DriveWorld } from './c3/ve
 import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
+import { Utilities } from './c3/utilities'; import { Clutter } from './c3/clutter'; import { Fauna } from './c3/fauna'; // [streetlife]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -86,6 +87,7 @@ export class City3D {
   }
   // ---------- static city ----------
   bld!: Buildings; lm!: Landmarks; // [buildings module] merged buildings, landmarks, parks and trees
+  util: Utilities | null = null; clutter: Clutter | null = null; fauna: Fauna | null = null; // [streetlife]
   build() {
     this.bld = new Buildings(this); this.lm = new Landmarks(this.bld); // [buildings module]
     const M = this.map, Gd = M.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
@@ -140,6 +142,8 @@ export class City3D {
       this.colliders.push({ x0: x - 0.5, z0: z - 0.5, x1: x + 0.5, z1: z + 0.5 });
     });
     tr.castShadow = cr.castShadow = true; add(tr); add(cr);
+    // [streetlife] power poles and wires, street clutter and construction, animals (src/ui/c3/utilities.ts, clutter.ts, fauna.ts)
+    try { this.util = new Utilities(this); this.clutter = new Clutter(this); this.fauna = new Fauna(this, this.util, this.clutter); } catch (e) { console.warn('street life failed', e); }
     // place markers
     for (const p of M.places) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 40), new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
@@ -339,6 +343,7 @@ export class City3D {
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     if (this.foot && this.foot.active) this.foot.camera(dt);   // [onfoot] walking camera replaces the chase camera
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
+    this.util?.update(dt); this.clutter?.update(dt); this.fauna?.update(dt); // [streetlife]
     this.renderer.render(this.scene, this.cam);
   }
   // ---------- chase camera: spring follow that swings into turns, eases back with speed, avoids buildings ----------
