@@ -8,13 +8,14 @@ import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
-import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, staffChanged, altOf, timeShare, fnCredit, creditLimit, burn } from './derived';
+import { coverage, levelOf, moraleTarget, office, seatsUsed, titleOf, totalSeats, wsCount, wsPeople, wsShare, staffChanged, altOf, timeShare, fnCredit, creditLimit, burn } from './derived';
 import { post } from '../core/ledger';
 import { agency, addRel } from './opps';
 import { counterIssue, openIssues, resolveIssue } from './politics';
 import { openDecisions, decide } from './partners';
 import { RIVALS, BUYERS } from '../config/content';
 import { tally } from './backoffice';
+import { teamLog, personTally } from './leads';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -208,7 +209,8 @@ export function dailyReqs() {
       if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) continue;
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
-      if (best) { log(`Your recruiter made an offer to ${best.name} for the ${FUNCTIONS[r.fn].noun.toLowerCase()} opening.`); offer(r.id, best.id); tally('recruit', 'hires', 1); }
+      if (best && r.mode !== 'remote' && seatsUsed() >= totalSeats() && (r as any).forC) r.mode = 'remote'; // no desk free: the recruiter offers remote rather than stall
+      if (best) { const rc = (wsPeople('recruit') as Person[]).sort((a, b) => wsShare(b, 'recruit') - wsShare(a, 'recruit'))[0]; const n0 = S.employees.length; offer(r.id, best.id); if (S.employees.length > n0) { tally('recruit', 'hires', 1); if (rc) personTally(rc.id, 'hires'); teamLog(`${rc ? rc.name : 'Your recruiter'} hired ${best.name} as ${titleOf(best)}${(r as any).forC ? ` for ${S.contracts.find(c => c.id === (r as any).forC)?.title || 'a contract'}` : ''}.`, rc, 'good', false); } }
     }
   }
 }
@@ -370,7 +372,11 @@ export const reqCapacity = () => Math.floor(wsCount('recruit') * B.people.reqsPe
  */
 export function weeklyStaffing() {
   const S: any = G.S;
-  if (S.autoStaff === false || wsCount('recruit') < 1) return;
+  if (wsCount('recruit') < 1) return;
+  // the first full-time recruiter switches the staffing plan on (once; after that it is the player's call)
+  if (!S.staffInit) { S.staffInit = true; if (S.autoStaff === false) { S.autoStaff = true; log('Your recruiters will now keep contracts staffed on their own: bench first, then requisitions. Turn it off in Hiring, Staffing plan.', 'good'); } }
+  if (S.autoStaff === false) return;
+  const rc = (wsPeople('recruit') as Person[]).sort((a, b) => wsShare(b, 'recruit') - wsShare(a, 'recruit'))[0], rn = rc ? rc.name : 'Your recruiter';
   rebalanceStaff(true);
   for (const g of staffingGaps()) {
     let short = g.short;
@@ -381,7 +387,7 @@ export function weeklyStaffing() {
     }
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
-      if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}.`); }
+      if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; tally('recruit', 'bench', 1); log(`Staffing: ${rn} moved ${e.name} from the bench onto ${g.c.title}.`); }
     }
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
@@ -394,9 +400,9 @@ export function weeklyStaffing() {
     const clearance = agency(g.c.agency)?.defense && g.c.tier !== 'micro' ? 'Secret' : 'None';
     const level = 'mid', salary = Math.round(marketPay(g.fn, level, clearance) * 1.03 / 1000) * 1000;
     const L = levelOf(level); if (S.rep < L.rep) continue;
-    const r: any = { id: G.rng.id(), fn: g.fn, level, clearance, mode: 'hybrid', salary, seats: need, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true };
+    const r: any = { id: G.rng.id(), fn: g.fn, level, clearance, mode: seatsUsed() < totalSeats() ? 'hybrid' : 'remote', salary, seats: need, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true };
     S.reqs.push(r);
-    log(`Your recruiter opened a requisition for ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? 's' : ''} on ${g.c.title}.`);
+    tally('recruit', 'opened', 1); if (rc) personTally(rc.id, 'opened'); teamLog(`${rn} opened a requisition for ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? 's' : ''} on ${g.c.title}.`, rc);
   }
 }
 export function setAutoStaff(on: boolean) { (G.S as any).autoStaff = on; }

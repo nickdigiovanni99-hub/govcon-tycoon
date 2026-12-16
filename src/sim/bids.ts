@@ -2,7 +2,7 @@ import { hasPerk } from './perks';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { recordLoss, recordWin, rivalByName } from './rivals';
-import { marketPay } from './people';
+import { marketPay, staffingGaps } from './people';
 import { addPrel } from './partners';
 import { G, log, toast, modal, money, dateLabel, valueLabel } from './ctx';
 import { BALANCE as B } from '../config/balance';
@@ -13,7 +13,12 @@ import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field, winBr
 import { personOutput, bureaucracy, wsCount, wsPeople, wsShare } from './derived';
 import { tally } from './backoffice';
 import { checkAchievements } from './achievements';
+import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead, totalSlots, personTally, teamLog, first, leadsChanged } from './leads';
+import type { Person } from '../core/state';
 import { mastery, buffActive } from './minigames';
+
+/** A line for the Dashboard team feed without a second log entry (the log already has the long version). */
+const feedOnly = (text: string, who?: Person | null) => teamLog(text, who, '', false);
 
 // Preview is side-effect free (no randomness), so the UI can show it any time.
 export function proposalSessionPreview(p: Proposal) {
@@ -67,14 +72,16 @@ export function runReview(p: Proposal, kind: string, who = 'Your') {
   log(`${who} ${REVIEWS[kind].name.toLowerCase()} review of ${p.opp.title} is done.${note}`, 'good');
   return note;
 }
-export function pursue(oid: string) {
+export function pursue(oid: string, quiet = false) {
   const S = G.S, o = S.opps.find(x => x.id === oid); if (!o) return;
   const why = canBid(o); if (why) { toast(why, 'bad'); return; }
   S.opps = S.opps.filter(x => x.id !== oid);
   const awardDay = o.tier === 'vehicle' ? o.due + vehicle(o.vehicle!).reviewDays : o.due + G.rng.int(3, 8);
   const q = Math.round(B.proposal.startQuality + o.capture * B.capture.startQualityPerCapture + (o.qualityBoost || 0) + (hasPerk('boilerplate') ? 3 : 0));
   S.props.push({ id: G.rng.id(), opp: o, progress: 0, quality: q, sessions: 0, price: 'balanced', submitted: false, awardDay, spent: 0 });
-  log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.`);
+  assignLeads('prop');
+  const p = S.props[S.props.length - 1], e = leadPerson(p, 'prop');
+  if (!quiet) log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.${e ? ` ${e.name} will lead the proposal.` : ''}`);
 }
 function doSubmit(p: Proposal, how: string) {
   p.submitted = true;
@@ -150,18 +157,25 @@ export function dailyBids() {
   }
   for (const p of S.props.filter(p => p.submitted && S.day >= p.awardDay)) { award(p); (p as any).done = true; }
   S.props = S.props.filter(p => !(p as any).done);
-  // proposal team writes
+  // proposal team writes: each lead puts their time into what they lead; people with nothing to lead help everywhere
   const pw = wsPeople('prop');
+  assignLeads('prop');
   const open = S.props.filter(p => !p.submitted);
   if (pw.length && open.length) {
     const out = wsCount('prop'), avgSk = pw.reduce((a, e) => a + e.skill * wsShare(e, 'prop'), 0) / Math.max(0.01, out);
+    const loads = leadLoads('prop'), sup = supportOutput('prop');
     tally('prop', 'days', 1);
     for (const p of open) {
-      const war = hasAmenity('war');
-      { const w = out * B.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1); tally('prop', 'pts', Math.min(w, 100 - p.progress)); }
-      addPropWork(p, out * B.proposal.sessionPower / open.length / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1), 30 + avgSk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
-      for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'gold' || pw.length >= 2)) { runReview(p, k, 'Your proposal team ran the'); tally('prop', 'reviews', 1); }
-      if (p.progress >= 100) { doSubmit(p, `Your proposal team submitted ${p.opp.title}.`); tally('prop', 'submitted', 1); }
+      const war = hasAmenity('war'), e = leadPerson(p, 'prop');
+      const work = (e ? leadOutput(e, 'prop', loads.get(e.id)?.length || 1) : 0) + sup / open.length;
+      if (work <= 0) continue; // the founder leads it, or nobody has room: it waits for you
+      const w = work * B.proposal.sessionPower / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
+      tally('prop', 'pts', Math.min(w, 100 - p.progress)); if (e) personTally(e.id, 'pts', Math.min(w, 100 - p.progress));
+      const sk = e ? e.skill * 0.6 + avgSk * 0.4 : avgSk;
+      addPropWork(p, w, 30 + sk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
+      const who = e ? e.name + "'s" : 'Your proposal team\'s';
+      for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'gold' || pw.length >= 2)) { runReview(p, k, who); tally('prop', 'reviews', 1); if (e) personTally(e.id, 'reviews'); feedOnly(`${REVIEWS[k].name} done on ${p.opp.title}.`, e); }
+      if (p.progress >= 100) { doSubmit(p, `${e ? e.name : 'Your proposal team'} submitted ${p.opp.title}, ${Math.max(0, p.opp.due - S.day)} day${p.opp.due - S.day === 1 ? '' : 's'} before it was due.`); tally('prop', 'submitted', 1); if (e) personTally(e.id, 'submitted'); feedOnly(`${e ? first(e) : 'The proposal team'} submitted ${p.opp.title} (${p.chance}% win chance).`, e); }
     }
   }
 }
@@ -185,9 +199,29 @@ export function priceToWin(o: Opp): Proposal['price'] | null {
 }
 
 // Bid rules: with a capture and proposals team, the company decides on its own which RFPs to chase.
+// maxOpen 0 means "as many as the proposal team can lead".
 export interface BidRules { on: boolean; minChance: number; maxOpen: number; tracked: boolean; smartPrice: boolean }
-export const bidRules = (): BidRules => ((G.S as any).bidRules ||= { on: false, minChance: 25, maxOpen: 3, tracked: true, smartPrice: true });
+export const bidRules = (): BidRules => {
+  const r: any = ((G.S as any).bidRules ||= { on: false, minChance: 25, maxOpen: 0, tracked: true, smartPrice: true, v: 2 });
+  if (r.v !== 2) { r.v = 2; if (r.maxOpen === 3) r.maxOpen = 0; } // the old default was a flat 3
+  return r;
+};
 export function setBidRule(k: keyof BidRules, v: any) { (bidRules() as any)[k] = v; }
+/** How many proposals the bid rules will keep open at once. */
+export function bidLimit() { const r = bidRules(), cap = Math.max(1, totalSlots('prop')); return r.maxOpen > 0 ? Math.min(r.maxOpen, cap) : cap; }
+/** Days the team would need to write this one if the person with the most room took it. */
+export function daysToWrite(o: Opp) {
+  const e = nextLead('prop'); if (!e) return Infinity;
+  const per = leadOutput(e, 'prop', (leadLoads('prop').get(e.id)?.length || 0) + 1) * B.proposal.sessionPower / o.effort * 100 * (hasAmenity('war') ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
+  return per > 0 ? Math.ceil(100 / per) : Infinity;
+}
+/** The price the bid rules would pick: the price to win if capture found it, else what the evaluation method rewards. */
+export function smartPrice(o: Opp): Proposal['price'] { const ev = evalOf(o); return priceToWin(o) || (ev === 'lpta' ? 'aggressive' : ev === 'tech' ? 'premium' : 'balanced'); }
+/** Win chance if the team bid it today at the price it would pick. */
+export function bidChance(o: Opp) {
+  const r = bidRules();
+  return winChance(o, { quality: B.proposal.startQuality + o.capture * B.capture.startQualityPerCapture + 15, price: r.smartPrice ? smartPrice(o) : 'balanced', reviews: [] } as any);
+}
 export function dailyBidRules() {
   const S = G.S, r = bidRules();
   if (wsCount('prop') <= 0) return;
@@ -195,13 +229,37 @@ export function dailyBidRules() {
   if (!(r as any).init) { (r as any).init = true; if (!r.on) { r.on = true; log('Your proposal team will now pick up RFPs you are tracking on their own. Tune it in Pipeline, Bid rules.', 'good'); } }
   if (!r.on) return;
   const open = S.props.filter(p => !p.submitted).length;
-  if (open >= r.maxOpen) return;
-  const pick = S.opps.filter(o => o.stage === 'rfp' && o.tier !== 'vehicle' && (!r.tracked || o.tracked) && !canBid(o) && winChance(o, null) >= r.minChance)
-    .sort((a, b) => winChance(b, null) * b.value - winChance(a, null) * a.value)[0];
+  const cands = S.opps.filter(o => o.stage === 'rfp' && o.tier !== 'vehicle' && (!r.tracked || o.tracked) && !canBid(o));
+  if (open >= bidLimit()) {
+    // say once per RFP that it is waiting on room, so a full team is visible
+    const wait = cands.filter(o => !(o as any).toldFull && o.tracked && bidChance(o) >= r.minChance);
+    if (wait.length && S.day - ((S as any).lastFull || -99) >= 7) {
+      (S as any).lastFull = S.day; wait.forEach(o => (o as any).toldFull = true);
+      teamLog(`${wait.length > 1 ? `${wait.length} RFPs worth bidding are` : `The RFP for ${wait[0].title} is`} waiting: the proposal team is full with ${open} open. Start ${wait.length > 1 ? 'one' : 'it'} yourself, raise the limit in Bid rules, or add a writer.`, null, 'bad');
+    }
+    return;
+  }
+  // do not pile on work you cannot staff: with many open seats on current contracts, the team waits
+  const gaps = staffingGaps().reduce((a, g) => a + g.short, 0), maxGap = Math.max(2, Math.round(S.employees.length * 0.12));
+  if (gaps > maxGap) {
+    if (cands.length && S.day - ((S as any).lastGapNote || -99) >= 14) { (S as any).lastGapNote = S.day; teamLog(`Bid rules are holding off on new RFPs: ${gaps} seats are still open on current contracts. Staff those first, or a cure notice comes next.`, null, 'bad'); }
+    return;
+  }
+  const scored = cands.map(o => ({ o, c: bidChance(o) }));
+  // no-bid what will not clear the bar, or cannot be written in time, and say so once
+  for (const x of scored) {
+    if ((x.o as any).nobid) continue;
+    const why = x.c < r.minChance ? `${x.c}% win chance is under your ${r.minChance}% bar` : daysToWrite(x.o) > x.o.due - S.day ? `not enough time to write it before ${dateLabel(x.o.due, { month: 'short', day: 'numeric' })}` : '';
+    if (why && x.o.tracked) { (x.o as any).nobid = true; const e = leadPerson(x.o, 'cap'); teamLog(`${e ? first(e) + ' and the proposal team' : 'Your proposal team'} passed on ${x.o.title}: ${why}.`, e); }
+  }
+  const pick = scored.filter(x => x.c >= r.minChance && daysToWrite(x.o) <= x.o.due - S.day).sort((a, b) => b.c * b.o.value - a.c * a.o.value)[0]?.o;
   if (!pick) return;
-  pursue(pick.id);
+  const capLead = leadPerson(pick, 'cap'), propLead = nextLead('prop');
+  pursue(pick.id, true);
   const p = S.props.find(x => x.opp.id === pick.id); if (!p) return;
-  if (r.smartPrice) { const ev = evalOf(pick); p.price = priceToWin(pick) || (ev === 'lpta' ? 'aggressive' : ev === 'tech' ? 'premium' : 'balanced'); }
+  if (propLead) { (p as any).autoLead = propLead.id; leadsChanged(); personTally(propLead.id, 'started'); }
+  if (r.smartPrice) p.price = smartPrice(pick);
   tally('prop', 'started', 1);
-  log(`Bid rules: your proposal team started ${pick.title} (${winChance(pick, p)}% win chance, ${p.price} price).`, 'good');
+  const hand = capLead && propLead ? `${capLead.name} handed ${pick.title} to ${propLead.name}` : propLead ? `${propLead.name} picked up ${pick.title}` : `Your proposal team picked up ${pick.title}`;
+  teamLog(`${hand}: RFP response started, due ${dateLabel(pick.due, { month: 'short', day: 'numeric' })} (${winChance(pick, p)}% win chance, ${p.price} price).`, propLead, 'good');
 }

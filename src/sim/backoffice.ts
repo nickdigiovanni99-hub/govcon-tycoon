@@ -9,6 +9,8 @@ import { FUNCTIONS, WORKSTREAMS, type WsId } from '../config/content';
 import { post } from '../core/ledger';
 import { wsCount, wsPeople, wsShare, isCOO, coverage, titleOf, areasOf, focusShare } from './derived';
 import { burnoutCostMult, recordTask } from './wellbeing';
+import { leadLoad, leadSlots } from './leads';
+import type { Person } from '../core/state';
 
 // ---------- weekly tallies ----------
 type Tally = Record<string, Record<string, number>>;
@@ -107,10 +109,34 @@ export function dailySeat() {
 // ---------- the Monday report ----------
 export interface ReportSection { title: string; lines: string[]; people: { id: string; name: string; title: string; pct: number; note: string }[] }
 const TEAM_TEXT: Record<string, (t: Record<string, number>) => string> = {
-  bd: t => [t.found ? `found ${t.found} new lead${t.found > 1 ? 's' : ''} on agency forecasts` : '', t.tracked ? `qualified and started tracking ${t.tracked}` : '', t.cap ? `added ${Math.round(t.cap)} capture points across your pursuits` : '', t.rel ? `built ${t.rel.toFixed(1)} points of agency relationships` : ''].filter(Boolean).join(', '),
-  prop: t => [t.started ? `picked up ${t.started} new RFP${t.started > 1 ? 's' : ''}` : '', t.pts ? `wrote ${Math.round(t.pts)}% worth of proposal volumes` : '', t.reviews ? `ran ${t.reviews} color review${t.reviews > 1 ? 's' : ''}` : '', t.submitted ? `submitted ${t.submitted}` : ''].filter(Boolean).join(', '),
-  recruit: t => [t.apps ? `sourced ${t.apps} applicant${t.apps > 1 ? 's' : ''}` : '', t.hires ? `closed ${t.hires} hire${t.hires > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
+  bd: t => [t.found ? `found ${t.found} new lead${t.found > 1 ? 's' : ''} on agency forecasts` : '', t.tracked ? `qualified ${t.tracked} (go)` : '', t.nogo ? `passed on ${t.nogo} (no-go)` : '', t.rfi ? `answered ${t.rfi} sources sought` : '', t.meets ? `held ${t.meets} customer meeting${t.meets > 1 ? 's' : ''}` : '', t.cap ? `added ${Math.round(t.cap)} capture points across your pursuits` : '', t.rel ? `built ${t.rel.toFixed(1)} points of agency relationships` : ''].filter(Boolean).join(', '),
+  prop: t => [t.started ? `picked up ${t.started} new RFP${t.started > 1 ? 's' : ''}` : '', t.pts ? (t.pts >= 150 ? `wrote ${(t.pts / 100).toFixed(1)} proposals' worth of volumes` : `wrote ${Math.round(t.pts)} points of proposal progress`) : '', t.reviews ? `ran ${t.reviews} color review${t.reviews > 1 ? 's' : ''}` : '', t.submitted ? `submitted ${t.submitted}` : ''].filter(Boolean).join(', '),
+  recruit: t => [t.opened ? `opened ${t.opened} requisition${t.opened > 1 ? 's' : ''} from the staffing plan` : '', t.bench ? `moved ${t.bench} off the bench onto contracts` : '', t.apps ? `sourced ${t.apps} applicant${t.apps > 1 ? 's' : ''}` : '', t.hires ? `closed ${t.hires} hire${t.hires > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
 };
+/** What one person did this week, from their own tallies and what they lead now. */
+function personNote(e: Person, ws: WsId) {
+  const p = ((G.S as any).wkp || {})[e.id] || {}, out: string[] = [];
+  if (ws === 'bd' || ws === 'prop') {
+    const kind = ws === 'bd' ? 'cap' : 'prop', n = leadLoad(e, kind), sl = leadSlots(e, kind);
+    if (n) out.push(`leads ${n} ${ws === 'bd' ? 'pursuit' : 'proposal'}${n > 1 ? 's' : ''}${n > sl ? ` (room for ${sl}, stretched)` : ''}`);
+  }
+  if (ws === 'bd') { if (p.qualified) out.push(`qualified ${p.qualified}`); if (p.rfi) out.push(`${p.rfi} RFI${p.rfi > 1 ? 's' : ''}`); if (p.meets) out.push(`${p.meets} meeting${p.meets > 1 ? 's' : ''}`); if (p.found) out.push(`found ${p.found}`); }
+  if (ws === 'prop') { if (p.started) out.push(`started ${p.started}`); if (p.pts) out.push(`${Math.round(p.pts)} points of writing`); if (p.reviews) out.push(`${p.reviews} review${p.reviews > 1 ? 's' : ''}`); if (p.submitted) out.push(`submitted ${p.submitted}`); }
+  if (ws === 'recruit') { if (p.opened) out.push(`opened ${p.opened} req${p.opened > 1 ? 's' : ''}`); if (p.hires) out.push(`hired ${p.hires}`); }
+  return out.join(', ');
+}
+/** This week so far, one line per function, for the Dashboard. */
+export function teamWeek(): { team: string; text: string }[] {
+  const S = G.S as any, t = wk(), out: { team: string; text: string }[] = [];
+  const add = (team: string, text: string) => { if (text) out.push({ team, text: text[0].toUpperCase() + text.slice(1) + '.' }); };
+  if (wsPeople('bd').length) add('Capture and BD', TEAM_TEXT.bd(t.bd || {}).replace(/, built [^,]*$/, '') || 'Working their pursuits');
+  if (wsPeople('prop').length) { const n = S.props.filter((p: any) => !p.submitted).length; add('Proposals', TEAM_TEXT.prop(t.prop || {}) || (n ? `${n} proposal${n === 1 ? '' : 's'} in the works` : 'Nothing open. Waiting on an RFP worth bidding')); }
+  if (wsPeople('recruit').length) add('Recruiting', TEAM_TEXT.recruit(t.recruit || {}) || 'No open seats to fill');
+  const ch = ((S.wkChores || []) as [string, string, string][]);
+  if (ch.length) add('Back office', [...new Set(ch.map(([id, , who]) => `${who} handled ${CHORE_NAME[id]}`))].join(', '));
+  if (t.pm?.issues) add('Program management', `PMs handled ${t.pm.issues} customer issue${t.pm.issues > 1 ? 's' : ''}`);
+  return out;
+}
 const CHORE_NAME: Record<string, string> = { payroll: 'payroll', books: 'the weekly books', hr: 'HR paperwork', benefits: 'benefits admin', admin: 'office admin' };
 export function weeklyReport() {
   const S = G.S as any, t = wk(), sections: ReportSection[] = [];
@@ -119,7 +145,7 @@ export function weeklyReport() {
     const tot = ppl.reduce((a, e) => a + wsShare(e, ws), 0) || 1, txt = TEAM_TEXT[ws]?.(t[ws] || {}) || '';
     const lines = [...(txt ? [txt[0].toUpperCase() + txt.slice(1) + '.'] : []), ...extra];
     if (!lines.length) lines.push('A quiet week.');
-    sections.push({ title, lines, people: ppl.map(e => ({ id: e.id, name: e.name, title: titleOf(e), pct: Math.round(wsShare(e, ws) / tot * 100), note: areasOf(e).length > 1 ? `split across ${areasOf(e).length} areas (${Math.round(focusShare(e) * 100)}% focus each)` : isCOO(e) && e.assign !== ws ? 'COO oversight' : '' })).sort((a, b) => b.pct - a.pct) });
+    sections.push({ title, lines, people: ppl.map(e => ({ id: e.id, name: e.name, title: titleOf(e), pct: Math.round(wsShare(e, ws) / tot * 100), note: [personNote(e, ws), areasOf(e).length > 1 ? `split across ${areasOf(e).length} areas (${Math.round(focusShare(e) * 100)}% focus each)` : isCOO(e) && e.assign !== ws ? 'COO oversight' : ''].filter(Boolean).join('; ') })).sort((a, b) => b.pct - a.pct) });
   };
   const choresBy = (team: string) => ((S.wkChores || []) as [string, string, string][]).filter(([, by, who]) => by === 'team' && who === WORKSTREAMS[team as WsId].name).map(([id]) => CHORE_NAME[id]);
   const uniq = (a: string[]) => [...new Set(a)];
@@ -138,6 +164,7 @@ export function weeklyReport() {
     const del = [`${live.length} contract${live.length > 1 ? 's' : ''}: ${have.toFixed(1)} of ${req.toFixed(1)} FTE staffed, about ${money(billed)} billed this week.`];
     if (short.length) del.push(`Short-staffed: ${short.slice(0, 4).map((x: any) => `${x.c.title} (${x.cv.have.toFixed(1)} of ${x.cv.req})`).join(', ')}${short.length > 4 ? ` and ${short.length - 4} more` : ''}.`);
     else del.push('Every seat is filled.');
+    if (t.pm?.issues) del.push(`Program managers handled ${t.pm.issues} customer issue${t.pm.issues > 1 ? 's' : ''} without you.`);
     sections.push({ title: 'Contract delivery', lines: del, people: [] });
   }
   // vendors and the COO
@@ -148,7 +175,7 @@ export function weeklyReport() {
   const yl = [...(you.seat ? [`You worked ${you.seat} day${you.seat > 1 ? 's' : ''} on your own contract seat.`] : []), ...(mine.length ? [`You did ${uniq(mine).join(', ')} yourself. Hire or outsource to get that time back.`] : [])];
   const pend = choresDue(); if (pend.length) yl.push(`Still waiting on you: ${pend.map(p => p.c.name.toLowerCase()).join(', ')}.`);
   if (yl.length) sections.push({ title: 'You', lines: yl, people: [] });
-  S.wk = {}; S.wkChores = [];
+  S.wk = {}; S.wkChores = []; S.wkp = {};
   if (!sections.length) return;
   S.reports = [...(S.reports || []), { day: S.day, sections }].slice(-8);
   if (S.employees.length) toast('Weekly team report is in');

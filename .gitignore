@@ -1,5 +1,6 @@
 node_modules/
 .harness.cjs
+.autonomy.cjs
 dist/
 desktop/game/
 desktop/dist/

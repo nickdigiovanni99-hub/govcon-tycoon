@@ -77,8 +77,8 @@ export const ADJACENT: Record<FnId, FnId[]> = {
 
 export const WORKSTREAMS: Record<WsId, { name: string; desc: string }> = {
   bench:     { name: 'Bench (unassigned)', desc: 'Waiting for a contract seat. Costs money, earns nothing.' },
-  bd:        { name: 'Business development', desc: 'Finds bids every day and builds agency relationships.' },
-  prop:      { name: 'Capture and proposals', desc: 'Writes your open proposals automatically.' },
+  bd:        { name: 'Capture and BD', desc: 'Finds and qualifies opportunities, leads pursuits, builds agency relationships.' },
+  prop:      { name: 'Proposals', desc: 'Leads and writes your proposals, runs color reviews, submits on time.' },
   recruit:   { name: 'Recruiting', desc: 'More and better candidates, lower placement fees.' },
   hr:        { name: 'HR', desc: 'Keeps morale up and attrition down.' },
   contracts: { name: 'Contracts and compliance', desc: 'Lowers cure-notice risk, small CPARS boost.' },
