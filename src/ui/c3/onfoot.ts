@@ -139,7 +139,17 @@ export class OnFoot {
     const Gd = this.c3.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
     if (x < 1 || z < 1 || x > W - 1 || z > H - 1) return null;
     if (this.c3.inRiver(x, z)) return null;
-    return 0;
+    // the old grid: roads at 0, block plates (sidewalks, plazas) are 18 cm curbs, park lawns sit a little higher
+    const i = Math.floor((x - Gd.road) / Gd.pitch), j = Math.floor((z - Gd.road) / Gd.pitch), u = x - Gd.road - i * Gd.pitch, v = z - Gd.road - j * Gd.pitch;
+    if (u < 0 || v < 0 || u > Gd.block || v > Gd.block) {
+      const inMega = this.c3.map.megas.some(m => x > Gd.road + m.i0 * Gd.pitch && x < m.i1 * Gd.pitch + Gd.pitch && z > Gd.road + m.j0 * Gd.pitch && z < m.j1 * Gd.pitch + Gd.pitch);
+      return inMega ? 0.18 : 0;
+    }
+    const b = this.c3.map.blocks.find(q => q.i === i && q.j === j);
+    if (!b) return 0.18;
+    if (b.kind === 'water') return null;
+    if (b.kind === 'park' && u > 3 && v > 3 && u < Gd.block - 3 && v < Gd.block - 3) return 0.33;
+    return 0.18;
   }
   carDist(x: number, z: number) {
     const p = this.parked; if (!p) return 1e9;
@@ -208,7 +218,7 @@ export class OnFoot {
     A.walk.timeScale = Math.max(0.5, v / 1.3); if (A.run) A.run.timeScale = Math.max(0.6, v / 3.9);
     this.mix.update(dt);
   }
-  place() { if (!this.o) return; this.o.position.set(this.x, this.y + 0.2, this.z); this.o.rotation.y = this.face; }
+  place() { if (!this.o) return; this.o.position.set(this.x, this.y + 0.02, this.z); this.o.rotation.y = this.face; }
   /** Turn to face a point (a street event's speaker). */
   faceTo(x: number, z: number) { this.face = Math.atan2(x - this.x, z - this.z); this.place(); }
 
