@@ -14,7 +14,7 @@ function panel() {
   if (!el) {
     el = document.createElement('div'); el.id = 'build'; el.hidden = true;
     document.querySelector('.worldwrap').appendChild(el);
-    el.addEventListener('click', onPanelClick);
+    el.addEventListener('click', onPanelClick); el.addEventListener('change', onPanelChange);
   }
   return el;
 }
@@ -32,6 +32,7 @@ function btn() {
 export function buildTick() {
   const can = !!(W.scene && G.S.scene !== 'city' && isLayoutScene(W.scene.id));
   const b = btn(); b.hidden = !can || BUILD.on;
+  const ww = document.querySelector('.worldwrap'); if (ww) ww.classList.toggle('building', !!BUILD.on);
   if (!can && BUILD.on) toggleBuild(false);
 }
 export function toggleBuild(on = !BUILD.on) {
@@ -45,8 +46,8 @@ export function toggleBuild(on = !BUILD.on) {
 // ---------- the side panel ----------
 const thumb = (s, r) => {
   const key = (W.cat[s + '_' + r] ? s + '_' + r : Object.keys(W.cat).find(k => k.startsWith(s + '_'))); const m = W.cat[key]; if (!m) return '';
-  const sc = Math.min(64 / m.a[2], 64 / m.a[3]);
-  return `<i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${(1561 * sc).toFixed(1)}px"></i>`;
+  const sc = Math.min(54 / m.a[2], 54 / m.a[3]);
+  return `<span class="bthw"><i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${(1561 * sc).toFixed(1)}px"></i></span>`;
 };
 function statsLine() {
   const home = B.key === 'apartment';
@@ -83,8 +84,22 @@ export function renderPanel() {
       ${thumb(f.parts[0].s, f.rots[0])}<b>${f.name}</b><small>${money(f.price)}</small><em>${effects(f)}</em></button>`).join('')}</div>
     <div class="bsel">${sf ? `<b>${sel ? 'Moving' : 'Placing'}: ${sf.name}</b><span>${sf.desc}</span>${sel && sf.moveFee ? `<span>Built in: moving it costs ${money(sf.moveFee)}.</span>` : ''}
       <div class="bacts"><button class="btn sm" data-b="rot">Turn (R)</button>${sel ? `<button class="btn sm" data-b="sell">Sell for ${money(Math.round(sf.price / 2))} (Del)</button>` : ''}<button class="btn sm ghost" data-b="cancel">Cancel (Esc)</button></div>
+      ${sel && !home ? assignUI(sel) : ''}
       ${B.why ? `<span class="bad">${B.why}</span>` : ''}`
       : `<span>Pick something to buy, or click a piece in the room to move it. Walk with WASD to see more of the room.</span>`}</div>`;
+}
+// Who sits here: one picker per seat. Your own executive desk is not assignable.
+function assignUI(sel) {
+  const seats = A.assignableSeats(B.key).filter(st => st.u === sel.u); if (!seats.length) return '';
+  const people = G.S.employees.filter(e => e.mode !== 'remote').slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="bassign"><b>${sel.f === 'private_office' ? 'Whose office is this?' : 'Who sits here?'}</b>${seats.map((st, i) => {
+    const cur = A.seatHolder(st.key);
+    return `<label>${seats.length > 1 ? `Seat ${i + 1}` : 'Assigned to'} <select data-seat="${st.key}"><option value="">Open seat (anyone)</option>${people.map(e => `<option value="${e.id}"${e.id === cur ? ' selected' : ''}>${e.name}, ${A.titleOf(e)}</option>`).join('')}</select></label>`;
+  }).join('')}<small>${sel.f === 'private_office' ? 'Their own office: +4 morale and better focus.' : 'A desk of their own: +1 morale.'} Remote staff are not listed.</small></div>`;
+}
+function onPanelChange(e) {
+  const t = e.target; if (!t.dataset || !t.dataset.seat) return;
+  A.assignSeat(t.dataset.seat, t.value); refreshScene(); renderPanel();
 }
 function onPanelClick(e) {
   const t = e.target.closest('button'); if (!t) return;

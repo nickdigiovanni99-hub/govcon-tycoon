@@ -70,3 +70,42 @@ export function officeStats(): OfficeStats {
   const v = { desks, collab, focus, morale: Math.min(8, morale), collabPct: Math.round(25 * (1 - Math.exp(-collab / 12))), focusPct: Math.round(12 * (1 - Math.exp(-focus / 8))) };
   OSC = { k, v }; return v;
 }
+
+// ---- desk and office assignments (office rooms only) ----
+// S.seatAsg maps "<item uid>#<seat index>" to an employee id. Your own executive desk is never assignable.
+const asg = (): Record<string, string> => ((G.S as any).seatAsg ||= {});
+export interface SeatRef { key: string; u: string; k: number; f: Furn }
+export function assignableSeats(key: string): SeatRef[] {
+  const out: SeatRef[] = []; let mine = false;
+  for (const it of roomItems(key)) {
+    const f = FURN_BY_ID[it.f]; if (!f || !f.seats) continue;
+    if (f.act === 'mydesk' && !mine) { mine = true; continue; }
+    f.seats.forEach((_, k) => out.push({ key: it.u + '#' + k, u: it.u, k, f }));
+  }
+  return out;
+}
+export function seatHolder(seatKey: string) {
+  const id = asg()[seatKey]; return id && G.S.employees.some(e => e.id === id) ? id : '';
+}
+export function seatOf(eid: string, key = roomKey('office')) {
+  const valid = new Set(assignableSeats(key).map(s => s.key));
+  for (const [k, v] of Object.entries(asg())) if (v === eid && valid.has(k)) return k;
+  return '';
+}
+export function assignSeat(seatKey: string, eid: string) {
+  const A = asg();
+  for (const k of Object.keys(A)) if (A[k] === eid || k === seatKey) delete A[k];
+  if (eid) {
+    A[seatKey] = eid;
+    const e = G.S.employees.find(x => x.id === eid), u = seatKey.split('#')[0];
+    const it = Object.values(rooms()).flatMap(r => r.items).find(i => i.u === u), f = it && FURN_BY_ID[it.f];
+    if (e && f) log(`${e.name} now has the ${f.id === 'private_office' ? 'glass office' : f.name.toLowerCase()}.`);
+  }
+  changed();
+}
+// Morale from having a place of your own: a private office matters a lot, a named desk a little.
+export function seatMorale(eid: string): [string, number] | null {
+  const k = seatOf(eid); if (!k) return null;
+  const it = roomItems(roomKey('office')).find(i => i.u === k.split('#')[0]);
+  return it && it.f === 'private_office' ? ['Has their own office', 4] : ['Has their own desk', 1];
+}

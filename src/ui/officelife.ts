@@ -3,6 +3,7 @@
 // sofa, and walk back. Paths come from a small A* grid over the scene's props.
 
 const CELL = 0.25;
+const propBlocks = (p, x, y, pad) => p.walls ? p.walls.some(q => inRect(x, y, q, pad)) : inRect(x, y, p.foot, pad);
 const LOUNGE_KINDS = { coffee_bar: 1.0, sofa: 0.8, water_cooler: 0.6, printer: 0.5, conf_table: 0.4, whiteboard: 0.3 };
 
 function inRect(x, y, r, pad = 0) { return x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad; }
@@ -15,7 +16,7 @@ export function buildGrid(d) {
     const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
     let bad = x < 0.3 || y < 0.3 || x > d.w - 0.3 || y > d.d - 0.3;
     if (!bad) for (const b of d.blocks) if (inRect(x, y, b, 0.15)) { bad = true; break; }
-    if (!bad) for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.15)) { bad = true; break; }
+    if (!bad) for (const p of d.props) if (p.solid && propBlocks(p, x, y, 0.15)) { bad = true; break; }
     g[j * gw + i] = bad ? 1 : 0;
   }
   return { g, gw, gh };

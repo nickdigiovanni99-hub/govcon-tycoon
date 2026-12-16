@@ -5,7 +5,8 @@ import { loanPayments } from './loans';
 import { hasAmenity, amenityList } from './amenities';
 import { hasPerk } from './perks';
 import { G } from './ctx';
-import { officeStats } from './rooms';
+import { officeStats, seatMorale } from './rooms';
+import { hoursOutputMult, hoursMorale } from './schedule';
 import { BALANCE as B, LEVELS, OFFICES } from '../config/balance';
 import { defaultTitle } from '../config/positions';
 import { FUNCTIONS, ADJACENT, type WsId, type FnId } from '../config/content';
@@ -70,7 +71,7 @@ export function inOfficeMult(e: Person) {
   return 1 + k * (o.collabPct + o.focusPct) / 100;
 }
 export function wsShare(e: Person, ws: WsId) {
-  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) : 0;
+  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) * hoursOutputMult() : 0;
   if (isCOO(e) && !e.assign.startsWith('c:') && OPS_WS.includes(ws) && e.assign !== ws) v += personOutput(e) * 0.5;
   return v;
 }
@@ -129,6 +130,8 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
+  for (const [l, v] of hoursMorale()) b.add(l, v);
+  if (e.mode !== 'remote') { const sm = seatMorale(e.id); if (sm) b.add(sm[0], sm[1]); }
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
   if (e.mode !== 'remote') { const o = officeStats(); if (o.morale) b.add('Office build-out', Math.round(o.morale * 10) / 10); if (o.desks && onsiteCount() > o.desks) b.add('Hot-desking: not enough desks', -4); }
   if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }

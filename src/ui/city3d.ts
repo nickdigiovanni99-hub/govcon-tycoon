@@ -149,7 +149,7 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
-    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['m_suit', 'f_suit', 'm_hoodie', 'f_casual', 'm_casual', 'f_formal', 'm_worker', 'f_worker'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
+    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
   // ---------- static city ----------
   build() {
@@ -199,7 +199,9 @@ export class City3D {
         // open water grows over the roads between water blocks and past the map edge, like the 2D map
         const wet = (i: number, j: number) => i < 0 || j < 0 || i >= Gd.cols || j >= Gd.rows || M.blocks.some(o => o.i === i && o.j === j && o.kind === 'water');
         const ext = (i: number, j: number) => (wet(i, j) ? (i < 0 || j < 0 || i >= Gd.cols || j >= Gd.rows ? 400 : Gd.road) : 0);
-        const r = [x0 - ext(b.i - 1, b.j), z0 - ext(b.i, b.j - 1), x0 + B + ext(b.i + 1, b.j), z0 + B + ext(b.i, b.j + 1)];
+        // never flood a road row that carries a bridge
+        const br = (row: number) => !!this.water && this.water.bridges.includes(row) && x0 + B > this.water.x0 && x0 < this.water.x1;
+        const r = [x0 - ext(b.i - 1, b.j), z0 - (br(b.j) ? 0 : ext(b.i, b.j - 1)), x0 + B + ext(b.i + 1, b.j), z0 + B + (br(b.j + 1) ? 0 : ext(b.i, b.j + 1))];
         const wm = new THREE.Mesh(new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]), this.seaMat ||= new THREE.MeshStandardMaterial({ color: '#2f5f7a', roughness: 0.15, metalness: 0.1 }));
         wm.rotation.x = -Math.PI / 2; wm.position.set((r[0] + r[2]) / 2, 0.1, (r[1] + r[3]) / 2); wm.receiveShadow = true; add(wm);
         this.colliders.push({ x0: r[0] + 1, z0: r[1] + 1, x1: r[2] - 1, z1: r[3] - 1 });
@@ -521,7 +523,7 @@ export class City3D {
       try {
         const g = await loadPacked(this.base.replace('car3d', 'people3d') + f + '.json');
         // the pack is flat-shaded with split faces: weld and smooth for a softer, less blocky look
-        g.scene.traverse((m: any) => { if (m.isSkinnedMesh) { const geo = m.geometry; geo.deleteAttribute('normal'); for (const k of Object.keys(geo.attributes)) { const a: any = geo.attributes[k]; if (a.isInterleavedBufferAttribute) geo.setAttribute(k, deinter(a)); } const w = mergeVertices(geo, 1e-4); w.computeVertexNormals(); m.geometry = w; m.castShadow = true; m.frustumCulled = false; [].concat(m.material).forEach((mt: any) => { mt.flatShading = false; mt.roughness = 0.8; mt.metalness = 0; }); } });
+        if (!f.startsWith('rb_')) g.scene.traverse((m: any) => { if (m.isSkinnedMesh) { const geo = m.geometry; geo.deleteAttribute('normal'); for (const k of Object.keys(geo.attributes)) { const a: any = geo.attributes[k]; if (a.isInterleavedBufferAttribute) geo.setAttribute(k, deinter(a)); } const w = mergeVertices(geo, 1e-4); w.computeVertexNormals(); m.geometry = w; m.castShadow = true; m.frustumCulled = false; [].concat(m.material).forEach((mt: any) => { mt.flatShading = false; mt.roughness = 0.8; mt.metalness = 0; }); } });
         const h = new THREE.Box3().setFromObject(g.scene).getSize(new THREE.Vector3()).y; g.scene.scale.setScalar(1.72 / h);
         protos.push({ scene: g.scene, clips: g.animations });
       } catch (e) { console.warn('ped model failed', f, e); }

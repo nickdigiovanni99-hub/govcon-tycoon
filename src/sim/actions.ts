@@ -1,3 +1,4 @@
+import { sched, fmtHour } from './schedule';
 import { hasFurniture, roomKey } from './rooms';
 import { hasPerk, PERKS } from './perks';
 import { dressMeetMult } from './culture';
@@ -389,6 +390,7 @@ export function advance(mins: number) {
   S.hour += mins / 60;
   if (S.busy && S.hour >= S.busy.until) { S.hour = Math.max(S.hour, S.busy.until); S.busy = undefined; changed(); }
   if (S.hour >= B.time.dayEnd) sleep(true);
+  else { const sc = sched(); if (sc.auto && !S.busy && S.hour >= sc.bed && (S as any).bedDay !== S.day) { (S as any).bedDay = S.day; log(`Bedtime (${fmtHour(sc.bed)}). You head to bed.`); sleep(false); } }
 
 }
 /** doAction without the error toast, for automation. */

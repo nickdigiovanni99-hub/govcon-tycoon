@@ -71,6 +71,22 @@ let LAST_HTML = '', LAST_APP = '';
 // Big companies put thousands of <option>s on a page (every row has staff/contract pickers), and parsing them
 // was most of a redraw. Long selects render with only their current option and fill in when touched.
 let LAZY: string[] = [];
+function stepper(label, val, act, field, step = 1) {
+  return `<div class="stepper"><span>${label}</span><button class="btn sm ghost" data-act="${act}" data-id="${field}|${-step}" aria-label="Earlier">−</button><b>${val}</b><button class="btn sm ghost" data-act="${act}" data-id="${field}|${step}" aria-label="Later">+</button></div>`;
+}
+function officeHoursCard() {
+  const h = A.officeHours(), L = h.end - h.start, m = A.hoursOutputMult(), mor = A.hoursMorale().reduce((a, x) => a + x[1], 0);
+  return `<section class="card hourscard"><h2>Office hours</h2><p class="sub">When your staff are expected at work. Longer days get more done but wear people down.</p>
+    <div class="steppers">${stepper('Start', A.fmtHour(h.start), 'ohours', 'start')}${stepper('End', A.fmtHour(h.end), 'ohours', 'end')}</div>
+    <p class="hfx"><span class="${m >= 1 ? 'good' : 'bad'}">Output ${m >= 1 ? '+' : ''}${Math.round((m - 1) * 100)}%</span> <span class="${mor >= 0 ? 'good' : 'bad'}">Morale ${mor >= 0 ? '+' : ''}${mor}</span> <span>${L}-hour day</span></p></section>`;
+}
+function scheduleCard() {
+  const s = A.sched(), sl = A.plannedSleep();
+  return `<section class="card hourscard"><h2>Your schedule</h2><p class="sub">When you wake up, and when you go to bed. Under 7 hours of sleep costs energy the next morning; bed after 11 PM adds burnout.</p>
+    <div class="steppers">${stepper('Wake up', A.fmtHour(s.wake), 'sched', 'wake', 0.5)}${stepper('Bedtime', A.fmtHour(s.bed), 'sched', 'bed', 0.5)}</div>
+    <p class="hfx"><span class="${sl >= 7 ? 'good' : 'bad'}">${sl} hours of sleep</span> <button class="btn sm ${s.auto ? 'gold' : 'ghost'}" data-act="sched" data-id="auto|0" aria-pressed="${s.auto}">${s.auto ? 'Auto bedtime: on' : 'Auto bedtime: off'}</button></p></section>`;
+}
+
 function lazySelects(html: string) {
   LAZY = [];
   return html.replace(/<select([^>]*)>([\s\S]*?)<\/select>/g, (m, attrs, inner) => {
@@ -651,6 +667,7 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
       <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" class="offthumb" src="assets/scenes/${o.id === 'home' ? 'apartment' : 'office_' + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
+      ${officeHoursCard()}
       <section class="card dress"><h2>Dress code</h2><p class="sub">Sets what your staff wear at the office and in front of customers.</p><div class="dopts">${Object.entries(A.DRESS).map(([k, d]: [string, any]) => `<button class="btn ${A.dressCode() === k ? 'gold' : ''}" data-act="dress" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
       <section class="card"><h2>Build-out</h2><p class="sub">Upgrades for your current office. They stay behind if you move.${A.amenityList().length ? ` Upkeep now ${money(A.amenityList().reduce((a, x) => a + x.upkeep, 0))} a month.` : ''}</p>
         <div class="amens">${A.AMENITIES.map(a => { const why = A.amenityBlock(a), own = A.hasAmenity(a.id); return `<article class="amen ${own ? 'own' : ''}"><h3>${esc(a.name)}</h3><p class="sub">${esc(a.text)}</p><p class="price"><b>${money(a.cost)}</b> + ${money(a.upkeep)}/mo</p>${own ? '<span class="pill good">Installed</span>' : why && !why.startsWith('Costs') ? `<em class="why">${esc(why)}</em>` : btn('Build it', 'amen', a.id, 'sm', !!why)}</article>`; }).join('')}</div></section>
@@ -667,6 +684,7 @@ const VIEWS = {
     const S = G.S, p = S.player, bg = BACKGROUNDS.find(b => b.id === p.bg), nx = nextEnergyTier(S.fitness);
     const curve = BALANCE.energy.curve;
     return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div><div class="ph-act">${btn('Change your look', 'wardrobe', '')}</div></header>
+      ${scheduleCard()}
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi('Personal account', usd(A.personal()), 'Yours, separate from the company')}${kpi('Company cash', usd(S.cash), 'What the business can spend')}${kpi('Your ownership', Math.round((S.ownership ?? 1) * 100) + '%', S.ownership < 1 ? 'Partners own the rest' : 'All yours')}</div>
       ${A.portfolio().length || A.holdings().length ? `<h3 class="mini">Real estate${A.holdings().length ? `, ${usd(A.equity())} equity in rentals` : ''}</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}${A.holdings().map(h => `<div class="re"><span>${esc(h.name)}<small class="sub"> ${h.occ >= 1 ? 'fully leased' : h.occ > 0 ? Math.round(h.occ * 100) + '% leased' : 'vacant'}, ${usd(h.rentMo)}/mo rent</small></span><span>Owe ${usd(h.loan)}</span><b>Worth ${usd(h.value)}</b>${btn('Sell', 'sellprop', h.id)}</div>`).join('')}` : ''}
         ${A.holdings().length ? '' : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
@@ -809,6 +827,8 @@ export function onDeskClick(ev) {
     case 'hiredept': HIRE_DEPT = id; break;
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
     case 'dress': A.setDressCode(id); break;
+    case 'ohours': { const [f, d] = id.split('|'); A.setOfficeHours(f, +d); break; }
+    case 'sched': { const [f, d] = id.split('|'); A.setSched(f, +d); break; }
     case 'pipeview': PIPE_VIEW = id; try { localStorage.setItem('govcon-pipeview', id); } catch {} break;
     case 'wardrobe': UI.openWardrobe && UI.openWardrobe(); return;
     case 'pickpos': { const P = A.POSITIONS.find(x => x.id === id); if (P && HIRE_FORM) { Object.assign(HIRE_FORM, { fn: P.fn, level: P.level, title: P.title, salary: 0 }); HIRE_DEPT = (A.DEPARTMENTS.find(d => d.fns.includes(P.fn)) || {}).id || HIRE_DEPT; setTimeout(() => document.getElementById('reqform')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); } break; }

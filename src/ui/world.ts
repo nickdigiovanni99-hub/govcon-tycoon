@@ -106,8 +106,13 @@ const LOGIC = {
   office: (d) => {
     const seats = d.spots.seats || [];
     const day = gameDate(G.S.day).getDay();
-    const present = weekend() ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
-    const npcs = present.slice(0, seats.length + 6).map((e, i) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf(e), office: true, seat: seats[i] || null, at: seats[i] || d.spots.spawn, sit: i < seats.length, look: dressFor(e.look, e.id), talk: () => empDialog(e) }));
+    const present = weekend() || !A.officeOpen(G.S.hour) ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
+    // Assigned people sit at their own desk or office; everyone else takes a free seat.
+    const byKey = new Map(seats.filter(st => st.key).map(st => [st.key, st])), taken = new Set(), mine = new Map();
+    for (const e of present) { const k = A.seatOf(e.id); if (k && byKey.has(k)) { mine.set(e.id, byKey.get(k)); taken.add(k); } }
+    const free = seats.filter(st => !taken.has(st.key) && !(st.key && A.seatHolder(st.key))); let fi = 0;
+    const placed = present.slice(0, seats.length + 6).map(e => [e, mine.get(e.id) || free[fi++] || null]);
+    const npcs = placed.map(([e, st]) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf(e), office: true, seat: st, at: st || d.spots.spawn, sit: !!st, look: dressFor(e.look, e.id), talk: () => empDialog(e) }));
     return { acts: { mydesk: { label: 'Sit at your desk', fn: () => setMode('desk') }, mychair: { label: 'Sit at your desk', fn: () => setMode('desk') }, bar: { label: 'Grab a coffee ($6)', fn: () => doAction('coffee') } }, npcs };
   },
   street: () => {
@@ -177,9 +182,19 @@ export function itemProps(d, it) {
     const key = catKey(pt.s, it.r + (pt.dr || 0)); if (!key) return null;
     const m = W.cat[key], [sx, sy] = P(d, x, y, 0);
     return { id: it.u + ':' + k, u: it.u, f: f.id, x, y, cat: true, a: m.a, px: [sx + m.off[0], sy + m.off[1]], foot: [x + m.foot[0], y + m.foot[1], x + m.foot[2], y + m.foot[3]],
-      solid: pt.solid !== false && !f.flat, flat: !!f.flat, kind: KIND[f.id] };
+      solid: pt.solid !== false && !f.flat, flat: !!f.flat, kind: KIND[f.id], walls: roomWalls(f.id, x, y, it.r) };
   }).filter(Boolean);
 }
+// Walk-in pieces block only their walls and furniture, not the floor inside.
+// The glass office never turns (only its desk does); its doorway is the gap on the front-right of the near wall.
+function roomWalls(fid, x, y, r) {
+  if (fid !== 'private_office') return undefined;
+  const w = [[-1.5, 1.42, 1.5, 1.55], [-1.55, -1.5, -1.42, 1.5], [1.42, -1.5, 1.55, 1.5], [-1.5, -1.55, 0.2, -1.42]];
+  const c = [[-0.8, 0.22], [0.8, 0.22], [0.8, 0.98], [-0.8, 0.98]].map(([a, b]) => rot(a, b, r));
+  w.push([Math.min(...c.map(q => q[0])), Math.min(...c.map(q => q[1])), Math.max(...c.map(q => q[0])), Math.max(...c.map(q => q[1]))]);
+  return w.map(q => [x + q[0], y + q[1], x + q[2], y + q[3]]);
+}
+export function propBlocks(p, x, y, pad = 0) { return p.walls ? p.walls.some(q => inRect(x, y, q, pad)) : inRect(x, y, p.foot, pad); }
 export function isLayoutScene(id) { return !!(W.data && W.cat && A.DEFAULT_ROOMS[sceneKey(id)] && W.data[sceneKey(id)]); }
 function layoutScene(id, base) {
   const key = sceneKey(id), items = A.roomItems(key), props = [], seats = []; let mydesk = null;
@@ -187,7 +202,7 @@ function layoutScene(id, base) {
     const f = A.FURN_BY_ID[it.f]; if (!f) continue;
     const ps = itemProps(base, it); props.push(...ps);
     if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), u: it.u }; continue; }
-    for (const st of f.seats || []) { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : dirOf(-ox, -oy) }); }
+    (f.seats || []).forEach((st, k) => { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : dirOf(-ox, -oy), key: it.u + '#' + k }); });
   }
   const d = { ...base, img: key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
   return { d, mydeskU: mydesk && mydesk.u };
@@ -260,7 +275,7 @@ function solidAt(x, y) {
   if (!d.exterior) { if (!inExit && (x < 0.25 || y < 0.25 || x > d.w - 0.25 || y > d.d - 0.25)) return true; }
   else if (x < 0.2 || y < 0.2 || x > d.w - 0.2 || y > d.d - 0.05) return true;
   for (const b of d.blocks) if (!inExit && inRect(x, y, b)) return true;
-  for (const p of d.props) if (p.solid && inRect(x, y, p.foot, 0.02)) return true;
+  for (const p of d.props) if (p.solid && propBlocks(p, x, y, 0.02)) return true;
   for (const n of sc.npcs) if (!n.wander && !n.walking && Math.hypot(n.x - x, n.y - y) < 0.32) return true;
   return false;
 }
@@ -328,6 +343,7 @@ function P(d, x, y, z = 0) { const m = d.proj; return [m[0][0] * x + m[0][1] * y
 // Is point-character c in front of prop p (closer to the camera)? Camera looks toward -x, +y.
 function inFront(c, p) {
   const f = p.foot;
+  if (p.walls && inRect(c.x, c.y, f)) return true;
   const ahead = c.x >= f[2] - 0.05 || c.y <= f[1] + 0.05;
   const behind = c.x <= f[0] + 0.05 || c.y >= f[3] - 0.05;
   if (ahead && !behind) return true;
