@@ -199,7 +199,7 @@ function shapes() {
     g.geo(cyl(0.24, 0.19, 0.75, 8), M4(0, 0.375, 0)); g.geo(cyl(0.2, 0.15, 0.12, 8), M4(0, 0.8, 0)); g.geo(cyl(0.075, 0.06, 3.0, 8), M4(0, 2.35, 0));
     g.geo(cyl(0.1, 0.16, 0.22, 8), M4(0, 3.92, 0)); g.geo(cyl(0.05, 0.05, 0.2, 6), M4(0, 4.86, 0)); g.geo(new THREE.SphereGeometry(0.06, 6, 4), M4(0, 5.0, 0));
     S.acorn = g.build();
-    S.globe = new THREE.SphereGeometry(0.33, 16, 12).scale(1, 1.25, 1).translate(0, 4.4, 0);
+    S.globe = new THREE.SphereGeometry(0.33, 12, 8).scale(1, 1.25, 1).translate(0, 4.4, 0);
   }
   { // cobra-head lamp: galvanised pole, arm over the road (+x), head
     const g = new GB(); g.color('#8c9196');
@@ -219,7 +219,7 @@ function shapes() {
     h.color('#d4b23a'); for (const s of [-1, 1]) h.box(-0.02, 0, s * 0.31, 0.05, 1.3, 0.02);
     h.color('#121314'); for (const y of [0.33, 0, -0.33]) h.box(0.2, y + 0.11, 0, 0.18, 0.03, 0.26);
     S.head = h.build();
-    S.lamp = new THREE.SphereGeometry(0.1, 10, 8).scale(0.5, 1, 1);
+    S.lamp = new THREE.SphereGeometry(0.1, 8, 5).scale(0.5, 1, 1);
   }
   { // stop / yield sign post with grey sign backs
     const g = new GB(); g.color('#9b9fa3'); g.box(0, 1.25, 0, 0.06, 2.5, 0.06); g.color('#8a8d90');
@@ -269,8 +269,8 @@ function shapes() {
     const t = new GB(); t.color('#4d3b2e'); t.geo(cyl(0.2, 0.13, 3.2, 7), M4(0, 1.6, 0)); t.geo(cyl(0.09, 0.05, 1.4, 5), M4(0.35, 3.3, 0, 0, 1, 1, 1, 0, -0.5)); t.geo(cyl(0.09, 0.05, 1.4, 5), M4(-0.3, 3.3, 0.2, 0, 1, 1, 1, 0.3, 0.5));
     S.trunk = t.build();
     const c = new GB(); seed = 4242;
-    for (const [x, y, z, r] of [[0, 4.6, 0, 1.9], [1.1, 4.2, 0.4, 1.4], [-1.0, 4.3, -0.5, 1.5], [0.2, 4.1, -1.1, 1.35], [-0.3, 4.0, 1.1, 1.3], [0.3, 5.5, 0.2, 1.3]]) {
-      const s = mergeVertices(new THREE.IcosahedronGeometry(r, 3).deleteAttribute('uv').deleteAttribute('normal')), P = s.attributes.position;
+    for (const [x, y, z, r] of [[0, 4.7, 0, 1.95], [1.1, 4.2, 0.45, 1.45], [-1.05, 4.3, -0.5, 1.5], [0.1, 4.1, -1.15, 1.4], [-0.3, 4.0, 1.15, 1.35]]) {
+      const s = mergeVertices(new THREE.IcosahedronGeometry(r, 2).deleteAttribute('uv').deleteAttribute('normal')), P = s.attributes.position;
       for (let k = 0; k < P.count; k++) { const px = P.getX(k), py = P.getY(k), pz = P.getZ(k), f = 0.86 + 0.14 * Math.sin(px * 3.1 + pz * 2.3) * Math.cos(py * 2.7 + px) + rnd() * 0.1; P.setXYZ(k, px * f, py * f * 0.88, pz * f); }
       s.computeVertexNormals(); s.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.count * 2), 2));
       const v = 0.85 + rnd() * 0.3, base = c.p.length / 3; c.col = [0.16 * v, 0.29 * v, 0.1 * v]; c.geo(s, M4(x, y, z));
@@ -289,16 +289,35 @@ function shapes() {
 }
 
 type Item = { x: number; y: number; z: number; yaw: number; s?: number; sx?: number; c?: string };
-function instanced(scene: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, items: Item[], shadow = false) {
+/** Instanced meshes that only draw the instances near the player (re-packed when the player moves). */
+const lods: { m: THREE.InstancedMesh; mat: Float32Array; col: Float32Array | null; x: Float32Array; z: Float32Array; r2: number }[] = [];
+function lodify(m: THREE.InstancedMesh | null, r: number) {
+  if (!m) return;
+  const n = m.count, x = new Float32Array(n), z = new Float32Array(n), a = m.instanceMatrix.array as Float32Array;
+  for (let k = 0; k < n; k++) { x[k] = a[k * 16 + 12]; z[k] = a[k * 16 + 14]; }
+  lods.push({ m, mat: a.slice(), col: m.instanceColor ? (m.instanceColor.array as Float32Array).slice() : null, x, z, r2: r * r });
+}
+function relod(px: number, pz: number) {
+  for (const L of lods) {
+    const A = L.m.instanceMatrix.array as Float32Array, C = L.m.instanceColor ? L.m.instanceColor.array as Float32Array : null; let k = 0;
+    for (let i = 0; i < L.x.length; i++) {
+      const dx = L.x[i] - px, dz = L.z[i] - pz; if (dx * dx + dz * dz > L.r2) continue;
+      if (k !== i) { A.set(L.mat.subarray(i * 16, i * 16 + 16), k * 16); if (C && L.col) C.set(L.col.subarray(i * 3, i * 3 + 3), k * 3); }
+      k++;
+    }
+    L.m.count = k; L.m.instanceMatrix.needsUpdate = true; if (L.m.instanceColor) L.m.instanceColor.needsUpdate = true;
+  }
+}
+function instanced(scene: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, items: Item[], shadow = false, lod = 0) {
   if (!items.length) return null;
   const m = new THREE.InstancedMesh(geo, mat, items.length); const col = new THREE.Color();
   items.forEach((it, k) => { m.setMatrixAt(k, M4(it.x, it.y, it.z, it.yaw, (it.sx ?? 1) * (it.s ?? 1), it.s ?? 1, it.s ?? 1)); if (it.c) m.setColorAt(k, col.set(it.c)); });
   if (items.some(i => i.c)) items.forEach((it, k) => { if (!it.c) m.setColorAt(k, col.set('#ffffff')); });
-  m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m;
+  m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); if (lod) lodify(m, lod); return m;
 }
 const yawOf = (dx: number, dz: number) => -Math.atan2(dz, dx);
 
-export interface RoadsView { lampMat: THREE.MeshStandardMaterial; poolMat: THREE.MeshBasicMaterial; update(t: number, dt: number): void; group: THREE.Group }
+export interface RoadsView { lampMat: THREE.MeshStandardMaterial; poolMat: THREE.MeshBasicMaterial; update(t: number, dt: number, px?: number, pz?: number): void; group: THREE.Group }
 
 export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlocks?: boolean } = {}): RoadsView {
   const root = new THREE.Group(); root.name = 'roads'; scene.add(root);
@@ -323,8 +342,8 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   const mVC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
   const mVCmatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const mGlass = new THREE.MeshStandardMaterial({ color: '#b5cfdb', transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.1, depthWrite: false });
-  const waterN = texWaterNormal(); waterN.repeat.set(1 / 14, 1 / 14);
-  const mWater = new THREE.MeshStandardMaterial({ color: '#2e5468', roughness: 0.08, metalness: 0.15, normalMap: waterN, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.2 });
+  const waterN = texWaterNormal(); waterN.repeat.set(1 / 6, 1 / 6);
+  const mWater = new THREE.MeshStandardMaterial({ color: '#2e5468', roughness: 0.08, metalness: 0.15, normalMap: waterN, normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.0 });
   const lampMat = new THREE.MeshStandardMaterial({ color: '#f3efe4', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.25 });
   const mRailing = new THREE.MeshStandardMaterial({ color: '#2b302e', roughness: 0.5, metalness: 0.6 });
 
@@ -334,7 +353,7 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   const paint = new GB(); paint.uvs = 1;
   const walk = new GB(), brick = new GB(), kerbTop = new GB(), kerbFace = new GB(), fill = new GB();
   const struct = new GB(), stone = new GB(), timber = new GB(), gravel = new GB(), lawn = new GB(), tile = new GB(), railing = new GB();
-  const WHITE = '#ecebe4', YELLOW = '#e3b53c', GREEN = '#3f8a55';
+  const WHITE = '#ecebe4', YELLOW = '#e3b53c', GREEN = '#4b7d5a';
   const right = (e: RoadEdge, s: number) => { const a = net.at(e, s); return { x: a.x, y: a.y, z: a.z, rx: -a.dz, rz: a.dx, dx: a.dx, dz: a.dz }; };
   /** Ribbon along an edge between along-distances s0..s1 and laterals l0..l1 (l to the right of a→b), facing up. */
   const ribbon = (gb: GB, e: RoadEdge, s0: number, s1: number, l0: number, l1: number, dy = 0, step = 3, uv?: (s: number, l: number) => [number, number]) => {
@@ -389,7 +408,7 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
       else {
         // buffered bike lane: travel 0..3.6, bike 3.6..5.4 (green on even streets), buffer hatch to 6.6, parking to the kerb
         paintLine(e, ta, tb, sg * 3.6, 0.15, WHITE); paintLine(e, ta, tb, sg * 5.4, 0.12, WHITE); paintLine(e, ta, tb, sg * 6.6, 0.12, WHITE);
-        if (((e.grid?.[0] || 0) + (e.grid?.[1] || 0)) % 2 === 0) { paint.color(GREEN); ribbon(paint, e, ta, tb, sg > 0 ? 3.68 : -5.32, sg > 0 ? 5.32 : -3.68, 0.011, 8); }
+        if (((e.grid?.[0] || 0) * 2 + (e.grid?.[1] || 0)) % 3 === 0) { paint.color(GREEN); ribbon(paint, e, ta, tb, sg > 0 ? 3.68 : -5.32, sg > 0 ? 5.32 : -3.68, 0.011, 8); }
         paint.color(WHITE);
         for (let s = ta + 2; s < tb - 1; s += 4) { const a = right(e, s), b = right(e, s + 1.4); paint.quad(...(sg > 0
           ? [[a.x + a.rx * 5.45, 0.012, a.z + a.rz * 5.45], [a.x + a.rx * 5.75, 0.012, a.z + a.rz * 5.75], [b.x + b.rx * 6.55, 0.012, b.z + b.rz * 6.55], [b.x + b.rx * 6.25, 0.012, b.z + b.rz * 6.25]]
@@ -421,6 +440,11 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   }
   // kerbed blocks: granite kerb, brick furniture strip, concrete walk; fills are paved right across
   for (const b of net.blocks) {
+    // asphalt under the rounded kerb corners (the road strips stop at the block edge)
+    for (const [cx, cz, sx, sz] of [[b.x0, b.z0, 1, 1], [b.x1, b.z0, -1, 1], [b.x1, b.z1, -1, -1], [b.x0, b.z1, 1, -1]]) {
+      const a0: V3 = [cx, 0, cz], a1: V3 = [cx + sx * 3.2, 0, cz], a2: V3 = [cx + sx * 3.2, 0, cz + sz * 3.2], a3: V3 = [cx, 0, cz + sz * 3.2];
+      if (sx * sz > 0) asph.quad(a0, a3, a2, a1); else asph.quad(a0, a1, a2, a3);
+    }
     const o0 = outline(b, 0), o1 = outline(b, 0.3), o2 = outline(b, 1.9), o4 = outline(b, SIDEWALK);
     skirt(kerbFace, o0, -0.05, KERB);
     flat(kerbTop, o0, [o1], KERB);
@@ -494,12 +518,12 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
     for (const sg of [-1, 1]) {
       const zf = z + sg * 9;
       // spandrel face with three segmental arches
-      const shape = new THREE.Shape(); shape.moveTo(xA, WY - 0.5); shape.lineTo(xB, WY - 0.5);
+      const shape = new THREE.Shape(); shape.moveTo(xA, WY - 1.2); shape.lineTo(xB, WY - 1.2);
       for (let x = xB; x >= xA - 0.01; x -= 2) shape.lineTo(x, yDeck(x) - 0.05);
-      shape.lineTo(xA, WY - 0.5);
+      shape.lineTo(xA, WY - 1.2);
       for (let k = 0; k < nA; k++) {
         const a = xA + k * sw + 1.6, b = xA + (k + 1) * sw - 1.6, crown = yDeck((a + b) / 2) - 1.0, hole = new THREE.Path();
-        hole.moveTo(a, WY - 0.5); for (let q = 0; q <= 16; q++) { const t = q / 16, x = a + (b - a) * t; hole.lineTo(x, spring + (crown - spring) * Math.sin(Math.PI * t)); } hole.lineTo(b, WY - 0.5); hole.lineTo(a, WY - 0.5);
+        hole.moveTo(a, WY - 0.8); for (let q = 0; q <= 16; q++) { const t = q / 16, x = a + (b - a) * t; hole.lineTo(x, spring + (crown - spring) * Math.sin(Math.PI * t)); } hole.lineTo(b, WY - 0.8);
         shape.holes.push(hole);
         // barrel vault under the arch
         for (let q = 0; q < 16; q++) {
@@ -524,7 +548,7 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
       }
     }
   }
-  if (balusters.length) instanced(root, new THREE.LatheGeometry([[0.08, 0], [0.06, 0.08], [0.1, 0.3], [0.05, 0.55], [0.07, 0.62], [0.07, 0.7], [0, 0.7]].map(([r, y]) => new THREE.Vector2(r, y)), 8), mStone, balusters);
+  const balMesh = balusters.length ? instanced(root, new THREE.LatheGeometry([[0.08, 0], [0.1, 0.3], [0.05, 0.55], [0.07, 0.65], [0, 0.7]].map(([r, y]) => new THREE.Vector2(r, y)), 6), mStone, balusters) : null;
 
   // ---------- street furniture ----------
   const it: Record<string, Item[]> = { acorn: [], cobra: [], signalPole: [], mast: [], head: [], stopPost: [], stopFace: [], yieldPost: [], yieldFace: [], hydrant: [], bench: [], bin: [], newsbox: [], bollard: [], shelter: [], busPost: [], pit: [], tree: [], pool: [], fwLight: [] };
@@ -702,7 +726,7 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
       // parapet tops and outer faces above ground
       for (const [a, b] of [[sA, cov[0]], [cov[1], sB]]) { ribbon(struct, e, a, b, sg > 0 ? hw : -hw - 1.0, sg > 0 ? hw + 1.0 : -hw, KERB + 1.05 - 0.0, 3); wallAlong(struct, e, a, b, sg * (hw + 1), () => KERB - 0.05, () => KERB + 1.05, sg, 3); }
     }
-    ribbon(struct, e, cov[0], cov[1], -hw, hw, CL, 2);
+    ribbon(struct, e, cov[0], cov[1], -hw - 1, hw + 1, CL + 0.6, 2);   // roof slab top, under the Mall
     // ceiling faces down: draw it flipped
     { const n = Math.ceil((cov[1] - cov[0]) / 2); for (let k = 0; k < n; k++) { const A = right(e, cov[0] + (cov[1] - cov[0]) * k / n), B = right(e, cov[0] + (cov[1] - cov[0]) * (k + 1) / n); tile.quad([B.x - B.rx * hw, B.y + CL, B.z - B.rz * hw], [B.x + B.rx * hw, B.y + CL, B.z + B.rz * hw], [A.x + A.rx * hw, A.y + CL, A.z + A.rz * hw], [A.x - A.rx * hw, A.y + CL, A.z - A.rz * hw]); } }
     // portal headwalls with the name band
@@ -775,14 +799,15 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   mesh(struct, mStruct, true); mesh(stone, mStone, true); mesh(timber, mTimber); mesh(gravel, mGravel); mesh(lawn, mLawn); mesh(tile, mTile); mesh(railing, mRailing, true);
 
   // furniture instances
-  instanced(root, S.acorn, mVC, it.acorn, true); instanced(root, S.globe, lampMat, it.acorn);
+  lods.length = 0; if (balMesh) lodify(balMesh, 320);
+  instanced(root, S.acorn, mVC, it.acorn, true, 420); instanced(root, S.globe, lampMat, it.acorn, false, 420);
   instanced(root, S.cobra, mVC, it.cobra, true); instanced(root, S.cobraLens, lampMat, it.cobra);
   instanced(root, S.fwLight, mVC, it.fwLight, true); instanced(root, S.fwLens, lampMat, it.fwLight);
   instanced(root, S.signalPole, mVC, it.signalPole, true); instanced(root, S.mast, mVC, it.mast, true);
-  instanced(root, S.hydrant, mVC, it.hydrant); instanced(root, S.bench, mVCmatte, it.bench, true); instanced(root, S.bin, mVCmatte, it.bin); instanced(root, S.newsbox, mVC, it.newsbox);
-  instanced(root, S.bollard, mVC, it.bollard); instanced(root, S.shelter, mVC, it.shelter, true); instanced(root, S.glass, mGlass, it.shelter);
-  instanced(root, S.pit, mVCmatte, it.pit); instanced(root, S.trunk, mVCmatte, it.tree.map(t => ({ ...t, c: undefined })), true);
-  instanced(root, S.crown, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), it.tree, true);
+  instanced(root, S.hydrant, mVC, it.hydrant, false, 260); instanced(root, S.bench, mVCmatte, it.bench, true, 260); instanced(root, S.bin, mVCmatte, it.bin, false, 260); instanced(root, S.newsbox, mVC, it.newsbox, false, 260);
+  instanced(root, S.bollard, mVC, it.bollard, false, 260); instanced(root, S.shelter, mVC, it.shelter, true, 400); instanced(root, S.glass, mGlass, it.shelter, false, 400);
+  instanced(root, S.pit, mVCmatte, it.pit, false, 300); instanced(root, S.trunk, mVCmatte, it.tree.map(t => ({ ...t, c: undefined })), true, 480);
+  instanced(root, S.crown, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), it.tree, true, 480);
   const stopTex = signTex(g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256); g.save(); g.translate(128, 128); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(Math.cos(a) * 124, Math.sin(a) * 124); } g.closePath(); g.fillStyle = '#b71c1c'; g.fill(); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(Math.cos(a) * 112, Math.sin(a) * 112); } g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 0, 4); g.restore(); });
   const sf = S.stopFace.clone(); { const pos = sf.attributes.position, uv = sf.attributes.uv; for (let k = 0; k < pos.count; k++) uv.setXY(k, 0.5 - pos.getZ(k) / 0.78, (pos.getY(k) - 2.2) / 0.78 + 0.5); }
   instanced(root, sf, new THREE.MeshStandardMaterial({ map: stopTex, roughness: 0.5 }), it.stopFace); instanced(root, S.stopPost, mVC, it.stopPost);
@@ -817,8 +842,9 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   const lamps = [0, 1, 2].map(k => instanced(root, S.lamp, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), heads.map(h => ({ x: h.x + Math.cos(h.yaw) * 0.16, y: h.y + 0.33 - k * 0.33, z: h.z - Math.sin(h.yaw) * 0.16, yaw: h.yaw, c: lampOff[k] }))));
   void headMesh;
   const state = heads.map(() => -1), col = new THREE.Color();
-  let waterT = 0;
-  const update = (t: number, dt: number) => {
+  let waterT = 0, lx = 1e9, lz = 1e9;
+  const update = (t: number, dt: number, px = 0, pz = 0) => {
+    if (Math.hypot(px - lx, pz - lz) > 40) { lx = px; lz = pz; relod(px, pz); }
     waterT += dt; waterN.offset.set(waterT * 0.012, waterT * 0.02);
     for (const f of fountainWater) f.rotation.y += dt * 0.6;
     if (!lamps[0]) return;

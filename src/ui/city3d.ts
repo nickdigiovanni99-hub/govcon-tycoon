@@ -350,7 +350,7 @@ export class City3D {
   stepAI(dt: number) {
     this.roadT += dt;
     this.traffic?.step(dt, this.roadT, { x: this.st.x, y: this.carY, z: this.st.z, v: this.st.speed });
-    this.roads?.update(this.roadT, dt);
+    this.roads?.update(this.roadT, dt, this.st.x, this.st.z);
   }
   // ---------- player car: a small tire model ----------
   drive(dt: number, k: { up: boolean; down: boolean; left: boolean; right: boolean; brake: boolean }, top = 22, acc = 8.5) {

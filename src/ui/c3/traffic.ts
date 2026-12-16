@@ -134,12 +134,13 @@ export class Traffic {
           if (asp === 'red' || (asp === 'yellow' && rem > c.v * c.v / (2 * 3.6) + 1.5)) stop = true; else if (rem < 3) c.go = n.id;
         } else if (n.control === 'stop' && c.go !== n.id) {
           stop = true;
-          if (rem < 2.5 && c.v < 0.4) { c.stopT += dt; if (c.stopT > 1.1 && !this.busy(n, c)) { c.go = n.id; stop = false; } } else c.stopT = 0;
+          if (rem < 3.5 && c.v < 0.4) { c.stopT += dt; if (c.stopT > 1.1 && !this.busy(n, c)) { c.go = n.id; stop = false; } } else c.stopT = 0;
           if (c.stopT > 7) { c.go = n.id; stop = false; }
         } else if (n.kind === 'circle' && c.go !== n.id && c.next) {
           if (rem < 4) { const p0 = pathAt(c.next.path, 0); if (this.cars.some(o => o !== c && o.conn && o.conn.node === n && Math.hypot(o.x - p0.x, o.z - p0.z) < 13 && o.conn.b !== c.next!.b)) { stop = true; c.stopT += dt; if (c.stopT > 6) { c.go = n.id; stop = false; } } else c.go = n.id; }
         }
-        if (stop) { gap = Math.min(gap, rem - 0.6); vl = 0; }
+        // IDM keeps s0 to an obstacle: aim the stop ~1 m before the lane end (just behind the stop bar)
+        if (stop) { gap = Math.min(gap, rem - 1 + s0); vl = 0; }
       }
       // the car ahead (any car or the player within a narrow cone ahead, at the same level)
       const others = player ? [...extra, player] : extra;
