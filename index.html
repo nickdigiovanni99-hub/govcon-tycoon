@@ -838,6 +838,89 @@ small.leading{display:block;color:#2f7d4f}small.leading.bad{color:#a8322a}
 #pane:focus{outline:none}
 @media(max-width:820px){.docktools{flex-direction:row;border:0;margin:0;padding:0}.docktabs{flex-direction:row}#phone.overlay{right:8px;left:8px;display:grid;place-items:center}}
 #keys .kbox{width:min(1040px,96vw)}#keys .kcols{grid-template-columns:1fr 1.15fr 1fr}
+/* layout audit (r4): nothing squeezed, cut off or scrolling sideways at 1024 to 1440 wide */
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.app>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app>b,.app>.dk{flex:none}
+.btn.danger{color:var(--red)}
+.btn:disabled{cursor:not-allowed}
+/* Team: the staff table fits its card; under ~960px each person becomes a two-row card */
+.table.staff{container-type:inline-size;overflow:visible}
+.table.staff .tr{grid-template-columns:52px minmax(200px,2.4fr) 112px 84px 112px minmax(190px,2fr) 116px;min-width:0}
+.table.staff .tr>span{min-width:0}
+.table.staff .c-skill small.alt{line-height:1.3;margin-top:2px}
+.table.staff .c-skill select.xtrain{max-width:100%}
+.table.staff .c-mor{white-space:nowrap}
+.table.staff .c-act{display:flex;flex-direction:column;gap:5px}.table.staff .c-act .btn{width:100%}
+@container (max-width:960px){
+  .table.staff .tr{grid-template-columns:52px repeat(3,minmax(0,1fr));grid-template-areas:"av p p p" "av sk mo md" "av as as ac";row-gap:8px;align-items:start}
+  .table.staff .tr.th{display:none}
+  .table.staff .tr>.av{grid-area:av}.table.staff .c-person{grid-area:p}.table.staff .c-skill{grid-area:sk}.table.staff .c-mor{grid-area:mo}.table.staff .c-mode{grid-area:md}.table.staff .c-asg{grid-area:as}.table.staff .c-act{grid-area:ac;flex-direction:row;flex-wrap:wrap}.table.staff .c-act .btn{width:auto}
+  .table.staff .c-skill::before,.table.staff .c-mor::before{content:attr(data-l);display:block;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+}
+.backoff .bo .tr{min-width:0}.backoff .bo .tr>span{min-width:0}
+/* Finance: the factoring button keeps its label inside it */
+.card.factor{flex-wrap:wrap}.card.factor>.btn,.card.factor .btn{flex:none}
+/* Teaming invitations: the two ways to accept sit together on the right */
+.invites .invrow{border-top:1px solid var(--line);padding:9px 0}.invites .invrow:first-of-type{border-top:0}
+.invites .invrow>span:first-child{min-width:0;flex:1}
+.invacts{display:flex;align-items:center;gap:8px;flex:none}.invacts i{font-style:normal;color:var(--mut);font-size:12.5px}.invacts select{width:170px}
+/* Competitors: numbers right-aligned, strength meter and score on one line */
+table.rivals .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}table.rivals td.str{white-space:nowrap}
+table.rivals .meter{width:72px}
+/* Coming up / pipeline tables: drop low-value columns before anything is cut off */
+.soonw{container-type:inline-size}
+.soont td.ms{min-width:120px}
+@container (max-width:980px){.soont .sa,.soont .vp{display:none}.soont .sopp{max-width:260px}}
+@container (max-width:860px){.soont .ld{display:none}.soont .sopp{max-width:210px}.soont td.ms{min-width:0}}
+.soont .mbar{display:inline-block;width:38px;height:5px;border-radius:3px;margin-right:6px;vertical-align:middle;background:linear-gradient(90deg,var(--teal) var(--v),color-mix(in srgb,var(--ink) 10%,transparent) var(--v))}
+.soont.dctr .sopp{max-width:none}.soont.dctr td{padding:7px 8px}
+/* Pipeline stage funnel: GovWin-style stage buckets that filter the table */
+.pfun{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.pf{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 8px;text-align:left;border:1px solid var(--line);border-left:4px solid var(--c,var(--teal));background:var(--card);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink);min-height:44px}
+.pf span{font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf b{font:700 20px/1.1 var(--serif);grid-row:span 2;align-self:center}.pf small{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.pf:hover:not(:disabled){border-color:var(--blue);border-left-color:var(--c,var(--teal))}.pf.on{background:color-mix(in srgb,var(--c,var(--teal)) 14%,var(--card));border-color:var(--c,var(--teal))}.pf:disabled{opacity:.5;cursor:default}
+.pf.s-forecast{--c:color-mix(in srgb,var(--teal) 45%,transparent)}.pf.s-sources{--c:color-mix(in srgb,var(--teal) 75%,transparent)}.pf.s-rfp{--c:var(--teal)}.pf.s-writing{--c:var(--gold)}.pf.s-submitted{--c:var(--blue)}
+.pfnote{margin:6px 0 0}
+@media(max-width:1100px){.pfun{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
+/* dashboard board: "+N more" is a real target */
+.stg .more{min-height:28px;padding:4px 0;color:var(--blue)}
+/* Breaks: cards go single column before the art squeezes the text to three words a line */
+.mgcards{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))}
+/* Founder: pay buttons sit together; steppers get proper targets */
+.acts.payrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.stepper .btn{min-width:34px;min-height:34px}
+/* Acquisitions: a normal-size primary action, not a slab */
+.acqt .opp-side>span{display:flex;justify-content:flex-end}.acqt .opp-side .btn{min-width:120px}
+/* Contracts / log pager */
+.pager span{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.wsum.teamf button{min-height:32px}
+.wsum.teamf button b{font-variant-numeric:tabular-nums}
+/* phone (#pane inside the device, ~320px wide) */
+.invites .invrow{flex-wrap:wrap}.invites .invrow>span:first-child{flex:1 1 280px}
+.backoff .bo{container-type:inline-size}
+@container (max-width:560px){.backoff .bo .tr{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.backoff .bo .tr>span:nth-child(3){grid-column:1/-1}}
+.tiers{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.pbiz #pane .fig strong{font-size:18px}.pbiz #pane .fig{padding:10px 12px;min-width:0}
+.pbiz #pane .btn{white-space:normal;max-width:100%;text-align:left}
+.pbiz #pane .invacts{flex-wrap:wrap}.pbiz #pane .invacts select{width:auto;flex:1}
+.pbiz #pane .pfun{grid-template-columns:1fr 1fr}
+.partners{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}.partner{min-width:0}.partner .pinfo{min-width:0;flex:1}
+.pbiz #pane .me{grid-template-columns:minmax(0,1fr)}
+.pbiz #pane .skill{grid-template-columns:minmax(0,1fr) auto}.pbiz #pane .skill .pips{grid-column:1/-1;grid-row:2}
+@container (max-width:520px){.soont .st,.soont .cp{display:none}.soont .sopp,.soont.dctr .sopp{max-width:118px}.soont td.ms b{font-weight:600}.soont td,.soont th{padding-left:5px;padding-right:5px}.soont .dt small{display:none}}
+/* very narrow (phone): the coming-up and pipeline tables become two-line rows instead of scrolling sideways */
+@container (max-width:420px){
+  .soont.cu thead,.soont.ptable thead{display:none}
+  .soont.cu tr,.soont.ptable tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;padding:7px 4px;border-bottom:1px solid var(--line)}
+  .soont.cu td,.soont.ptable td{border:0;padding:1px 0}
+  .soont.cu tr{grid-template-areas:"dt ms pw" "op op v"}.soont.ptable tr{grid-template-areas:"op op v" "dt dt pw"}
+  .soont.cu .dt,.soont.ptable .dt{grid-area:dt}.soont.cu .ms{grid-area:ms}.soont.cu .sopp,.soont.ptable .sopp{grid-area:op;max-width:none}.soont.cu .v,.soont.ptable .v{grid-area:v}.soont.cu .pw,.soont.ptable .pw{grid-area:pw}
+  .soont.ptable .dt small{display:inline;margin-left:6px}
+  .soont.cu tr.hot td:first-child,.soont.ptable tr.hot td:first-child{box-shadow:none}.soont.cu tr.hot,.soont.ptable tr.hot{box-shadow:inset 3px 0 0 var(--red);padding-left:10px}
+}
+/* dock: a badge outranks the number-key hint, so the app name is never cut to "Capabil…" (aria-keyshortcuts still announces it) */
+#dock:focus-within .app b+.dk{display:none}
+.soont td.ld{white-space:nowrap}
 </style>
 </head>
 <body>
