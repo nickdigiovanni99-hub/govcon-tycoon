@@ -31,18 +31,26 @@ const ICON = {
   curl: '<svg viewBox="0 0 48 48"><circle cx="20" cy="8" r="3.5" /><path d="M20 12v18l-4 12M20 30l4 12M20 16l8 8 6-10" /><path d="M30 10l8 8M28 12l4-4M36 20l4-4" /></svg>',
 };
 
-const GYM = { where: 'gym', done: [], stop: null, finished: false };
+const GYM = { where: 'gym', done: [], stop: null, finished: false, allow: null };
+// At home you can only do what your equipment allows, and you may repeat an exercise to make three sets.
+const exList = () => GYM.allow ? EX.filter(e => GYM.allow.includes(e.id)) : EX;
 
 // ---------- session shell ----------
 export function openGym(where = 'gym', first = null) {
   const why = A.workoutBlock();
   if (why) { UI.toast(why, 'bad'); return; }
-  Object.assign(GYM, { where, done: [], stop: null, finished: false });
+  if (GYM.stop) { GYM.stop(); GYM.stop = null; }
+  const allow = where === 'home' ? A.homeGymExercises() : null;
+  if (allow && G.S.scene !== 'apartment') { UI.toast('Your home gym is at home. Head back to your apartment first.', 'bad'); return; }
+  if (allow && !allow.length) { UI.toast('You have no gym equipment at home yet. Buy some in build mode (B).', 'bad'); return; }
+  if (allow && first && !allow.includes(first)) first = null;
+  Object.assign(GYM, { where, done: [], stop: null, finished: false, allow });
   MG.open = true; const el = mgRoot(); el.hidden = false; el.dataset.game = 'gym';
   MGHooks.onClose = onClose;
-  $('#mgTitle').textContent = where === 'club' ? 'Club workout' : 'Iron District Gym';
+  $('#mgTitle').textContent = where === 'club' ? 'Club workout' : where === 'home' ? 'Home gym' : 'Iron District Gym';
   const W = (A.BALANCE as any).actions.workout;
-  $('#mgSub').textContent = `Three exercises · ${W.e} energy · 90 min · your form decides the fitness you earn`;
+  $('#mgSub').textContent = where === 'home' ? `Three sets on your own equipment · ${W.e} energy · 90 min · about ${Math.round(A.HOME_GYM_MULT * 100)}% of a full gym's fitness, no drive`
+    : `Three exercises · ${W.e} energy · 90 min · your form decides the fitness you earn`;
   if (first) startEx(first); else menu();
 }
 function onClose() {
@@ -52,14 +60,16 @@ function onClose() {
 }
 function sessionQ() { return GYM.done.reduce((a, d) => a + d.score, 0) / 3; }
 function menu() {
-  const left = 3 - GYM.done.length, kinds = new Set(GYM.done.map(d => EX.find(e => e.id === d.id).kind));
+  const left = 3 - GYM.done.length, kinds = new Set(GYM.done.map(d => EX.find(e => e.id === d.id).kind)), home = !!GYM.allow;
+  const homeKinds = home ? new Set(exList().map(e => e.kind)) : null;
   const S = G.S, streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) : 0;
   $('#mgBody').innerHTML = `<div class="gym">
     <div class="gymtop">
       <div class="gymsteps">${[0, 1, 2].map(i => { const d = GYM.done[i]; return `<span class="${d ? 'on' : i === GYM.done.length ? 'next' : ''}">${d ? `${EX.find(e => e.id === d.id).name} <b>${Math.round(d.score * 100)}</b>` : `Exercise ${i + 1}`}</span>`; }).join('')}</div>
-      <p class="sub">${left === 3 ? `Pick your first exercise. Mix cardio and strength for a 10% bonus.${streak ? ` You are on a ${streak}-day streak.` : ''}` : `${left} to go.${kinds.size === 1 ? ` Add some ${kinds.has('cardio') ? 'strength' : 'cardio'} for the mix bonus.` : ' Mix bonus earned.'}`}</p>
+      <p class="sub">${left === 3 ? `Pick your first exercise. Mix cardio and strength for a 10% bonus.${home && homeKinds.size < 2 ? ` Your home gym is all ${[...homeKinds][0]}: add ${homeKinds.has('cardio') ? 'a bench or dumbbells' : 'a treadmill or a rower'} in build mode for the mix bonus.` : ''}${streak ? ` You are on a ${streak}-day streak.` : ''}` : `${left} to go.${kinds.size === 1 ? ` Add some ${kinds.has('cardio') ? 'strength' : 'cardio'} for the mix bonus.` : ' Mix bonus earned.'}`}</p>
+      ${home ? `<p class="sub">At home you can repeat an exercise. ${EX.length - exList().length ? `Not in your home gym: ${EX.filter(e => !exList().includes(e)).map(e => e.name.toLowerCase()).join(', ')}.` : 'You own the full set.'}</p>` : ''}
     </div>
-    <div class="gymgrid">${EX.map(e => { const d = GYM.done.find(x => x.id === e.id); return `<button class="gymex" data-ex="${e.id}" ${d ? 'disabled' : ''}>
+    <div class="gymgrid">${exList().map(e => { const d = GYM.done.find(x => x.id === e.id); return `<button class="gymex" data-ex="${e.id}" ${d && !home ? 'disabled' : ''}>
       <i class="gico ${e.kind}">${ICON[e.id]}</i><span><b>${e.name}</b><em>${e.kind === 'cardio' ? 'Cardio' : 'Strength'}${d ? ` · done, ${Math.round(d.score * 100)}` : ''}</em><small>${e.blurb}</small></span></button>`; }).join('')}</div>
     ${GYM.done.length ? '<div class="row"><button class="btn" id="gymEnd">Finish early</button></div>' : ''}
   </div>`;
@@ -87,14 +97,14 @@ function finish(silent) {
   if (GYM.finished) return; GYM.finished = true;
   const S = G.S, q = clamp(sessionQ(), 0, 1), kinds = new Set(GYM.done.map(d => EX.find(e => e.id === d.id).kind)), mix = kinds.size === 2;
   const f0 = S.fitness || 0, m0 = S.maxEnergy, arg = `${q.toFixed(3)}:${mix ? 1 : 0}`;
-  const err = GYM.where === 'club' ? A.doAction('clubWorkout', arg) : A.doAction('workout', 'gym:' + arg);
+  const err = GYM.where === 'club' ? A.doAction('clubWorkout', arg) : A.doAction('workout', (GYM.where === 'home' ? 'home:' : 'gym:') + arg);
   UI.afterAction && UI.afterAction();
   if (silent) return;
   const pct = Math.round(q * 100), gain = (S.fitness || 0) - f0;
   if (err) { $('#mgBody').innerHTML = `<div class="mgres"><div class="mgtext"><h3>Workout not logged.</h3><p>${err}</p><div class="row"><button class="btn" id="gymDone">Done</button></div></div></div>`; $('#gymDone').onclick = () => { MGHooks.onClose = null; UI.closeMinigame(); }; return; }
   const nx = (A as any).nextEnergyTier(S.fitness || 0);
   $('#mgBody').innerHTML = `<div class="mgres"><div class="ring" style="--p:${pct}"><strong>${pct}</strong><span>session</span></div>
-    <div class="mgtext"><h3>${pct >= 85 ? 'Great session.' : pct >= 60 ? 'Solid session.' : pct >= 35 ? 'You showed up. That counts.' : 'Rough day at the gym.'}</h3>
+    <div class="mgtext"><h3>${pct >= 85 ? 'Great session.' : pct >= 60 ? 'Solid session.' : pct >= 35 ? 'You showed up. That counts.' : GYM.where === 'home' ? 'Rough one. The couch was right there.' : 'Rough day at the gym.'}</h3>
     <ul class="mglines">${GYM.done.map(d => `<li><b>${EX.find(e => e.id === d.id).name}</b> ${Math.round(d.score * 100)}</li>`).join('')}
       <li>Fitness +${gain.toFixed(2)}, now ${(S.fitness || 0).toFixed(1)}${mix ? ' (mix bonus)' : ''}.</li>
       <li>Streak ${S.streak || 1} day${(S.streak || 1) > 1 ? 's' : ''}.${S.maxEnergy > m0 ? ` <b>Max energy ${S.maxEnergy}!</b>` : nx ? ` Max energy ${nx.energy} at fitness ${nx.at}.` : ''}</li>

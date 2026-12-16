@@ -4,6 +4,7 @@ import { away } from './travel';
 import { dailyBidRules } from './bids';
 import { dailyCreds } from './credentials';
 import { weeklyPolitics } from './politics';
+import { weeklyRapport } from './hosting';
 import { G, syncSeed, changed, log } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { dailyBids } from './bids';
@@ -30,7 +31,7 @@ function dailyTick() {
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled();
-  if (S.day % 7 === 1) { weeklyReport(); weeklyStaffing(); weeklyPolitics(); }
+  if (S.day % 7 === 1) { weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
   dailyPeople(); dailyCreds();
   dailyAcq();

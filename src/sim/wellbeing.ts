@@ -6,7 +6,7 @@ import { away } from './travel';
 import { G, log, toast, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
 
-const REC = new Set(['coffee', 'eat', 'lunch', 'workout', 'clubWorkout', 'minigame', 'talk', 'mixer', 'unwind', 'nap', 'cook']);
+const REC = new Set(['coffee', 'eat', 'lunch', 'workout', 'clubWorkout', 'minigame', 'talk', 'mixer', 'unwind', 'nap', 'cook', 'socialize', 'teamSocial', 'stretch']);
 type Day = { work: number; rec: boolean; lunch: boolean };
 function W() { const S = G.S as any; S.wb ||= { burn: 0, day: { work: 0, rec: false, lunch: false } as Day, hist: [] as number[] }; return S.wb; }
 export const burnout = () => Math.round(W().burn);
@@ -17,7 +17,7 @@ export function recordTask(name: string, hours: number, arg?: string) {
   const w = W(), S = G.S, d: Day = w.day;
   const partnerFun = name === 'partner' && /golf|casino|yacht|charter|dinner|lunch/.test(String(arg || ''));
   if (REC.has(name) || partnerFun) d.rec = true; else d.work += hours;
-  if ((name === 'eat' || name === 'cook' || name === 'lunch' || (name === 'partner' && /lunch/.test(String(arg || '')))) && S.hour >= 11 && S.hour <= 15.5) d.lunch = true;
+  if ((name === 'eat' || name === 'cook' || name === 'lunch' || ((name === 'partner' || name === 'socialize') && /lunch/.test(String(arg || '')))) && S.hour >= 11 && S.hour <= 15.5) d.lunch = true;
 }
 /** Close the day at bedtime. Returns the energy penalty for tomorrow. */
 export function closeWellbeingDay(hour: number, passedOut: boolean) {

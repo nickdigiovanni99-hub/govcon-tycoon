@@ -25,6 +25,7 @@ import { sleep } from './time';
 import { addPrel, partnerOuting, prel } from './partners';
 import { fly, curCity } from './travel';
 import { cityOf } from '../config/cities';
+import { hostPartner, socialize, teamSocial, stretch, homeGymExercises, HOME_GYM_MULT } from './hosting';
 
 // Actions cost energy now and take game time: the CEO is busy until the clock catches up.
 let pendingHours = 0;
@@ -129,6 +130,10 @@ export const ACTIONS: Record<string, ActionFn> = {
     S.contacts += 3; gainXP('bd', 10);
     log(met ? `Networking night: ${met} prime${met > 1 ? 's' : ''} invited you to their offices to talk teaming.` : 'Networking night: three new cards in your pocket, no teaming leads yet.', met ? 'good' : ''); return '';
   },
+  host: (co) => { const r = hostPartner(String(co), spend, G.S.player.skills.bd); if (!r) gainXP('bd', 6); return r; },
+  socialize: (arg) => { const [eid, kind] = String(arg).split('|'); const r = socialize(eid, kind, spend, G.S.player.skills.lead); if (!r) gainXP('lead', 2); return r; },
+  teamSocial: () => { const r = teamSocial(spend); if (!r) gainXP('lead', 4); return r; },
+  stretch: () => stretch(spend),
   partner: (arg) => { const [co, kind] = String(arg).split('|'); const r = partnerOuting(co, kind, spend, G.S.player.skills.bd); if (!r) gainXP('bd', 5); return r; },
   minigame: (id) => { const d = MINIGAMES[id || '']; if (!d) return 'Unknown game.'; return spend(d.e, d.h); },
   register: () => {
@@ -199,8 +204,11 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S as any, E = B.energy;
     if (S.lastWorkout === S.day) return 'You already worked out today. Rest is part of training.';
     // you have to actually be at a gym: your building's gym, a club, or the autopilot's morning trip
-    const parts = String(arg || '').split(':');
-    if (parts[0] !== 'gym' && S.scene !== 'gym') return 'Workouts happen at the gym. Drive to Iron District Gym next to your apartment, or a club when you travel.';
+    // or at home on equipment you own (build mode, Home gym), for a little less fitness and no drive
+    const parts = String(arg || '').split(':'), home = parts[0] === 'home';
+    if (home && !homeGymExercises().length) return 'You have no gym equipment at home. Buy a treadmill, a bench or dumbbells in build mode (B), or go to the gym.';
+    if (home && S.scene && S.scene !== 'apartment') return 'Your home gym is at home. Head back to your apartment first.';
+    if (!home && parts[0] !== 'gym' && S.scene !== 'gym') return 'Workouts happen at a gym, or at home once you own some equipment. Drive to Iron District Gym next to your apartment, or furnish a home gym in build mode.';
     // q = how well you did in the gym session (0..1); a cardio + strength mix earns a little extra
     const q = parts[1] != null && parts[1] !== '' ? Math.max(0, Math.min(1, +parts[1] || 0)) : 0.7, mix = parts[2] === '1';
     const qMult = (0.45 + q * 0.85) * (mix ? 1.1 : 1);
@@ -208,7 +216,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     S.lastWorkoutQ = q;
     S.streak = S.lastWorkout === S.day - 1 ? (S.streak || 0) + 1 : 1;
     S.lastWorkout = S.day; S.stats.workouts++;
-    S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery('lift')) * (buffActive('pumped') ? 1.3 : 1) * qMult * (hasAmenity('gym') ? 1.1 : 1)).toFixed(2);
+    S.fitness = +(S.fitness + (E.perWorkout + (S.streak >= 3 ? E.streak3 : 0) + (S.streak >= 14 ? E.streak14 : 0)) * (1 + 0.04 * mastery('lift')) * (buffActive('pumped') ? 1.3 : 1) * qMult * (hasAmenity('gym') ? 1.1 : 1) * (home ? HOME_GYM_MULT : 1)).toFixed(2);
     const up = updateMaxEnergy(), nx = nextEnergyTier(S.fitness);
     if (up > 0) { log(`Workout streak ${S.streak}. Max energy is now ${S.maxEnergy}.`, 'good'); if (up >= 5 || S.maxEnergy % 50 === 0) toast(`Max energy ${S.maxEnergy}`); }
     else log(`Solid workout. Streak ${S.streak} day${S.streak > 1 ? 's' : ''}.${nx ? ` Keep going: ${nx.energy} max energy at fitness ${nx.at}.` : ''}`);
@@ -369,7 +377,7 @@ const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
   cook: 'Cooking', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
-  interview: 'Interviewing', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
+  interview: 'Interviewing', host: 'Hosting a partner at the office', socialize: 'Spending time with your team', teamSocial: 'At the team social', stretch: 'Stretching', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
 };
 export function doAction(name: string, arg?: string) {
   const S = G.S;

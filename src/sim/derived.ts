@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { rapportMorale } from './hosting';
 import { dressMorale } from './culture';
 import { hasCap } from './capabilities';
 import { loanPayments } from './loans';
@@ -129,6 +130,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
+  { const rm = rapportMorale(e); if (rm) b.add(rm[0], rm[1]); }
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
   for (const [l, v] of hoursMorale()) b.add(l, v);
   if (e.mode !== 'remote') { const sm = seatMorale(e.id); if (sm) b.add(sm[0], sm[1]); }
