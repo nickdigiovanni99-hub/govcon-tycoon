@@ -2,11 +2,13 @@
 // GovCon Tycoon: the drivable D.C. map. The ground (roads, water, parks) is painted on the canvas
 // in cached chunks; buildings, landmarks, trees and cars are Blender sprites from assets/city.
 import * as A from '../api';
-import { sfx, audioTick } from './audio';
+import { sfx, audioTick, footstep } from './audio';
 import { currentWeather } from './weather';
 import { UI } from './hooks';
-import { drawChar, preload, walkFrame } from './sprites';
+import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { City3D } from './city3d';
+import { OnFoot } from './c3/onfoot';
+import { StreetEvents } from './c3/streetevents';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
 let BLOCKS, MEGAS, PLACES, GRID, MAP, RIVER, CUR = null;
 /** Switch the map to a city. Rebuilds roads, sprites and places, and drops cached ground tiles. */
@@ -390,6 +392,9 @@ function get3d() {
     C3 = new City3D(cv, { grid: GRID, river: RIVER, blocks: BLOCKS, megas: MEGAS, dims: C.meta.buildings, places: C.places.map(p => ({ id: p.id, name: p.name, x: p.ex, y: p.ey })) },
       { base: 'assets/car3d/', car: C.car.model, color: C.car.color, traffic: 46 });
     C3city = id; C3.carKey = C.car.model + C.car.color; (window as any).__c3 = C3;
+    C3.foot = new OnFoot(C3); C3.events = new StreetEvents(C3, C3.foot); C.foot = false; hookDrag();
+    // fetch your own avatar in the background so stepping out of the car is instant
+    setTimeout(() => { if (C3 && C3.foot && !C3.foot.loading) C3.foot.load(...footAvatar()); }, 5000);
   } catch (e) { console.error('3D city unavailable', e); C.no3d = true; C3 = null; cv.style.display = 'none'; }
   return C3;
 }
@@ -414,7 +419,7 @@ function draw3d(ctx, cw, ch, dpr) {
   c3.setTarget(C.target ? C.target.ex : null, C.target ? C.target.ey : 0);
   c3.render(C.dt || 0.016, G.S.hour);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
-  const car = C.car, v = new c3.cam.position.constructor();
+  const car = here(), v = new c3.cam.position.constructor();
   const toS = (x, y, h) => { v.set(x, h, y).project(c3.cam); return v.z < 1 ? [(v.x + 1) / 2 * cw, (1 - v.y) / 2 * ch] : null; };
   ctx.font = '600 12px "Public Sans", sans-serif'; ctx.textAlign = 'center';
   for (const p of C.places) {
@@ -432,6 +437,7 @@ function draw3d(ctx, cw, ch, dpr) {
   }
   drawMinimap(ctx, cw, ch);
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
+  if (C.foot) { const f = c3.foot, run = f.speed > 2.4; ctx.beginPath(); ctx.roundRect(16, ch - 58, 132, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 15px "Public Sans", sans-serif'; ctx.fillText(run ? 'Running' : f.speed > 0.2 ? 'Walking' : 'On foot', 28, ch - 32); ctx.font = '600 11px "Public Sans", sans-serif'; ctx.fillStyle = '#c9d3df'; ctx.fillText(`Car ${Math.round(Math.hypot(C.car.x - car.x, C.car.y - car.y))} m away`, 28, ch - 19); return true; }
   ctx.beginPath(); ctx.roundRect(16, ch - 58, 112, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(Math.abs(car.v) * 2.237)}`, 28, ch - 29); ctx.font = '600 12px "Public Sans", sans-serif'; ctx.fillText('mph', 72, ch - 29);
   return true;
 }
@@ -447,10 +453,16 @@ export function enterCity(spot) {
   // face along the road, not into the building
   if (p) S.ca = p.side === 'S' ? 0 : Math.PI / 2;
   const away = (S.city || 'dc') !== 'dc';
+  // [onfoot] went into a place on foot: come back out on foot at its door, with the car where you parked it
+  const rf = C.resumeFoot; C.resumeFoot = null;
+  const walkOut = rf && rf.city === (S.city || 'dc') && use3d() && !C.no3d ? { x: S.cx, y: S.cy } : null;
+  if (walkOut) { S.cx = rf.x; S.cy = rf.y; S.ca = rf.a; }
   C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away ? 'taxi' : S.car.model, color: away ? '#e0b62e' : S.car.color };
   C.meter = 0;
   S.scene = 'city';
   if (use3d() && C.meta) { C.loading = null; sync3dIn(); if (C3) { C.ai = []; C.peds = []; } }
+  if (C3) { if (C3.foot && C3.foot.active) C3.foot.enter(); C.foot = false; if (C3.events) C3.events.reset(); }
+  if (walkOut && C3 && C3.foot) { C.foot = true; C3.foot.load(...footAvatar()); C3.foot.exit(walkOut.x, walkOut.y); }
   if (!C3 || C.no3d || !use3d()) { hide3d(); spawnTraffic(70); spawnPeds(80); startLoading(city.label); }
   const pn = document.getElementById('placeName'); if (pn) { pn.textContent = city.label + (away ? ', by taxi' : ''); pn.dataset.base = pn.textContent; }
 }
@@ -576,6 +588,7 @@ export function updateCity(dt) {
   if (UI.dialogOpen()) { car.v *= 0.9; if (C3) { C3.st.vx *= 0.8; C3.st.vz *= 0.8; } return; }
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
+  if (C3 && use3d() && !C.no3d && C.foot && C3.foot) return walk(dt, k, m, { up: !!up, down: !!dn, left: !!lf, right: !!rt });
   if (C3 && use3d() && !C.no3d) return after(dt, k, m, up, update3d(dt, { up: !!up, down: !!dn, left: !!lf, right: !!rt, brake: !!(k[' '] || k.Shift) }));
   // Car controls: W gas, S brake then reverse, A/D steer (left and right as the driver sees it).
   // Steering needs speed, eases off at top speed, and flips in reverse like a real car.
@@ -599,17 +612,86 @@ export function updateCity(dt) {
   after(dt, k, m, up, false);
 }
 function after(dt, k, m, up, is3d) {
-  const S = G.S, car = C.car;
+  const S = G.S, car = C.car, me = here();
   S.cx = car.x; S.cy = car.y; S.ca = car.a;
   const wx = currentWeather();
-  audioTick('city', { hour: S.hour, car, top: m.top, gas: !!up, skid: !!(k[' '] || k.Shift), rain: wx.kind === 'rain' || wx.kind === 'storm' ? wx.amt : 0 });
+  audioTick('city', { hour: S.hour, car: C.foot ? null : car, top: m.top, gas: !!up && !C.foot, skid: !C.foot && !!(k[' '] || k.Shift), rain: wx.kind === 'rain' || wx.kind === 'storm' ? wx.amt : 0 });
   if (!is3d) { updateAI(dt); updatePeds(dt); }
-  // nearby place
+  // nearby place (on foot: the walker reaching its entrance)
   let best = null;
-  for (const p of C.places) { const d = Math.hypot(p.ex - car.x, p.ey - car.y); if (d < 11 && (!best || d < best.d)) best = { p, d }; }
+  for (const p of C.places) { const d = Math.hypot(p.ex - me.x, p.ey - me.y); if (d < 11 && (!best || d < best.d)) best = { p, d }; }
   C.near = best ? best.p : null;
+  // [onfoot] F prompts: back to the car, or park and walk where cars can't go
+  C.promptF = null;
+  if (!C.near && C3 && is3d) {
+    if (C.foot && C3.foot.nearCar()) C.promptF = 'Get back in the car';
+    else if (!C.foot && Math.abs(car.v) < 3 && pedZone(car.x, car.y)) C.promptF = `${pedZone(car.x, car.y)} is for walkers: park and walk`;
+  }
   const pr = document.getElementById('prompt');
-  if (pr) { if (C.near) { pr.hidden = false; pr.querySelector('span').textContent = Math.abs(car.v) > 4 ? `Slow down to stop at ${C.near.name}` : `Go to ${C.near.name}`; } else pr.hidden = true; }
+  if (pr) {
+    const kb = pr.querySelector('kbd'), want = C.near ? 'E' : 'F'; if (kb && kb.textContent !== want) kb.textContent = want;
+    if (C.near) { pr.hidden = false; pr.querySelector('span').textContent = !C.foot && Math.abs(car.v) > 4 ? `Slow down to stop at ${C.near.name}` : `Go to ${C.near.name}`; }
+    else if (C.promptF) { pr.hidden = false; pr.querySelector('span').textContent = C.promptF; }
+    else pr.hidden = true;
+  }
+  // street events: mostly on foot, now and then at a standstill in the car
+  if (C3 && is3d && C3.events) { const paused = S.hour === C.lastHour; C.lastHour = S.hour; C3.events.update(dt, { onFoot: !!C.foot, carSpeed: Math.abs(car.v), paused }); }
+}
+// ---------- on foot ----------
+/** Where the player is: the walker on foot, otherwise the car. */
+function here() { return C.foot && C3 && C3.foot && C3.foot.active ? { x: C3.foot.x, y: C3.foot.z, v: 0, a: C3.foot.face } : C.car; }
+/** Your own avatar for walking: the Rocketbox id your look maps to, and its gender. */
+function footAvatar(): [string, string] {
+  const look = G.S.player.look || {}, a = rbOf(look);
+  return [a ? a.id : '', a ? a.g : String(look.body || 'm')[0] === 'f' ? 'f' : 'm'];
+}
+// The Mall (blocks 7-10, rows 2-3) and the riverwalk along the east bank are for people, not cars.
+const MALL = { i0: 7, i1: 10, j0: 2, j1: 3 };
+function pedZone(x, y) {
+  if ((G.S.city || 'dc') !== 'dc') return '';
+  const x0 = 18 + MALL.i0 * GRID.pitch, x1 = MALL.i1 * GRID.pitch + GRID.pitch, y0 = 18 + MALL.j0 * GRID.pitch, y1 = MALL.j1 * GRID.pitch + GRID.pitch, pad = 22;
+  if (x > x0 - pad && x < x1 + pad && y > y0 - pad && y < y1 + pad) return 'The Mall';
+  if (RIVER && x > RIVER.x1 - 2 && x < RIVER.x1 + 24) return 'The riverwalk';
+  return '';
+}
+function walk(dt, k, m, keys) {
+  const S = G.S, f = C3.foot, run = !!k.Shift && S.energy > 1;
+  const moved = f.update(dt, { ...keys, run, turnL: !!k.q, turnR: !!k.r });
+  if (C3.ready) C3.stepAI(dt); C3.stepPeds(dt);
+  C.car.v = 0;
+  // walking costs time (the clock keeps running, and feet are slower than wheels) and a little energy; running costs more
+  C.walkE = (C.walkE || 0) + moved / (run ? 160 : 450);
+  if (C.walkE >= 1) { C.walkE -= 1; S.energy = Math.max(0, S.energy - 1); }
+  C.stepAcc = (C.stepAcc || 0) + moved; if (C.stepAcc > (run ? 1.15 : 0.72)) { C.stepAcc = 0; footstep('concrete'); }
+  after(dt, k, m, false, true);
+}
+/** F: get out of the car here, or back in when you are next to it. */
+export function cityFoot() {
+  if (!C3 || !use3d() || C.no3d || !C3.foot || C.loading) { UI.toast && UI.toast('Walking around needs the 3D city (menu: City: 3D).'); return; }
+  const f = C3.foot;
+  if (C3.events && C3.events.busy) return;
+  if (!C.foot) {
+    const v = Math.abs(C.car.v); if (v > 2.5) { UI.toast && UI.toast('Stop the car first.'); return; }
+    f.load(...footAvatar()); f.exit(); C.foot = true; sfx('door');
+  } else {
+    if (!f.nearCar()) { UI.toast && UI.toast(`Your car is ${Math.round(f.carDist(f.x, f.z))} m away. Walk back to it (the red dot on the minimap).`); return; }
+    f.enter(); C.foot = false; sfx('door');
+  }
+}
+export const cityOnFoot = () => !!C.foot;
+/** The key hint line under the city view. */
+export function cityKeysHint() {
+  return C.foot ? 'WASD walk · Shift run · drag or Q/R look around · E enter a place · F car · G GPS · ? all keys'
+    : 'W gas · S brake/reverse · A/D steer · Space handbrake · F get out and walk · E stop at a place · G GPS · ? all keys';
+}
+// drag the city view to look around while walking
+let dragHooked = false;
+function hookDrag() {
+  if (dragHooked) return; const cv = document.getElementById('world'); if (!cv) return; dragHooked = true;
+  let last = null;
+  cv.addEventListener('pointerdown', e => { if (C.foot) last = [e.clientX, e.clientY]; });
+  addEventListener('pointerup', () => { last = null; });
+  addEventListener('pointermove', e => { if (!last || !C.foot || !C3 || !C3.foot) return; C3.foot.orbit(e.clientX - last[0], e.clientY - last[1]); last = [e.clientX, e.clientY]; });
 }
 let lastBump = 0;
 function bump() { const t = performance.now(); if (t - lastBump < 1500) return; lastBump = t; sfx('bump'); UI.toast && UI.toast('Bump. Careful out there.', 'bad'); }
@@ -627,7 +709,15 @@ function investDialog(p, id) {
   UI.showDialog({ name: `${c.name} listings`, role: 'Commercial and residential real estate', text: `Mortgages are 25% down at ${(A.RATE * 100).toFixed(2)}% for 30 years, paid from your personal account. Rent comes in monthly; tenants come and go.\n\n${lines}`, choices: ch });
 }
 export const city3dOn = () => !!(C3 && use3d() && !C.no3d);
-export function cityInteract() { if (C.near && Math.abs(C.car.v) <= 4) { C.car.v = 0; if (C3) { C3.st.vx = C3.st.vz = 0; } openPlace(C.near); } }
+export function cityInteract() {
+  if (C.near && (C.foot || Math.abs(C.car.v) <= 4)) {
+    C.car.v = 0; if (C3) { C3.st.vx = C3.st.vz = 0; }
+    // [onfoot] remember the parked car: you come back out of this place on foot
+    if (C.foot && C3 && C3.foot && C3.foot.parked) { const pk = C3.foot.parked; C.resumeFoot = { city: G.S.city || 'dc', x: pk.x, y: pk.z, a: pk.h }; }
+    openPlace(C.near); return;
+  }
+  if (C.promptF) cityFoot();
+}
 export function cityTarget(id) { if (!C.places) { C.wantTarget = id; return; } C.target = id ? C.places.find(p => p.id === id) : null; }
 export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
 
@@ -788,6 +878,7 @@ function drawMinimap(ctx, cw, ch) {
   ctx.drawImage(M.c, x0, y0, w, h);
   for (const p of C.places) { const [u, v] = M.q(p.ex, p.ey); ctx.fillStyle = p === C.target ? '#ffd76a' : p.kind === 'agency' ? '#f2f1ec' : '#c9a23a'; ctx.fillRect(x0 + u * sc - 1.5, y0 + v * sc - 1.5, 3, 3); }
   const [u, v] = M.q(C.car.x, C.car.y); ctx.fillStyle = '#ef7d72'; ctx.beginPath(); ctx.arc(x0 + u * sc, y0 + v * sc, 4, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (C.foot) { const me = here(), [u2, v2] = M.q(me.x, me.y); ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(x0 + u2 * sc, y0 + v2 * sc, 3.2, 0, 7); ctx.fill(); ctx.strokeStyle = '#13284a'; ctx.lineWidth = 1.5; ctx.stroke(); }
   ctx.restore();
   C.miniRect = [x0, y0, w, h];
 }

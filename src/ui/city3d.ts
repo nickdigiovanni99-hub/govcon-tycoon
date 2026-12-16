@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
+import type { StreetEvents } from './c3/streetevents';          // [onfoot]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -136,6 +138,10 @@ export class City3D {
   seaMat: THREE.MeshStandardMaterial | null = null; sandMat: THREE.MeshStandardMaterial | null = null;
   map: CityMap; water: { x0: number; x1: number; bridges: number[] } | null;
   base = '';
+  // [onfoot] the player on foot (src/ui/c3/onfoot.ts) and street events; city.ts creates them. While on foot, st is the parked car.
+  foot: OnFoot | null = null; events: StreetEvents | null = null;
+  /** [onfoot] where the player is: the walker when on foot, otherwise the car */
+  focus(): { x: number; z: number } { return this.foot && this.foot.active ? this.foot : this.st; }
   constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
     this.map = map; this.water = map.river || null;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -412,7 +418,7 @@ export class City3D {
     for (const a of this.ai) {
       // slow down behind the player or another car in the same lane
       let v = a.v; const ahead = (x: number, z: number) => { const rx = x - a.x, rz = z - a.z, along = rx * a.dx + rz * a.dz, side = Math.abs(rx * a.dz - rz * a.dx); return along > 0 && along < 9 && side < 2; };
-      if (ahead(this.st.x, this.st.z)) v = 0; else for (const b of this.ai) if (b !== a && ahead(b.x, b.z)) { v = Math.min(v, 0.5 * b.v); break; }
+      if (ahead(this.st.x, this.st.z)) v = 0; else if (this.foot && this.foot.active && ahead(this.foot.x, this.foot.z)) v = 0; /* [onfoot] stop for the walker */ else for (const b of this.ai) if (b !== a && ahead(b.x, b.z)) { v = Math.min(v, 0.5 * b.v); break; }
       const px = a.x, pz = a.z; a.x += a.dx * v * dt; a.z += a.dz * v * dt;
       // at an intersection center line crossing, maybe turn right/left/straight
       const cross = (p0: number, p1: number) => { const c0 = Math.floor((p0 - Gd.road / 2) / Gd.pitch), c1 = Math.floor((p1 - Gd.road / 2) / Gd.pitch); return c0 !== c1 ? Math.max(c0, c1) * Gd.pitch + Gd.road / 2 : null; };
@@ -511,6 +517,7 @@ export class City3D {
     if (this.camPos.lengthSq() === 0) this.camPos.copy(want); else this.camPos.lerp(want, 1 - Math.exp(-dt * 3.5));
     this.cam.position.copy(this.camPos); this.cam.lookAt(s.x + Math.cos(s.h) * 6, 1.2, s.z + Math.sin(s.h) * 6);
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
+    if (this.foot && this.foot.active) this.foot.camera(dt);   // [onfoot] walking camera replaces the chase camera
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     this.renderer.render(this.scene, this.cam);
   }
@@ -524,12 +531,13 @@ export class City3D {
         const g = await loadPacked(this.base.replace('car3d', 'people3d') + f + '.json');
         // the pack is flat-shaded with split faces: weld and smooth for a softer, less blocky look
         if (!f.startsWith('rb_')) g.scene.traverse((m: any) => { if (m.isSkinnedMesh) { const geo = m.geometry; geo.deleteAttribute('normal'); for (const k of Object.keys(geo.attributes)) { const a: any = geo.attributes[k]; if (a.isInterleavedBufferAttribute) geo.setAttribute(k, deinter(a)); } const w = mergeVertices(geo, 1e-4); w.computeVertexNormals(); m.geometry = w; m.castShadow = true; m.frustumCulled = false; [].concat(m.material).forEach((mt: any) => { mt.flatShading = false; mt.roughness = 0.8; mt.metalness = 0; }); } });
+        if (f.startsWith('rb_')) g.scene.traverse((m: any) => { if (m.isMesh) fixSkin(m); });   // [onfoot] Rocketbox exports are fully metallic: black silhouettes
         const h = new THREE.Box3().setFromObject(g.scene).getSize(new THREE.Vector3()).y; g.scene.scale.setScalar(1.72 / h);
         protos.push({ scene: g.scene, clips: g.animations });
       } catch (e) { console.warn('ped model failed', f, e); }
     }));
     if (!protos.length) return;
-    const lots = this.pedBlocks = this.map.blocks.filter(b => b.kind === 'lots' || b.kind === 'plaza'), Gd = this.map.grid;
+    const lots = this.pedBlocks = this.map.blocks.filter(b => b.kind === 'lots' || b.kind === 'plaza' || b.kind === 'park'), Gd = this.map.grid;   // [onfoot] parks too: strollers on the Mall
     let r = 777; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
     for (let k = 0; k < n && lots.length; k++) {
       const P = protos[k % protos.length], o = SkeletonUtils.clone(P.scene); this.scene.add(o);
@@ -547,7 +555,7 @@ export class City3D {
     return { x: p.x0 + pts[0], z: p.z0 + pts[1], dx: pts[2] * p.dir, dz: pts[3] * p.dir };
   }
   stepPeds(dt: number) {
-    const cx = this.st.x, cz = this.st.z, h = this.lastHour < 0 ? 12 : this.lastHour;
+    const { x: cx, z: cz } = this.focus(), h = this.lastHour < 0 ? 12 : this.lastHour;
     const dens = h < 6 ? 0.12 : h < 7.5 ? 0.4 : h < 19 ? 1 : h < 22 ? 0.55 : 0.2, N = this.peds.length;
     this.peds.forEach((p, k) => {
       const want = k < N * dens;

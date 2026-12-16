@@ -7,6 +7,12 @@ OUT = sys.argv[sys.argv.index('--out') + 1]
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',')
 A = os.path.join(REPO, 'Assets'); os.makedirs(OUT, exist_ok=True)
 ANIMS = {'Walk': 'xy/{g}_walk_neutral_01', 'Idle': 'static/{g}_idle_neutral_01'}
+# optional: --clips Walk,Idle,Run,Talk picks clips from ALL_ANIMS; --nomesh exports the skeleton and clips only
+# (a clip pack the game retargets onto any avatar of that gender: every Rocketbox rig shares the Bip01 bone names)
+ALL_ANIMS = {**ANIMS, 'Run': 'xy/{g}_run_neutral_01', 'Talk': 'static/{g}_gestic_talk_neutral_01'}
+if '--clips' in sys.argv: ANIMS = {k: ALL_ANIMS[k] for k in sys.argv[sys.argv.index('--clips') + 1].split(',')}
+NOMESH = '--nomesh' in sys.argv
+SUFFIX = sys.argv[sys.argv.index('--suffix') + 1] if '--suffix' in sys.argv else ''
 
 def find(name):
     for root, dirs, files in os.walk(os.path.join(A, 'Avatars')):
@@ -38,7 +44,7 @@ def run(name):
         src = [o for o in bpy.data.objects if o not in before and o.type == 'ARMATURE'][0]
         for o in [o for o in bpy.data.objects if o not in before and o is not src]: bpy.data.objects.remove(o, do_unlink=True)
         f0, f1 = [int(x) for x in src.animation_data.action.frame_range]
-        if clip == 'Idle': f1 = min(f1, f0 + 120)
+        if clip in ('Idle', 'Talk'): f1 = min(f1, f0 + (120 if clip == 'Idle' else 150))
         # keep the walk on the spot: pin the source hips over the origin every frame
         sc = bpy.context.scene
         for pb in av.pose.bones:
@@ -66,9 +72,12 @@ def run(name):
         tr = av.animation_data.nla_tracks.new(); tr.name = clip; tr.strips.new(clip, 1, act)
         av.animation_data.action = None
         bpy.data.objects.remove(src, do_unlink=True)
+    if NOMESH:
+        for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']: bpy.data.objects.remove(o, do_unlink=True)
     for o in bpy.context.scene.objects: o.select_set(o.type in ('ARMATURE', 'MESH'))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.glb'), export_format='GLB', use_selection=True, export_animations=True,
+    name_out = name + SUFFIX
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name_out + '.glb'), export_format='GLB', use_selection=True, export_animations=True,
                               export_animation_mode='NLA_TRACKS', export_image_format='JPEG', export_jpeg_quality=80, export_yup=True)
-    print(name, os.path.getsize(os.path.join(OUT, name + '.glb')) // 1024, 'KB', flush=True)
+    print(name_out, os.path.getsize(os.path.join(OUT, name_out + '.glb')) // 1024, 'KB', flush=True)
 
 for n in ONLY: run(n)

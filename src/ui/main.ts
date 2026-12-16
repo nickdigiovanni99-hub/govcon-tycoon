@@ -12,7 +12,7 @@ import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
-import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d } from './city';
+import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot } from './city';
 import { initHudTips } from './hudtips';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
@@ -225,7 +225,7 @@ const TOAST_APPS: [RegExp, string, string][] = [
 function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
 const KEYS: [string, string][][] = [
   [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['Tab', 'Switch between Desk and World'], ['P', 'Pause or resume time'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Close a pop-up'], ['?', 'Show this sheet']],
-  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['G or M', 'City map and GPS'], ['+ and -', 'Zoom the city']],
+  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G or M', 'City map and GPS'], ['+ and -', 'Zoom the city']],
 ];
 function toggleKeys() {
   let k = $('#keys');
@@ -325,7 +325,7 @@ $('#dock').addEventListener('click', onDeskClick);
 $('#pane').addEventListener('change', onDeskChange);
 
 // keyboard
-const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, ' ': 1, Shift: 1 };
+const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, ' ': 1, Shift: 1, q: 1, Q: 1, r: 1, R: 1 };
 addEventListener('keydown', e => {
   if ($('#s-game').hidden) return;
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
@@ -346,6 +346,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || (e.key === ' ' && G.S.scene !== 'city')) && !W.dialogOpen && $('#event').hidden) { e.preventDefault(); interact(); }
   if (G.S.scene === 'city' && !W.dialogOpen) {
     if (e.key === 'g' || e.key === 'G' || e.key === 'm' || e.key === 'M') openGps();
+    if ((e.key === 'f' || e.key === 'F') && $('#event').hidden && !e.ctrlKey && !e.metaKey) { e.preventDefault(); cityFoot(); }
     if (e.key === '+' || e.key === '=') cityZoom(1); if (e.key === '-' || e.key === '_') cityZoom(-1);
   }
 });
