@@ -446,6 +446,7 @@ function draw3d(ctx, cw, ch, dpr) {
   c3.camDist = 7 + (1.1 - C.zoom) * 9;
   { const w = currentWeather(); c3.wx = w.kind === 'clear' ? 0 : w.kind === 'cloudy' ? 0.45 : w.kind === 'storm' ? 1 : 0.7; }
   c3.setTarget(C.target ? C.target.ex : null, C.target ? C.target.ey : 0);
+  { const rt = C.target ? currentRoute() : null; if (rt !== C.route3d) { C.route3d = rt; c3.setRoute(rt ? rt.pts.slice(1) : null); } }
   c3.render(C.dt || 0.016, G.S.hour);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
   const car = here(), v = new c3.cam.position.constructor();
@@ -462,7 +463,7 @@ function draw3d(ctx, cw, ch, dpr) {
   if (C.target) {
     const dist = Math.hypot(C.target.ex - car.x, C.target.ey - car.y);
     if (dist < 12) C.target = null;
-    else { ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(currentRoute()?.len ?? dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 30); }
+    else { ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(currentRoute()?.len ?? dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 50, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 66); }
   }
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
   if (C.foot) { const f = c3.foot, run = f.speed > 2.4; ctx.beginPath(); ctx.roundRect(16, ch - 58, 132, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 15px "Public Sans", sans-serif'; ctx.fillText(run ? 'Running' : f.speed > 0.2 ? 'Walking' : 'On foot', 28, ch - 32); ctx.font = '600 11px "Public Sans", sans-serif'; ctx.fillStyle = '#c9d3df'; ctx.fillText(`Car ${Math.round(Math.hypot(C.car.x - car.x, C.car.y - car.y))} m away`, 28, ch - 19); return true; }
@@ -921,7 +922,7 @@ export function drawCity(ctx, cw, ch, dpr) {
     const dx = tx - cx, dy = ty - cy, dist = Math.hypot(C.target.ex - car.x, C.target.ey - car.y);
     if (dist < 12) C.target = null;
     else { const a = Math.atan2(dy, dx); ctx.save(); ctx.translate(cx + Math.cos(a) * 60, cy - 20 + Math.sin(a) * 60); ctx.rotate(a); ctx.fillStyle = '#c9a23a'; ctx.strokeStyle = '#13284a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-      ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 30); }
+      ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 50, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 66); }
   }
   // speedometer
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
@@ -948,7 +949,7 @@ function mapState() {
     x: f ? f.x : C.car.x, z: f ? f.z : C.car.y, y: f ? null : is3d ? C3.st.y ?? 0 : null,
     h: f ? Math.PI / 2 - f.face : C.car.a, camH: f ? f.yaw : null, speed: f ? f.speed : C.car.v, foot: !!f,
     parked: f && f.parked ? { x: f.parked.x, z: f.parked.z, h: f.parked.h } : null,
-    places: C.mapPlaces, target: C.target ? C.mapPlaces.find(p => p.id === C.target.id) || null : null,
+    places: C.mapPlaces, target: C.target ? (C.target.id === 'wp' ? (C.wpMap && C.wpMap.x === C.target.ex && C.wpMap.z === C.target.ey ? C.wpMap : (C.wpMap = { id: 'wp:' + Math.round(C.target.ex) + ':' + Math.round(C.target.ey), name: 'Waypoint', kind: 'wp', x: C.target.ex, z: C.target.ey })) : C.mapPlaces.find(p => p.id === C.target.id) || null) : null,
     ai: is3d ? C3.ai : C.ai.map(c => c.p).filter(Boolean).map(p => ({ x: p.x, z: p.y })),
   };
 }
@@ -973,6 +974,11 @@ function hookMap() {
 export function cityMapClick(x, y) {
   if (!C.mapData) return false;
   const r = mapClick(x, y); if (!r.handled) return false;
+  if (r.at) {
+    if (C.target && C.target.id === 'wp' && Math.hypot(C.target.ex - r.at[0], C.target.ey - r.at[1]) < 25) { C.target = null; UI.toast && UI.toast('Waypoint cleared.'); }
+    else { C.target = { id: 'wp', name: 'Waypoint', kind: 'wp', ex: r.at[0], ey: r.at[1] }; UI.toast && UI.toast('Waypoint set. Follow the gold line.'); }
+    sfx('click');
+  }
   if (r.place) {
     if (C.target && C.target.id === r.place.id) { C.target = null; UI.toast && UI.toast('GPS cleared.'); }
     else { cityTarget(r.place.id); UI.toast && UI.toast(`GPS set to ${r.place.name}.`); }

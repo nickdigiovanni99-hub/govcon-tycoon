@@ -290,8 +290,8 @@ function updateRoute(D: MapData, S: MapState, dt: number) {
   routeT -= dt;
   if (key !== routeKey || routeT <= 0) {
     routeKey = key; routeT = 0.4;
-    if (S.foot) route = { pts: [[S.x, S.z], [S.target.x, S.target.z]], len: Math.hypot(S.target.x - S.x, S.target.z - S.z) };
-    else route = routeTo(D, S.x, S.z, S.y, S.target.x, S.target.z);
+    const dd = Math.hypot(S.target.x - S.x, S.target.z - S.z);
+    route = (S.foot && dd < 60 ? null : routeTo(D, S.x, S.z, S.foot ? null : S.y, S.target.x, S.target.z)) || { pts: [[S.x, S.z], [S.target.x, S.target.z]], len: dd };
   }
 }
 
@@ -551,13 +551,16 @@ function tip(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, cw:
 
 // ---------- input (CSS px relative to the world canvas) ----------
 /** A click on the map UI. Returns the place picked on the full map (undefined = nothing), or true when a button handled it. */
-export function mapClick(x: number, y: number): { handled: boolean; place?: MapPlace | null } {
+export function mapClick(x: number, y: number): { handled: boolean; place?: MapPlace | null; at?: [number, number] } {
   if (ST.big) {
     if (drag && drag.moved) return { handled: true };
     for (const b of buttons) if (x >= b.r[0] && x <= b.r[2] && y >= b.r[1] && y <= b.r[3]) { b.fn(); return { handled: true }; }
     let best: { p: MapPlace; d: number } | null = null;
     for (const h of bigHits) { const d = Math.hypot(h.x - x, h.y - y); if (d < h.r && (!best || d < best.d)) best = { p: h.p, d }; }
-    return { handled: true, place: best ? best.p : undefined };
+    if (best) return { handled: true, place: best.p };
+    // empty map: drop a waypoint there (GTA style)
+    const V = ST.view; if (V && y > 96) return { handled: true, at: [(x - bigT.ox) / bigT.k + V.cx, (y - bigT.oy) / (bigT.k * bigT.fy) + V.cz] };
+    return { handled: true };
   }
   for (const b of buttons) if (x >= b.r[0] && x <= b.r[2] && y >= b.r[1] && y <= b.r[3]) { b.fn(); return { handled: true }; }
   return { handled: false };

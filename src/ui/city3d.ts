@@ -314,6 +314,25 @@ export class City3D {
   frame(dt: number, keys: any, hour: number) { this.update(dt, keys); this.render(dt, hour); }
   update(dt: number, keys: any) { if (this.ready) { this.drive(dt, keys); this.stepAI(dt); } this.stepPeds(dt); }
   target: THREE.Mesh | null = null; lastHour = -9; lastWx = -1;
+  // GPS line traced on the road ahead: a flat gold ribbon following the route
+  routeMesh: THREE.Mesh | null = null;
+  setRoute(pts: [number, number][] | null) {
+    if (!pts || pts.length < 2) { if (this.routeMesh) this.routeMesh.visible = false; return; }
+    const W = 0.9, pos: number[] = [], idx: number[] = []; let yh = this.st?.y ?? 0, len = 0;
+    // resample so the ribbon follows hills and bridges, up to 1.2 km ahead
+    const P: [number, number][] = [pts[0]];
+    for (let i = 1; i < pts.length && len < 1200; i++) { const a = P[P.length - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / 6)); for (let k = 1; k <= n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); len += d; }
+    for (let i = 0; i < P.length; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      const g = this.net?.surfaceAt ? this.net.surfaceAt(P[i][0], P[i][1], yh + 1) : null; if (g) yh = g.y; const y = yh + 0.09;
+      pos.push(P[i][0] - tz * W, y, P[i][1] + tx * W, P[i][0] + tz * W, y, P[i][1] - tx * W);
+      if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o - 1, o + 1, o); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    if (!this.routeMesh) { this.routeMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffcf3f', transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.routeMesh.renderOrder = 3; this.routeMesh.frustumCulled = false; this.scene.add(this.routeMesh); }
+    else { this.routeMesh.geometry.dispose(); this.routeMesh.geometry = geo; }
+    this.routeMesh.visible = true;
+  }
   setTarget(x: number | null, z = 0) {
     if (x == null) { if (this.target) this.target.visible = false; return; }
     if (!this.target) { this.target = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#f0c85a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); this.scene.add(this.target); }
