@@ -3,7 +3,9 @@
 // bay windows. All geometry goes into a Batcher that merges it per district and material, so the whole
 // city is a few hundred draw calls. Landmarks and parks (landmarks.ts) use the same Batcher.
 import * as THREE from 'three';
-import { facadeMaterial, plainMaterial, STYLES, cityEnv } from './facade';
+import { facadeMaterial, plainMaterial, STYLES, cityEnv, buildAtlas, type Atlas } from './facade';
+import { onCull, onShadowPass } from './instancer';
+import { gfx } from './gfx';
 
 export type V3 = [number, number, number];
 export interface Box { x0: number; z0: number; x1: number; z1: number }
@@ -20,12 +22,27 @@ const WHITE = new THREE.Color('#ffffff');
 class Buf { pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; }
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 
+type Tier = 'all' | 'near' | 'far';
+const FAR_ROOF = new THREE.Color('#8a8986');
 export class Batcher {
-  groups = new Map<string, { buf: Buf; mat: string; chunk: string }>();
+  groups = new Map<string, { buf: Buf; mat: string; chunk: string; tier: Tier }>();
   chunk = '0';
+  /** [perf] level-of-detail tier for what is drawn next: 'all' = every LOD (landmarks, parks, ground), 'near' =
+   *  full-detail building parts (LOD0 and LOD1), 'far' = the building's shell only (LOD2). While tier is 'near',
+   *  walls, boxes and prisms are also mirrored into 'far' automatically (with flat roof caps). */
+  tier: Tier = 'all';
+  private mirrorDepth = 0;
   mats = new Map<string, THREE.Material>();
   constructor(public env: THREE.Texture | null, public host: BuildHost) {}
-  buf(mat: string) { const k = this.chunk + '|' + mat; let g = this.groups.get(k); if (!g) { g = { buf: new Buf(), mat, chunk: this.chunk }; this.groups.set(k, g); } return g.buf; }
+  buf(mat: string) { const k = this.chunk + '|' + this.tier + '|' + mat; let g = this.groups.get(k); if (!g) { g = { buf: new Buf(), mat, chunk: this.chunk, tier: this.tier }; this.groups.set(k, g); } return g.buf; }
+  /** run draw(far) for the near tier and, mirrored, for the far tier (outermost call only) */
+  mirrored(draw: (far: boolean) => void) {
+    if (this.tier === 'near' && this.mirrorDepth === 0) {
+      this.mirrorDepth++; try { this.tier = 'far'; draw(true); this.tier = 'near'; draw(false); } finally { this.tier = 'near'; this.mirrorDepth--; }
+    } else { this.mirrorDepth++; try { draw(this.tier === 'far'); } finally { this.mirrorDepth--; } }
+  }
+  /** draw f's geometry as building detail (near tier) with its shell mirrored to the far tier */
+  building(f: () => void) { const prev = this.tier; this.tier = 'near'; try { f(); } finally { this.tier = prev; } }
   /** 'f:<style>[@lit]' facade texture material, 'p:<kind>' plain vertex-coloured material, 'x:<name>' custom (registered) */
   material(key: string): THREE.Material {
     let m = this.mats.get(key); if (m) return m;
@@ -74,6 +91,9 @@ export class Batcher {
    * Facade styles map one bay x one floor per texture cell; plain styles tile by metres.
    */
   wall(mat: string, px: number, pz: number, rx: number, rz: number, L: number, y0: number, y1: number, f: Fac, col: THREE.Color = WHITE) {
+    this.mirrored(() => this.wall0(mat, px, pz, rx, rz, L, y0, y1, f, col));
+  }
+  private wall0(mat: string, px: number, pz: number, rx: number, rz: number, L: number, y0: number, y1: number, f: Fac, col: THREE.Color) {
     const [cols, rows, plain] = grid(mat);
     let u0: number, u1: number, v0: number, v1: number;
     if (plain) { const t = f.tile ?? 6; u0 = f.s0 / t; u1 = (f.s0 + L) / t; v0 = y0 / t; v1 = y1 / t; }
@@ -89,8 +109,11 @@ export class Batcher {
   fbox(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, sides: (string | null)[], top: string | null, f: Fac, col: THREE.Color = WHITE, topCol?: THREE.Color) {
     const w = x1 - x0, d = z1 - z0;
     const S: [number, number, number, number, number][] = [[x1, z0, -1, 0, w], [x1, z1, 0, -1, d], [x0, z1, 1, 0, w], [x0, z0, 0, 1, d]];
-    S.forEach(([px, pz, rx, rz, L], k) => { const m = sides[k]; if (m) this.wall(m, px, pz, rx, rz, L, y0, y1, { ...f, s0: 0, uOff: f.uOff + k * 0.37 }, col); });
-    if (top) this.quad(top, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0 / 8, z0 / 8, x0 / 8, z1 / 8, x1 / 8, z1 / 8, x1 / 8, z0 / 8], topCol || WHITE, [0, 1, 0]);
+    this.mirrored(far => {
+      S.forEach(([px, pz, rx, rz, L], k) => { const m = sides[k]; if (m) this.wall(m, px, pz, rx, rz, L, y0, y1, { ...f, s0: 0, uOff: f.uOff + k * 0.37 }, col); });
+      const tp = top || (far ? 'f:roof' : null);
+      if (tp) this.quad(tp, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0 / 8, z0 / 8, x0 / 8, z1 / 8, x1 / 8, z1 / 8, x1 / 8, z0 / 8], topCol || (top ? WHITE : FAR_ROOF), [0, 1, 0]);
+    });
   }
   /** extruded polygon (CCW seen from above) with facade walls and a flat cap */
   prism(pts: [number, number][], y0: number, y1: number, side: string, top: string | null, f: Fac, col: THREE.Color = WHITE, holes: [number, number][][] = []) {
@@ -106,41 +129,102 @@ export class Batcher {
         this.wall(side, p[0], p[1], (q[0] - p[0]) / L, (q[1] - p[1]) / L, L, y0, y1, { ...f, s0: s }, col); s += L;
       }
     };
+    this.mirrored(far => {
     ring(pts, false); for (const h of holes) ring(h, true);
-    if (top) {
+    const tp = top || (far ? 'f:roof' : null);
+    if (tp) {
       const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
       for (const h of holes) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], -p[1]))));
       const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, y1, 0);
       const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 8, uv.getY(i) / 8);
-      this.geom(top, g, new THREE.Matrix4(), col); g.dispose();
+      this.geom(tp, g, new THREE.Matrix4(), top ? col : FAR_ROOF); g.dispose();
     }
+    });
   }
-  /** build one mesh per chunk and material */
+  /**
+   * [perf] Build the meshes. Per chunk (one city block) there are three levels of detail:
+   *   LOD0  full detail, one draw call per material (geometry groups over one shared buffer)
+   *   LOD1  the same geometry with one atlased material: one draw call for the whole block
+   *   LOD2  building shells only (walls + roofs, no trim or rooftop clutter) plus landmarks, atlased, one draw call
+   * LOD1 meshes are also the block's shadow casters (only they cast, swapped in during the shadow pass).
+   * Switching happens per frame in cull() by distance from the camera (gfx().lod0 / lod1).
+   */
+  chunks: Chunk[] = [];
+  atlas: Atlas | null = null;
   flush(): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
-    for (const [, g] of this.groups) {
-      const B = g.buf; if (!B.idx.length) continue;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(B.nrm, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
-      geo.setIndex(B.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(B.idx, 1) : new THREE.Uint16BufferAttribute(B.idx, 1));
-      geo.computeBoundingSphere(); geo.computeBoundingBox();
-      const mesh = new THREE.Mesh(geo, this.material(g.mat)); mesh.castShadow = !g.mat.startsWith('x:noshadow') && g.mat !== 'p:railglass'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
-      mesh.name = 'bld:' + g.chunk + ':' + g.mat;
-      this.host.scene.add(mesh); out.push(mesh);
+    const isAtlas = (k: string) => { if (k === 'p:railglass' || k.startsWith('x:noshadow')) return false; const m = this.material(k) as any; return !m.transparent && !!m.isMeshStandardMaterial; };
+    const all = [...this.groups.values()].filter(g => g.buf.idx.length);
+    const atlas = this.atlas = buildAtlas([...new Set(all.filter(g => isAtlas(g.mat)).map(g => g.mat))], k => this.material(k), this.env);
+    if (!this.host.winMats.includes(atlas.material)) this.host.winMats.push(atlas.material);
+    const byChunk = new Map<string, typeof all>();
+    for (const g of all) { let a = byChunk.get(g.chunk); if (!a) byChunk.set(g.chunk, a = []); a.push(g); }
+    const mk = (name: string, gs: typeof all, single: THREE.Material | null, cast = false) => {
+      if (!gs.length) return null;
+      gs.sort((a, b) => (a.mat < b.mat ? -1 : a.mat > b.mat ? 1 : 0));
+      let nv = 0, ni = 0; for (const g of gs) { nv += g.buf.pos.length / 3; ni += g.buf.idx.length; }
+      const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), Cc = new Float32Array(nv * 3), A = new Float32Array(nv * 4), L = new Float32Array(nv);
+      const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), geo = new THREE.BufferGeometry(), mats: THREE.Material[] = [];
+      let v = 0, i = 0;
+      for (const g of gs) {
+        const B = g.buf, n = B.pos.length / 3; P.set(B.pos, v * 3); N.set(B.nrm, v * 3); U.set(B.uv, v * 2); Cc.set(B.col, v * 3);
+        if (isAtlas(g.mat)) { const c = atlas.cell(g.mat); for (let k = 0; k < n; k++) { A[(v + k) * 4] = c.u; A[(v + k) * 4 + 1] = c.v; A[(v + k) * 4 + 2] = c.cols; A[(v + k) * 4 + 3] = c.rows; L[v + k] = c.lit; } }
+        for (let k = 0; k < B.idx.length; k++) I[i + k] = B.idx[k] + v;
+        const m = this.material(g.mat), last = geo.groups[geo.groups.length - 1];
+        if (last && mats[last.materialIndex!] === m) last.count += B.idx.length; else { geo.addGroup(i, B.idx.length, mats.length); mats.push(m); }
+        v += n; i += B.idx.length;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.setAttribute('color', new THREE.BufferAttribute(Cc, 3));
+      geo.setAttribute('aAtl', new THREE.BufferAttribute(A, 4)); geo.setAttribute('aLit', new THREE.BufferAttribute(L, 1));
+      geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+      const mesh = new THREE.Mesh(geo, single || (mats.length === 1 ? mats[0] : mats));
+      mesh.castShadow = cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.name = name;
+      this.host.scene.add(mesh); out.push(mesh); return mesh;
+    };
+    for (const [key, gs] of byChunk) {
+      const pick = (tier: Tier, atl: boolean) => gs.filter(g => g.tier === tier && isAtlas(g.mat) === atl);
+      const ga = pick('all', true), gn = pick('near', true), gf = pick('far', true);
+      const A0 = mk('bld:' + key + ':a0', ga, null), N0 = mk('bld:' + key + ':n0', gn, null);
+      const share = (m: THREE.Mesh | null, name: string) => { if (!m) return null; const s = new THREE.Mesh(m.geometry, atlas.material); s.name = name; s.castShadow = true; s.receiveShadow = true; s.matrixAutoUpdate = false; s.updateMatrix(); this.host.scene.add(s); out.push(s); return s; };
+      const c: Chunk = { key, A0, N0, A1: share(A0, 'bld:' + key + ':a1'), N1: share(N0, 'bld:' + key + ':n1'), F: mk('bld:' + key + ':f', gn.length ? gf.concat(ga) : [], atlas.material), // LOD2: shells + everything else, one draw
+        Xa: mk('bld:' + key + ':xa', pick('all', false), null), Xn: mk('bld:' + key + ':xn', pick('near', false), null), box: new THREE.Box3(), lod: -1, atlasOnly: key.startsWith('~'), dist: 1e9 };
+      for (const m of [c.A0, c.N0, c.F, c.Xa, c.Xn]) if (m) c.box.union(m.geometry.boundingBox!);
+      this.chunks.push(c);
     }
     // dim sky reflections at night: the host drives emissiveIntensity on winMats with its night factor
-    const mats = [...this.mats.values()].filter((m: any) => m.envMap) as THREE.MeshStandardMaterial[], wins = this.host.winMats;
+    const mats = [...this.mats.values(), atlas.material].filter((m: any) => m.envMap) as THREE.MeshStandardMaterial[], wins = this.host.winMats;
     const base = new Map(mats.map(m => [m, m.envMapIntensity]));
     onFrame(this.host.scene, () => {
       let n = 0; for (const w of wins) if (w.emissiveIntensity > n) n = w.emissiveIntensity; n = Math.min(1, n / 1.4);
       for (const m of mats) m.envMapIntensity = base.get(m)! * (1 - 0.85 * n);
     });
+    onCull(this.host.scene, cam => this.cull(cam.position.x, cam.position.z));
+    const saved: [THREE.Mesh, boolean][] = [];
+    onShadowPass(this.host.scene, () => {
+      const p = gfx(), reach = p.shadowBox * 2 + 140;
+      for (const c of this.chunks) for (const m of [c.A0, c.N0, c.A1, c.N1, c.F, c.Xa, c.Xn]) if (m) {
+        saved.push([m, m.visible]);
+        m.visible = (m === c.A1 || m === c.N1) && c.dist < reach;
+      }
+    }, () => { for (const [m, v] of saved) m.visible = v; saved.length = 0; });
     this.groups.clear(); return out;
   }
+  /** pick each chunk's level of detail by its distance from (x, z) */
+  cull(x: number, z: number) {
+    const p = gfx(), H = 4;
+    for (const c of this.chunks) {
+      const dx = Math.max(c.box.min.x - x, 0, x - c.box.max.x), dz = Math.max(c.box.min.z - z, 0, z - c.box.max.z), d = c.dist = Math.hypot(dx, dz);
+      // a little hysteresis so a block on the threshold doesn't flicker between levels
+      const t0 = p.lod0 + (c.lod === 0 ? H : -H), t1 = p.lod1 + (c.lod <= 1 ? H : -H);
+      const lod = d < t0 && !c.atlasOnly ? 0 : d < t1 ? 1 : 2;
+      if (lod === c.lod) continue; c.lod = lod;
+      const vis = (m: THREE.Mesh | null, on: boolean) => { if (m) m.visible = on; };
+      vis(c.A0, lod === 0); vis(c.A1, lod === 1 || (lod === 2 && !c.F)); vis(c.N0, lod === 0); vis(c.N1, lod === 1); vis(c.F, lod === 2); vis(c.Xa, true); vis(c.Xn, lod === 0);
+    }
+  }
 }
+interface Chunk { key: string; A0: THREE.Mesh | null; N0: THREE.Mesh | null; A1: THREE.Mesh | null; N1: THREE.Mesh | null; F: THREE.Mesh | null; Xa: THREE.Mesh | null; Xn: THREE.Mesh | null; box: THREE.Box3; lod: number; atlasOnly: boolean; dist: number }
 export interface Fac { bay: number; floor: number; yBase: number; uOff: number; vOff: number; s0: number; tile?: number }
 const FAC0: Fac = { bay: 3, floor: 3.8, yBase: 0, uOff: 0, vOff: 0, s0: 0 };
 function grid(mat: string): [number, number, boolean] {
@@ -207,7 +291,12 @@ export class Buildings {
     const w = this.host.map.river; if (!this.dc || !w) return 'any';
     return x > w.x1 ? 'dc' : 'arl';
   }
-  setChunk(x: number, z: number) { const P = this.host.map.grid.pitch * 4.5; this.B.chunk = Math.floor(x / P) + ',' + Math.floor(z / P); }
+  setChunk(x: number, z: number) { const P = this.host.map.grid.pitch; this.B.chunk = Math.floor(x / P) + ',' + Math.floor(z / P); } // [perf] one chunk per city block
+  /** [perf] a flat block plate (sidewalk / lawn / plaza slab) merged into the block's chunk */
+  plate(x0: number, z0: number, x1: number, z1: number, h: number, mat: THREE.Material) {
+    const key = 'x:plate-' + mat.uuid; if (!this.B.mats.has(key)) this.B.register(key, mat);
+    this.setChunk((x0 + x1) / 2, (z0 + z1) / 2); this.B.solid(key, x0, 0, z0, x1, h, z1, WHITE, 4);
+  }
   /** one lot: model id at x..x+w, z..z+d (36 x 36 or 72 x 36) */
   building(id: string, x: number, z: number, w: number, d: number, seed: number) {
     const Gd = this.host.map.grid, road = Gd.road, P = Gd.pitch, B = Gd.block;
@@ -225,7 +314,9 @@ export class Buildings {
       this.plaza(left ? x + d : x, z, left ? x + w : x + w - d, z + d, street);
       lot = sub;
     }
-    this.compose(base, spec, lot);
+    // [perf] building detail is the near tier; its shell is mirrored into the far tier. The odd forms keep everything.
+    if (spec.form === 'pavilion' || spec.form === 'terminal' || spec.form === 'hangar') this.compose(base, spec, lot);
+    else this.B.building(() => this.compose(base, spec, lot));
   }
   footprint(L: Lot, sw = SW) {
     return { x0: L.x0 + (L.street[3] ? sw : GAP), z0: L.z0 + (L.street[0] ? sw : GAP), x1: L.x1 - (L.street[1] ? sw : GAP), z1: L.z1 - (L.street[2] ? sw : GAP) };
@@ -252,11 +343,12 @@ export class Buildings {
 
   /** low-detail but textured buildings beyond the map edge so the city doesn't just stop */
   farSkyline(W: number, H: number) {
-    const b = this.B, r = rng(4242), prev = b.chunk; b.chunk = 'far';
+    const b = this.B, r = rng(4242), prev = b.chunk;
     const facs = ['precast', 'limestone', 'brick_red', 'apt_modern', 'precast_warm', 'apt_brick', 'granite'], glassy = ['cw_blue', 'cw_silver', 'cw_teal', 'cw_dark'];
     for (let t = 0; t < 260; t++) {
       const side = t % 4, u = r(), d = 70 + r() * 260, w = 18 + r() * 30, dd = w * (0.7 + r() * 0.6);
       const x = side === 0 ? -d : side === 1 ? W + d : u * W, z = side === 2 ? -d : side === 3 ? H + d : u * H;
+      b.chunk = '~' + Math.floor(x / 360) + ',' + Math.floor(z / 360); // [perf] beyond the map: atlased levels only
       // Virginia (west) gets the odd glass tower; the District side stays low
       const tall = this.dc ? side === 0 && r() < 0.3 : r() < 0.25;
       const h = tall ? 40 + r() * 70 : 10 + r() * r() * 30;
@@ -472,8 +564,10 @@ export class Buildings {
       [P(fp.x1, y0, fp.z1), P(fp.x1, y0, fp.z0), P(t.x1, y0 + h, t.z0), P(t.x1, y0 + h, t.z1), [1, 0.4, 0]],
       [P(fp.x0, y0, fp.z1), P(fp.x1, y0, fp.z1), P(t.x1, y0 + h, t.z1), P(t.x0, y0 + h, t.z1), [0, 0.4, 1]],
       [P(fp.x0, y0, fp.z0), P(fp.x0, y0, fp.z1), P(t.x0, y0 + h, t.z1), P(t.x0, y0 + h, t.z0), [-1, 0.4, 0]]];
+    b.mirrored(() => {
     for (const [a, c, d, e, n] of faces) { const L = Math.hypot(c[0] - a[0], c[2] - a[2]); b.quad('f:slate', a, c, d, e, [0, 0, L / 4, 0, L / 4, 1.2, 0, 1.2], slate, n); }
     b.quad('f:roof', [t.x0, y0 + h, t.z0], [t.x0, y0 + h, t.z1], [t.x1, y0 + h, t.z1], [t.x1, y0 + h, t.z0], [0, 0, 0, 3, 3, 3, 3, 0], WHITE, [0, 1, 0]);
+    });
     // dormers along the two longest street faces
     const step = 4.2;
     for (let x = fp.x0 + 3; x < fp.x1 - 3; x += step) for (const [zz, dir] of [[fp.z0, -1], [fp.z1, 1]] as [number, number][]) {
@@ -493,10 +587,12 @@ export class Buildings {
     const r0z = w > d ? (e.z0 + e.z1) / 2 : e.z0 + ridgeIn, r1z = w > d ? (e.z0 + e.z1) / 2 : e.z1 - ridgeIn;
     const c = new THREE.Color(color), T = 'f:roof_tile', Y = y0 + rh;
     const uvq = (L: number, H: number) => [0, 0, L / 3, 0, L / 3, H / 3, 0, H / 3];
+    b.mirrored(() => { // [perf] the roof shape stays in the far level of detail
     b.quad(T, [e.x1, y0, e.z0], [e.x0, y0, e.z0], [r0x, Y, r0z], [r1x, Y, r1z], uvq(w, rh * 1.4), c, [0, 1, -1]);
     b.quad(T, [e.x0, y0, e.z1], [e.x1, y0, e.z1], [r1x, Y, r1z], [r0x, Y, r0z], uvq(w, rh * 1.4), c, [0, 1, 1]);
     b.quad(T, [e.x0, y0, e.z0], [e.x0, y0, e.z1], [r0x, Y, r0z], [r0x, Y, r0z], uvq(d, rh * 1.4), c, [-1, 1, 0]);
     b.quad(T, [e.x1, y0, e.z1], [e.x1, y0, e.z0], [r1x, Y, r1z], [r1x, Y, r1z], uvq(d, rh * 1.4), c, [1, 1, 0]);
+    });
     b.quad('p:stone', [e.x0, y0, e.z0], [e.x1, y0, e.z0], [e.x1, y0, e.z1], [e.x0, y0, e.z1], [0, 0, 1, 0, 1, 1, 0, 1], trim.clone().multiplyScalar(0.6), [0, -1, 0]);
   }
   balconies(fp: Box, L: Lot, y0: number, y1: number, spec: Spec, r: () => number, tint: THREE.Color) {
@@ -715,12 +811,12 @@ export class Buildings {
     const c = new THREE.Color('#b0aa9e');
     for (let x = fp.x0 + 1.2; x <= fp.x1 - 1.2; x += (fp.x1 - fp.x0 - 2.4) / Math.round((fp.x1 - fp.x0) / 7.5)) for (const z of [fp.z0 + 1.2, fp.z1 - 1.2]) b.solid('p:concrete', x - 0.6, 0, z - 0.6, x + 0.6, gh, z + 0.6, c);
     for (let z = fp.z0 + 1.2; z <= fp.z1 - 1.2; z += (fp.z1 - fp.z0 - 2.4) / Math.round((fp.z1 - fp.z0) / 7.5)) for (const x of [fp.x0 + 1.2, fp.x1 - 1.2]) b.solid('p:concrete', x - 0.6, 0, z - 0.6, x + 0.6, gh, z + 0.6, c);
-    b.solid('p:concrete', fp.x0, gh - 0.01, fp.z0, fp.x1, gh + 1.2, fp.z1, c, 4, true);
+    b.mirrored(() => b.solid('p:concrete', fp.x0, gh - 0.01, fp.z0, fp.x1, gh + 1.2, fp.z1, c, 4, true));
     const f: Fac = { ...FAC0, bay: spec.bay, floor: spec.floor, yBase: gh + 1.2, uOff: Math.floor(r() * 9), vOff: Math.floor(r() * 9) };
     b.fbox(fp.x0, fp.z0, fp.x1, fp.z1, gh + 1.2, gh + 1.2 + H - gh, s4, null, f, new THREE.Color().setHSL(0.1, 0.06, 0.88 + r() * 0.08));
     const top = H + 1.2;
     // a deep blank attic band
-    b.solid('p:concrete', fp.x0 - 0.5, top, fp.z0 - 0.5, fp.x1 + 0.5, top + 2.4, fp.z1 + 0.5, c);
+    b.mirrored(() => b.solid('p:concrete', fp.x0 - 0.5, top, fp.z0 - 0.5, fp.x1 + 0.5, top + 2.4, fp.z1 + 0.5, c));
     this.parapet({ x0: fp.x0 - 0.5, z0: fp.z0 - 0.5, x1: fp.x1 + 0.5, z1: fp.z1 + 0.5 }, top + 2.4, 0.01, 0.01, c, 'p:concrete');
     this.rooftop({ x0: fp.x0 + 2, z0: fp.z0 + 2, x1: fp.x1 - 2, z1: fp.z1 - 2 }, top + 2.45, r, { many: true });
     this.collide(fp);

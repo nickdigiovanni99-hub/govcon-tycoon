@@ -14,6 +14,7 @@ import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, d
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
 import { initHudTips } from './hudtips';
+import { gfxLevel, setGfx } from './c3/gfx';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -300,6 +301,8 @@ soundLabel();
 $('#mSound').onclick = () => { setSound(!soundOn()); soundLabel(); };
 const c3Label = () => { $('#m3d').textContent = use3d() ? 'City: 3D' : 'City: classic 2D'; };
 $('#m3d').onclick = () => { set3d(!use3d()); c3Label(); if (G.S?.scene === 'city') enterScene('city'); }; c3Label();
+// graphics preset for the 3D city (Low / Medium / High), saved in localStorage 'govcon-gfx'; the city applies it live
+$('#mGfx').value = gfxLevel(); $('#mGfx').onchange = (e) => setGfx(e.target.value);
 addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
 addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, true);
 $('#mSave').onclick = () => { { const ok = A.save(); toast(ok ? 'Game saved in this browser' : 'Could not save in this browser', ok ? '' : 'bad'); } $('#menu').hidden = true; };

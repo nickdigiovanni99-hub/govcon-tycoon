@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { Buildings, rng, onFrame, type Box, type V3 } from './buildings';
 import { STYLES } from './facade';
+import { addInstances } from './instancer';
+import { gfx } from './gfx';
 
 const W = new THREE.Color('#ffffff');
 const M = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -63,7 +65,9 @@ function groundTex() {
 // crown centre so the whole crown shades like a soft volume. The leaf texture is grey; species colour
 // comes from the instance colour.
 type Species = { trunkH: number; trunkR: number; crown: (r: () => number) => THREE.BufferGeometry; tint: string[]; branches: number };
+let cardScale = 1; // [perf] < 1 builds a lighter crown (fewer, bigger cards) for distant trees and shadows
 function cards(r: () => number, n: number, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, size: number, cone = false) {
+  if (cardScale < 1) { size *= Math.min(1.8, 1 / Math.sqrt(cardScale)); n = Math.max(8, Math.round(n * cardScale)); }
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], colr: number[] = [], idx: number[] = [];
   const v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, k: number) => { pos.push(x, y, z); nrm.push(nx, ny, nz); uv.push(u, w); colr.push(k, k, k); };
@@ -154,22 +158,30 @@ export class Trees {
     const leafM = new THREE.MeshStandardMaterial({ map: T.leaf, vertexColors: true, roughness: 0.85, alphaTest: 0.45, side: THREE.DoubleSide, color: '#ffffff' });
     wind(leafM, 0.02);
     const out: THREE.Object3D[] = [];
+    // [perf] instanced through the shared instancer: near trees full, far trees a light crown, shadows from
+    // the light crown within gfx().treeShadow metres only
     SPECIES.forEach((sp, si) => {
       const mine = this.pts.filter(p => p[3] === si); if (!mine.length) return;
-      // two crown variants per species so neighbours differ
+      // two crown variants per species so neighbours differ, each with a light version
       const crowns = [sp.crown(r), sp.crown(r)];
-      const tm = new THREE.InstancedMesh(trunkGeo(sp, r), barkM, mine.length);
-      const cms = crowns.map(g => new THREE.InstancedMesh(g, leafM, mine.length));
+      cardScale = 0.22; const r2 = rng(99 + si), lite = [sp.crown(r2), sp.crown(r2)]; cardScale = 1;
+      const tmat = new Float32Array(mine.length * 16), cmat = [new Float32Array(mine.length * 16), new Float32Array(mine.length * 16)], ccol = [new Float32Array(mine.length * 3), new Float32Array(mine.length * 3)];
       const counts = [0, 0], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
       mine.forEach(([x, z, s], k) => {
         const rot = q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28), sc = new THREE.Vector3(s, s * (0.9 + r() * 0.2), s);
-        m4.compose(new THREE.Vector3(x, 0.2, z), rot, sc); tm.setMatrixAt(k, m4);
-        const v = k % 2, i = counts[v]++; cms[v].setMatrixAt(i, m4);
-        c.set(sp.tint[Math.floor(r() * sp.tint.length)]).multiplyScalar(0.9 + r() * 0.2); cms[v].setColorAt(i, c);
+        m4.compose(new THREE.Vector3(x, 0.2, z), rot, sc); m4.toArray(tmat, k * 16);
+        const v = k % 2, i = counts[v]++; m4.toArray(cmat[v], i * 16);
+        c.set(sp.tint[Math.floor(r() * sp.tint.length)]).multiplyScalar(0.9 + r() * 0.2); c.toArray(ccol[v], i * 3);
         colliders.push({ x0: x - 0.5 * s, z0: z - 0.5 * s, x1: x + 0.5 * s, z1: z + 0.5 * s });
       });
-      cms.forEach((cm, v) => { cm.count = counts[v]; });
-      for (const o of [tm, ...cms]) { o.castShadow = true; o.receiveShadow = true; scene.add(o); out.push(o); }
+      const sh = { castShadow: true, shadowDist: () => gfx().treeShadow };
+      const tm = addInstances(scene, trunkGeo(sp, r), barkM, tmat, { ...sh, maxDist: 420, name: 'tree-trunk' });
+      out.push(tm.near);
+      crowns.forEach((g, v) => {
+        if (!counts[v]) return;
+        const set = addInstances(scene, g, leafM, cmat[v].subarray(0, counts[v] * 16), { ...sh, colors: ccol[v].subarray(0, counts[v] * 3), maxDist: 900, lod: { geometry: lite[v], dist: 120 }, shadowGeometry: lite[v], name: 'tree-crown' });
+        out.push(set.near);
+      });
     });
     // advance the wind clock once per frame, before the first tree draws
     onFrame(scene, () => { uTime.value = performance.now() / 1000; });

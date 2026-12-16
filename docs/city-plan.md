@@ -93,3 +93,13 @@ Mid-range laptop GPU at 1080p: 60 fps target. Instanced meshes for anything repe
 as textures, not geometry), merged static geometry per district, at most ~600 draw calls, shadows only
 from the sun with a 220 m frustum that follows the camera. Headless swiftshader tests run near 20-40 fps:
 that is normal.
+
+How the budget is kept (perf pass, 2026-12-16):
+- `src/ui/c3/instancer.ts`: `addInstances(scene, geometry, material, matrices, opts)` for any repeated prop: one draw
+  call per prop type, only instances near the player, optional far LOD geometry and low-poly shadow casters. Small props
+  never cast shadows. `onCull` / `onShadowPass` hooks let modules switch LODs and swap shadow casters per frame.
+- Buildings (`buildings.ts` Batcher) are chunked per city block with three LODs: full detail per material, the same
+  geometry with one atlased material (`buildAtlas` in facade.ts), and shells only (walls, roofs). The atlased LOD
+  doubles as the shadow caster. Only the sun casts shadows; among moving things only the player's car.
+- `src/ui/c3/gfx.ts`: Low / Medium / High presets (localStorage `govcon-gfx`, menu > Graphics, `City3D.setQuality`),
+  on top of the adaptive resolution.

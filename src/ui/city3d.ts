@@ -15,6 +15,8 @@ import { newVehState, specFor, stepVehicle, VehState, DriveWorld } from './c3/ve
 import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
+import { gfx, setGfx, onGfx, type GfxLevel, type GfxPreset } from './c3/gfx';            // [perf] quality presets
+import { updateInstances, installShadowHooks, onShadowPass } from './c3/instancer'; // [perf] instanced props, culling, shadow pass hooks
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -72,7 +74,7 @@ export class City3D {
   constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
     this.map = map; this.water = map.river || null;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.5, 2200);
     this.scene.fog = new THREE.Fog('#c9d6e2', 260, 900);
@@ -82,6 +84,7 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
+    this.initPerf(); // [perf] presets, shadow pass hooks
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
   // ---------- static city ----------
@@ -99,7 +102,7 @@ export class City3D {
     // block plates: sidewalk, park grass, plaza
     const walk = new THREE.MeshStandardMaterial({ color: '#b9b6ae', roughness: 0.9 }), grass = new THREE.MeshStandardMaterial({ color: '#5f8a4c', roughness: 1 }), plaza = new THREE.MeshStandardMaterial({ color: '#d2cbbb', roughness: 0.9 });
     // ROADS: block plates stop 4 m inside the kerb; the kerbs and sidewalks around them come from roads.ts
-    const curb = (x0: number, z0: number, w: number, d: number, mat: THREE.Material, h = 0.17) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w - 8, h, d - 8), mat); m.position.set(x0 + w / 2, h / 2, z0 + d / 2); m.receiveShadow = true; add(m); return m; };
+    const curb = (x0: number, z0: number, w: number, d: number, mat: THREE.Material, h = 0.17) => this.bld.plate(x0 + 4, z0 + 4, x0 + w - 4, z0 + d - 4, h, mat); // [perf] merged per block
     const trees: [number, number, number][] = [];
     for (const b of M.blocks) {
       const x0 = Gd.road + b.i * Gd.pitch, z0 = Gd.road + b.j * Gd.pitch, B = Gd.block;
@@ -318,7 +321,7 @@ export class City3D {
     if (document.hidden || gap > 0.1 || gap <= 0) return; q.sum += gap; q.n++;
     if (q.n < 45) return; const avg = q.sum / q.n; q.n = 0; q.sum = 0;
     // and climb back up when there is headroom again
-    if (avg < 1 / 55 && q.level > 0) { q.level--; if (q.level === 2) this.renderer.setPixelRatio(1); if (q.level === 1) { this.renderer.shadowMap.enabled = true; this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); }); } if (q.level === 0) this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.domElement.width = 0; return; }
+    if (avg < 1 / 55 && q.level > 0) { q.level--; if (q.level === 2) this.renderer.setPixelRatio(1); if (q.level === 1) { this.renderer.shadowMap.enabled = gfx().shadowMap > 0; this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); }); } if (q.level === 0) this.renderer.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1)); this.renderer.domElement.width = 0; return; }
     if (avg > 1 / 32 && q.level < 3) {
       q.level++;
       if (q.level === 1) this.renderer.setPixelRatio(1);
@@ -334,12 +337,59 @@ export class City3D {
     if (cv.width !== Math.floor(w * this.renderer.getPixelRatio()) || cv.height !== Math.floor(hh * this.renderer.getPixelRatio())) { this.renderer.setSize(w, hh, false); this.cam.aspect = w / hh; this.cam.updateProjectionMatrix(); }
     if (Math.abs(hour - this.lastHour) > 0.02 || this.wx !== this.lastWx) { this.setHour(hour); this.lastHour = hour; this.lastWx = this.wx; }
     const s = this.st; this.followCam(dt);
+    const hidden = this.cullActors(); // [perf] far peds and AI cars are not drawn this frame
     if (this.carFx) this.carFx.update(dt, this.night(), this.cam);
     if (this.beam) (this.beam.material as THREE.MeshBasicMaterial).opacity = this.night() * 0.55;
-    const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     if (this.foot && this.foot.active) this.foot.camera(dt);   // [onfoot] walking camera replaces the chase camera
+    this.placeSun(); updateInstances(this.scene, this.cam, this.focus()); // [perf] tight shadow box, props and LODs near the player
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     this.renderer.render(this.scene, this.cam);
+    for (const o of hidden) o.visible = true;
+  }
+  // ---------- [perf] quality presets, shadows, actor culling ----------
+  unGfx: (() => void) | null = null;
+  initPerf() {
+    installShadowHooks(this.renderer, this.scene);
+    // only the sun casts, and among moving things only the player's car (AI cars have contact shadows, peds are small)
+    const off: THREE.Object3D[] = [];
+    onShadowPass(this.scene, () => {
+      const hide = (o: THREE.Object3D) => { if (o.visible) { o.visible = false; off.push(o); } };
+      for (const a of this.ai) if (a.o) hide(a.o as THREE.Object3D);
+      for (const p of this.peds) hide(p.o);
+      if (this.carFx) for (const w of this.carFx.wheelSets.values()) { hide(w.dark); hide(w.bright); }
+    }, () => { for (const o of off) o.visible = true; off.length = 0; });
+    this.unGfx = onGfx(p => this.applyGfx(p)); this.applyGfx(gfx());
+  }
+  /** Graphics preset for menus: 'low' | 'medium' | 'high' (saved in localStorage 'govcon-gfx'). */
+  setQuality(level: GfxLevel) { setGfx(level); }
+  quality(): GfxLevel { return gfx().level; }
+  applyGfx(p: GfxPreset) {
+    const r = this.renderer, s = this.sun, soft = p.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap, on = p.shadowMap > 0 && this.q.level < 2;
+    if (this.q.level === 0) r.setPixelRatio(Math.min(p.pixelRatio, window.devicePixelRatio || 1));
+    const recompile = r.shadowMap.type !== soft || r.shadowMap.enabled !== on;
+    r.shadowMap.type = soft; r.shadowMap.enabled = on; s.castShadow = p.shadowMap > 0;
+    if (p.shadowMap && s.shadow.mapSize.x !== p.shadowMap) { s.shadow.mapSize.set(p.shadowMap, p.shadowMap); if (s.shadow.map) { s.shadow.map.dispose(); (s.shadow as any).map = null; } }
+    const sc = s.shadow.camera; sc.left = sc.bottom = -p.shadowBox; sc.right = sc.top = p.shadowBox; sc.updateProjectionMatrix();
+    if (recompile) this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); });
+    r.domElement.width = 0; // resize on the next frame
+  }
+  /** The sun's shadow box sits a little ahead of the camera around the player, snapped to whole shadow texels so it does not shimmer. */
+  placeSun() {
+    const p = gfx(), f = this.focus(), az = (this as any).sunAz || 0, off = new THREE.Vector3(Math.cos(az) * 120, 160, 90 + Math.sin(az) * 60);
+    const fw = new THREE.Vector3(); this.cam.getWorldDirection(fw); fw.y = 0; if (fw.lengthSq() > 1e-6) fw.normalize();
+    const c = new THREE.Vector3(f.x + fw.x * p.shadowBox * 0.4, this.st.y, f.z + fw.z * p.shadowBox * 0.4);
+    const dir = off.clone().normalize().negate(), right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, dir);
+    const texel = (2 * p.shadowBox) / Math.max(256, p.shadowMap || 1024), a = Math.round(c.dot(right) / texel) * texel, b = Math.round(c.dot(up) / texel) * texel, d = c.dot(dir);
+    c.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(dir, d);
+    this.sun.target.position.copy(c); this.sun.position.copy(c).add(off);
+  }
+  /** Hide far pedestrians and AI cars for this frame only (restored after rendering; their logic is untouched). */
+  cullActors(): THREE.Object3D[] {
+    const p = gfx(), c = this.cam.position, out: THREE.Object3D[] = [], pd = p.pedDist * p.pedDist, cd = p.carDist * p.carDist;
+    for (const q of this.peds) { const o = q.o; if (o.visible && (o.position.x - c.x) ** 2 + (o.position.z - c.z) ** 2 > pd) { o.visible = false; out.push(o); } }
+    for (const a of this.ai) { const o = a.o as THREE.Object3D; if (o && o.visible && (o.position.x - c.x) ** 2 + (o.position.z - c.z) ** 2 > cd) { o.visible = false; out.push(o); } }
+    for (const q of this.places) { const o = q.ring; if (o.visible && (q.x - c.x) ** 2 + (q.z - c.z) ** 2 > 250 * 250) { o.visible = false; out.push(o); } }
+    return out;
   }
   // ---------- chase camera: spring follow that swings into turns, eases back with speed, avoids buildings ----------
   camYaw = 0; camLook = new THREE.Vector3(); camClip = 1; camFov = 50;
@@ -433,6 +483,6 @@ export class City3D {
       p.mix.update(dt * (p.pause > 0 ? 1 : p.v / 1.3));
     });
   }
-  dispose() { this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
+  dispose() { if (this.unGfx) this.unGfx(); this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
   nearPlace(r = 9) { let best = null, bd = r; for (const p of this.places) { const d = Math.hypot(p.x - this.st.x, p.z - this.st.z); if (d < bd) { bd = d; best = p; } } return best; }
 }

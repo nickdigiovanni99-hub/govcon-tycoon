@@ -386,7 +386,8 @@ export function facadeMaterial(name: string, env: THREE.Texture | null, litShare
   const key = name + litShare + (env ? env.uuid : ''); let m = matCache.get(key); if (m) return m;
   const f = facade(name), st = STYLES[name] || STYLES.limestone;
   m = new THREE.MeshStandardMaterial({ map: f.map, roughnessMap: f.data, metalnessMap: f.data, roughness: 1, metalness: 1, vertexColors: true,
-    emissive: '#ffffff', emissiveMap: st.kind === 'plain' ? null : f.data, emissiveIntensity: 0, envMap: env, envMapIntensity: 1 });
+    // plain styles (roofs, blank walls) have no windows: no emission (they used to glow white at night)
+    emissive: st.kind === 'plain' ? '#000000' : '#ffffff', emissiveMap: st.kind === 'plain' ? null : f.data, emissiveIntensity: 0, envMap: env, envMapIntensity: 1 });
   if (st.kind !== 'plain') {
     const grid = new THREE.Vector2(f.cols, f.rows), share = { value: litShare };
     m.onBeforeCompile = (sh) => {
@@ -444,4 +445,82 @@ export function cityEnv(renderer: THREE.WebGLRenderer): THREE.Texture | null {
     const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(sc, 0.02).texture; pm.dispose();
   } catch { envTex = null; }
   envs.set(renderer, envTex); return envTex;
+}
+
+// ---------- [perf] texture atlas for merged levels of detail ----------
+// Every material the building batcher uses gets one cell of a shared atlas (albedo + data), so a whole city
+// block can be drawn with one material. Cells keep a wrapped gutter so mipmaps don't bleed; the shader wraps
+// the original (repeating) UVs inside the cell and keeps the per-window night lighting of facadeMaterial.
+export interface AtlasCell { u: number; v: number; cols: number; rows: number; lit: number }
+export interface Atlas { map: THREE.Texture; data: THREE.Texture; cell(key: string): AtlasCell; material: THREE.MeshStandardMaterial }
+const CELL = 256, PAD = 16;
+/**
+ * keys: batcher material keys ('f:<style>[@lit]', 'p:<kind>', 'x:<name>'); mat(key) gives the batcher's material
+ * (used for plain colours, roughness / metalness and 'x:' textures).
+ */
+export function buildAtlas(keys: string[], mat: (key: string) => THREE.Material, env: THREE.Texture | null): Atlas {
+  const base = (k: string) => k.split('@')[0];
+  const uniq = [...new Set(keys.map(base))];
+  const per = Math.max(1, Math.ceil(Math.sqrt(uniq.length))), S = per * CELL;
+  const c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = e.width = S; c.height = e.height = S;
+  const g = c.getContext('2d')!, d = e.getContext('2d')!;
+  const pos = new Map<string, [number, number]>(), info = new Map<string, { cols: number; rows: number; plain: boolean; emissive: boolean }>();
+  // draw `src` into the cell at (cx, cy) with a wrapped gutter
+  const blit = (ctx: CanvasRenderingContext2D, src: CanvasImageSource | null, fill: string, cx: number, cy: number) => {
+    const IN = CELL - PAD * 2;
+    if (!src) { ctx.fillStyle = fill; ctx.fillRect(cx, cy, CELL, CELL); return; }
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      ctx.save(); ctx.beginPath(); ctx.rect(cx, cy, CELL, CELL); ctx.clip();
+      ctx.drawImage(src, cx + PAD + ox * IN, cy + PAD + oy * IN, IN, IN); ctx.restore();
+    }
+  };
+  const g8 = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  uniq.forEach((k, i) => {
+    const cx = (i % per) * CELL, cy = Math.floor(i / per) * CELL; pos.set(k, [cx, cy]);
+    if (k.startsWith('f:')) {
+      const name = k.slice(2), f = facade(name), st = STYLES[name] || STYLES.limestone;
+      blit(g, f.map.image as CanvasImageSource, '#888', cx, cy); blit(d, f.data.image as CanvasImageSource, '#000', cx, cy);
+      info.set(k, { cols: st.kind === 'plain' ? 0 : f.cols, rows: st.kind === 'plain' ? 0 : f.rows, plain: st.kind === 'plain', emissive: false });
+    } else {
+      const m = mat(k) as THREE.MeshStandardMaterial, img = (m.map && (m.map.image as CanvasImageSource)) || null;
+      blit(g, img, img ? '#fff' : '#' + (m.color ? m.color.getHexString() : 'ffffff'), cx, cy);
+      const emissive = k === 'p:emissive';
+      d.fillStyle = `rgb(${emissive ? 255 : 0},${g8(m.roughness ?? 0.9)},${g8(m.metalness ?? 0)})`; d.fillRect(cx, cy, CELL, CELL);
+      info.set(k, { cols: 0, rows: 0, plain: true, emissive });
+    }
+  });
+  const map = new THREE.CanvasTexture(c), data = new THREE.CanvasTexture(e);
+  map.colorSpace = THREE.SRGBColorSpace; data.colorSpace = THREE.NoColorSpace;
+  for (const t of [map, data]) { t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
+  const cell = (key: string): AtlasCell => {
+    const b = base(key), p = pos.get(b) || [0, 0], inf = info.get(b) || { cols: 0, rows: 0, plain: true, emissive: false };
+    const lit = inf.emissive ? 1 : inf.plain ? 0 : key.includes('@') ? +key.split('@')[1] : 0.42;
+    return { u: p[0] / S, v: 1 - (p[1] + CELL) / S, cols: inf.cols, rows: inf.rows, lit };
+  };
+  const material = new THREE.MeshStandardMaterial({ map, roughnessMap: data, metalnessMap: data, emissiveMap: data, roughness: 1, metalness: 1, vertexColors: true,
+    emissive: '#ffffff', emissiveIntensity: 0, envMap: env, envMapIntensity: 1 });
+  const uIn = { value: (CELL - PAD * 2) / S }, uPad = { value: PAD / S }, uMax = { value: 12 / S };
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uIn, uPad, uMax });
+    sh.vertexShader = 'attribute vec4 aAtl; attribute float aLit; varying vec4 vAtl; varying float vLitA;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vAtl = aAtl; vLitA = aLit;');
+    const tex = (s: string, ch: string) => `textureGrad(${s}, aUv, gx, gy)${ch}`;
+    sh.fragmentShader = 'uniform float uIn, uPad, uMax; varying vec4 vAtl; varying float vLitA;\n' + hashGLSL + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec2 aUv = vAtl.xy + uPad + fract(vMapUv) * uIn;
+        vec2 gx = dFdx(vMapUv) * uIn, gy = dFdy(vMapUv) * uIn;
+        float gl = max(length(gx), length(gy)); if (gl > uMax) { gx *= uMax / gl; gy *= uMax / gl; }
+        diffuseColor *= ${tex('map', '')};`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * ${tex('roughnessMap', '.g')};`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = metalness * ${tex('metalnessMap', '.b')};`)
+      .replace('#include <emissivemap_fragment>', `
+        { float msk = ${tex('emissiveMap', '.r')};
+          if (vAtl.z > 0.5) {
+            vec2 cell = floor(vMapUv * vAtl.zw);
+            float h = bh21(cell), h2 = bh21(cell + 17.3), lit = step(h, vLitA);
+            vec3 wc = h2 < 0.55 ? vec3(1.0, 0.72, 0.42) : (h2 < 0.85 ? vec3(0.95, 0.9, 0.78) : vec3(0.72, 0.84, 1.0));
+            totalEmissiveRadiance *= msk * lit * wc * (0.16 + 0.4 * fract(h * 37.1));
+          } else totalEmissiveRadiance *= msk * vLitA * vColor.rgb * 0.7; }`);
+  };
+  material.customProgramCacheKey = () => 'facade-atlas';
+  return { map, data, cell, material };
 }
