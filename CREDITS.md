@@ -5,3 +5,7 @@
 
 ## Characters
 - Quaternius, Ultimate Modular Men and Women packs (CC0). https://quaternius.com
+- Microsoft Rocketbox Avatar Library (MIT License, Copyright (c) 2020 Microsoft). https://github.com/microsoft/Microsoft-Rocketbox
+  Avatars (Adults, Business, Sports) and motion-capture animations. Used for the interior sprites (art/rbpeople.py, art/rbpack.py -> assets/rb2),
+  the 3D city heads, bodies and outfits (art/rbparts.py -> assets/people3d/head_*.json, body_*.json) and the shared animation clips
+  (art/rbanim.py, art/rbclips.py, art/glbslim.py -> assets/people3d/rb_clips_m.json, rb_clips_f.json). Outfits put one avatar's head on another's clothed body.
