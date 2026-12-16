@@ -63,9 +63,27 @@ function playDay(st: Strategy) {
   if (st.hires) manage(st);
   A.sleep();
 }
+// Corporate teams hire a sensible mix of titles: the nth hire on a team takes the nth role in its mix (then it repeats).
+const MIX: Record<string, [string, string][]> = {
+  prop: [['mid', 'Proposal Writer'], ['mid', 'Proposal Manager'], ['mid', 'Proposal Editor'], ['junior', 'Desktop Publisher'], ['mid', 'Cost Volume Analyst'], ['mid', 'Technical Writer (Proposals)'], ['senior', 'Senior Proposal Writer'], ['senior', 'Volume Lead']],
+  bd: [['mid', 'Capture Manager'], ['mid', 'Business Development Manager'], ['junior', 'Capture Analyst'], ['senior', 'Solutions Architect (Capture)'], ['senior', 'Senior Capture Manager'], ['mid', 'Pricing Strategist']],
+  recruit: [['mid', 'Technical Recruiter'], ['junior', 'Sourcer'], ['manager', 'Talent Acquisition Manager'], ['mid', 'Cleared Recruiter']],
+  hr: [['mid', 'HR Generalist'], ['mid', 'Benefits Specialist'], ['junior', 'Onboarding Specialist']],
+  ops: [['mid', 'Office Administrator'], ['senior', 'Office Manager'], ['junior', 'Receptionist']],
+  contracts: [['mid', 'Contracts Administrator'], ['mid', 'Compliance Analyst']],
+};
 function hireFor(fn: A.FnId, assign: string, maxSalary: number) {
   const S = G.S;
   let r = S.reqs.find(x => x.fn === fn && (x as any).tag === assign);
+  if (!r) {
+    const mix = !assign.startsWith('c:') && !process.env.NOMIX ? MIX[assign] : undefined;
+    if (mix) {
+      const n = S.employees.filter(e => e.assign === assign).length, [lv0, title0] = mix[n % mix.length];
+      const ok = S.rep >= A.levelOf(lv0).rep, level = ok ? lv0 : 'mid', title = ok ? title0 : A.defaultTitle(fn, 'mid');
+      const pay = A.marketPay(fn, level, 'None'); if (pay > maxSalary) return;
+      r = A.openReq({ fn, level, clearance: 'None', mode: 'remote', salary: Math.round(pay * 1.05), title, posting: CUR.corp && A.hiringLoad() >= A.hiringBandwidth() - 1 && S.cash > pay ? 'agency' : 'boards' })!; if (!r) return; (r as any).tag = assign;
+    }
+  }
   if (!r) {
     const level = S.rep >= 10 && G.rng.chance(0.5) ? 'senior' : 'mid';
     const pay = A.marketPay(fn, level, 'None');

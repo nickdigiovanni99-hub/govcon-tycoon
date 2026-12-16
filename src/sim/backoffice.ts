@@ -10,6 +10,7 @@ import { post } from '../core/ledger';
 import { wsCount, wsPeople, wsShare, isCOO, coverage, titleOf, areasOf, focusShare } from './derived';
 import { burnoutCostMult, recordTask } from './wellbeing';
 import { leadLoad, leadSlots } from './leads';
+import { eaDiscount } from './roles';
 import type { Person } from '../core/state';
 
 // ---------- weekly tallies ----------
@@ -51,7 +52,7 @@ export function choreCover(c: ChoreDef): { by: string; who: string } {
   return { by: '', who: team > 0 ? `${WORKSTREAMS[c.team].name} (stretched thin)` : '' };
 }
 function chores() { const S = G.S as any; S.chores ||= {}; for (const c of CHORES) S.chores[c.id] ||= { due: S.day + c.every, late: 0 }; return S.chores as Record<string, { due: number; late: number; pend?: boolean }>; }
-export function choreCost(c: ChoreDef) { const n = heads(); return { e: Math.round(c.e(n)), h: Math.round(c.h(n) * 4) / 4 }; }
+export function choreCost(c: ChoreDef) { const n = heads(); return { e: Math.round(c.e(n) * (1 - eaDiscount())), h: Math.round(c.h(n) * 4) / 4 }; }
 /** Chores waiting on you. */
 export function choresDue() { const S = G.S, st = chores(); return CHORES.filter(c => st[c.id].pend && c.need(heads())).map(c => ({ c, ...choreCost(c), since: st[c.id].due, overdue: S.day - st[c.id].due })); }
 export function doChore(id: string) {

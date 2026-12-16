@@ -19,6 +19,9 @@ import { branchList, coverage, creditLimit, office, overheadSavings, wsCount, st
 import { cityOf } from '../config/cities';
 import { netDaysFor, txFeeFor } from './sled';
 import { agency, buyer, addRel, genOpp } from './opps';
+import { teamStat, deliveryLines } from './roles';
+/** Days sooner agencies pay when billing staff get clean invoices out fast. */
+const billDays = () => Math.round(Math.min(12, 4 * teamStat('f.billing')));
 
 export const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Good', 'Exceptional'];
 
@@ -28,8 +31,8 @@ export function cparsBreakdown(c: Contract) {
   // the CO notices empty seats long before the work stops: a contract a third unstaffed is a problem, half unstaffed is a failure
   if (k.cov < C.understaffedFrom) b.add('Seats left unfilled', -C.understaffed * (C.understaffedFrom - k.cov));
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
-  b.add('Contracts and compliance team', wsCount('contracts') * C.contractsWeight);
-  if (k.staff.some(e => e.fn === 'pm')) b.add('Program manager on the contract', C.pmBonus);
+  { const kc = teamStat('k.comply') * C.contractsWeight; if (kc) b.add('Contracts and compliance team', Math.round(kc * 100) / 100); }
+  for (const [l, v] of deliveryLines(c, k.staff)) b.add(l, v);
   if (hasCap('qa')) b.add('Quality program', 0.2);
   if (hasCap('excel')) b.add('Delivery excellence', 0.2);
   const S = G.S, n = S.employees.length;
@@ -45,7 +48,7 @@ function processContracts(day: number) {
     const k = coverage(c, byC);
     // month-end true-up: work the founder or staff did late in the month still gets billed
     const owed = cents(c.annual / 12 * k.cov * (1 - Math.min(30, (c as any).stopDays || 0) / 30)), adj = cents(owed - (c.billedMonth || 0));
-    if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays, amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
+    if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays - billDays(), amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
     billed += Math.max(owed, c.billedMonth || 0); c.billedMonth = 0;
     if (c.monthsDone === 0 && c.months > 2) { c.monthsDone++; c.selfDays = 0; continue; } // transition month, no rating yet
     const score = Math.round(cparsBreakdown(c).clamped(1, 5));
@@ -55,8 +58,11 @@ function processContracts(day: number) {
     if (score >= 4) goods++;
     if (score <= 2) { S.rep = clamp(S.rep + C.badRep, 0, 100); log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, 'bad'); }
     if (score <= 1) {
-      c.badMonths++;
-      if (c.badMonths >= 3) {
+      const cure = Math.min(0.5, 0.2 * teamStat('k.cure'));
+      const cured = !!cure && G.rng.chance(cure);
+      if (cured) log(`${c.title} rated ${CPARS[score]}, but your contracts team answered the CO in writing with a staffing plan. It does not count toward a cure notice this time.`);
+      else c.badMonths++;
+      if (cured) { /* held off this month */ } else if (c.badMonths >= 3) {
         const excess = Math.round(c.annual / 12 * B.cpars.reprocurementMonths);
         post(S, { d: day, a: 'overhead', pl: -excess, cash: -excess, c: c.id, m: 'Excess reprocurement costs: ' + c.title });
         c.terminated = true; S.stats.terminations++; S.rep = clamp(S.rep + C.terminationRep, 0, 100);
@@ -97,7 +103,7 @@ export function dailyFinance(day: number) {
     if (!rev) continue;
     post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
     c.billedMonth = cents((c.billedMonth || 0) + rev);
-    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays), amt: rev, c: c.id }); // title is looked up when it is paid
+    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays) - billDays(), amt: rev, c: c.id }); // title is looked up when it is paid
     const fee = cents(rev * txFeeFor(c.office));
     if (fee) post(S, { d: day, a: 'fees', pl: -fee, cash: -fee, c: c.id, m: 'State e-procurement fee, ' + c.title });
   }

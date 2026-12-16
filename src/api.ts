@@ -40,6 +40,8 @@ export * from './config/cities';
 export * from './sim/time';
 export * from './sim/capture';
 export * from './sim/leads';
+export * from './sim/roles';
+export { ROLES, ROLE, roleIdFor, LEVEL_TAG, DECISION_TEXT } from './config/roles';
 export * from './sim/minigames';
 export * from './sim/quirks';
 export * from './sim/money';

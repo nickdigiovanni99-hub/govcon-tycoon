@@ -11,12 +11,13 @@ import { FUNCTIONS } from '../config/content';
 import type { Proposal, Opp } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field, winBreakdown } from './opps';
-import { personOutput, bureaucracy, wsCount, wsPeople, wsShare, addRep, ttm } from './derived';
+import { personOutput, bureaucracy, wsCount, wsPeople, wsShare, addRep, ttm, titleOf } from './derived';
 import { tally } from './backoffice';
 import { checkAchievements } from './achievements';
 import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead, totalSlots, personTally, teamLog, first, leadsChanged, selfPool, talent } from './leads';
 import type { Person } from '../core/state';
 import { mastery, buffActive } from './minigames';
+import { assignCrews, propTeam, crewComply, ptwKnown, marginBoost, decider, judgment, teamWinLines as teamWinLinesOf } from './roles';
 
 /** A line for the Dashboard team feed without a second log entry (the log already has the long version). */
 const feedOnly = (text: string, who?: Person | null) => teamLog(text, who, '', false);
@@ -60,7 +61,7 @@ export function askQuestions(p: Proposal) {
   log(`You sent questions to the contracting officer on ${o.title}.${known ? ' The answers clarified the staffing they expect.' : ' The answers made the evaluation method clear: ' + ({ lpta: 'lowest price, technically acceptable', tradeoff: 'best value tradeoff', tech: 'technical factors first' } as any)[evalOf(o)] + '.'}`, 'good');
 }
 /** Chance a big bid without a pink team gets thrown out as non-compliant. */
-export function complianceRisk(p: Proposal) { return ['sb', 'socio', 'fo'].includes(p.opp.tier) && !(p.reviews || []).includes('pink') ? (hasCap('library') ? 0.04 : 0.08) : 0; }
+export function complianceRisk(p: Proposal) { return ['sb', 'socio', 'fo'].includes(p.opp.tier) && !(p.reviews || []).includes('pink') ? (hasCap('library') ? 0.04 : 0.08) * (1 - 0.5 * Math.min(1, crewComply(p))) : 0; }
 export function reviewReady(p: Proposal, kind: string) { const r = REVIEWS[kind]; return !!r && !p.submitted && p.progress >= r.at && !(p.reviews || []).includes(kind); }
 /** Run a review (the founder, or the proposal team on their own). Returns the red team's finding when there is one. */
 export function runReview(p: Proposal, kind: string, who = 'Your') {
@@ -85,6 +86,7 @@ export function pursue(oid: string, quiet = false) {
   if (!quiet) log(`You decided to bid on ${o.title} for ${buyer(o.office).short}.${e ? ` ${e.name} will lead the proposal.` : ''}`);
 }
 function doSubmit(p: Proposal, how: string) {
+  { const t = propTeam(p, true); (p as any).priceCrew = Math.round((t.stats['p.price'] || 0) * 100) / 100; (p as any).teamLines = teamWinLinesOf(p); }
   p.submitted = true;
   if (['sb', 'socio', 'fo'].includes(p.opp.tier) && p.opp.value >= 3e6) { (p as any).orals = { day: p.opp.due + 1 }; how += ` The panel wants oral presentations on ${dateLabel(p.opp.due + 1, { month: 'short', day: 'numeric' })}.`; }
   if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
@@ -132,7 +134,7 @@ function award(p: Proposal) {
     return;
   }
   S.stats.wins++; recordWin(o); careerWin(o.value);
-  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * (p.price === 'aggressive' && hasPerk('rates') ? 0.985 : B.pricing[p.price])), months: o.months, monthsDone: 0,
+  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * (p.price === 'aggressive' && hasPerk('rates') ? 0.985 : B.pricing[p.price]) * (1 + marginBoost(p))), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
   S.contracts.push(c);
   // a win builds your name in proportion to how big it is for you: a small sub barely registers for a large firm
@@ -159,24 +161,22 @@ export function dailyBids() {
   }
   for (const p of S.props.filter(p => p.submitted && S.day >= p.awardDay)) { award(p); (p as any).done = true; }
   S.props = S.props.filter(p => !(p as any).done);
-  // proposal team writes: each lead puts their time into what they lead; people with nothing to lead help everywhere
+  // proposal team writes: each proposal's crew (its lead plus the roles assigned to it) puts in its share of time
   const pw = wsPeople('prop');
-  assignLeads('prop');
+  assignLeads('prop'); assignCrews(true);
   const open = S.props.filter(p => !p.submitted);
   if (pw.length && open.length) {
-    const out = wsCount('prop'), avgSk = pw.reduce((a, e) => a + e.skill * wsShare(e, 'prop'), 0) / Math.max(0.01, out);
-    const loads = leadLoads('prop'), sup = supportOutput('prop');
     tally('prop', 'days', 1);
     for (const p of open) {
-      const war = hasAmenity('war'), e = leadPerson(p, 'prop');
-      const work = (e ? leadOutput(e, 'prop', loads.get(e.id)?.length || 1) : 0) + sup / open.length;
-      if (work <= 0) continue; // the founder leads it, or nobody has room: it waits for you
-      const w = work * B.proposal.sessionPower / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
-      tally('prop', 'pts', Math.min(w, 100 - p.progress)); if (e) personTally(e.id, 'pts', Math.min(w, 100 - p.progress));
-      const sk = (e ? e.skill * 0.6 + avgSk * 0.4 : avgSk) + (e ? (talent(e) - 1) * 4 : 0);
-      addPropWork(p, w, 30 + sk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
-      const who = e ? e.name + "'s" : 'Your proposal team\'s';
-      for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'gold' || pw.length >= 2)) { runReview(p, k, who); tally('prop', 'reviews', 1); if (e) personTally(e.id, 'reviews'); feedOnly(`${REVIEWS[k].name} done on ${p.opp.title}.`, e); }
+      const e = leadPerson(p, 'prop'), t = propTeam(p);
+      if (t.perDay <= 0) continue; // the founder leads it alone, or nobody has room: it waits for you
+      const w = t.perDay;
+      tally('prop', 'pts', Math.min(w, 100 - p.progress));
+      for (const m of t.members) personTally(m.e.id, 'pts', Math.min(w, 100 - p.progress) * m.share / Math.max(0.01, t.members.reduce((a, x) => a + x.share, 0)));
+      addPropWork(p, w, t.qualTarget + G.rng.range(-t.noise, t.noise));
+      const who = e ? e.name + "'s" : 'Your proposal team\'s', comply = (t.stats['p.comply'] || 0) >= 0.45;
+      // pink needs someone who owns compliance; red any crew; gold a crew of two or more
+      for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'pink' || comply) && (k !== 'gold' || t.members.length >= 2)) { runReview(p, k, who); tally('prop', 'reviews', 1); if (e) personTally(e.id, 'reviews'); feedOnly(`${REVIEWS[k].name} done on ${p.opp.title}.`, e); }
       if (p.progress >= 100) { doSubmit(p, `${e ? e.name : 'Your proposal team'} submitted ${p.opp.title}, ${Math.max(0, p.opp.due - S.day)} day${p.opp.due - S.day === 1 ? '' : 's'} before it was due.`); tally('prop', 'submitted', 1); if (e) personTally(e.id, 'submitted'); feedOnly(`${e ? first(e) : 'The proposal team'} submitted ${p.opp.title} (${p.chance}% win chance).`, e); }
     }
   }
@@ -193,7 +193,7 @@ export function priceBuild(o: Opp, price: Proposal['price']) {
 }
 // What the capture work says the customer will pay for. Only known after a solution workshop.
 export function priceToWin(o: Opp): Proposal['price'] | null {
-  if (!o.lastSolution || o.tier === 'vehicle') return null;
+  if ((!o.lastSolution && !ptwKnown(o)) || o.tier === 'vehicle') return null;
   const ev = evalOf(o), f = field(o), rv = rivalByName(f.rival);
   if (ev === 'lpta') return 'aggressive';
   if (ev === 'tech') return rv && rv.str > 70 ? 'balanced' : 'premium';
@@ -227,6 +227,8 @@ export function bidChance(o: Opp) {
 export function dailyBidRules() {
   const S = G.S, r = bidRules();
   if (!selfPool('prop').length) return;
+  const dc = decider('bids'); if (!dc) return; // nobody self-directed decides what to bid
+  const est = (o: Opp) => clamp(bidChance(o) + judgment(o.id, dc), 1, 90); // the decider's read of the odds
   // the first proposal hire switches the bid rules on: the team picks up RFPs your capture team is tracking
   if (!(r as any).init) { (r as any).init = true; if (!r.on && !(r as any).set) { r.on = true; log('Your proposal team will now pick up RFPs you are tracking on their own. Tune it in Pipeline, Bid rules.', 'good'); } }
   if (!r.on) return;
@@ -234,7 +236,7 @@ export function dailyBidRules() {
   const cands = S.opps.filter(o => o.stage === 'rfp' && o.tier !== 'vehicle' && (!r.tracked || o.tracked) && !canBid(o));
   if (open >= bidLimit()) {
     // say once per RFP that it is waiting on room, so a full team is visible
-    const wait = cands.filter(o => !(o as any).toldFull && o.tracked && bidChance(o) >= r.minChance);
+    const wait = cands.filter(o => !(o as any).toldFull && o.tracked && est(o) >= r.minChance);
     if (wait.length && S.day - ((S as any).lastFull || -99) >= 7) {
       (S as any).lastFull = S.day; wait.forEach(o => (o as any).toldFull = true);
       teamLog(`${wait.length > 1 ? `${wait.length} RFPs worth bidding are` : `The RFP for ${wait[0].title} is`} waiting: the proposal team is full with ${open} open. Start ${wait.length > 1 ? 'one' : 'it'} yourself, raise the limit in Bid rules, or add a writer.`, null, 'bad');
@@ -247,12 +249,12 @@ export function dailyBidRules() {
     if (cands.length && S.day - ((S as any).lastGapNote || -99) >= 14) { (S as any).lastGapNote = S.day; teamLog(`Bid rules are holding off on new RFPs: ${gaps} seats are still open on current contracts. Staff those first, or a cure notice comes next.`, null, 'bad'); }
     return;
   }
-  const scored = cands.map(o => ({ o, c: bidChance(o) }));
+  const scored = cands.map(o => ({ o, c: est(o) }));
   // no-bid what will not clear the bar, or cannot be written in time, and say so once
   for (const x of scored) {
     if ((x.o as any).nobid) continue;
     const why = x.c < r.minChance ? `${x.c}% win chance is under your ${r.minChance}% bar` : daysToWrite(x.o) > x.o.due - S.day ? `not enough time to write it before ${dateLabel(x.o.due, { month: 'short', day: 'numeric' })}` : '';
-    if (why && x.o.tracked) { (x.o as any).nobid = true; const e = leadPerson(x.o, 'cap'); teamLog(`${e ? first(e) + ' and the proposal team' : 'Your proposal team'} passed on ${x.o.title}: ${why}.`, e); }
+    if (why && x.o.tracked) { (x.o as any).nobid = true; (x.o as any).nobidBy = dc.e.id; teamLog(`${first(dc.e)} (${titleOf(dc.e)}) passed on ${x.o.title}: ${why.replace('% win chance', '% win chance by their read')}.`, dc.e); }
   }
   const pick = scored.filter(x => x.c >= r.minChance && daysToWrite(x.o) <= x.o.due - S.day).sort((a, b) => b.c * b.o.value - a.c * a.o.value)[0]?.o;
   if (!pick) return;
@@ -262,6 +264,7 @@ export function dailyBidRules() {
   if (propLead) { (p as any).autoLead = propLead.id; leadsChanged(); personTally(propLead.id, 'started'); }
   if (r.smartPrice) p.price = smartPrice(pick);
   tally('prop', 'started', 1);
-  const hand = capLead && propLead ? `${capLead.name} handed ${pick.title} to ${propLead.name}` : propLead ? `${propLead.name} picked up ${pick.title}` : `Your proposal team picked up ${pick.title}`;
+  (p as any).bidBy = dc.e.id;
+  const hand = `${dc.e.name} (${titleOf(dc.e)}) chose to bid ${pick.title}${propLead && propLead !== dc.e ? `, led by ${propLead.name}` : ''}${capLead ? ` from ${first(capLead)}'s capture file` : ''}`;
   teamLog(`${hand}: RFP response started, due ${dateLabel(pick.due, { month: 'short', day: 'numeric' })} (${winChance(pick, p)}% win chance, ${p.price} price).`, propLead, 'good');
 }

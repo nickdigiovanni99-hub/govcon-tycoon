@@ -16,6 +16,7 @@ import { openDecisions, decide } from './partners';
 import { RIVALS, BUYERS } from '../config/content';
 import { tally } from './backoffice';
 import { teamLog, personTally, leadLoads, leadPool, needsDirection } from './leads';
+import { teamStat, decider } from './roles';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -62,7 +63,7 @@ export function hireOffStreet(c: Person, contractId: string | null) {
   return '';
 }
 export function refreshCandidates() {
-  const P = B.people, n = Math.min(P.candidatesMax, P.candidatesBase + Math.floor(wsCount('recruit') * P.candidatesPerRecruiter));
+  const P = B.people, n = Math.min(P.candidatesMax, P.candidatesBase + Math.floor(teamStat('r.vol') * P.candidatesPerRecruiter));
   const met = G.S.candidates.filter(c => c.met);
   G.S.candidates = [...met, ...Array.from({ length: n }, genCandidate)];
 }
@@ -112,15 +113,15 @@ export function setMode(eid: string, m: Person['mode']) {
   e.mode = m; e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === 'any' ? 0 : -8), 0, 100);
 }
 export function dailyPeople() {
-  const S = G.S, P = B.people, ctx = { hr: wsCount('hr'), ops: wsCount('ops') };
+  const S = G.S, P = B.people, ctx = { hr: teamStat('h.morale'), ops: wsCount('ops') }, quitP = P.quitChance * (1 - Math.min(0.5, 0.15 * teamStat('h.retain')));
   for (const e of S.employees) {
     const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
     const ex = e as any;
     if (ex.flight && S.day > ex.flight) { delete ex.flight; ex.quit = true; S.stats.quits++; const xs: any[] = ((S as any).exits ||= []); xs.push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); if (xs.length > 60) xs.shift(); log(`${e.name} left for a competitor. Nobody countered.`, 'bad'); continue; }
     if (ex.flight) continue;
-    if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(P.quitChance)) { counterIssue(e, rivalName()); continue; }
-    if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) {
+    if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(quitP)) { counterIssue(e, rivalName()); continue; }
+    if (e.morale < P.quitBelow && G.rng.chance(quitP)) {
       (e as any).quit = true; S.stats.quits++;
       const worst = moraleTarget(e, ctx).parts.filter(p => p.kind === 'add' && p.value < 0).sort((a, b) => a.value - b.value)[0];
       const why = worst ? worst.label : 'Pay and growth elsewhere';
@@ -144,11 +145,11 @@ export function marketPay(fn: Person['fn'], level: string, clearance: string) {
 export function reqRate(r: Req) {
   const P = B.people, S = G.S;
   return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
-    * (1 + Math.min(P.reqRecruiterMax, wsCount('recruit')) * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
-    * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
+    * (1 + Math.min(P.reqRecruiterMax, teamStat('r.vol')) * P.reqRecruiter) * (1 + Math.min(0.3, 0.1 * teamStat('m.brand'))) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
+    * (P.reqClearance[r.clearance] ?? 1) * (r.clearance !== 'None' ? 1 + Math.min(1.5, 0.6 * teamStat('s.clear')) : 1) * (P.reqLevel[r.level] ?? 1);
 }
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
-export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr);
+export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + teamStat('r.onboard') * B.people.onboardRecruiter + teamStat('h.onboard') * B.people.onboardHr);
 export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !(e as any).viaAgency).length;
 /** Staffing firms add hands, but not without limit: they can place about as many people a month as your own team can onboard, plus a few. */
 export const agencyBandwidth = () => Math.floor(B.people.agencyBase + hiringBandwidth() * B.people.agencyShare);
@@ -184,7 +185,7 @@ function bringContacts(p: Person) {
 export function bdInsider(office: string) { return G.S.employees.find(e => (e.fn === 'bd' || e.fn === 'mkt') && ((e as any).contacts || []).some((x: any) => x.office === office)) || null; }
 function genApplicant(r: Req): Person {
   const S = G.S, rng = G.rng, L = levelOf(r.level), mid = marketPay(r.fn, r.level, r.clearance);
-  const skill = clamp(rng.int(L.skill[0] - 1, L.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0), 1, 10);
+  const skill = clamp(rng.int(L.skill[0] - 1, L.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0) + (rng.chance(Math.min(0.6, 0.25 * teamStat('r.qual'))) ? 1 : 0), 1, 10);
   return withContacts({ id: rng.id(), name: randomName(), fn: r.fn, level: r.level, title: r.title, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
     assign: FUNCTIONS[r.fn].ws, wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']), hub: rng.chance(B.people.hubShare), known: false,
     ask: Math.round(mid * rng.range(0.9, 1.15) / 1000) * 1000, applied: S.day });
@@ -198,7 +199,7 @@ export function interview(rid: string, aid: string) {
 }
 export function acceptChance(r: Req, a: Person) {
   const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
-  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + G.S.rep / 400, 0.05, 0.97);
+  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
 }
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;
@@ -230,14 +231,15 @@ export function dailyReqs() {
     if (r.applicants.length > P.applicantsMax) r.applicants.length = P.applicantsMax;
   }
   // A full-time recruiter runs your requisitions for you: screens, then offers the best fit.
-  if (wsCount('recruit') >= 1) {
+  const dc = decider('offers');
+  if (wsCount('recruit') >= 1 && dc) {
     for (const r of [...S.reqs]) {
       if ((r as any).auto === false) continue;
       if (r.posting !== 'agency' ? hiringLoad() >= hiringBandwidth() : agencyLoad() >= agencyBandwidth()) continue;
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
       if (best && r.mode !== 'remote' && seatsUsed() >= totalSeats() && (r as any).forC) r.mode = 'remote'; // no desk free: the recruiter offers remote rather than stall
-      if (best) { const rc = (wsPeople('recruit') as Person[]).sort((a, b) => wsShare(b, 'recruit') - wsShare(a, 'recruit'))[0]; const n0 = S.employees.length; offer(r.id, best.id); if (S.employees.length > n0) { tally('recruit', 'hires', 1); if (rc) personTally(rc.id, 'hires'); teamLog(`${rc ? rc.name : 'Your recruiter'} hired ${best.name} as ${titleOf(best)}${(r as any).forC ? ` for ${S.contracts.find(c => c.id === (r as any).forC)?.title || 'a contract'}` : ''}.`, rc, 'good', false); } }
+      if (best) { const rc = dc.e; const n0 = S.employees.length; offer(r.id, best.id); if (S.employees.length > n0) { tally('recruit', 'hires', 1); if (rc) personTally(rc.id, 'hires'); teamLog(`${rc ? rc.name : 'Your recruiter'} hired ${best.name} as ${titleOf(best)}${(r as any).forC ? ` for ${S.contracts.find(c => c.id === (r as any).forC)?.title || 'a contract'}` : ''}.`, rc, 'good', false); } }
     }
   }
 }

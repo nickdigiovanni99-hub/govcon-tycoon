@@ -1,6 +1,7 @@
 // Office politics: every employee has a trait, coworkers on the same work form friendships and rivalries,
 // and now and then the founder has to step in.
 import { G, log, toast, money } from './ctx';
+import { promoTitle } from './roles';
 import type { Person } from '../core/state';
 import { titleOf, staffChanged } from './derived';
 import { nextLevel, titlesFor } from '../config/positions';
@@ -135,7 +136,7 @@ export function resolveIssue(id: string, choice: number): string {
       e.salary += i.data.raise; e.morale = Math.min(100, e.morale + 15); e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0));
       // a real promotion: up one rung on the ladder (the C-suite is yours to appoint), with the new title
       const nx = nextLevel(e.level, e.fn), old = titleOf(e);
-      if (nx && nx !== 'c') { e.level = nx; const tl = titlesFor(e.fn, nx); e.title = tl.length ? G.rng.pick(tl) : undefined; staffChanged(); }
+      if (nx && nx !== 'c') { const t = promoTitle(e, nx); e.level = nx; e.title = t; staffChanged(); }
       log(`You promoted ${e.name} from ${old} to ${titleOf(e)}. They are fired up.`, 'good');
     }
     else { e.morale -= 12; log(`You told ${e.name} not yet. They took it hard.`, 'bad'); }

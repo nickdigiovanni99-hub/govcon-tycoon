@@ -70,20 +70,20 @@ export const LADDERS: Record<FnId, Ladder> = {
     director: ['Director of Mission Solutions'] },
   bd: {
     intern: ['Business Development Intern'],
-    junior: ['BD Coordinator', 'Business Development Associate', 'Capture Analyst', 'Market Research Analyst'],
-    mid: ['Capture Manager', 'Business Development Manager', 'Account Manager', 'Pricing Strategist'],
-    senior: ['Senior Capture Manager', 'Senior Business Development Manager', 'Account Executive', 'Solutions Architect (Capture)'],
-    manager: ['Capture Lead', 'Strategic Account Lead'],
+    junior: ['BD Coordinator', 'Business Development Associate', 'Capture Analyst', 'Market Research Analyst', 'Pipeline Analyst'],
+    mid: ['Capture Manager', 'Business Development Manager', 'Account Manager', 'Pricing Strategist', 'Competitive Intelligence Analyst', 'Teaming and Partnerships Manager'],
+    senior: ['Senior Capture Manager', 'Senior Business Development Manager', 'Account Executive', 'Solutions Architect (Capture)', 'Price-to-Win Analyst'],
+    manager: ['Capture Lead', 'Strategic Account Lead', 'Solutions Architecture Lead'],
     director: ['Director of Business Development', 'Director of Capture', 'Director of Strategic Accounts'],
     vp: ['VP of Business Development', 'VP of Growth', 'VP of Capture'],
     svp: ['SVP, Business Development'],
     c: ['Chief Growth Officer'] },
   prop: {
     intern: ['Proposal Intern'],
-    junior: ['Proposal Coordinator', 'Proposal Specialist', 'Junior Proposal Writer', 'Desktop Publisher'],
-    mid: ['Proposal Writer', 'Proposal Manager', 'Technical Writer (Proposals)', 'Proposal Editor', 'Graphic Designer (Proposals)', 'Cost Volume Analyst'],
-    senior: ['Senior Proposal Manager', 'Senior Proposal Writer', 'Volume Lead', 'Solutions Writer'],
-    manager: ['Proposal Center Manager', 'Lead Proposal Manager'],
+    junior: ['Proposal Coordinator', 'Proposal Specialist', 'Junior Proposal Writer', 'Desktop Publisher', 'Proposal Production Specialist'],
+    mid: ['Proposal Writer', 'Proposal Manager', 'Technical Writer (Proposals)', 'Proposal Editor', 'Graphic Designer (Proposals)', 'Cost Volume Analyst', 'Pricing Analyst (Proposals)'],
+    senior: ['Senior Proposal Manager', 'Senior Proposal Writer', 'Volume Lead', 'Solutions Writer', 'Cost Volume Lead', 'Senior Proposal Editor', 'Senior Graphic Designer (Proposals)'],
+    manager: ['Proposal Center Manager', 'Lead Proposal Manager', 'Proposal Production Manager'],
     director: ['Director of Proposals', 'Director of Proposal Operations'],
     vp: ['VP of Proposals'] },
   mkt: {
@@ -128,7 +128,7 @@ export const LADDERS: Record<FnId, Ladder> = {
   recruit: {
     intern: ['Recruiting Intern'],
     junior: ['Recruiting Coordinator', 'Sourcer', 'Talent Acquisition Coordinator'],
-    mid: ['Technical Recruiter', 'Cleared Recruiter', 'Proposal Recruiter'],
+    mid: ['Technical Recruiter', 'Cleared Recruiter', 'Proposal Recruiter', 'Senior Sourcer'],
     senior: ['Senior Technical Recruiter', 'Senior Cleared Recruiter'],
     manager: ['Talent Acquisition Manager', 'Recruiting Lead'],
     director: ['Director of Talent Acquisition'] },
@@ -140,10 +140,11 @@ export const LADDERS: Record<FnId, Ladder> = {
     director: ['Director of Security'] },
   admin: {
     intern: ['Administrative Intern'],
-    junior: ['Receptionist', 'Administrative Assistant', 'Office Assistant'],
-    mid: ['Office Administrator', 'Executive Assistant', 'Facilities Coordinator'],
+    junior: ['Receptionist', 'Administrative Assistant', 'Office Assistant', 'Facilities Assistant'],
+    mid: ['Office Administrator', 'Executive Assistant', 'Facilities Coordinator', 'Office Coordinator'],
     senior: ['Office Manager', 'Senior Executive Assistant'],
-    manager: ['Facilities Manager'] },
+    manager: ['Facilities Manager', 'Senior Office Manager'],
+    director: ['Director of Workplace Services'] },
 };
 
 export interface Position { id: string; title: string; fn: FnId; level: string }

@@ -4,6 +4,7 @@
 import { G, log } from './ctx';
 import { levelOf, wsShare, titleOf, staffVersion, areasOf } from './derived';
 import type { Opp, Person, Proposal } from '../core/state';
+import { working, roleOf } from './roles';
 
 export type LeadKind = 'cap' | 'prop';
 export const LEAD_WS = { cap: 'bd', prop: 'prop' } as const;
@@ -35,13 +36,10 @@ function person(id: string) {
 }
 export function leadPool(kind: LeadKind) { return poolOf(kind).pool; }
 
-// ---------- autonomy: seniors run their own work; juniors need someone to hand it out ----------
-const JUNIOR = new Set(['intern', 'junior']);
-/** True when this person only works on what they are handed: an intern or junior with no mid-level or more senior teammate to direct them. */
-export function needsDirection(e: Person, kind: LeadKind) {
-  if (!JUNIOR.has(e.level)) return false;
-  return !leadPool(kind).some(p => !JUNIOR.has(p.level));
-}
+// ---------- autonomy: self-directed people run their own work; others need someone to hand it out ----------
+/** True when this person only works on what they are handed: not self-directed, and nobody on the team with
+ * delegation authority (a self-directed teammate at mid-level or above) to direct them. See roles.ts. */
+export function needsDirection(e: Person, kind: LeadKind) { return !working(e, LEAD_WS[kind]); }
 /** Everyone on the team who works without being told: anyone mid-level and up, and juniors with a lead over them. */
 export function selfPool(kind: LeadKind) { return leadPool(kind).filter(e => !needsDirection(e, kind)); }
 /** The team's output counting only people who pick up work on their own (plus juniors you gave a lead role). */
@@ -121,7 +119,8 @@ function bestFree(pool: Person[], kind: LeadKind, load: Map<string, number>, slo
   let best: Person | null = null, bs = -1;
   for (const e of pool) {
     const free = slots.get(e.id)! - (load.get(e.id) || 0); if (free <= 0 || needsDirection(e, kind)) continue;
-    const s = free * 10 + e.skill + levelOf(e.level).out;
+    const r = roleOf(e), fit = r.lead ? 6 : (r.fx[kind === 'prop' ? 'p.write' : 'c.cap'] || 0) >= 0.75 ? 3 : 0;
+    const s = free * 10 + fit + e.skill + levelOf(e.level).out;
     if (s > bs) { bs = s; best = e; }
   }
   return best;
@@ -176,7 +175,7 @@ export function leadLabel(x: Item, kind: LeadKind) {
   const l = leadOf(x, kind);
   if (l.who === 'you') return 'You';
   if (l.who) { const n = leadLoad(l.who, kind), sl = leadSlots(l.who, kind); return `${l.auto ? 'Auto: ' : ''}${l.who.name}${n > sl ? ` (stretched: ${n} for ${sl})` : ''}`; }
-  return leadPool(kind).length ? (selfPool(kind).length ? 'No lead: the team is full' : 'No lead: your juniors need you to assign them') : kind === 'cap' ? 'No lead: hire a capture manager' : 'No lead: hire a proposal writer';
+  return leadPool(kind).length ? (selfPool(kind).length ? 'No lead: the team is full' : 'No lead: nobody on the team runs their own work, so assign one') : kind === 'cap' ? 'No lead: hire a capture manager' : 'No lead: hire a proposal writer';
 }
 /** What one person is leading, for their Team row. */
 export function leading(e: Person) {

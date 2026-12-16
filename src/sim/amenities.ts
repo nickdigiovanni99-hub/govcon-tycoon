@@ -3,6 +3,7 @@
 import { G, log, money, toast } from './ctx';
 import { post } from '../core/ledger';
 import { checkAchievements } from './achievements';
+import { upkeepDiscount } from './roles';
 
 export interface Amenity { id: string; name: string; cost: number; upkeep: number; min: string; text: string }
 const SIZE = ['home', 'cowork', 'suite', 'floor', 'hq'];
@@ -33,7 +34,7 @@ export function buyAmenity(id: string) {
 }
 /** Called on the first of the month with the other fixed bills. */
 export function amenityUpkeep(day: number) {
-  const S = G.S, total = amenityList().reduce((s, a) => s + a.upkeep, 0);
+  const S = G.S, total = Math.round(amenityList().reduce((s, a) => s + a.upkeep, 0) * (1 - upkeepDiscount()));
   if (total) post(S, { d: day, a: 'facilities', pl: -total, cash: -total, m: 'Office amenities upkeep' });
 }
 /** Moving out leaves the build-out behind. */

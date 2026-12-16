@@ -9,6 +9,12 @@ import { assignLeads, freeSlots, nextLead, leadPool, leadPerson, leadLoads, lead
 import { tally } from './backoffice';
 import { bdInsider } from './people';
 import { wsCount, pastPerfCount } from './derived';
+import { teamStat, decider, judgment, roleOf, working } from './roles';
+import { leadShare, talent, needsDirection } from './leads';
+/** A capture lead's pace on their pursuits by role: capture managers 1.2, account managers 0.7, analysts 0.5. */
+const capF = (e: import('../core/state').Person) => Math.max(0.3, roleOf(e).fx['c.cap'] || 0);
+/** Capture output from people leading nothing: they help on every pursuit, at their role's pace. */
+function supportCap() { const loads = leadLoads('cap'); return leadPool('cap').filter(e => !loads.get(e.id)?.length && !needsDirection(e, 'cap')).reduce((a, e) => a + leadShare(e, 'cap') * talent(e) * capF(e), 0); }
 
 export function scheduleOnramps() {
   const S = G.S;
@@ -48,7 +54,8 @@ export function dailyCapture() {
   const bd = directedOutput('cap');
   if (bd > 0) {
     const pool = leadPool('cap');
-    if (rng.chance(Math.min(0.9, C.bdForecastChance * bd))) {
+    const find = teamStat('c.find') + 0.4 * teamStat('c.cap');
+    if (rng.chance(Math.min(0.9, C.bdForecastChance * find))) {
       // they look for work you can actually bid: a few tries to skip set-asides you no longer qualify for
       let o = genOpp({ stage: rng.chance(0.6) ? 'forecast' : 'sources', seen: 'forecast' });
       for (let k = 0; k < 3 && !biddable(o); k++) o = genOpp({ stage: o.stage, seen: 'forecast' });
@@ -56,25 +63,27 @@ export function dailyCapture() {
     assignLeads('cap');
     // go/no-go: a capture manager with room picks the best untracked opportunity you can compete for
     const tries = Math.min(freeSlots('cap'), 1 + Math.floor(bd / 4));
-    for (let i = 0; i < tries && rng.chance(Math.min(0.6, 0.18 * bd)); i++) {
+    // the call is made by whoever owns go/no-go: a capture manager or growth executive reads the odds well, anyone else less so
+    const dc = decider('qualify');
+    for (let i = 0; i < tries && dc && rng.chance(Math.min(0.6, 0.18 * bd)); i++) {
       const cands = S.opps.filter(o => !o.tracked && o.tier !== 'vehicle' && o.due > S.day + 10 && biddable(o) && !((o as any).nogo > S.day - 30))
-        .map(o => ({ o, c: potential(o) })).sort((a, b) => b.o.value * b.c - a.o.value * a.c);
+        .map(o => ({ o, c: Math.max(1, potential(o) + judgment(o.id, dc)) })).sort((a, b) => b.o.value * b.c - a.o.value * a.c);
       const pick = cands.find(x => x.c >= 10) || cands[0];
       const who = nextLead('cap'); if (!pick || !who) break;
       if (pick.c >= 10) {
         pick.o.tracked = true; (pick.o as any).autoLead = who.id; leadsChanged(); tally('bd', 'tracked', 1); personTally(who.id, 'qualified');
-        teamLog(`${who.name} qualified ${pick.o.title} for ${buyer(pick.o.office).short} (go, about ${pick.c}% if we work it) and is leading the pursuit.`, who, 'good');
+        teamLog(`${dc!.e.name} qualified ${pick.o.title} for ${buyer(pick.o.office).short} (go, about ${pick.c}% if we work it, by their read)${dc!.e === who ? ' and is leading the pursuit' : `. ${who.name} is leading the pursuit`}.`, who, 'good');
       } else {
         (pick.o as any).nogo = S.day; tally('bd', 'nogo', 1);
-        if (S.day - ((S as any).lastNoGo || -99) >= 7) { (S as any).lastNoGo = S.day; teamLog(`${first(who)} looked at ${pick.o.title} and passed (no-go, about ${pick.c}% even if we work it).`, who); }
+        if (S.day - ((S as any).lastNoGo || -99) >= 7) { (S as any).lastNoGo = S.day; teamLog(`${first(dc!.e)} looked at ${pick.o.title} and passed (no-go, about ${pick.c}% even if we work it, by their read).`, dc!.e); }
         break;
       }
     }
     const tracked = S.opps.filter(o => o.tracked && o.stage !== 'rfp' && o.tier !== 'vehicle');
-    const loads = leadLoads('cap'), sup = supportOutput('cap');
+    const loads = leadLoads('cap'), sup = supportCap();
     for (const o of tracked) {
       const e = leadPerson(o, 'cap');
-      const out = (e ? leadOutput(e, 'cap', loads.get(e.id)?.length || 1) : 0) + sup / tracked.length;
+      const out = (e ? leadOutput(e, 'cap', loads.get(e.id)?.length || 1) * capF(e) : 0) + sup / tracked.length;
       const g = Math.min(100, o.capture + C.bdDailyCapture * out * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g);
       if (!e) continue;
       // the lead does the visible steps on their own: answer the sources sought, meet the program office
@@ -91,8 +100,9 @@ export function dailyCapture() {
         teamLog(`${e.name} met ${buyer(o.office).short} about ${o.title}.${learned}`, e);
       }
     }
-    if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * bd); else addRel(rng.pick(BUYERS).id, 0.6 * bd);
-    tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * bd);
+    const relOut = teamStat('c.rel') + 0.3 * teamStat('c.cap');
+    if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * relOut); else addRel(rng.pick(BUYERS).id, 0.6 * relOut);
+    tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * relOut);
   }
   // vehicles: on-ramps open, held vehicles issue task orders
   for (const v of VEHICLES) {

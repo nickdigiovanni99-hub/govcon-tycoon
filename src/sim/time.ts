@@ -23,6 +23,7 @@ import { nightAway } from './travel';
 import { dailyQuirks } from './quirks';
 import { dailySled } from './sled';
 import { dailyChores, weeklyReport, dailySeat } from './backoffice';
+import { dailyRoles } from './roles';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -33,7 +34,7 @@ function dailyTick() {
   dailyPartners();
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
-  dailySled(); dailyDelivery();
+  dailySled(); dailyDelivery(); dailyRoles();
   dailyCareer();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();

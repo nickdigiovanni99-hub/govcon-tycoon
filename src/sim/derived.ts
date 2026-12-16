@@ -13,6 +13,7 @@ import { defaultTitle } from '../config/positions';
 import { FUNCTIONS, ADJACENT, type WsId, type FnId } from '../config/content';
 import type { Contract, Person } from '../core/state';
 import { Breakdown } from '../core/modifiers';
+import { teamStat, tidyMorale, tidyOutput, upkeepDiscount } from './roles';
 
 export const levelOf = (id: string) => LEVELS.find(l => l.id === id)!;
 export const office = () => OFFICES.find(o => o.id === G.S.office)!;
@@ -78,7 +79,7 @@ export function isCOO(e: Person) { return e.level === 'c' && (e.fn === 'pm' || /
 export function inOfficeMult(e: Person) {
   if (e.mode === 'remote') return 1;
   const o = officeStats(), k = e.mode === 'onsite' ? 1 : 0.5;
-  return 1 + k * (o.collabPct + o.focusPct) / 100;
+  return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1));
 }
 export function wsShare(e: Person, ws: WsId) {
   let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) * hoursOutputMult() : 0;
@@ -92,7 +93,7 @@ export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.financ
 export function capacity() { return B.win.capacityBase + ttm() * B.win.capacityTtm + G.S.employees.length * B.win.capacityPerHead; }
 export function overheadSavings() {
   const f = B.finance;
-  return (hasCap('erp') ? 0.05 : 0) + (hasCap('shared') ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), wsCount('finance') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
+  return (hasCap('erp') ? 0.05 : 0) + (hasCap('shared') ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), teamStat('f.indirect') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
 }
 export function titleOf(e: Person) {
   if (e.title) return e.title;
@@ -131,12 +132,12 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy();
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) * (1 - upkeepDiscount()) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy();
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
-  const S = G.S, P = B.people, hr = ctx ? ctx.hr : wsCount('hr'), ops = ctx ? ctx.ops : wsCount('ops');
-  const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hr * P.moraleHr);
+  const S = G.S, P = B.people, hr = ctx ? ctx.hr : teamStat('h.morale'), ops = ctx ? ctx.ops : wsCount('ops');
+  const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', Math.round(hr * P.moraleHr * 10) / 10);
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
@@ -146,6 +147,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (e.mode !== 'remote') { const sm = seatMorale(e.id); if (sm) b.add(sm[0], sm[1]); }
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
   if (e.mode !== 'remote') { const o = officeStats(); if (o.morale) b.add('Office build-out', Math.round(o.morale * 10) / 10); if (o.desks && onsiteCount() > o.desks) b.add('Hot-desking: not enough desks', -4); }
+  if (e.mode !== 'remote') { const tm = tidyMorale(); if (tm) b.add(tm[0], tm[1]); }
   if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }
   if (hasAmenity('train')) b.add('Training classroom', 1);
   if (hasCap('career')) b.add('Career ladders', 3);

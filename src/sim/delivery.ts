@@ -7,6 +7,7 @@ import { addRel, agency } from './opps';
 import { staffChanged, titleOf, wsCount } from './derived';
 import { teamLog, personTally, first } from './leads';
 import { tally } from './backoffice';
+import { issueOwner, teamStat } from './roles';
 import type { Person } from '../core/state';
 
 export interface CEvent { id: string; cid: string; kind: 'mod' | 'escalation'; title: string; text: string; until: number; data: any; options: { label: string; note: string }[] }
@@ -34,7 +35,7 @@ export function monthlyDelivery(c: Contract) {
   }
   if (openCEvents().some(e => e.cid === c.id)) return;
   if (kind === 'mod') {
-    const add = Math.max(1, Math.round(c.lcats.reduce((a, l) => a + l.n, 0) * 0.15)), val = Math.round(c.annual * 0.15);
+    const add = Math.max(1, Math.round(c.lcats.reduce((a, l) => a + l.n, 0) * 0.15)), val = Math.round(c.annual * 0.15 * (1 + Math.min(0.25, 0.1 * teamStat('k.mods'))));
     cevents().push({ id: rng.id(), cid: c.id, kind, until: S.day + 10, data: { add, val }, title: `Scope growth on ${c.title}`,
       text: `The COR wants to add work: ${add} more FTE for about ${money(val)} a year more. You'd have to staff it.`,
       options: [{ label: `Accept the modification (+${valueLabel(val, 12)})`, note: `Revenue grows, and you need ${add} more people on it.` }, { label: 'Decline', note: 'No new staffing burden. The customer is a little disappointed.' }] });
@@ -64,10 +65,9 @@ export function resolveCEvent(id: string, choice: number): string {
   return '';
 }
 
-/** A program manager on the contract: they take customer issues off your plate. */
+/** A self-directed project or program manager on the contract: they take customer issues off your plate. */
 export function pmFor(c: Contract): Person | null {
-  const S = G.S;
-  return S.employees.filter(e => e.fn === 'pm' && (e.assign === 'c:' + c.id || (e as any).split === c.id)).sort((a, b) => b.skill - a.skill)[0] || null;
+  return issueOwner(c);
 }
 /** Daily: two days after a scope offer or complaint lands, the contract's PM handles it unless you already did. */
 export function dailyDelivery() {
