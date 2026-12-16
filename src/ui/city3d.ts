@@ -6,6 +6,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildRoadNet, type RoadNet } from './c3/roadnet';   // ROADS
+import { buildRoads, type RoadsView } from './c3/roads';      // ROADS
+import { Traffic, type AICar } from './c3/traffic';          // ROADS
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -129,7 +132,9 @@ export class City3D {
   winMats: THREE.MeshStandardMaterial[] = []; lampMat!: THREE.MeshStandardMaterial; poolMat!: THREE.MeshBasicMaterial;
   car: THREE.Object3D | null = null; carWheels: THREE.Object3D[] = [];
   head!: THREE.SpotLight; tail!: THREE.MeshStandardMaterial;
-  ai: { o: THREE.Object3D; x: number; z: number; dx: number; dz: number; v: number; seg: number }[] = [];
+  ai: AICar[] = [];
+  // ROADS: the road graph (surfaceAt / walkableAt / signal for every module), road meshes, AI traffic, the player's road height
+  net!: RoadNet; roads: RoadsView | null = null; traffic: Traffic | null = null; carY = 0; roadT = 0;
   st = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, speed: 0 };
   camDist = 12; camPos = new THREE.Vector3(); ready = false;
   places: { id: string; name: string; x: number; z: number; ring: THREE.Mesh }[] = [];
@@ -155,16 +160,10 @@ export class City3D {
   build() {
     const M = this.map, Gd = M.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
     const add = (m: THREE.Object3D) => { this.scene.add(m); return m; };
-    // asphalt
-    const at = document.createElement('canvas'); at.width = at.height = 256; { const g = at.getContext('2d')!; g.fillStyle = '#44484e'; g.fillRect(0, 0, 256, 256); let r = 99; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-      for (let k = 0; k < 5000; k++) { const v = 50 + Math.floor(rnd() * 40); g.fillStyle = `rgba(${v},${v + 2},${v + 6},0.5)`; g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2); }
-      for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(30,32,36,0.09)'; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 10 + rnd() * 30, 6 + rnd() * 14, rnd() * 3, 0, 7); g.fill(); } }
-    const atex = new THREE.CanvasTexture(at); atex.wrapS = atex.wrapT = THREE.RepeatWrapping; atex.repeat.set(W / 24, H / 24); atex.colorSpace = THREE.SRGBColorSpace; atex.anisotropy = 8;
-    const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: atex, roughness: 0.92 }));
-    asphalt.rotation.x = -Math.PI / 2; asphalt.position.set(W / 2, 0, H / 2); asphalt.receiveShadow = true; add(asphalt);
-    // countryside beyond the map edge, and a skyline of far-off buildings so the city doesn't just stop
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(W + 3000, H + 3000), new THREE.MeshStandardMaterial({ color: '#56744a', roughness: 1 }));
-    field.rotation.x = -Math.PI / 2; field.position.set(W / 2, -0.6, H / 2); add(field);
+    // ROADS: the road network and everything on it (asphalt, paint, sidewalks, river, bridges, freeway, tunnel,
+    // street furniture, the countryside around the map) come from src/ui/c3/roadnet.ts and roads.ts
+    this.net = buildRoadNet(M); this.roads = buildRoads(this.scene, this.net);
+    this.lampMat = this.roads.lampMat; this.poolMat = this.roads.poolMat;
     { let r = 4242; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
       const far = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#7d8794', roughness: 0.9 }), 260); let k = 0;
       const col = new THREE.Color();
@@ -174,42 +173,19 @@ export class City3D {
         const mm = new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion(), new THREE.Vector3(w, h, w * (0.7 + rnd() * 0.6))); far.setMatrixAt(k, mm); far.setColorAt(k, col.setHSL(0.58, 0.08, 0.42 + rnd() * 0.2)); k++;
       }
       add(far); }
-    // lane markings: dashed center lines on every road
-    const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(3, 0.02, 0.22), new THREE.MeshStandardMaterial({ color: '#e8c560', roughness: 0.6 }), 4000);
-    let n = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-    for (let i = 0; i <= Gd.cols; i++) for (let z = 0; z < H; z += 7) { const x = i * Gd.pitch + Gd.road / 2; if (this.inRiver(x, z)) continue; m4.compose(new THREE.Vector3(x, 0.02, z + 1.5), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), one); dash.setMatrixAt(n++, m4); }
-    for (let j = 0; j <= Gd.rows; j++) for (let x = 0; x < W; x += 7) { const z = j * Gd.pitch + Gd.road / 2; if (this.inRiver(x, z) && !this.water!.bridges.includes(j)) continue; m4.compose(new THREE.Vector3(x + 1.5, 0.02, z), q.identity(), one); dash.setMatrixAt(n++, m4); }
-    dash.count = n; add(dash);
-    const zeb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.02, 3.2), new THREE.MeshStandardMaterial({ color: '#e9e7e0', roughness: 0.7 }), 9000); let zn = 0;
-    for (let i = 0; i <= Gd.cols; i++) for (let j = 0; j <= Gd.rows; j++) {
-      const ix = i * Gd.pitch + Gd.road / 2, iz = j * Gd.pitch + Gd.road / 2;
-      if (this.inRiver(ix, iz)) continue;
-      for (const [ox, oz, rot] of [[0, -Gd.road / 2 - 2, 0], [0, Gd.road / 2 + 2, 0], [-Gd.road / 2 - 2, 0, 1], [Gd.road / 2 + 2, 0, 1]] as [number, number, number][])
-        for (let k = -6; k <= 6; k++) { if (zn >= 9000) break; const along = k * 1.25; m4.compose(new THREE.Vector3(ix + ox + (rot ? 0 : along), 0.03, iz + oz + (rot ? along : 0)), rot ? q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) : q.identity(), one); zeb.setMatrixAt(zn++, m4); }
-    }
-    zeb.count = zn; add(zeb);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     // block plates: sidewalk, park grass, plaza
     const walk = new THREE.MeshStandardMaterial({ color: '#b9b6ae', roughness: 0.9 }), grass = new THREE.MeshStandardMaterial({ color: '#5f8a4c', roughness: 1 }), plaza = new THREE.MeshStandardMaterial({ color: '#d2cbbb', roughness: 0.9 });
-    const curb = (x0: number, z0: number, w: number, d: number, mat: THREE.Material, h = 0.18) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x0 + w / 2, h / 2, z0 + d / 2); m.receiveShadow = true; add(m); return m; };
+    // ROADS: block plates stop 4 m inside the kerb; the kerbs and sidewalks around them come from roads.ts
+    const curb = (x0: number, z0: number, w: number, d: number, mat: THREE.Material, h = 0.17) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w - 8, h, d - 8), mat); m.position.set(x0 + w / 2, h / 2, z0 + d / 2); m.receiveShadow = true; add(m); return m; };
     const trees: [number, number, number][] = [];
-    const lamps: [number, number][] = [];
     for (const b of M.blocks) {
       const x0 = Gd.road + b.i * Gd.pitch, z0 = Gd.road + b.j * Gd.pitch, B = Gd.block;
-      if (b.kind === 'water') {
-        // open water grows over the roads between water blocks and past the map edge, like the 2D map
-        const wet = (i: number, j: number) => i < 0 || j < 0 || i >= Gd.cols || j >= Gd.rows || M.blocks.some(o => o.i === i && o.j === j && o.kind === 'water');
-        const ext = (i: number, j: number) => (wet(i, j) ? (i < 0 || j < 0 || i >= Gd.cols || j >= Gd.rows ? 400 : Gd.road) : 0);
-        // never flood a road row that carries a bridge
-        const br = (row: number) => !!this.water && this.water.bridges.includes(row) && x0 + B > this.water.x0 && x0 < this.water.x1;
-        const r = [x0 - ext(b.i - 1, b.j), z0 - (br(b.j) ? 0 : ext(b.i, b.j - 1)), x0 + B + ext(b.i + 1, b.j), z0 + B + (br(b.j + 1) ? 0 : ext(b.i, b.j + 1))];
-        const wm = new THREE.Mesh(new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]), this.seaMat ||= new THREE.MeshStandardMaterial({ color: '#2f5f7a', roughness: 0.15, metalness: 0.1 }));
-        wm.rotation.x = -Math.PI / 2; wm.position.set((r[0] + r[2]) / 2, 0.1, (r[1] + r[3]) / 2); wm.receiveShadow = true; add(wm);
-        this.colliders.push({ x0: r[0] + 1, z0: r[1] + 1, x1: r[2] - 1, z1: r[3] - 1 });
-        continue;
-      }
-      for (const [cx, cz] of [[x0 - 2, z0 - 2], [x0 + B + 2, z0 - 2], [x0 - 2, z0 + B + 2], [x0 + B + 2, z0 + B + 2], [x0 + B / 2, z0 - 2], [x0 + B / 2, z0 + B + 2], [x0 - 2, z0 + B / 2], [x0 + B + 2, z0 + B / 2]]) lamps.push([cx, cz]);
+      // ROADS: water, seawalls and bridges are drawn by roads.ts; the road net decides where cars can go
+      if (b.kind === 'water') continue;
+      if (this.net.mallRect && x0 > this.net.mallRect[0] - 1 && x0 < this.net.mallRect[2] && z0 > this.net.mallRect[1] - 1 && z0 < this.net.mallRect[3]) continue; // ROADS: the Mall is one park (roads.ts)
       if (b.kind === 'park') {
-        curb(x0, z0, B, B, walk); const g = new THREE.Mesh(new THREE.BoxGeometry(B - 6, 0.25, B - 6), grass); g.position.set(x0 + B / 2, 0.2, z0 + B / 2); g.receiveShadow = true; add(g);
+        curb(x0, z0, B, B, walk); const g = new THREE.Mesh(new THREE.BoxGeometry(B - 8, 0.25, B - 8), grass); g.position.set(x0 + B / 2, 0.2, z0 + B / 2); g.receiveShadow = true; add(g);
         let r = b.i * 31 + b.j * 17; const rnd = () => ((r = (r * 16807 + 11) % 2147483647) / 2147483647);
         const mon = (b as any).monument || ((b as any).name === 'The Monument' ? 'obelisk' : null);
         for (let k = 0; k < (b.trees || 8); k++) { const tx = x0 + 6 + rnd() * (B - 12), tz = z0 + 6 + rnd() * (B - 12); if (mon && Math.hypot(tx - x0 - B / 2, tz - z0 - B / 2) < 18) continue; trees.push([tx, tz, 0.8 + rnd() * 0.5]); }
@@ -223,8 +199,6 @@ export class City3D {
         if (!id) return;
         let lx: number, lz: number, lw: number, ld: number;
         if (b.wide) { lx = x0; lz = z0 + k * B / 2; lw = B; ld = B / 2; } else { lx = x0 + (k % 2) * B / 2; lz = z0 + Math.floor(k / 2) * B / 2; lw = B / 2; ld = B / 2; }
-        // street trees along the outer edges of each lot
-        trees.push([lx + 3, lz + 3, 0.55], [lx + lw - 3, lz + ld - 3, 0.55]);
         this.building(id, lx, lz, lw, ld, b.i * 7 + b.j * 3 + k);
       });
     }
@@ -233,19 +207,6 @@ export class City3D {
       curb(x0, z0, x1 - x0, z1 - z0, mg.ground === 'park' ? grass : plaza);
       if (mg.model === 'pentagon') this.pentagon((x0 + x1) / 2, (z0 + z1) / 2, Math.min(x1 - x0, z1 - z0) * 0.42);
       else this.capitol((x0 + x1) / 2, (z0 + z1) / 2);
-    }
-    // river and bridges
-    if (this.water) {
-      const w = this.water, wm = new THREE.MeshStandardMaterial({ color: '#2f5f7a', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 });
-      const r = new THREE.Mesh(new THREE.PlaneGeometry(w.x1 - w.x0, H + 400), wm); r.rotation.x = -Math.PI / 2; r.position.set((w.x0 + w.x1) / 2, 0.05, H / 2); add(r);
-      const bank = new THREE.MeshStandardMaterial({ color: '#8a8c86' });
-      for (const x of [w.x0, w.x1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, H + 400), bank); m.position.set(x, 0.3, H / 2); add(m); }
-      const deck = new THREE.MeshStandardMaterial({ color: '#4a4e54', roughness: 0.9 }), rail = new THREE.MeshStandardMaterial({ color: '#d8d4ca' });
-      for (const j of w.bridges) {
-        const z = j * Gd.pitch; const d = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0 + 4, 0.6, Gd.road), deck); d.position.set((w.x0 + w.x1) / 2, 0.1, z + Gd.road / 2); d.receiveShadow = true; add(d);
-        for (const zz of [z + 0.3, z + Gd.road - 0.3]) { const rl = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0 + 4, 1.1, 0.35), rail); rl.position.set((w.x0 + w.x1) / 2, 0.75, zz); rl.castShadow = true; add(rl); }
-        for (let k = 1; k < 4; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 6, 10), rail); p.position.set(w.x0 + (w.x1 - w.x0) * k / 4, -2.6, z + Gd.road / 2); add(p); }
-      }
     }
     // trees (instanced): trunk + two-lobe crown
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 3, 6), new THREE.MeshStandardMaterial({ color: '#5a4535' }), trees.length);
@@ -258,27 +219,14 @@ export class City3D {
       this.colliders.push({ x0: x - 0.5, z0: z - 0.5, x1: x + 0.5, z1: z + 0.5 });
     });
     tr.castShadow = cr.castShadow = true; add(tr); add(cr);
-    // street lights: pole + glowing head (lit at night by emissive)
-    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.12, 6.5, 6), new THREE.MeshStandardMaterial({ color: '#2d3136', metalness: 0.6, roughness: 0.4 }), lamps.length);
-    this.lampMat = new THREE.MeshStandardMaterial({ color: '#f2efe6', emissive: '#ffcf8a', emissiveIntensity: 0 });
-    const headM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.22, 0.45), this.lampMat, lamps.length);
-    lamps.forEach(([x, z], k) => { m4.compose(new THREE.Vector3(x, 3.25, z), q.identity(), one); pole.setMatrixAt(k, m4); m4.compose(new THREE.Vector3(x, 6.5, z), q.identity(), one); headM.setMatrixAt(k, m4); });
-    pole.castShadow = true; add(pole); add(headM);
-    // warm light pools on the ground under each lamp (additive, faded in at night)
-    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d')!;
-    const gr = pg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,200,130,1)'); gr.addColorStop(0.45, 'rgba(255,180,110,0.45)'); gr.addColorStop(1, 'rgba(255,170,100,0)');
-    pg.fillStyle = gr; pg.fillRect(0, 0, 128, 128);
-    this.poolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), this.poolMat, lamps.length);
-    lamps.forEach(([x, z], k) => { m4.compose(new THREE.Vector3(x, 0.22, z), q.identity(), one); pool.setMatrixAt(k, m4); });
-    pool.renderOrder = 2; add(pool);
     // place markers
     for (const p of M.places) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 40), new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.25, p.y); add(ring); this.places.push({ id: p.id, name: p.name, x: p.x, z: p.y, ring });
     }
   }
-  inRiver(x: number, z: number) { const w = this.water; if (!w || x < w.x0 || x > w.x1) return false; const Gd = this.map.grid; const j = Math.floor(z / Gd.pitch); return !(w.bridges.includes(j) && z - j * Gd.pitch < Gd.road); }
+  // ROADS: open water with no bridge or deck at height y
+  inRiver(x: number, z: number, y = this.carY) { return !!this.net && (this.net.isWater(x, z) || (!!this.net.riverX && x > this.net.riverX[0] && x < this.net.riverX[1])) && !this.net.surfaceAt(x, z, y); }
   // ---------- tire marks: a ring buffer of dark quads behind the rear wheels ----------
   skids: THREE.InstancedMesh | null = null; skidN = 0; skidLast = { x: 0, z: 0 };
   skid(x: number, z: number, h: number) {
@@ -395,36 +343,14 @@ export class City3D {
     for (let k = 0; k < n; k++) {
       let m = mix[k % mix.length]; if (!ok.includes(m)) m = ok[k % ok.length];
       const o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
-      const a = { o, x: 0, z: 0, dx: 1, dz: 0, v: 8 + (k % 5) * 1.5, seg: 0 }; this.spawnAI(a, k); this.ai.push(a);
+      this.traffic ||= new Traffic(this.net); this.ai.push(this.traffic.add(o, this.st.x, this.st.z, k)); // ROADS
     }
   }
-  spawnAI(a: any, k: number) {
-    const Gd = this.map.grid; let r = k * 9301 + 49297; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-    for (let t = 0; t < 20; t++) {
-      const vert = rnd() < 0.5, line = Math.floor(rnd() * ((vert ? Gd.cols : Gd.rows) + 1)), along = rnd() * (vert ? Gd.rows : Gd.cols) * Gd.pitch;
-      const dir = rnd() < 0.5 ? 1 : -1, c = line * Gd.pitch + Gd.road / 2, off = 2.6 * dir;
-      a.dx = vert ? 0 : dir; a.dz = vert ? dir : 0; a.x = vert ? c - off : along; a.z = vert ? along : c + off;
-      if (!this.inRiver(a.x, a.z)) return;
-    }
-  }
+  // ROADS: AI traffic follows the road graph (src/ui/c3/traffic.ts); signal heads and water animate with the same clock
   stepAI(dt: number) {
-    const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
-    for (const a of this.ai) {
-      // slow down behind the player or another car in the same lane
-      let v = a.v; const ahead = (x: number, z: number) => { const rx = x - a.x, rz = z - a.z, along = rx * a.dx + rz * a.dz, side = Math.abs(rx * a.dz - rz * a.dx); return along > 0 && along < 9 && side < 2; };
-      if (ahead(this.st.x, this.st.z)) v = 0; else for (const b of this.ai) if (b !== a && ahead(b.x, b.z)) { v = Math.min(v, 0.5 * b.v); break; }
-      const px = a.x, pz = a.z; a.x += a.dx * v * dt; a.z += a.dz * v * dt;
-      // at an intersection center line crossing, maybe turn right/left/straight
-      const cross = (p0: number, p1: number) => { const c0 = Math.floor((p0 - Gd.road / 2) / Gd.pitch), c1 = Math.floor((p1 - Gd.road / 2) / Gd.pitch); return c0 !== c1 ? Math.max(c0, c1) * Gd.pitch + Gd.road / 2 : null; };
-      const cx = a.dx ? cross(px, a.x) : null, cz = a.dz ? cross(pz, a.z) : null;
-      if ((cx != null || cz != null) && Math.random() < 0.35) {
-        const turnR = Math.random() < 0.5; const ndx = turnR ? -a.dz : a.dz, ndz = turnR ? a.dx : -a.dx;
-        const lineX = cx != null ? cx : Math.round((a.x - Gd.road / 2) / Gd.pitch) * Gd.pitch + Gd.road / 2, lineZ = cz != null ? cz : Math.round((a.z - Gd.road / 2) / Gd.pitch) * Gd.pitch + Gd.road / 2;
-        a.dx = ndx; a.dz = ndz; if (a.dx) a.z = lineZ + 2.6 * a.dx; else a.x = lineX - 2.6 * a.dz;
-      }
-      if (a.x < 5 || a.z < 5 || a.x > W - 5 || a.z > H - 5 || this.inRiver(a.x, a.z)) { a.dx = -a.dx; a.dz = -a.dz; if (a.dx) a.z += -5.2 * Math.sign(a.dx) * -1; else a.x -= -5.2 * Math.sign(a.dz) * -1; }
-      a.o.position.set(a.x, 0.02, a.z); a.o.rotation.y = -Math.atan2(a.dz, a.dx);
-    }
+    this.roadT += dt;
+    this.traffic?.step(dt, this.roadT, { x: this.st.x, y: this.carY, z: this.st.z, v: this.st.speed });
+    this.roads?.update(this.roadT, dt);
   }
   // ---------- player car: a small tire model ----------
   drive(dt: number, k: { up: boolean; down: boolean; left: boolean; right: boolean; brake: boolean }, top = 22, acc = 8.5) {
@@ -453,11 +379,13 @@ export class City3D {
       else if (m === pt) { nz = c.z0 - R; s.vz = Math.min(0, s.vz) * -0.25; } else { nz = c.z1 + R; s.vz = Math.max(0, s.vz) * -0.25; }
     }
     if (this.inRiver(nx, nz)) { nx = s.x; nz = s.z; s.vx *= -0.3; s.vz *= -0.3; }
-    for (const a of this.ai) { const dx = nx - a.x, dz = nz - a.z, d = Math.hypot(dx, dz); if (d < 3.6 && d > 0.01) { nx = a.x + dx / d * 3.6; nz = a.z + dz / d * 3.6; s.vx *= 0.6; s.vz *= 0.6; } }
+    for (const a of this.ai) { const dx = nx - a.x, dz = nz - a.z, d = Math.hypot(dx, dz); if (Math.abs(a.y - this.carY) > 2.5) continue; /* ROADS: other levels */ if (d < 3.6 && d > 0.01) { nx = a.x + dx / d * 3.6; nz = a.z + dz / d * 3.6; s.vx *= 0.6; s.vz *= 0.6; } }
     for (const p of this.peds) { if (!p.on) continue; const q = p.o.position, dx = nx - q.x, dz = nz - q.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { nx = q.x + dx / d * 2.4; nz = q.z + dz / d * 2.4; s.vx *= 0.5; s.vz *= 0.5; p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } }
     { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; if (nx < 2 || nx > W - 2) { nx = Math.max(2, Math.min(W - 2, nx)); s.vx *= -0.2; } if (nz < 2 || nz > H - 2) { nz = Math.max(2, Math.min(H - 2, nz)); s.vz *= -0.2; } }
+    // ROADS: ride on the road surface (ramps, viaduct, bridges, tunnel); where there is none (water, walls, drops) it's a wall
+    if (this.net) { const here = this.net.surfaceAt(s.x, s.z, this.carY), sf = this.net.surfaceAt(nx, nz, this.carY); if (sf) this.carY = sf.y; else if (here) { nx = s.x; nz = s.z; s.vx *= -0.3; s.vz *= -0.3; } else { const g = this.net.surfaceAt(nx, nz, 0) || this.net.surfaceAt(nx, nz, 8); if (g) this.carY = g.y; } }
     s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
-    if (this.car) { this.car.position.set(s.x, 0.02, s.z); this.car.rotation.y = -s.h; this.car.rotation.z = Math.max(-0.05, Math.min(0.05, -vs * 0.01)); }
+    if (this.car) { this.car.position.set(s.x, this.carY + 0.02, s.z); /* ROADS: carY */ this.car.rotation.y = -s.h; this.car.rotation.z = Math.max(-0.05, Math.min(0.05, -vs * 0.01)); }
   }
   // ---------- frame ----------
   wx = 0; // 0 clear .. 1 storm: greys the sky and dims the sun
@@ -507,9 +435,11 @@ export class City3D {
     if (cv.width !== Math.floor(w * this.renderer.getPixelRatio()) || cv.height !== Math.floor(hh * this.renderer.getPixelRatio())) { this.renderer.setSize(w, hh, false); this.cam.aspect = w / hh; this.cam.updateProjectionMatrix(); }
     if (Math.abs(hour - this.lastHour) > 0.02 || this.wx !== this.lastWx) { this.setHour(hour); this.lastHour = hour; this.lastWx = this.wx; }
     const s = this.st, back = this.camDist, up = this.camDist * 0.55 + 2;
-    const want = new THREE.Vector3(s.x - Math.cos(s.h) * back, up, s.z - Math.sin(s.h) * back);
+    const want = new THREE.Vector3(s.x - Math.cos(s.h) * back, up + this.carY, s.z - Math.sin(s.h) * back);
+    // ROADS: keep the camera under the freeway deck or the tunnel ceiling when the car is below one
+    if (this.net) { const c1 = this.net.ceilingAt(s.x, s.z, this.carY), c2 = this.net.ceilingAt(want.x, want.z, this.carY), c = Math.min(c1 ?? 1e9, c2 ?? 1e9); if (c < 1e8) want.y = Math.min(want.y, c - 0.6); }
     if (this.camPos.lengthSq() === 0) this.camPos.copy(want); else this.camPos.lerp(want, 1 - Math.exp(-dt * 3.5));
-    this.cam.position.copy(this.camPos); this.cam.lookAt(s.x + Math.cos(s.h) * 6, 1.2, s.z + Math.sin(s.h) * 6);
+    this.cam.position.copy(this.camPos); this.cam.lookAt(s.x + Math.cos(s.h) * 6, 1.2 + this.carY, s.z + Math.sin(s.h) * 6); // ROADS: + carY
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     this.renderer.render(this.scene, this.cam);
