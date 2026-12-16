@@ -17,7 +17,7 @@ export function extraClips(base: string, g: string) { return clipPack(base.repla
 /** 'm' or 'f' from a Rocketbox avatar's mesh name (m016_hipoly..., f020_hipoly...). */
 export function genderOf(o: THREE.Object3D) { let g = 'm'; o.traverse((m: any) => { if (m.isSkinnedMesh && /^f\d/.test(m.name)) g = 'f'; }); if ((o as any).userData?.g) g = (o as any).userData.g; return g; }
 
-type Door = { pivot: THREE.Object3D; ang: number; car: THREE.Object3D; side: number; x0: number; x1: number; seat: THREE.Vector3; hw: number; hl: number };
+type Door = { pivot: THREE.Object3D; ang: number; car: THREE.Object3D; side: number; x0: number; x1: number; seat: THREE.Vector3; hw: number; hl: number; roof?: number };
 type Step = { kind: 'walk'; to: [number, number]; run?: boolean } | { kind: 'turn'; face: number; dur: number } | { kind: 'door'; open: boolean; dur: number }
   | { kind: 'sitIn'; dur: number } | { kind: 'standOut'; dur: number } | { kind: 'swing'; inward: boolean; dur: number } | { kind: 'wait'; dur: number };
 
@@ -205,10 +205,11 @@ export class OnFoot {
       seat = new THREE.Vector3(mx - 0.02, Math.max(0, minY + 0.13 - 0.5), mz);
     }
     // keep the driver's head under the headliner (a seated adult's head top is ~1.38 m above their feet)
-    if (roofs.length) { const roof = Math.min(...roofs.filter(y => y > seat.y + 1.0).concat([9])); if (roof < 9) seat.y = Math.min(seat.y, roof - 0.06 - 1.38); }
+    const roofTop = roofs.length ? Math.max(...roofs) : 9;   // the top of the cabin over the driver (the fitHead pass below does the exact fit)
+    if (roofTop < 9 && roofTop > seat.y + 1.0) seat.y = Math.min(seat.y, roofTop - 0.08 - 1.38);
     if (me) car.add(me);
     car.rotation.y = r0; car.position.copy(p0); car.updateMatrixWorld(true);
-    this.doorCar = car; this.door = { pivot, ang: 0, car, side: -1, x0, x1, seat, hw, hl };
+    this.doorCar = car; this.door = { pivot, ang: 0, car, side: -1, x0, x1, seat, hw, hl, roof: roofTop < 9 && roofTop > seat.y + 0.9 ? roofTop : undefined };
     return this.door;
   }
   setDoor(a: number) { const d = this.prepDoor(); if (!d) return; d.ang = a; d.pivot.rotation.y = -a; }
@@ -339,6 +340,18 @@ export class OnFoot {
     o.traverse((m: any) => { if (m.isMesh) m.castShadow = false; });   // the cabin hides the driver's shadow anyway
     if (this.mo) { this.mo.cancel(); this.mo.sit('SitTable'); }
   }
+  /** Measure the seated driver's head against the headliner and sink them into the seat until it clears. */
+  headDrop = 0; headBone: THREE.Object3D | null = null;
+  fitHead() {
+    const o = this.o, car = this.c3.car, d = this.door; if (!o || !car || !d || d.roof === undefined) return;
+    if (!this.headBone || !o.getObjectById(this.headBone.id)) { this.headBone = null; o.traverse((b: any) => { if (!this.headBone && b.isBone && /head$/i.test(b.name)) this.headBone = b; }); }
+    if (!this.headBone) return;
+    const v = new THREE.Vector3(); this.headBone.getWorldPosition(v); car.worldToLocal(v);
+    const sy = car.scale.y || 1, top = v.y + 0.13 / sy + this.headDrop, roof = (d.roof - 0.05) / sy;
+    const want = Math.max(0, Math.min(0.45 / sy, top - roof));
+    this.headDrop += (want - this.headDrop) * 0.5;
+    o.position.y = d.seat.y + 0.02 - this.headDrop;
+  }
   unseat() { const o = this.o; if (o && o.parent !== this.c3.scene) { o.removeFromParent(); this.c3.scene.add(o); } if (o) o.traverse((m: any) => { if (m.isMesh) m.castShadow = true; }); }
   /** Called every frame from City3D.render(): the walking camera, and the driver in the car. */
   frame(dt: number) {
@@ -348,6 +361,7 @@ export class OnFoot {
       if (this.door && this.doorCar !== this.c3.car) { this.door = null; this.sitInCar(); }
       const d = Math.hypot(this.c3.cam.position.x - this.c3.st.x, this.c3.cam.position.z - this.c3.st.z);
       this.mo.update(dt, 0, 0, d > 30 ? 2 : 1);
+      if (!this.seq.length) this.fitHead();
     }
   }
 

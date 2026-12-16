@@ -291,16 +291,21 @@ const huddleUnread = () => G.S.employees.length ? CHANNELS.reduce((a, c) => a + 
 // ---------- notifications ----------
 let noteT = 0;
 function notify(app: string, title: string, text: string, go = '') {
-  notes.push({ app, title, text, go }); if (notes.length > 4) notes.shift();
+  notes.push({ app, title, text, go }); if (notes.length > 2) notes.shift();
+  if (P.app) { notes.length = 0; return; }   // inside an app the badge is enough: never cover its title and back button
   if (!noteT) showNote();
+}
+function hideNote() {
+  notes.length = 0; clearTimeout(noteT); noteT = 0;
+  const el = document.querySelector('#phone .pnote') as HTMLElement; if (el) { el.classList.remove('in'); el.hidden = true; }
 }
 function showNote() {
   const el = document.querySelector('#phone .pnote') as HTMLElement; const n = notes.shift();
   if (!el || !n || !phoneVisible()) { noteT = 0; notes.length = 0; return; }
   const c = COMM.find(x => x.id === n.app);
   el.innerHTML = `<span class="ptile sm ${c?.cls || ''}">${svg(GLYPH[n.app] || GLYPH.msgs, c?.fill)}</span><div><b>${esc(n.title)}</b><small>${esc(nameOf(n.app))} · now</small><p>${esc(n.text.slice(0, 110))}</p></div>`;
-  el.dataset.go = n.go || 'open:' + n.app; el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
-  noteT = window.setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); noteT = window.setTimeout(() => { el.hidden = true; noteT = 0; if (notes.length) showNote(); }, 320); }, 4200);
+  el.dataset.go = n.go || 'open:' + n.app; el.classList.toggle('inapp', !!P.app); el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
+  noteT = window.setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); noteT = window.setTimeout(() => { el.hidden = true; noteT = 0; if (notes.length) showNote(); }, 320); }, P.app ? 2400 : 4200);
 }
 A.bus.on(e => {
   if (e.type !== 'log' || !G.S || !(P.wasPhone || P.open)) return;
@@ -548,6 +553,7 @@ function openApp(id: string, from?: HTMLElement) {
   if (P.open && !COMM_IDS.has(id) && !isPhone()) { closeOverlay(); deskOpen(id); return; }
   if (!COMM_IDS.has(id)) { if (!PHONE_APPS.has(id)) { A.toast('That needs your laptop. Head to your desk at home or at the office.', 'bad'); return; } setApp(id); }
   P.sub = { ix: P.sub.ix }; P.app = id; P.lastApp = '';
+  hideNote();
   const el = build(), app = el.querySelector('.papp') as HTMLElement, home = el.querySelector('.phome') as HTMLElement, scr = el.querySelector('.pscr').getBoundingClientRect();
   const r = from ? from.getBoundingClientRect() : null;
   app.style.setProperty('--ox', r ? `${r.left + r.width / 2 - scr.left}px` : '50%'); app.style.setProperty('--oy', r ? `${r.top + r.height / 2 - scr.top}px` : '50%');

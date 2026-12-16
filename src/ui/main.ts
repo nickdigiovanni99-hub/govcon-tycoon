@@ -463,3 +463,7 @@ A.bus.on(e => {
 window.__game = A;
 window.__ui = { deskOpen, openGym, openWardrobe, W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor, setMode };
 loadWorldData();
+
+// keyboard-only focus rings: set on Tab/arrows, cleared by the mouse
+addEventListener('keydown', e => { if (/^(Tab|Arrow|Page|Home|End)/.test(e.key)) document.documentElement.dataset.kbd = '1'; }, true);
+addEventListener('pointerdown', () => { delete document.documentElement.dataset.kbd; }, true);

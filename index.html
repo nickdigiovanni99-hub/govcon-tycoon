@@ -925,6 +925,21 @@ table.rivals .meter{width:72px}
 /* dock: a badge outranks the number-key hint, so the app name is never cut to "Capabil…" (aria-keyshortcuts still announces it) */
 #dock:focus-within .app b+.dk{display:none}
 .soont td.ld{white-space:nowrap}
+
+/* phone polish: desk apps inside the phone */
+.pbiz #pane .ph{margin-bottom:10px}.pbiz #pane .ph h1{display:none}
+.pbiz #pane .ph p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 8px}
+.pbiz #pane .ph .acts,.pbiz #pane .ph>div:last-child{display:flex;flex-wrap:wrap;gap:6px}
+.pbiz #pane .card,.pbiz #pane article{padding:12px;border-radius:14px}
+.pbiz #pane h2,.pbiz #pane .card h3{font-size:16px}
+.pbiz #pane .btn,.pbiz #pane button{max-width:100%;white-space:normal}
+.pbiz #pane{padding-bottom:56px}
+@container (max-width:420px){.backoff .bo .tr{grid-template-columns:1fr!important}.backoff .bo .tr>span{grid-column:auto!important}}
+/* focus rings only for keyboard users */
+html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:focus-visible .ptile{outline:none!important;box-shadow:none}
+/* banners: compact, never cover an open app's back button for long */
+.papp:not([hidden]) ~ .pnote,.pnote.inapp{top:4px;padding:7px 10px;border-radius:16px}.pnote.inapp p{-webkit-line-clamp:1}
+#phone select.send,#phone .acts select{max-width:100%;min-width:0;flex:1 1 140px}#phone .acts{flex-wrap:wrap}
 </style>
 </head>
 <body>
