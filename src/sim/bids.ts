@@ -13,7 +13,7 @@ import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field, winBr
 import { personOutput, bureaucracy, wsCount, wsPeople, wsShare, addRep, ttm } from './derived';
 import { tally } from './backoffice';
 import { checkAchievements } from './achievements';
-import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead, totalSlots, personTally, teamLog, first, leadsChanged } from './leads';
+import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead, totalSlots, personTally, teamLog, first, leadsChanged, selfPool, talent } from './leads';
 import type { Person } from '../core/state';
 import { mastery, buffActive } from './minigames';
 
@@ -172,7 +172,7 @@ export function dailyBids() {
       if (work <= 0) continue; // the founder leads it, or nobody has room: it waits for you
       const w = work * B.proposal.sessionPower / p.opp.effort * 100 * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
       tally('prop', 'pts', Math.min(w, 100 - p.progress)); if (e) personTally(e.id, 'pts', Math.min(w, 100 - p.progress));
-      const sk = e ? e.skill * 0.6 + avgSk * 0.4 : avgSk;
+      const sk = (e ? e.skill * 0.6 + avgSk * 0.4 : avgSk) + (e ? (talent(e) - 1) * 4 : 0);
       addPropWork(p, w, 30 + sk * 6.5 + G.rng.range(-5, 5) + (war ? 4 : 0));
       const who = e ? e.name + "'s" : 'Your proposal team\'s';
       for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'gold' || pw.length >= 2)) { runReview(p, k, who); tally('prop', 'reviews', 1); if (e) personTally(e.id, 'reviews'); feedOnly(`${REVIEWS[k].name} done on ${p.opp.title}.`, e); }
@@ -225,7 +225,7 @@ export function bidChance(o: Opp) {
 }
 export function dailyBidRules() {
   const S = G.S, r = bidRules();
-  if (wsCount('prop') <= 0) return;
+  if (!selfPool('prop').length) return;
   // the first proposal hire switches the bid rules on: the team picks up RFPs your capture team is tracking
   if (!(r as any).init) { (r as any).init = true; if (!r.on && !(r as any).set) { r.on = true; log('Your proposal team will now pick up RFPs you are tracking on their own. Tune it in Pipeline, Bid rules.', 'good'); } }
   if (!r.on) return;

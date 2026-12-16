@@ -316,11 +316,17 @@ function marks(D: MapData, S: MapState) {
 /** Screen-space heading angle of a world heading h (car: forward = (cos h, sin h)). */
 const scrAng = (D: MapData, h: number) => Math.atan2((D.flip ? -1 : 1) * Math.sin(h), Math.cos(h));
 
+// GTA-style radar: small in the corner, click it to expand in place, the expand button (or M) for the full map
+let miniExpanded = (() => { try { return localStorage.getItem('govcon-mini-exp') === '1'; } catch { return false; } })();
+let miniGrow = miniExpanded ? 1 : 0;
+export function toggleMiniExpand(v = !miniExpanded) { miniExpanded = v; try { localStorage.setItem('govcon-mini-exp', v ? '1' : '0'); } catch { /* ignore */ } }
 function drawMini(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: MapData, S: MapState, dt: number) {
-  const size = Math.round(Math.max(170, Math.min(250, cw * 0.2))), cap = 20;
+  miniGrow += ((miniExpanded ? 1 : 0) - miniGrow) * (1 - Math.exp(-Math.min(0.1, dt) * 10));
+  const small = Math.max(120, Math.min(165, cw * 0.12)), big = Math.max(220, Math.min(340, cw * 0.26, ch * 0.45));
+  const size = Math.round(small + (big - small) * miniGrow), cap = 20;
   const x0 = cw - size - 16, y0 = ch - size - cap - 16;
   // zoom widens with speed; on foot it closes in
-  const span = S.foot ? 65 : 95 + Math.min(1, Math.abs(S.speed) / 24) * 175;
+  const span = (S.foot ? 65 : 95 + Math.min(1, Math.abs(S.speed) / 24) * 175) * (1 + miniGrow * 0.7);
   const kWant = size / 2 / span;
   const headUp = !ST.north;
   const hh = S.camH ?? S.h;
@@ -377,8 +383,8 @@ function drawMini(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: MapD
   const road = here && here.d < 14 ? here.r.name : S.foot ? 'On foot' : '';
   ctx.fillStyle = COL.ink; ctx.fillText(fit(ctx, road, size - (route ? 70 : 4)), x0 + 2, y0 + size + cap / 2 + 2);
   if (route && S.target) { ctx.textAlign = 'right'; ctx.fillStyle = COL.route; ctx.fillText(dist(route.len), x0 + size - 2, y0 + size + cap / 2 + 2); }
-  // the whole minimap area: click opens the full map
-  buttons.push({ r: [x0, y0, x0 + size, y0 + size + cap], fn: () => toggleBigMap(true) });
+  // the whole minimap area: click grows or shrinks it in its corner
+  buttons.push({ r: [x0, y0, x0 + size, y0 + size + cap], fn: () => toggleMiniExpand() });
   lastMini = [x0 - 5, y0 - 5, size + 10, size + cap + 10];
 }
 let lastMini: number[] = [0, 0, 0, 0];

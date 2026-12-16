@@ -5,7 +5,7 @@ import { BALANCE as B } from '../config/balance';
 import { BUYERS, VEHICLES } from '../config/content';
 import type { Opp } from '../core/state';
 import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle, canBid, winChance, evalOf, EVAL_NAME } from './opps';
-import { assignLeads, freeSlots, nextLead, leadPool, leadPerson, leadLoads, leadOutput, supportOutput, leadsChanged, teamLog, personTally, first } from './leads';
+import { assignLeads, freeSlots, nextLead, leadPool, leadPerson, leadLoads, leadOutput, supportOutput, leadsChanged, teamLog, personTally, first, directedOutput } from './leads';
 import { tally } from './backoffice';
 import { bdInsider } from './people';
 import { wsCount, pastPerfCount } from './derived';
@@ -45,7 +45,7 @@ export function dailyCapture() {
     log(`Your contact at ${b.short} gave you a heads-up on ${o.title}, expected ${dateLabel(o.rfpDay, { month: 'short', year: 'numeric' })}.`, 'good');
   }
   // BD staff: find forecasts, warm up offices, and capture leads qualify and work their pursuits
-  const bd = wsCount('bd');
+  const bd = directedOutput('cap');
   if (bd > 0) {
     const pool = leadPool('cap');
     if (rng.chance(Math.min(0.9, C.bdForecastChance * bd))) {

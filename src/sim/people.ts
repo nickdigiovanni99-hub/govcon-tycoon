@@ -3,7 +3,7 @@ import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
-import { defaultTitle, titlesFor } from '../config/positions';
+import { defaultTitle, titlesFor, fitLevel } from '../config/positions';
 import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
@@ -15,7 +15,7 @@ import { counterIssue, openIssues, resolveIssue } from './politics';
 import { openDecisions, decide } from './partners';
 import { RIVALS, BUYERS } from '../config/content';
 import { tally } from './backoffice';
-import { teamLog, personTally } from './leads';
+import { teamLog, personTally, leadLoads, leadPool, needsDirection } from './leads';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -33,7 +33,7 @@ export function genCandidate(): Person {
   const fn = need.length && rng.chance(0.5 + Math.min(0.3, rq * 0.1)) ? rng.pick(need) : rng.pick(FN_IDS);
   const maxIdx = clamp(2 + Math.floor(S.rep / 11) + Math.floor(rq), 2, LEVELS.length - 1);
   const lvIdx = Math.min(maxIdx, Math.floor(Math.pow(rng.next(), 1.6) * (maxIdx + 1)));
-  const L = LEVELS[lvIdx];
+  const L = levelOf(fitLevel(fn, LEVELS[lvIdx].id));
   const clear = rng.chance(0.25 + rq * 0.05) ? (rng.chance(0.35) ? 'TS/SCI' : 'Secret') : 'None';
   const tl = titlesFor(fn, L.id);
   return withContacts({ id: rng.id(), name: randomName(), fn, level: L.id, title: tl.length ? rng.pick(tl) : undefined, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
@@ -45,7 +45,7 @@ export function streetCandidate(fn?: Person['fn']): Person {
   const rng = G.rng, need = staffingGaps().map(g => g.fn);
   const f = fn || (need.length && rng.chance(0.7) ? rng.pick(need) : rng.pick(FN_IDS));
   const lv = rng.pick(['junior', 'junior', 'mid', 'mid', 'senior'].filter(id => LEVELS.some(L => L.id === id)));
-  const L = levelOf(lv), clear = rng.chance(0.12) ? 'Secret' : 'None', tl = titlesFor(f, L.id);
+  const L = levelOf(fitLevel(f, lv)), clear = rng.chance(0.12) ? 'Secret' : 'None', tl = titlesFor(f, L.id);
   return withContacts({ id: rng.id(), name: randomName(), fn: f, level: L.id, title: tl.length ? rng.pick(tl) : undefined,
     skill: clamp(rng.int(L.skill[0], L.skill[1]) - (rng.chance(0.4) ? 1 : 0), 1, 10), salary: Math.round(salaryFor(f, L.id, clear) * 0.95 / 1000) * 1000,
     clearance: clear, look: randomLook(), morale: 72, mode: 'remote', assign: FUNCTIONS[f].ws, wantsMode: rng.pick(['hybrid', 'onsite', 'any', 'remote']) });
@@ -292,6 +292,11 @@ export function attention() {
     if (c.badMonths >= 2) out.push({ kind: 'bad', text: `Cure notice on ${c.title}: ${Math.round(k.cov * 100)}% staffed. Staff it before the month closes or it is terminated for default.`, app: 'contracts' });
     else if (c.badMonths === 1) out.push({ kind: 'bad', text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: 'contracts' });
     else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: 'warn', text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: 'contracts' });
+  }
+  // juniors with nobody to direct them sit idle until you hand them a pursuit or proposal
+  for (const k of ['prop', 'cap'] as const) {
+    const loads = leadLoads(k), idle = leadPool(k).filter(e => needsDirection(e, k) && !loads.get(e.id)?.length);
+    if (idle.length) out.push({ kind: 'warn', text: `${idle.map(e => e.name.split(' ')[0]).join(', ')} ${idle.length > 1 ? 'are' : 'is'} waiting on you: juniors on ${k === 'prop' ? 'proposals' : 'capture'} only work what you hand them. Make them lead a ${k === 'prop' ? 'proposal' : 'pursuit'}, or hire someone mid-level or above to run the team.`, app: k === 'prop' ? 'props' : 'pipe' });
   }
   // Overstaffing: billing caps at 100% staffed, so people beyond the seats are paid but earn nothing.
   { let extra = 0, cost = 0, n = 0;

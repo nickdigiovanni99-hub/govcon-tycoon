@@ -1,3 +1,5 @@
+import { LADDERS, fitLevel, titlesFor } from '../config/positions';
+import type { FnId } from '../config/content';
 // Game lifecycle: new game, save, load, and migration of older saves.
 import { G, setState, syncSeed, log, money, toast } from './ctx';
 import { BALANCE as B } from '../config/balance';
@@ -77,6 +79,12 @@ export function migrate(raw: any): GameState {
 
   raw.home ||= { id: 'studio', own: false, since: raw.day || 1 }; // homes: old saves keep the studio (src/sim/homes.ts)
   migrateCars(raw); // cars: fuel, wear, damage and upgrades (src/sim/carcare.ts); fills in old saves
+  // realistic title ladders (Dec 16): move people off levels their function doesn't staff, drop invented titles
+  for (const x of [...(raw.employees || []), ...(raw.candidates || []), ...(raw.reqs || [])]) {
+    if (!x || !x.fn || !LADDERS[x.fn as FnId]) continue;
+    const lv = fitLevel(x.fn, x.level); if (lv && lv !== x.level) x.level = lv;
+    const tl = titlesFor(x.fn, x.level); if (x.title && !tl.includes(x.title)) x.title = tl[0];
+  }
   return raw as GameState;
 }
 let saveWarned = 0;

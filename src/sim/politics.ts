@@ -134,7 +134,7 @@ export function resolveIssue(id: string, choice: number): string {
     if (choice === 0) {
       e.salary += i.data.raise; e.morale = Math.min(100, e.morale + 15); e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0));
       // a real promotion: up one rung on the ladder (the C-suite is yours to appoint), with the new title
-      const nx = nextLevel(e.level), old = titleOf(e);
+      const nx = nextLevel(e.level, e.fn), old = titleOf(e);
       if (nx && nx !== 'c') { e.level = nx; const tl = titlesFor(e.fn, nx); e.title = tl.length ? G.rng.pick(tl) : undefined; staffChanged(); }
       log(`You promoted ${e.name} from ${old} to ${titleOf(e)}. They are fired up.`, 'good');
     }

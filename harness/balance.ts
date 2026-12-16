@@ -188,6 +188,9 @@ for (const st of STRATS) {
     rows.firstWin.push(firstWin || 9999); rows.cashMin.push(cashMin);
     const last = G.S.months.slice(-12).map(m => A.pnl(m)); const rev = last.reduce((a, m) => a + m.revenue, 0);
     rows.margin.push(rev ? last.reduce((a, m) => a + m.operating, 0) / rev * 100 : 0);
+    if (process.env.PROPSTAT && !G.S.gameOver) { const S: any = G.S, won = S.contracts.filter((c: any) => S.day - c.startDay <= 365 && !c.favor).reduce((a: number, c: any) => a + c.annual * c.months / 12, 0);
+      const pay = (f: string) => S.employees.filter((e: any) => e.fn === f || e.assign === f).reduce((a: number, e: any) => a + e.salary, 0);
+      console.log(`  PROP ${bg}${s}: won last yr ${fmt(won)} prop pay ${fmt(pay('prop'))} bd pay ${fmt(pay('bd'))} ratio ${(won / Math.max(1, pay('prop') + pay('bd'))).toFixed(1)}x heads ${S.employees.length}`); }
     if (process.env.SHARES && rev && !G.S.gameOver) { const acc: Record<string, number> = {}; for (const m of G.S.months.slice(-12)) for (const [k, v] of Object.entries(m.pl)) acc[k] = (acc[k] || 0) - (v as number); console.log('  ' + bg + s + ' rev ' + fmt(rev) + ' ' + Object.entries(acc).filter(([k]) => k !== 'revenue').sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + (v / rev * 100).toFixed(1) + '%').join(' ')); }
   }
   const n = rows.died.length;

@@ -34,6 +34,32 @@ function person(id: string) {
   return byIdCache.m.get(id);
 }
 export function leadPool(kind: LeadKind) { return poolOf(kind).pool; }
+
+// ---------- autonomy: seniors run their own work; juniors need someone to hand it out ----------
+const JUNIOR = new Set(['intern', 'junior']);
+/** True when this person only works on what they are handed: an intern or junior with no mid-level or more senior teammate to direct them. */
+export function needsDirection(e: Person, kind: LeadKind) {
+  if (!JUNIOR.has(e.level)) return false;
+  return !leadPool(kind).some(p => !JUNIOR.has(p.level));
+}
+/** Everyone on the team who works without being told: anyone mid-level and up, and juniors with a lead over them. */
+export function selfPool(kind: LeadKind) { return leadPool(kind).filter(e => !needsDirection(e, kind)); }
+/** The team's output counting only people who pick up work on their own (plus juniors you gave a lead role). */
+export function directedOutput(kind: LeadKind) {
+  const loads = leadLoads(kind);
+  return leadPool(kind).reduce((a, e) => a + (needsDirection(e, kind) && !loads.get(e.id)?.length ? 0 : leadShare(e, kind) * talent(e)), 0);
+}
+
+// ---------- hidden talent: every capture and proposal hire is better or worse than their resume says ----------
+/** A hidden multiplier on how much business a BD or proposal person actually moves (about 0.45x to 2.2x, most near 1).
+ * Rolled once per person from their id; never shown in the game. */
+export function talent(e: Person) {
+  const x = e as any; if (x.tal != null) return x.tal;
+  let h = 2166136261; for (const c of e.id + 'tal') { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const u1 = ((h & 0xffff) + 1) / 65537, u2 = ((h >>> 16) + 1) / 65537;
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); // normal
+  return (x.tal = Math.round(Math.max(0.45, Math.min(2.2, Math.exp(z * 0.38))) * 100) / 100);
+}
 /** A person's output in the workstream (0 if they are not on it). */
 export function leadShare(e: Person, kind: LeadKind) { return poolOf(kind).share.get(e.id) || 0; }
 export function leadSlots(e: Person, kind: LeadKind) { return Math.max(e.level === 'intern' ? 0 : 1, Math.round(leadShare(e, kind) * SLOTS_PER_OUTPUT[kind])); }
@@ -64,7 +90,7 @@ export function leadLoads(kind: LeadKind) {
 export function leadLoad(e: Person, kind: LeadKind) { return leadLoads(kind).get(e.id)?.length || 0; }
 /** Work speed for one of their items: their share of the team's output, split over what they lead. Overloaded people lose time to switching. */
 export function leadOutput(e: Person, kind: LeadKind, load = leadLoad(e, kind)) {
-  const share = leadShare(e, kind), slots = leadSlots(e, kind), n = Math.max(1, load);
+  const share = leadShare(e, kind) * talent(e), slots = leadSlots(e, kind), n = Math.max(1, load);
   return share / n * (n > slots ? 0.85 : 1);
 }
 export const overloaded = (e: Person, kind: LeadKind, load = leadLoad(e, kind)) => load > leadSlots(e, kind);
@@ -94,7 +120,7 @@ function due(x: Item, kind: LeadKind) { return kind === 'prop' ? (x as Proposal)
 function bestFree(pool: Person[], kind: LeadKind, load: Map<string, number>, slots: Map<string, number>) {
   let best: Person | null = null, bs = -1;
   for (const e of pool) {
-    const free = slots.get(e.id)! - (load.get(e.id) || 0); if (free <= 0) continue;
+    const free = slots.get(e.id)! - (load.get(e.id) || 0); if (free <= 0 || needsDirection(e, kind)) continue;
     const s = free * 10 + e.skill + levelOf(e.level).out;
     if (s > bs) { bs = s; best = e; }
   }
@@ -103,9 +129,9 @@ function bestFree(pool: Person[], kind: LeadKind, load: Map<string, number>, slo
 /** Free lead slots on a team (after explicit and auto picks). */
 export function freeSlots(kind: LeadKind) {
   const loads = leadLoads(kind);
-  return leadPool(kind).reduce((a, e) => a + Math.max(0, leadSlots(e, kind) - (loads.get(e.id)?.length || 0)), 0);
+  return selfPool(kind).reduce((a, e) => a + Math.max(0, leadSlots(e, kind) - (loads.get(e.id)?.length || 0)), 0);
 }
-export function totalSlots(kind: LeadKind) { return leadPool(kind).reduce((a, e) => a + leadSlots(e, kind), 0); }
+export function totalSlots(kind: LeadKind) { return selfPool(kind).reduce((a, e) => a + leadSlots(e, kind), 0); }
 /** The person with the most room, for a new pursuit or proposal. */
 export function nextLead(kind: LeadKind) {
   const pool = leadPool(kind), loads = leadLoads(kind);
@@ -114,7 +140,7 @@ export function nextLead(kind: LeadKind) {
 /** Output that is not tied to a lead: people with no items share their time across everything open. */
 export function supportOutput(kind: LeadKind) {
   const loads = leadLoads(kind);
-  return leadPool(kind).filter(e => !loads.get(e.id)?.length).reduce((a, e) => a + leadShare(e, kind), 0);
+  return leadPool(kind).filter(e => !loads.get(e.id)?.length && !needsDirection(e, kind)).reduce((a, e) => a + leadShare(e, kind) * talent(e), 0);
 }
 
 export function setLead(kind: LeadKind, id: string, who: string) {
@@ -138,10 +164,10 @@ export function leadBonus(kind: LeadKind, x: Item): [string, number] | null {
   const l = leadOf(x, kind); if (!l.who) return null;
   if (l.who === 'you') return null; // your own skill already shows up in what your meetings and writing sessions add
   const e = l.who, lv = levelOf(e.level).out;
-  let v = (e.skill - 5) * 0.8 + (lv >= 2 ? 2 : lv >= 1.4 ? 1 : lv < 0.8 ? -1 : 0);
+  let v = (e.skill - 5) * 0.8 + (lv >= 2 ? 2 : lv >= 1.4 ? 1 : lv < 0.8 ? -1 : 0) + (talent(e) - 1) * 5;
   const over = overloaded(e, kind);
   if (over) v = Math.min(v, 0) - 2;
-  v = Math.max(-3, Math.min(5, Math.round(v)));
+  v = Math.max(-4, Math.min(kind === 'prop' ? 9 : 7, Math.round(v)));
   return [`${LEAD_NAME[kind]}: ${e.name} (${titleOf(e)})${over ? ', stretched thin' : ''}`, v];
 }
 
@@ -150,7 +176,7 @@ export function leadLabel(x: Item, kind: LeadKind) {
   const l = leadOf(x, kind);
   if (l.who === 'you') return 'You';
   if (l.who) { const n = leadLoad(l.who, kind), sl = leadSlots(l.who, kind); return `${l.auto ? 'Auto: ' : ''}${l.who.name}${n > sl ? ` (stretched: ${n} for ${sl})` : ''}`; }
-  return leadPool(kind).length ? 'No lead: the team is full' : kind === 'cap' ? 'No lead: hire a capture manager' : 'No lead: hire a proposal writer';
+  return leadPool(kind).length ? (selfPool(kind).length ? 'No lead: the team is full' : 'No lead: your juniors need you to assign them') : kind === 'cap' ? 'No lead: hire a capture manager' : 'No lead: hire a proposal writer';
 }
 /** What one person is leading, for their Team row. */
 export function leading(e: Person) {
