@@ -464,7 +464,7 @@ export class City3D {
     const u = car.userData, body = u.body as THREE.Object3D | null;
     if (body) { body.rotation.z = s.pitch; body.rotation.x = s.roll; body.position.y = u.body.userData.y0 + s.bob; }
     if (u.wheels) for (const w of u.wheels as THREE.Object3D[]) { w.rotation.y = w.userData.front ? -s.steer : 0; w.rotation.z = -(w.userData.front ? s.spinF : s.spinR); }
-    if (u.tail) (u.tail as THREE.MeshStandardMaterial).emissiveIntensity = s.braking ? 2.6 : 0.4 + this.night() * 1.2;
+    if (u.tail) (u.tail as THREE.MeshStandardMaterial).emissiveIntensity = s.braking ? 1.7 : 0.35 + this.night() * 0.9;
   }
   night() { const h = this.lastHour < 0 ? 12 : this.lastHour; return Math.max(0, Math.min(1, h < 6 || h > 19.5 ? 1 : h > 17.5 ? (h - 17.5) / 2 : h < 7 ? (7 - h) : 0)); }
   // ---------- frame ----------

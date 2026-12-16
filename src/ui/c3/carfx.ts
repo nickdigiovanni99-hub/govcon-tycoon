@@ -42,7 +42,7 @@ function plateTex() {
   g.fillStyle = '#f4f5f2'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#2b3d6b'; g.lineWidth = 3; g.strokeRect(3, 3, 250, 58);
   g.fillStyle = '#c0282c'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('DISTRICT OF COLUMBIA', 128, 17);
   g.fillStyle = '#1d2a55'; g.font = 'bold 34px sans-serif'; g.fillText('GC 4821', 128, 53);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;   // glTF UVs are top-down
 }
 export function paintMat(color: string) {
   const key = 'paint' + color; let m = lib.get(key) as THREE.MeshPhysicalMaterial; if (m) return m;
@@ -58,10 +58,10 @@ export function carMat(src: THREE.Material): THREE.Material {
   switch (name) {
     case 'trim': m = std({ color: '#0c0d0f', roughness: 0.32, metalness: 0.2 }, name); break;
     case 'tyre': m = std({ color: '#1b1b1d', roughness: 0.92, metalness: 0 }, name); break;
-    case 'glass': m = std({ color: '#0a1016', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.66, envMapIntensity: 1.4 }, name); break;
+    case 'glass': m = std({ color: '#091017', roughness: 0.03, metalness: 0.2, transparent: true, opacity: 0.8, side: THREE.DoubleSide, envMapIntensity: 1.6 }, name); break;
     case 'alloy': m = std({ color: '#c9cdd3', roughness: 0.26, metalness: 1 }, name); break;
     case 'head': { const h = std({ color: '#d4dbe4', roughness: 0.1, metalness: 0.3, emissive: '#fff2dc', emissiveIntensity: 0.6 }, name); lampMats.head.push(h); m = h; break; }
-    case 'tail': { const t = std({ color: '#4a0306', roughness: 0.12, metalness: 0.1, emissive: '#ff0603', emissiveIntensity: 0.4 }, name); lampMats.tail.push(t); m = t; break; }
+    case 'tail': { const t = std({ color: '#4a0306', roughness: 0.12, metalness: 0.1, emissive: '#ff0000', emissiveIntensity: 0.35 }, name); lampMats.tail.push(t); m = t; break; }
     case 'seat': case 'interior': m = std({ color: '#2b2c2f', roughness: 0.85, metalness: 0 }, name); break;
     case 'plate': m = std({ color: '#ffffff', roughness: 0.5, metalness: 0, map: plateTex() }, name); break;
     case 'lbred': m = std({ color: '#c01010', emissive: '#ff2020', emissiveIntensity: 2.2 }, name); break;
@@ -222,8 +222,8 @@ export class CarFx {
     (this.blobs.material as THREE.MeshBasicMaterial).opacity = 1 - night * 0.4;
     // lamps and reflections follow the time of day
     for (const h of lampMats.head) h.emissiveIntensity = 0.6 + night * 3.2;
-    for (const h of lampMats.tail) h.emissiveIntensity = 0.4 + night * 1.4;
+    for (const h of lampMats.tail) h.emissiveIntensity = 0.35 + night * 0.9;
     if (lampMats.ai) lampMats.ai.emissiveIntensity = 0.5 + night * 2.6;
-    const ei = 1 - night * 0.75; for (const mm of envMats) mm.envMapIntensity = (mm.name === 'glass' ? 1.4 : 1) * ei;
+    const ei = 1 - night * 0.75; for (const mm of envMats) mm.envMapIntensity = (mm.name === 'glass' ? 1.6 : 1) * ei;
   }
 }
