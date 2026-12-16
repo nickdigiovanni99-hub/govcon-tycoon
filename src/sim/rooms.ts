@@ -71,6 +71,8 @@ export function officeStats(): OfficeStats {
   OSC = { k, v }; return v;
 }
 
+/** Walk-in rooms that count as someone's own office when you assign them. */
+export const OFFICE_ROOMS = ['private_office', 'walled_office', 'exec_office'];
 // ---- desk and office assignments (office rooms only) ----
 // S.seatAsg maps "<item uid>#<seat index>" to an employee id. Your own executive desk is never assignable.
 const asg = (): Record<string, string> => ((G.S as any).seatAsg ||= {});
@@ -107,5 +109,5 @@ export function assignSeat(seatKey: string, eid: string) {
 export function seatMorale(eid: string): [string, number] | null {
   const k = seatOf(eid); if (!k) return null;
   const it = roomItems(roomKey('office')).find(i => i.u === k.split('#')[0]);
-  return it && it.f === 'private_office' ? ['Has their own office', 4] : ['Has their own desk', 1];
+  return it && OFFICE_ROOMS.includes(it.f) ? ['Has their own office', it.f === 'exec_office' ? 5 : 4] : ['Has their own desk', 1];
 }

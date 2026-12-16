@@ -5,7 +5,7 @@ import * as A from '../api';
 import { W, BUILD, isLayoutScene, itemProps, refreshScene, catImg } from './world';
 const { G, money } = A;
 
-const B = { key: '', fid: '', u: '', r: 0, x: 0, y: 0, ok: false, why: '', group: '' };
+const B: any = { key: '', fid: '', u: '', r: 0, x: 0, y: 0, ok: false, why: '', group: '', q: '' };
 const GRID = 0.25;
 const $ = (s) => document.querySelector(s);
 
@@ -15,6 +15,16 @@ function panel() {
     el = document.createElement('div'); el.id = 'build'; el.hidden = true;
     document.querySelector('.worldwrap').appendChild(el);
     el.addEventListener('click', onPanelClick); el.addEventListener('change', onPanelChange);
+    el.addEventListener('input', (e) => { if (e.target.id === 'bsearch') { B.q = e.target.value; renderPanel(); } });
+    el.addEventListener('keydown', (e) => {
+      if (e.target.id === 'bsearch') {
+        if (e.key === 'Escape') { e.preventDefault(); if (B.q) { B.q = ''; renderPanel(); } else { e.target.blur(); document.getElementById('world').focus(); } }
+        else if (e.key === 'Enter') { const first = el.querySelector('.bgrid .bitem'); if (first) { e.preventDefault(); pickFurn(first.dataset.f); } }
+        e.stopPropagation(); return;
+      }
+      const it = e.target.closest && e.target.closest('.bitem');
+      if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pickFurn(it.dataset.f); }
+    });
   }
   return el;
 }
@@ -44,10 +54,18 @@ export function toggleBuild(on = !BUILD.on) {
 }
 
 // ---------- the side panel ----------
-const thumb = (s, r) => {
+// A category rail on the left, a searchable grid of cards on the right; both scroll on their own so nothing is
+// ever cut off, however small the window. Color variants show as swatches on their base piece.
+const pageH = {};
+function pageHeight(i) {
+  if (pageH[i]) return pageH[i];
+  let h = 1; for (const k in W.cat) { const m = W.cat[k]; if ((m.i || 0) === i) h = Math.max(h, m.a[1] + m.a[3]); }
+  return (pageH[i] = h);
+}
+const thumb = (s, r, box = 74) => {
   const key = (W.cat[s + '_' + r] ? s + '_' + r : Object.keys(W.cat).find(k => k.startsWith(s + '_'))); const m = W.cat[key]; if (!m) return '';
-  const sc = Math.min(54 / m.a[2], 54 / m.a[3]);
-  return `<span class="bthw"><i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${((catImg().naturalHeight || 1580) * sc).toFixed(1)}px"></i></span>`;
+  const i = m.i || 0, sc = Math.min(box / m.a[2], box / m.a[3], 1.1);
+  return `<span class="bthw"><i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-image:url(assets/catalog/catalog__atlas${i}.webp);background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${(pageHeight(i) * sc).toFixed(1)}px"></i></span>`;
 };
 function statsLine() {
   const home = B.key === 'apartment';
@@ -62,53 +80,83 @@ function statsLine() {
     <span>Company cash ${money(G.S.cash)}</span></div>`;
 }
 const home = () => B.key === 'apartment';
+const ACT_WORD = { sleep: 'sleep here', laptop: 'work here', coffee: 'coffee', cook: 'cook here', tv: 'watch TV', play: 'play (eases burnout)', nap: 'power naps', wardrobe: 'change clothes', mydesk: 'your desk', relax: 'relax (eases burnout)' };
 function effects(f) {
   const e = [];
   if (f.desks) e.push(`${f.desks} desk${f.desks > 1 ? 's' : ''}`);
-  if (f.comfort) e.push(`comfort +${f.comfort}`);
-  if (f.collab) e.push(`collab +${f.collab}`);
-  if (f.focus) e.push(`focus +${f.focus}`);
-  if (f.morale) e.push(`morale +${f.morale}`);
+  if (f.comfort && home()) e.push(`comfort +${f.comfort}`);
+  if (f.collab && !home()) e.push(`collab +${f.collab}`);
+  if (f.focus && !home()) e.push(`focus +${f.focus}`);
+  if (f.morale && !home()) e.push(`morale +${f.morale}`);
   if (f.space && !home()) e.push({ meet: 'hosts formal meetings', lounge: 'guests, team socials', play: 'team socials', kitchen: 'feeds guests and staff', private: 'one-on-ones' }[f.space]);
-  if (f.gym) e.push('home workouts');
-  if (f.act === 'stretch') e.push('daily stretch');
+  if (f.gym) e.push(home() ? 'home workouts' : 'fitness perk');
+  else if (f.act === 'stretch') e.push('daily stretch');
+  else if (f.act && home() && ACT_WORD[f.act] && f.act !== 'mydesk') e.push(ACT_WORD[f.act]);
+  else if (f.act === 'coffee' && !home()) e.push('free coffee');
   return e.join(', ');
+}
+const norm = (t) => (t || '').toLowerCase();
+function matches(f, q) {
+  if (!q) return true;
+  const hay = norm(`${f.name} ${f.group} ${f.desc} ${f.tags || ''} ${f.id.replace(/_/g, ' ')}`);
+  return q.split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+/** The pieces you can place here, base pieces only (variants hang off their base). */
+function catalog() {
+  const all = A.FURN.filter(f => A.canPlaceHere(f, B.key));
+  const vars = {}; for (const f of all) if (f.variantOf) (vars[f.variantOf] ||= []).push(f);
+  return { bases: all.filter(f => !f.variantOf || !all.some(g => g.id === f.variantOf)), vars };
+}
+function card(f, vars) {
+  const fam = [f, ...(vars[f.id] || [])], pick = fam.find(v => v.id === B.fid) || f, on = fam.some(v => v.id === B.fid);
+  const sw = fam.length > 1 ? `<span class="bsw">${fam.map(v => `<button class="${v.id === pick.id ? 'on' : ''}" data-f="${v.id}" style="background:${v.swatch || '#ccc'}" title="${v.name}" aria-label="${v.name}"></button>`).join('')}</span>` : '';
+  const fx = effects(pick);
+  return `<div class="bitem${on ? ' on' : ''}" data-f="${pick.id}" role="button" tabindex="0" title="${pick.desc.replace(/"/g, '&quot;')}">
+    ${thumb(pick.parts[0].s, pick.rots[0])}<b>${pick.name}</b><small>${money(pick.price)}</small>${fx ? `<em>${fx}</em>` : ''}${sw}</div>`;
 }
 export function renderPanel() {
   const el = panel(); if (!BUILD.on) return;
-  const home = B.key === 'apartment';
-  const list = A.FURN.filter(f => A.canPlaceHere(f, B.key));
-  const groups = [...new Set(list.map(f => f.group))];
-  if (!groups.includes(B.group)) B.group = groups[0];
+  const isHome = home(), { bases, vars } = catalog();
+  const cats = A.CATEGORIES.filter(c => bases.some(f => f.group === c));
+  if (!cats.includes(B.group)) B.group = cats[0];
+  const q = norm(B.q).trim();
+  const shown = q ? bases.filter(f => matches(f, q) || (vars[f.id] || []).some(v => matches(v, q))) : bases.filter(f => f.group === B.group);
   const sel = B.u ? A.roomItems(B.key).find(i => i.u === B.u) : null, sf = A.FURN_BY_ID[sel ? sel.f : B.fid];
-  el.innerHTML = `<header><h3>${home ? 'Furnish your home' : 'Build out the office'}</h3><button class="bx" data-b="close" aria-label="Close build mode">Done</button></header>
+  const gridScroll = el.querySelector('.bgrid')?.scrollTop || 0, railScroll = el.querySelector('.brail')?.scrollTop || 0;
+  const hadFocus = document.activeElement && document.activeElement.id === 'bsearch';
+  el.innerHTML = `<header><h3>${isHome ? 'Furnish your home' : 'Build out the office'}</h3><button class="bx" data-b="close" aria-label="Close build mode">Done</button></header>
     ${statsLine()}
-    <div class="btabs">${groups.map(g => `<button data-g="${g}" class="${g === B.group ? 'on' : ''}">${g}</button>`).join('')}</div>
-    <div class="bgrid">${list.filter(f => f.group === B.group).map(f => `<button class="bitem${B.fid === f.id ? ' on' : ''}" data-f="${f.id}" title="${f.desc}">
-      ${thumb(f.parts[0].s, f.rots[0])}<b>${f.name}</b><small>${money(f.price)}</small><em>${effects(f)}</em></button>`).join('')}</div>
+    <div class="bsearch"><input id="bsearch" type="search" placeholder="Search ${bases.length} pieces: sofa, desk, plant..." value="${(B.q || '').replace(/"/g, '&quot;')}" autocomplete="off" spellcheck="false" aria-label="Search the catalog"></div>
+    <div class="bbody">
+      <nav class="brail" aria-label="Categories">${cats.map(c => `<button data-g="${c}" class="${!q && c === B.group ? 'on' : ''}">${c}<i>${bases.filter(f => f.group === c).length}</i></button>`).join('')}</nav>
+      <div class="bgrid">${shown.length ? shown.map(f => card(f, vars)).join('') : `<p class="bnone">Nothing matches "${B.q}".</p>`}</div>
+    </div>
     <div class="bsel">${sf ? `<b>${sel ? 'Moving' : 'Placing'}: ${sf.name}</b><span>${sf.desc}</span>${sel && sf.moveFee ? `<span>Built in: moving it costs ${money(sf.moveFee)}.</span>` : ''}
       <div class="bacts"><button class="btn sm" data-b="rot">Turn (R)</button>${sel ? `<button class="btn sm" data-b="sell">Sell for ${money(Math.round(sf.price / 2))} (Del)</button>` : ''}<button class="btn sm ghost" data-b="cancel">Cancel (Esc)</button></div>
-      ${sel && !home ? assignUI(sel) : ''}
+      ${sel && !isHome ? assignUI(sel) : ''}
       ${B.why ? `<span class="bad">${B.why}</span>` : ''}`
       : `<span>Pick something to buy, or click a piece in the room to move it. Walk with WASD to see more of the room.</span>`}</div>`;
+  const g = el.querySelector('.bgrid'); if (g) g.scrollTop = gridScroll; const r = el.querySelector('.brail'); if (r) r.scrollTop = railScroll;
+  if (hadFocus) { const i = el.querySelector('#bsearch'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 // Who sits here: one picker per seat. Your own executive desk is not assignable.
 function assignUI(sel) {
   const seats = A.assignableSeats(B.key).filter(st => st.u === sel.u); if (!seats.length) return '';
   const people = G.S.employees.filter(e => e.mode !== 'remote').slice().sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="bassign"><b>${sel.f === 'private_office' ? 'Whose office is this?' : 'Who sits here?'}</b>${seats.map((st, i) => {
+  return `<div class="bassign"><b>${A.OFFICE_ROOMS.includes(sel.f) ? 'Whose office is this?' : 'Who sits here?'}</b>${seats.map((st, i) => {
     const cur = A.seatHolder(st.key);
     return `<label>${seats.length > 1 ? `Seat ${i + 1}` : 'Assigned to'} <select data-seat="${st.key}"><option value="">Open seat (anyone)</option>${people.map(e => `<option value="${e.id}"${e.id === cur ? ' selected' : ''}>${e.name}, ${A.titleOf(e)}</option>`).join('')}</select></label>`;
-  }).join('')}<small>${sel.f === 'private_office' ? 'Their own office: +4 morale and better focus.' : 'A desk of their own: +1 morale.'} Remote staff are not listed.</small></div>`;
+  }).join('')}<small>${A.OFFICE_ROOMS.includes(sel.f) ? 'Their own office: +4 morale and better focus.' : 'A desk of their own: +1 morale.'} Remote staff are not listed.</small></div>`;
 }
 function onPanelChange(e) {
   const t = e.target; if (!t.dataset || !t.dataset.seat) return;
   A.assignSeat(t.dataset.seat, t.value); refreshScene(); renderPanel();
 }
+function pickFurn(fid) { cancelMove(); B.fid = fid; B.r = A.FURN_BY_ID[B.fid].rots[0]; B.why = ''; check(); renderPanel(); document.getElementById('world').focus(); }
 function onPanelClick(e) {
-  const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.g) { B.group = t.dataset.g; renderPanel(); return; }
-  if (t.dataset.f) { cancelMove(); B.fid = t.dataset.f; B.r = A.FURN_BY_ID[B.fid].rots[0]; B.why = ''; renderPanel(); document.getElementById('world').focus(); return; }
+  const t = e.target.closest('button, .bitem'); if (!t) return;
+  if (t.dataset.g) { B.group = t.dataset.g; B.q = ''; renderPanel(); const g = panel().querySelector('.bgrid'); if (g) g.scrollTop = 0; return; }
+  if (t.dataset.f) { pickFurn(t.dataset.f); return; }
   const b = t.dataset.b;
   if (b === 'close') toggleBuild(false);
   else if (b === 'rot') turn();
@@ -141,16 +189,20 @@ function check() {
   B.ok = true;
 }
 // ---------- picking what you clicked: the piece's visible pixels, not just the floor under it ----------
-let ALPHA = null;
-function alphaAt(x, y) {
-  if (!ALPHA) {
-    const im = catImg(); if (!(im.complete && im.naturalWidth)) return 255;
+// alpha channel of each atlas page, read once on first use (alpha only, to keep memory down)
+const ALPHA = {};
+function alphaAt(i, x, y) {
+  let A_ = ALPHA[i];
+  if (!A_) {
+    const im = catImg(i); if (!(im.complete && im.naturalWidth)) return 255;
     const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-    ALPHA = { w: c.width, d: g.getImageData(0, 0, c.width, c.height).data };
+    const rgba = g.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height);
+    for (let k = 0; k < a.length; k++) a[k] = rgba[k * 4 + 3];
+    A_ = ALPHA[i] = { w: c.width, d: a };
   }
-  x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= ALPHA.w) return 0;
-  return ALPHA.d[(y * ALPHA.w + x) * 4 + 3] || 0;
+  x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= A_.w) return 0;
+  return A_.d[y * A_.w + x] || 0;
 }
 const depth = (p) => p.flat ? -1e9 : (p.foot[0] + p.foot[2]) - (p.foot[1] + p.foot[3]);
 /** The front-most piece whose sprite is under this screen point (scene pixels). */
@@ -159,7 +211,7 @@ function pickAt(sx, sy) {
   for (const p of W.scene.d.props) {
     if (!p.cat) continue; const a = p.a, x = sx - p.px[0], y = sy - p.px[1];
     if (x < 0 || y < 0 || x >= a[2] || y >= a[3]) continue;
-    if (alphaAt(a[0] + x, a[1] + y) < 40) continue;
+    if (alphaAt(p.ai || 0, a[0] + x, a[1] + y) < 40) continue;
     const dd = depth(p); if (dd > bd) { bd = dd; best = p; }
   }
   return best;
@@ -217,14 +269,13 @@ BUILD.draw = (ctx, d, P) => {
     }
   }
   const gp = ghost(); if (!gp.length) return;
-  const im = catImg(); if (!(im.complete && im.naturalWidth)) return;
   for (const p of gp) {
     const f = p.foot, q = [P(d, f[0], f[1]), P(d, f[2], f[1]), P(d, f[2], f[3]), P(d, f[0], f[3])];
     ctx.fillStyle = B.ok ? 'rgba(70,190,120,0.30)' : 'rgba(220,70,60,0.34)'; ctx.strokeStyle = B.ok ? '#3fbf78' : '#e0483c'; ctx.lineWidth = 2;
     ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   ctx.globalAlpha = 0.78;
-  for (const p of gp) ctx.drawImage(im, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]);
+  for (const p of gp) { const im = catImg(p.ai || 0); if (im.complete && im.naturalWidth) ctx.drawImage(im, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]); }
   ctx.globalAlpha = 1;
 };
 export function initBuild() {
