@@ -1,0 +1,148 @@
+// Career progression: a company tier ladder with a big moment at every promotion, Career XP for everything
+// you get done, and three fresh weekly challenges every Monday with a streak for clearing all of them.
+import { G, log, toast, money, modal } from './ctx';
+import { ttm, pastPerfCount } from './derived';
+import { post } from '../core/ledger';
+
+export interface CareerTier { id: string; name: string; blurb: string; need: { ttm?: number; wins?: number; heads?: number; pp?: number; prime?: boolean }; reward: { rep?: number; contacts?: number; energy?: number; cash?: number } }
+export const CAREER_TIERS: CareerTier[] = [
+  { id: 'garage', name: 'Kitchen-table startup', blurb: 'A laptop, a SAM registration in progress, and big plans.', need: {}, reward: {} },
+  { id: 'vendor', name: 'Registered vendor', blurb: 'You are in SAM and you have put a bid in. The government knows you exist.', need: { wins: 0 }, reward: { contacts: 2 } },
+  { id: 'first', name: 'Federal contractor', blurb: 'Your first award. Somebody in a buying office trusted you.', need: { wins: 1 }, reward: { rep: 3, cash: 5000 } },
+  { id: 'shop', name: 'Small shop', blurb: 'Half a million a year and a team that bills.', need: { ttm: 500e3, wins: 3, heads: 3 }, reward: { rep: 3, contacts: 3, energy: 10 } },
+  { id: 'rising', name: 'Rising sub', blurb: 'Primes return your calls now.', need: { ttm: 1.5e6, wins: 6, pp: 2 }, reward: { rep: 4, contacts: 4, cash: 15000 } },
+  { id: 'contender', name: 'Prime contender', blurb: 'You win work in your own name, not just on someone else\'s team.', need: { ttm: 4e6, prime: true, pp: 3 }, reward: { rep: 5, energy: 15 } },
+  { id: 'emerging', name: 'Emerging small business', blurb: 'Eight figures is in sight. So is the size standard.', need: { ttm: 10e6, heads: 40 }, reward: { rep: 5, contacts: 6, cash: 50000 } },
+  { id: 'established', name: 'Established contractor', blurb: 'Agencies know your name, and so do recruiters at your rivals.', need: { ttm: 25e6, heads: 100, pp: 8 }, reward: { rep: 6, energy: 20 } },
+  { id: 'midtier', name: 'Mid-tier integrator', blurb: 'Too big for set-asides, not yet big enough to bully the primes. Welcome to the valley.', need: { ttm: 60e6, heads: 250 }, reward: { rep: 6, contacts: 10, cash: 150000 } },
+  { id: 'large', name: 'Large systems integrator', blurb: 'You are the prime now. Small businesses court you.', need: { ttm: 150e6, heads: 600 }, reward: { rep: 8, energy: 25 } },
+  { id: 'beltway', name: 'Beltway giant', blurb: 'The Beltway Ledger runs your quarterly results on the front page.', need: { ttm: 400e6 }, reward: { rep: 10 } },
+];
+
+const st = () => G.S as any;
+const car = () => (st().career ||= { tier: 0, xp: 0, lvl: 1, wk: null, streak: 0, best: 0, cnt: {} });
+
+// ---------- tiers ----------
+function primeWins() { return (G.S.contracts as any[]).filter(c => c.tier !== 'sub' && !c.favor).length + ((G.S as any).pastPerf || []).filter((p: any) => p.tier && p.tier !== 'sub').length; }
+function meets(t: CareerTier) {
+  const S = G.S, n = t.need;
+  if (t.id === 'vendor' && !(S.registered && S.stats.bids > 0)) return false;
+  if (n.wins != null && S.stats.wins < n.wins) return false;
+  if (n.ttm && ttm() < n.ttm) return false;
+  if (n.heads && S.employees.length < n.heads) return false;
+  if (n.pp && pastPerfCount() < n.pp) return false;
+  if (n.prime && primeWins() < 1) return false;
+  return true;
+}
+export function careerTierIdx() { return car().tier as number; }
+export function careerTier() { return CAREER_TIERS[careerTierIdx()]; }
+export function nextCareerTier() { return CAREER_TIERS[careerTierIdx() + 1] || null; }
+/** What the next tier still needs, as short lines with progress 0..1. */
+export function careerNeeds(t = nextCareerTier()): { label: string; have: string; p: number }[] {
+  if (!t) return [];
+  const S = G.S, n = t.need, out: { label: string; have: string; p: number }[] = [];
+  const short = (v: number) => v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `$${Math.round(v / 1e3)}k`;
+  if (t.id === 'vendor') { out.push({ label: 'Register in SAM', have: S.registered ? 'done' : 'not yet', p: S.registered ? 1 : 0 }); out.push({ label: 'Submit a bid', have: `${S.stats.bids}`, p: S.stats.bids > 0 ? 1 : 0 }); }
+  if (n.wins) out.push({ label: `Win ${n.wins} contract${n.wins > 1 ? 's' : ''}`, have: `${S.stats.wins}`, p: Math.min(1, S.stats.wins / n.wins) });
+  if (n.ttm) { const v = ttm(); out.push({ label: `${short(n.ttm)} revenue over 12 months`, have: short(v), p: Math.min(1, v / n.ttm) }); }
+  if (n.heads) out.push({ label: `${n.heads} employees`, have: `${S.employees.length}`, p: Math.min(1, S.employees.length / n.heads) });
+  if (n.pp) { const v = pastPerfCount(); out.push({ label: `${n.pp} past performances`, have: `${v}`, p: Math.min(1, v / n.pp) }); }
+  if (n.prime) { const v = primeWins(); out.push({ label: 'Win a contract as the prime', have: v ? 'done' : 'not yet', p: v ? 1 : 0 }); }
+  return out;
+}
+export function careerProgress() { const L = careerNeeds(); return L.length ? L.reduce((a, x) => a + x.p, 0) / L.length : 1; }
+
+let onPromote: ((t: CareerTier, rewards: string) => void) | null = null;
+export function setPromoteHandler(f: (t: CareerTier, rewards: string) => void) { onPromote = f; }
+function grant(r: CareerTier['reward'], why: string) {
+  const S = G.S, bits: string[] = [];
+  if (r.cash) { post(S, { d: S.day, a: 'equity', pl: 0, cash: r.cash, m: `Milestone award: ${why}` }); bits.push(`${money(r.cash)} award`); }
+  if (r.rep) { S.rep = Math.min(100, S.rep + r.rep); bits.push(`+${r.rep} reputation`); }
+  if (r.contacts) { S.contacts += r.contacts; bits.push(`+${r.contacts} contacts`); }
+  if (r.energy) { (S as any).careerEnergy = ((S as any).careerEnergy || 0) + r.energy; S.maxEnergy += r.energy; bits.push(`+${r.energy} max energy for good`); }
+  return bits.join(', ');
+}
+export function checkCareerTier() {
+  const c = car();
+  while (c.tier < CAREER_TIERS.length - 1 && meets(CAREER_TIERS[c.tier + 1])) {
+    c.tier++; const t = CAREER_TIERS[c.tier], r = grant(t.reward, t.name); addXp(150 + c.tier * 60, '');
+    log(`Promotion: you are now a ${t.name}. ${t.blurb}${r ? ` Rewards: ${r}.` : ''}`, 'big');
+    if (onPromote) onPromote(t, r); else if (!G.instant) modal(`Promotion: ${t.name}`, `${t.blurb}${r ? `\n\nRewards: ${r}.` : ''}${nextCareerTier() ? `\n\nNext: ${nextCareerTier()!.name}.` : ''}`, true);
+  }
+}
+
+// ---------- Career XP and levels ----------
+export const xpFor = (lvl: number) => Math.round(100 * Math.pow(lvl, 1.45));
+export function careerLevel() { return car().lvl as number; }
+export function careerXp() { const c = car(); return { lvl: c.lvl as number, xp: c.xp as number, need: xpFor(c.lvl) }; }
+export function addXp(n: number, why: string) {
+  const c = car(); c.xp += Math.round(n);
+  while (c.xp >= xpFor(c.lvl)) {
+    c.xp -= xpFor(c.lvl); c.lvl++;
+    const bonus = c.lvl % 5 === 0 ? { contacts: 2, energy: 5 } : c.lvl % 2 === 0 ? { contacts: 1 } : {};
+    const r = grant(bonus, `Career level ${c.lvl}`);
+    log(`Career level ${c.lvl}!${r ? ` ${r}.` : ''}`, 'good'); toast(`Career level ${c.lvl}${r ? `: ${r}` : ''}`, 'trophy' as any);
+  }
+  if (why) (car().recent ||= []).unshift({ d: G.S.day, n: Math.round(n), why }), car().recent.length > 8 && (car().recent.length = 8);
+}
+/** XP for things you do: small, frequent, and a bit more for the things that move the company. */
+const ACT_XP: Record<string, number> = { meet: 14, zoom: 8, rfi: 12, solution: 16, visit: 8, lunch: 10, research: 6, scan: 4, writeProp: 10, review: 12, qa: 8, network: 8, mixer: 10, industryDay: 12,
+  teaming: 10, partner: 12, host: 14, interview: 6, workout: 6, clubWorkout: 6, course: 10, deliver: 8, compIntel: 8, teamUp: 10, keyPerson: 8, soleSource: 14, talk: 4 };
+const CNT_KEY: Record<string, string> = { meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network',
+  partner: 'partner', host: 'partner', teaming: 'partner', workout: 'gym', clubWorkout: 'gym', course: 'learn', talk: 'talk', interview: 'interview' };
+export function careerAct(name: string) {
+  const x = ACT_XP[name]; if (x) addXp(x, '');
+  const k = CNT_KEY[name]; if (k) { const c = car(); c.cnt[k] = (c.cnt[k] || 0) + 1; }
+  checkChallenges();
+}
+
+// ---------- weekly challenges ----------
+export interface Challenge { id: string; text: string; goal: number; xp: number; base: number; key: string; done?: boolean }
+type Def = { id: string; key: string; text: (n: number) => string; n: () => number; xp: number; ok?: () => boolean };
+const counter = (k: string) => () => (car().cnt[k] || 0);
+const DEFS: Def[] = [
+  { id: 'meet', key: 'c:meet', text: n => `Hold ${n} customer meetings or lunches`, n: () => 2 + G.rng.int(0, 2), xp: 90 },
+  { id: 'write', key: 'c:write', text: n => `Put in ${n} proposal writing sessions`, n: () => 2 + G.rng.int(0, 2), xp: 80, ok: () => G.S.props.some(p => !p.submitted) || G.S.opps.some(o => o.stage === 'rfp') },
+  { id: 'bid', key: 's:bids', text: n => `Submit ${n} proposal${n > 1 ? 's' : ''}`, n: () => G.S.employees.length >= 8 ? 2 : 1, xp: 120, ok: () => G.S.registered },
+  { id: 'win', key: 's:wins', text: () => 'Win a contract', n: () => 1, xp: 200, ok: () => G.S.props.some(p => p.submitted) },
+  { id: 'gym', key: 'c:gym', text: n => `Work out ${n} times`, n: () => 2 + G.rng.int(0, 1), xp: 60 },
+  { id: 'network', key: 'c:network', text: n => n > 1 ? `Go to ${n} networking events` : 'Go to a networking event', n: () => 1 + G.rng.int(0, 1), xp: 70 },
+  { id: 'partner', key: 'c:partner', text: n => n > 1 ? `Spend time with ${n} partner execs` : 'Spend time with a partner exec', n: () => 1 + G.rng.int(0, 1), xp: 80 },
+  { id: 'rfi', key: 'c:rfi', text: () => 'Answer a sources sought', n: () => 1, xp: 70, ok: () => G.S.opps.some(o => o.stage === 'sources') },
+  { id: 'hire', key: 's:hires', text: n => `Hire ${n} ${n > 1 ? 'people' : 'person'}`, n: () => G.S.employees.length >= 10 ? 3 : 1, xp: 90, ok: () => G.S.contracts.length > 0 },
+  { id: 'review', key: 'c:review', text: () => 'Run a color team review', n: () => 1, xp: 70, ok: () => G.S.props.some(p => !p.submitted) },
+  { id: 'talk', key: 'c:talk', text: n => `Check in with ${n} of your people`, n: () => 2 + G.rng.int(0, 2), xp: 50, ok: () => G.S.employees.length > 1 },
+  { id: 'learn', key: 'c:learn', text: () => 'Take a course', n: () => 1, xp: 60 },
+];
+function value(key: string) { const [t, k] = key.split(':'); return t === 's' ? ((G.S.stats as any)[k] || 0) : (car().cnt[k] || 0); }
+export function challenges(): Challenge[] { return car().wk?.list || []; }
+export function challengeProgress(c: Challenge) { return Math.min(c.goal, value(c.key) - c.base); }
+export function weeklyChallenges() {
+  const c = car();
+  if (c.wk) { const all = c.wk.list.every((x: Challenge) => x.done); c.streak = all ? c.streak : 0; }
+  const pool = DEFS.filter(d => !d.ok || d.ok()), pick: Def[] = [];
+  while (pick.length < 3 && pool.length) pick.push(pool.splice(G.rng.int(0, pool.length - 1), 1)[0]);
+  c.wk = { day: G.S.day, list: pick.map(d => { const n = d.n(); return { id: d.id, text: d.text(n), goal: n, xp: d.xp, base: value(d.key), key: d.key }; }), bonus: false };
+}
+export function checkChallenges() {
+  const c = car(); if (!c.wk) return;
+  for (const x of c.wk.list as Challenge[]) if (!x.done && challengeProgress(x) >= x.goal) {
+    x.done = true; addXp(x.xp * (1 + Math.min(0.5, c.streak * 0.1)), x.text); log(`Weekly challenge done: ${x.text}. +${Math.round(x.xp * (1 + Math.min(0.5, c.streak * 0.1)))} XP.`, 'good'); toast(`Challenge done: ${x.text}`, 'trophy' as any);
+  }
+  if (!c.wk.bonus && c.wk.list.length && c.wk.list.every((x: Challenge) => x.done)) {
+    c.wk.bonus = true; c.streak++; c.best = Math.max(c.best, c.streak);
+    const r = grant({ contacts: 1, rep: c.streak >= 4 ? 2 : 1 }, 'Weekly sweep'); addXp(120 + 30 * c.streak, '');
+    log(`Clean sweep: all three weekly challenges. Streak ${c.streak} week${c.streak > 1 ? 's' : ''}. ${r}.`, 'big'); toast(`Clean sweep! Streak ${c.streak}`, 'trophy' as any);
+  }
+}
+export function careerStreak() { const c = car(); return { now: c.streak as number, best: c.best as number }; }
+
+/** Daily: tiers, challenges that complete from stats (wins, bids, hires), and a first set of challenges for old saves. */
+export function dailyCareer() {
+  const c = car();
+  if (!c.init) { c.init = true; if (G.S.day > 3) while (c.tier < CAREER_TIERS.length - 1 && meets(CAREER_TIERS[c.tier + 1])) c.tier++; } // old saves start at their tier, no backlog of rewards
+  if (!c.wk) weeklyChallenges();
+  checkCareerTier(); checkChallenges();
+}
+/** Called from award(): a win gives XP by size. */
+export function careerWin(value: number) { addXp(60 + Math.min(600, Math.sqrt(value / 1000) * 6), 'Contract win'); }

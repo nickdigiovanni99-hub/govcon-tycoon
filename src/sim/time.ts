@@ -1,3 +1,4 @@
+import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { sched } from './schedule';
 import { comfortEnergy, hasFurniture, roomKey } from './rooms';
 import { nightSleep, logNight } from './sleep';
@@ -33,7 +34,8 @@ function dailyTick() {
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled(); dailyDelivery();
-  if (S.day % 7 === 1) { weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
+  dailyCareer();
+  if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
   dailyPeople(); dailyCreds();
   dailyAcq();

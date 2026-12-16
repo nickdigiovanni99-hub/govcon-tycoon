@@ -539,6 +539,7 @@ const VIEWS = {
       <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${A.isSmall() ? S.player.certs.filter(c => hasCert(c)).join(', ') : 'Other than small business'}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
         <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
       ${todayStrip()}
+      ${careerCard()}
       ${(() => { const q = A.quirkView(); return q ? `<section class="card quirkc"><div><h2>${esc(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn('See what happened', 'quirk', '', 'sm pri')}</section>` : ''; })()}
       ${wellCard()}
       ${plateCard()}
@@ -1106,6 +1107,15 @@ function areasHTML(e) {
   const chips = cur.map(a => `<span class="achip">+ ${esc(A.WORKSTREAMS[a].name)} <button class="linkbtn" data-act="unarea" data-id="${e.id}|${a}" aria-label="Remove">×</button></span>`).join('');
   const f = Math.round(A.focusShare(e) * 100);
   return `${chips}${cur.length < 2 ? `<select class="xtrain" data-act="area" data-id="${e.id}" title="Spread them over up to three areas. Each area gets less of their focus."><option value="">Also covers…</option>${left.map(k => `<option value="${k}">${esc(A.WORKSTREAMS[k].name)}</option>`).join('')}</select>` : ''}${cur.length ? `<small class="alt">${f}% focus on each area</small>` : ''}${A.isCOO(e) ? '<small class="alt">COO: also covers every operations area at half strength</small>' : ''}`;
+}
+function careerCard() {
+  const t = A.careerTier(), nx = A.nextCareerTier(), needs = A.careerNeeds(), x = A.careerXp(), sk = A.careerStreak(), ch = A.challenges();
+  const prog = Math.round(A.careerProgress() * 100);
+  return `<section class="card career" id="career"><div class="ctier"><b>${esc(t.name)}</b><span class="sub">Career level ${x.lvl} · ${x.xp} of ${x.need} XP${sk.now ? ` · ${sk.now}-week sweep streak` : ''}</span></div>
+    <div class="cbar" title="${x.xp} of ${x.need} XP"><i style="width:${(x.xp / x.need * 100).toFixed(1)}%"></i></div>
+    ${nx ? `<p class="sub">Next tier: <b>${esc(nx.name)}</b> (${prog}% there)</p><ul class="needs">${needs.map(n => `<li class="${n.p >= 1 ? 'ok' : ''}">${n.p >= 1 ? '✓ ' : ''}${esc(n.label)}<small>${esc(n.have)}</small></li>`).join('')}</ul>` : '<p class="sub">You are at the top. Keep the streak going.</p>'}
+    <h3>This week's challenges</h3><div class="chal">${ch.map(c => { const p = A.challengeProgress(c); return `<div class="${c.done ? 'done' : ''}"><span>${esc(c.text)}</span><small>${c.done ? 'Done' : `${p}/${c.goal} · +${c.xp} XP`}</small><div class="cbar"><i style="width:${Math.min(100, p / c.goal * 100)}%"></i></div></div>`; }).join('') || '<p class="sub">New challenges arrive Monday.</p>'}</div>
+    <p class="sub" style="margin-top:8px">Clear all three for a sweep: contacts, reputation and bonus XP, and a bigger XP multiplier each week in a row.</p></section>`;
 }
 function wellCard() {
   const b = A.burnout(), d = A.wellbeingNotes(), S = G.S;

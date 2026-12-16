@@ -221,6 +221,7 @@ function afterAction () {
   if (MODE === 'desk') renderDesk();
   if (W.scene && G.S.scene === 'office' && MODE === 'world') refreshScene();
 };
+document.addEventListener('click', e => { if ((e.target as HTMLElement).closest?.('#hudCareer')) { setMode('desk'); deskOpen('dash'); setTimeout(() => document.getElementById('career')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); } });
 function renderHUD() {
   { const t = $('#tabDesk'), ph = phoneMode(); if (t && t.textContent !== (ph ? 'Phone' : 'Desk')) { t.textContent = ph ? 'Phone' : 'Desk'; t.title = ph ? 'Away from your desk you only have your phone' : ''; } }
   $('#hudCompany').textContent = G.S.player.company;
@@ -228,6 +229,7 @@ function renderHUD() {
   $('#hudClock').textContent = clockLabel(G.S.hour);
   $('#hudCash').textContent = (G.S.cash < 0 ? '-$' : '$') + Math.abs(G.S.cash).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#hudCash').classList.toggle('neg', G.S.cash < 0);
   $('#hudRep').textContent = Math.round(G.S.rep);
+  { const x = A.careerXp(), el = $('#hudCareer'); if (el) { (el.firstElementChild as HTMLElement).style.width = (x.xp / x.need * 100).toFixed(1) + '%'; el.title = `${A.careerTier().name} · career level ${x.lvl} (${x.xp}/${x.need} XP). Click for your progress.`; } }
   const pct = G.S.energy / G.S.maxEnergy * 100;
   $('#energyBar').style.width = pct + '%'; $('#energyBar').dataset.low = pct < 25 ? '1' : '';
   $('#energyTxt').textContent = `${Math.round(G.S.energy)}/${G.S.maxEnergy}`;
@@ -275,7 +277,7 @@ function toast (text, kind) {
 };
 function showEvent (title, text, celebrate) {
   $('#evTitle').textContent = title; $('#evText').textContent = text;
-  if (celebrate) { sfx('win'); setTimeout(() => confetti($('#event'), /first contract/.test(title) ? 140 : 46), 60); }
+  if (celebrate) { sfx('win'); setTimeout(() => confetti($('#event'), /first contract|Promotion/.test(title) ? 140 : 46), 60); }
   $('#event').classList.toggle('win', !!celebrate); $('#event').hidden = false; $('#evOk').focus();
 };
 $('#evOk').onclick = () => { $('#event').hidden = true; };

@@ -1,3 +1,4 @@
+import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { hasPerk } from './perks';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
@@ -130,7 +131,7 @@ function award(p: Proposal) {
     modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
     return;
   }
-  S.stats.wins++; recordWin(o);
+  S.stats.wins++; recordWin(o); careerWin(o.value);
   const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * (p.price === 'aggressive' && hasPerk('rates') ? 0.985 : B.pricing[p.price])), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
   S.contracts.push(c);

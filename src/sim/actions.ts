@@ -1,3 +1,4 @@
+import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { sched, fmtHour } from './schedule';
 import { hasFurniture, roomKey, hasDiningTable } from './rooms';
 import { moveHome, friendDinner } from './homes';
@@ -47,7 +48,7 @@ export function gainXP(skill: SkillId, amt: number) {
 }
 export function updateMaxEnergy() {
   const S = G.S, before = S.maxEnergy;
-  S.maxEnergy = baseEnergy() + fitnessBonus(S.fitness);
+  S.maxEnergy = baseEnergy() + fitnessBonus(S.fitness) + ((S as any).careerEnergy || 0);
   if (S.energy > S.maxEnergy) S.energy = S.maxEnergy;
   return S.maxEnergy - before;
 }
@@ -389,7 +390,7 @@ export function doAction(name: string, arg?: string) {
   pendingHours = 0;
   const err = ACTIONS[name](arg);
   if (err) { toast(err, 'bad'); return err; }
-  recordTask(name, pendingHours, arg);
+  recordTask(name, pendingHours, arg); careerAct(name);
   if (pendingHours > 0) {
     if (G.instant) S.hour += pendingHours;
     else S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours };
