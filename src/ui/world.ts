@@ -3,7 +3,8 @@
 // prop sprites and tinted character sprites walking in world metres.
 import * as A from '../api';
 import { UI } from './hooks';
-import { drawChar, preload, walkFrame } from './sprites';
+import { drawChar, preload, walkFrame, rbOf } from './sprites';
+import { RB_DRESS } from '../config/rboutfits';
 import { sfx, audioTick, footstep } from './audio';
 import { drawWeather, weatherLabel } from './weather';
 import { initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
@@ -428,14 +429,22 @@ function inFront(c, p) {
 // Staff dress to the company dress code at the office (their own look is kept for everything else).
 const DRESS_SETS: Record<string, Record<string, string[]>> = { casual: { m: ['m_tee', 'm_hoodie', 'm_vest'], f: ['f_casual', 'f_jeans'] }, bizcas: { m: ['m_shirt'], f: ['f_blouse'] }, suits: { m: ['m_suit'], f: ['f_suit'] } };
 function dressFor(look, id) {
-  const set = DRESS_SETS[A.dressCode()]; if (!set || !look || !look.body) return look;
+  // Rocketbox people: the dress code picks one of its outfits (the same person, other clothes)
+  const rb = rbOf(look), code = A.dressCode();
+  if (rb && RB_DRESS[code]) { const opts = RB_DRESS[code][rb.g] || []; let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return opts.length ? { ...look, rb: rb.id, rbo: opts[h % opts.length] } : look; }
+  const set = DRESS_SETS[code]; if (!set || !look || !look.body) return look;
   const opts = set[look.body[0]]; if (!opts || opts.includes(look.outfit)) return look;
   let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const outfit = opts[h % opts.length], base = A.OUTFITS[outfit]; if (!base) return look;
   const oc = [...base.colors]; if (A.dressCode() !== 'suits' && look.oc && look.oc[0] && oc.length) oc[0] = look.oc[0];
   return { ...look, outfit, oc };
 }
-function frameOf(moving, t, sit, speed = 1.3) { return sit ? 7 : moving ? walkFrame(t * speed) : 0; }
+// what a person is doing, as a sprite clip: walking (feet matched to distance), typing or sitting, drinking coffee, talking
+function frameOf(moving, t, sit, speed = 1.3, act = '') {
+  if (moving) return walkFrame(t * speed);
+  if (sit) return act === 'typing' || act === 'idea' ? 'type' : 'sit';
+  return act === 'coffee' ? 'drink' : act === 'chat' || act === 'call' ? 'talk' : 'idle';
+}
 
 function drawWorld(ctx, cw, ch, dpr) {
   const sc = W.scene, d = sc.d;
@@ -475,7 +484,7 @@ function drawWorld(ctx, cw, ch, dpr) {
   const cim = d.layout ? catImg() : null, cok = cim && cim.complete && cim.naturalWidth;
   if (cok) for (const p of d.props) if (p.flat && !(BUILD.hide && BUILD.hide === p.u)) ctx.drawImage(cim, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]);
   // depth-sorted props and people
-  const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
+  const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit, 1.3, n.act || (n.office && n.sit ? 'typing' : '')), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
   chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false, 2.5), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
   const props = d.props.filter(p => !p.flat && !(BUILD.hide && BUILD.hide === p.u)).sort((a, b) => ((a.foot[0] + a.foot[2]) - (a.foot[1] + a.foot[3])) - ((b.foot[0] + b.foot[2]) - (b.foot[1] + b.foot[3])));
   chars.sort((a, b) => (a.x - a.y) - (b.x - b.y));

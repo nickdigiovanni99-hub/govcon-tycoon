@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import * as A from '../../api';
 import type { City3D } from '../city3d';
-import { type OnFoot, extraClips, retarget, genderOf } from './onfoot';
+import type { OnFoot } from './onfoot';
 
 const S = () => (A as any).G.S;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -88,11 +88,9 @@ export class StreetEvents {
   ev: Ev | null = null; npc: Ped | null = null; t = 0; tMax = 1; key = ''; result = ''; resT = 0;
   inCity = 0; walkT = 0; stopT = 0; lastId = '';
   box: HTMLDivElement | null = null; bubble: HTMLDivElement | null = null;
-  talkClips = new Map<string, THREE.AnimationClip>();
   constructor(c3: City3D, foot: OnFoot) {
     this.c3 = c3; this.foot = foot;
     addEventListener('keydown', e => this.onKey(e), true);
-    for (const g of ['m', 'f']) extraClips((c3.base || 'assets/car3d/').replace('car3d', 'people3d'), g).then(cs => { const c = cs.find(x => x.name === 'Talk'); if (c) this.talkClips.set(g, c); });
   }
   /** A fresh arrival in the city: the one-minute grace period starts now. */
   reset() { this.inCity = 0; this.walkT = 0; this.stopT = 0; this.end(true); }
@@ -131,9 +129,7 @@ export class StreetEvents {
     this.tMax = this.t = ev.qte ? ev.qte.time + 0.9 : (ev.time || 6);   // a beat to read before a quick-time key counts down
     this.key = ev.qte ? pick(QTE_KEYS) : '';
     // stop them, turn them to you, and let them talk with their hands
-    best.pause = 1e9; best.walk.weight = 0; best.idle.weight = 1;
-    const g = genderOf(best.o), clip = this.talkClips.get(g);
-    if (clip) { best.talkAct ||= best.mix.clipAction(retarget(clip, best.o)); best.talkAct.play(); best.talkAct.weight = 1; best.idle.weight = 0; }
+    best.pause = 1e9; best.v = 0; if (best.mo) best.mo.stance('Talk');
     if (!inCar) { this.foot.talking = this.t + 3; this.foot.faceTo(best.o.position.x, best.o.position.z); }
     this.render(); (A as any).changed();
     // if you leave the street mid-conversation (a door, the desk, bed), the moment passes
@@ -184,7 +180,7 @@ export class StreetEvents {
   }
   end(silent = false) {
     const p = this.npc;
-    if (p) { p.pause = 0.01; if (p.talkAct) p.talkAct.weight = 0; }
+    if (p) { p.pause = 0.01; if (p.mo) p.mo.stance('Idle'); }
     this.ev = null; this.npc = null; this.result = '';
     if (this.box) this.box.hidden = true; if (this.bubble) this.bubble.hidden = true;
     if (!silent) this.foot.talking = 0;

@@ -1,0 +1,99 @@
+// Pedestrians in the 3D city: Rocketbox people (heads and outfits mixed, see people3d.ts) walking the sidewalk loops
+// round the blocks. They ease into and out of their stops, round corners in an arc instead of snapping, keep their
+// own pace (strollers to brisk commuters, feet matched to speed), and while stopped they do something: check a phone,
+// make a call, look around, wait, chat. Far walkers update their animation less often.
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { makePerson, clipPack, Motion, type Person3D } from './people3d';
+import { RB_OUTFITS } from '../../config/rboutfits';
+
+export interface Ped {
+  o: THREE.Object3D; mo: Motion; g: string;
+  x0: number; z0: number; B: number; t: number; dir: number; v: number; pace: number; pause: number; on: boolean;
+  face: number; act: string; bumped?: number; talk?: boolean;
+  // older callers poke these: keep them harmless
+  walk: { weight: number }; idle: { weight: number }; mix: { clipAction: () => any };
+}
+const HEADS = {
+  m: ['Business_Male_01', 'Business_Male_02', 'Business_Male_03', 'Business_Male_04', 'Business_Male_05', 'Business_Male_06', 'Business_Male_07', 'Male_Adult_01', 'Male_Adult_03',
+    'Male_Adult_04', 'Male_Adult_05', 'Male_Adult_07', 'Male_Adult_08', 'Male_Adult_09', 'Male_Adult_11', 'Male_Adult_12', 'Male_Adult_13', 'Male_Adult_14', 'Male_Adult_16', 'Male_Adult_17', 'Male_Adult_18', 'Male_Adult_20'],
+  f: ['Business_Female_01', 'Business_Female_02', 'Business_Female_03', 'Business_Female_04', 'Female_Adult_01', 'Female_Adult_02', 'Female_Adult_03', 'Female_Adult_04', 'Female_Adult_05',
+    'Female_Adult_07', 'Female_Adult_08', 'Female_Adult_09', 'Female_Adult_11', 'Female_Adult_12', 'Female_Adult_13', 'Female_Adult_14', 'Female_Adult_15', 'Female_Adult_17'],
+};
+const STOPS = ['Text', 'Phone', 'Look', 'Wait', 'Idle', 'Text', 'Talk2', 'Idle2'];
+
+/** Build n pedestrians from a handful of people (each a head on a body, some in a different outfit). */
+export async function loadCrowd(base: string, scene: THREE.Scene, blocks: { i: number; j: number }[], grid: { road: number; pitch: number; block: number }, n: number, kinds = 16): Promise<Ped[]> {
+  let r = 777; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const picks: [string, string, string][] = [];
+  for (let k = 0; k < kinds; k++) {
+    const g = k % 2 ? 'f' : 'm', hs = HEADS[g as 'm' | 'f'], head = hs[Math.floor(rnd() * hs.length)];
+    // most wear their own clothes; some are in another outfit (DC is a suit town)
+    let body = head;
+    if (rnd() < 0.35) { const os = Object.values(RB_OUTFITS).filter(o => o.g === g); body = os[Math.floor(rnd() * os.length)].donor; }
+    if (!picks.some(p => p[0] === head)) picks.push([head, body, g]);
+  }
+  const protos: Person3D[] = [];
+  await Promise.all(picks.map(async ([h, b]) => { try { protos.push(await makePerson(base, h, b, { shadow: false })); } catch (e) { console.warn('ped failed', h, b, e); } }));
+  if (!protos.length || !blocks.length) return [];
+  const packs: Record<string, any> = {};
+  for (const g of ['m', 'f']) { try { packs[g] = await clipPack(base, g); } catch (e) { console.warn('clip pack failed', g, e); } }
+  const out: Ped[] = [];
+  for (let k = 0; k < n; k++) {
+    const P = protos[k % protos.length], pack = packs[P.g]; if (!pack) continue;
+    const o = SkeletonUtils.clone(P.o) as THREE.Object3D; o.name = P.o.name; scene.add(o);
+    const ht = (P.g === 'f' ? 0.95 : 0.97) + rnd() * 0.07; o.scale.setScalar(ht);
+    const mo = new Motion(o, pack, ht, rnd());
+    const b = blocks[Math.floor(rnd() * blocks.length)];
+    const pace = 0.95 + rnd() * 0.55;   // strollers to brisk commuters
+    out.push({ o, mo, g: P.g, x0: grid.road + b.i * grid.pitch + 1.6, z0: grid.road + b.j * grid.pitch + 1.6, B: grid.block - 3.2, t: rnd() * 4 * (grid.block - 3.2), dir: rnd() < 0.5 ? 1 : -1,
+      v: pace, pace, pause: 0, on: true, face: 0, act: 'Idle', walk: { weight: 1 }, idle: { weight: 0 }, mix: { clipAction: () => ({ play() {}, weight: 0 }) } });
+  }
+  return out;
+}
+
+/** Position on the loop round a block (perimeter parameter in metres), with corners rounded off (radius 1.2 m). */
+export function loopAt(p: { x0: number; z0: number; B: number; t: number; dir: number }) {
+  const B = p.B, L = B * 4, d = ((p.t % L) + L) % L, side = Math.floor(d / B), f = d - side * B, R = 1.2;
+  const pt = (s: number, u: number): [number, number] => [[u, 0], [B, u], [B - u, B], [0, B - u]][s] as [number, number];
+  let [x, z] = pt(side, f);
+  // near a corner: blend along a quarter circle between this side and the next/previous
+  if (f > B - R) { const a = (f - (B - R)) / (2 * R), [x1, z1] = pt(side, B - R), [x2, z2] = pt((side + 1) % 4, R), [cx, cz] = pt(side, B); x = (1 - a) * (1 - a) * x1 + 2 * (1 - a) * a * cx + a * a * x2; z = (1 - a) * (1 - a) * z1 + 2 * (1 - a) * a * cz + a * a * z2; }
+  else if (f < R) { const a = 0.5 + f / (2 * R), ps = (side + 3) % 4, [x1, z1] = pt(ps, B - R), [x2, z2] = pt(side, R), [cx, cz] = pt(side, 0); x = (1 - a) * (1 - a) * x1 + 2 * (1 - a) * a * cx + a * a * x2; z = (1 - a) * (1 - a) * z1 + 2 * (1 - a) * a * cz + a * a * z2; }
+  return { x: p.x0 + x, z: p.z0 + z };
+}
+
+/**
+ * One frame for every pedestrian. focus: where the player is (walkers recycle onto blocks near it); cam: the camera
+ * (animation level of detail); dens: share of people out at this hour.
+ */
+export function stepCrowd(peds: Ped[], dt: number, focus: { x: number; z: number }, cam: THREE.Vector3, dens: number, blocks: { i: number; j: number }[], grid: { road: number; pitch: number; block: number }) {
+  const N = peds.length;
+  peds.forEach((p, k) => {
+    const want = k < N * dens;
+    if (want && (Math.abs(p.x0 - focus.x) > 200 || Math.abs(p.z0 - focus.z) > 200)) {
+      const ci = Math.floor((focus.x - grid.road) / grid.pitch), cj = Math.floor((focus.z - grid.road) / grid.pitch);
+      const opts = blocks.filter(b => Math.abs(b.i - ci) <= 2 && Math.abs(b.j - cj) <= 2);
+      if (opts.length) { const b = opts[Math.floor(Math.random() * opts.length)]; p.x0 = grid.road + b.i * grid.pitch + 1.6; p.z0 = grid.road + b.j * grid.pitch + 1.6; p.t = Math.random() * p.B * 4; }
+    }
+    const near = want && Math.abs(p.x0 - focus.x) < 200 && Math.abs(p.z0 - focus.z) < 200;
+    if (near !== p.on) { p.on = near; p.o.visible = near; }
+    if (!near) { p.t += p.dir * p.pace * dt; return; }
+    // stop now and then for something to do; ease in and out of the stop
+    if (p.pause > 0) {
+      p.pause -= dt; p.v = Math.max(0, p.v - 2.2 * dt);
+      if (p.pause <= 0) { p.mo.stance('Idle'); p.talk = false; }
+    } else {
+      p.v = Math.min(p.pace, p.v + 1.2 * dt);
+      if (Math.random() < dt * 0.02) { p.pause = 3 + Math.random() * 6; p.act = STOPS[Math.floor(Math.random() * STOPS.length)]; p.mo.stance(p.act); }
+    }
+    const before = loopAt(p);
+    p.t += p.dir * p.v * dt;
+    const q = loopAt(p), dx = q.x - before.x, dz = q.z - before.z, m = Math.hypot(dx, dz);
+    const f0 = p.face;
+    if (m > 1e-4) { const tf = Math.atan2(dx, dz); let d = tf - p.face; d = Math.atan2(Math.sin(d), Math.cos(d)); p.face += d * Math.min(1, dt * 7); }
+    p.o.position.set(q.x, 0.2, q.z); p.o.rotation.y = p.face;
+    const cd = Math.hypot(q.x - cam.x, q.z - cam.z), lod = cd < 28 ? 0 : cd < 70 ? 1 : 2;
+    p.mo.update(dt, m / Math.max(dt, 1e-4), (p.face - f0) / Math.max(dt, 1e-4), lod);
+  });
+}

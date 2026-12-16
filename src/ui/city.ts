@@ -461,18 +461,46 @@ export function enterCity(spot) {
   const away = (S.city || 'dc') !== 'dc';
   // [onfoot] went into a place on foot: come back out on foot at its door, with the car where you parked it
   const rf = C.resumeFoot; C.resumeFoot = null;
-  const walkOut = rf && rf.city === (S.city || 'dc') && use3d() && !C.no3d ? { x: S.cx, y: S.cy } : null;
+  let walkOut = rf && rf.city === (S.city || 'dc') && use3d() && !C.no3d ? { x: S.cx, y: S.cy } : null;
   if (walkOut) { S.cx = rf.x; S.cy = rf.y; S.ca = rf.a; }
+  // [chars] out of a building into the 3D city: you come out of its door onto the sidewalk; your car waits at the curb
+  else if (p && !away && use3d() && !C.no3d && C.meta) {
+    if (!C.car || !C.car.model) C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: S.car.model, color: S.car.color };
+    const c3 = get3d(), cs = c3 && curbSpot(c3, p);
+    if (cs) { S.cx = cs.x; S.cy = cs.y; S.ca = cs.a; walkOut = { x: cs.dx, y: cs.dy }; }
+  }
   C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away ? 'taxi' : S.car.model, color: away ? '#e0b62e' : S.car.color };
   C.meter = 0;
   S.scene = 'city';
   if (use3d() && C.meta) { C.loading = null; sync3dIn(); if (C3) { C.ai = []; C.peds = []; } }
   if (C3) { if (C3.foot && C3.foot.active) C3.foot.enter(); C.foot = false; if (C3.events) C3.events.reset(); }
-  if (walkOut && C3 && C3.foot) { C.foot = true; C3.foot.load(...footAvatar()); C3.foot.exit(walkOut.x, walkOut.y); }
+  if (walkOut && C3 && C3.foot) { C.foot = true; C3.foot.load(...footAvatar()); C3.foot.exit(walkOut.x, walkOut.y); if (p && p.side && !rf) { const ox = p.side === 'E' ? 1 : p.side === 'W' ? -1 : 0, oz = p.side === 'S' ? -1 : 0; C3.foot.yaw = Math.atan2(oz, ox); C3.foot.face = Math.atan2(ox, oz); C3.foot.place(); } }
   if (!C3 || C.no3d || !use3d()) { hide3d(); spawnTraffic(70); spawnPeds(80); startLoading(city.label); }
   const pn = document.getElementById('placeName'); if (pn) { pn.textContent = city.label + (away ? ', by taxi' : ''); pn.dataset.base = pn.textContent; }
 }
 export function placeNear() { return C.near; }
+/**
+ * [chars] Where to stand and park when you come out of a place: its door (the lot edge behind the entrance point),
+ * and a curbside spot on the road in front, facing so the curb is on the passenger side (traffic keeps right).
+ */
+function curbSpot(c3, p) {
+  const out = p.side === 'S' ? [0, -1] : p.side === 'E' ? [1, 0] : [-1, 0], net = c3.net;
+  if (!net || !net.surfaceAt || !net.walkableAt) return null;
+  // walk out from inside the lot: the first sidewalk is the door step, the first road the curb
+  const x0 = p.ex - out[0] * 14, y0 = p.ey - out[1] * 14;
+  let walk = null, road = null;
+  for (let t = 0; t < 34; t += 0.25) {
+    const x = x0 + out[0] * t, y = y0 + out[1] * t, w = net.walkableAt(x, y, 0.5);
+    if (w && w.kind === 'sidewalk' && !walk) walk = { x, y };
+    if (w && w.kind === 'road') { const sf = net.surfaceAt(x, y, 0.5); if (sf && sf.edge) { road = { x, y }; break; } }
+  }
+  if (!road) return null;
+  const cx = road.x + out[0] * 1.35, cy = road.y + out[1] * 1.35;
+  // heading h (car faces (cos h, sin h)); its right side (-sin h, cos h) points back at the building
+  const a = Math.atan2(out[0], -out[1]);
+  const st = walk ? { x: walk.x + out[0] * 0.8, y: walk.y + out[1] * 0.8 } : { x: road.x - out[0] * 1.5, y: road.y - out[1] * 1.5 };
+  return { x: cx, y: cy, a, dx: st.x, dy: st.y };
+}
 
 // ---------- loading: fetch every picture this city needs before the first frame ----------
 function startLoading(label) {
@@ -627,10 +655,12 @@ function after(dt, k, m, up, is3d) {
   let best = null;
   for (const p of C.places) { const d = Math.hypot(p.ex - me.x, p.ey - me.y); if (d < 11 && (!best || d < best.d)) best = { p, d }; }
   C.near = best ? best.p : null;
+  if (C.foot && C3 && is3d && C3.foot && (C3.foot.busy || C3.foot.nearCar(2.6))) C.near = null;   // right by your car: get in, not the door behind you
   // [onfoot] F prompts: back to the car, or park and walk where cars can't go
   C.promptF = null;
   if (!C.near && C3 && is3d) {
-    if (C.foot && C3.foot.nearCar()) C.promptF = 'Get back in the car';
+    if (C.foot && C3.foot.busy) C.promptF = null;
+    else if (C.foot && C3.foot.nearCar(4)) C.promptF = 'Get in the car';
     else if (!C.foot && Math.abs(car.v) < 3 && pedZone(car.x, car.y)) C.promptF = `${pedZone(car.x, car.y)} is for walkers: park and walk`;
   }
   const pr = document.getElementById('prompt');
@@ -647,9 +677,11 @@ function after(dt, k, m, up, is3d) {
 /** Where the player is: the walker on foot, otherwise the car. */
 function here() { return C.foot && C3 && C3.foot && C3.foot.active ? { x: C3.foot.x, y: C3.foot.z, v: 0, a: C3.foot.face } : C.car; }
 /** Your own avatar for walking: the Rocketbox id your look maps to, and its gender. */
-function footAvatar(): [string, string] {
-  const look = G.S.player.look || {}, a = rbOf(look);
-  return [a ? a.id : '', a ? a.g : String(look.body || 'm')[0] === 'f' ? 'f' : 'm'];
+function footAvatar(): [string, string, string] {
+  const look = G.S.player.look || {}, a = rbOf(look), g = a ? a.g : String(look.body || 'm')[0] === 'f' ? 'f' : 'm';
+  // every Rocketbox head ships in 3D even when its room sprites are not loaded yet
+  const id = a ? a.id : /^(Business|Male|Female)_/.test(look.rb || '') ? look.rb : g === 'f' ? 'Business_Female_01' : 'Business_Male_01';
+  return [id, g, look.rbo || ''];
 }
 // The Mall (blocks 7-10, rows 2-3) and the riverwalk along the east bank are for people, not cars.
 const MALL = { i0: 7, i1: 10, j0: 2, j1: 3 };
@@ -676,12 +708,16 @@ export function cityFoot() {
   if (!C3 || !use3d() || C.no3d || !C3.foot || C.loading) { UI.toast && UI.toast('Walking around needs the 3D city (menu: City: 3D).'); return; }
   const f = C3.foot;
   if (C3.events && C3.events.busy) return;
+  if (f.busy) return;   // already climbing in or out
   if (!C.foot) {
     const v = Math.abs(C.car.v); if (v > 2.5) { UI.toast && UI.toast('Stop the car first.'); return; }
     f.load(...footAvatar()); f.exit(); C.foot = true; sfx('door');
+    setTimeout(() => sfx('door'), 1900);
   } else {
-    if (!f.nearCar()) { UI.toast && UI.toast(`Your car is ${Math.round(f.carDist(f.x, f.z))} m away. Walk back to it (the red dot on the minimap).`); return; }
-    f.enter(); C.foot = false; sfx('door');
+    if (!f.nearCar(4)) { UI.toast && UI.toast(`Your car is ${Math.round(f.carDist(f.x, f.z))} m away. Walk back to it (the red dot on the minimap).`); return; }
+    // walk to the driver's door, open it, sit in, shut it; then drive
+    f.enter(() => { C.foot = false; sfx('door'); }, true);
+    setTimeout(() => { if (f.busy) sfx('door'); }, 900);
   }
 }
 export const cityOnFoot = () => !!C.foot;

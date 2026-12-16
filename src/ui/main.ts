@@ -10,6 +10,7 @@ import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadW
 import { initBuild, buildKey } from './build';
 import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
+import { RB_OUTFITS, RB_KINDS } from '../config/rboutfits';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen, phoneMode } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
@@ -54,20 +55,29 @@ function renderBgCards() {
     <dl><div><dt>Cash</dt><dd>${moneyShort(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
     <p class="perk">${b.perk}</p></button>`).join('');
 }
-let CT = 'body', WARD = 'business', spinT = 0, spinRaf = 0;
+let CT = 'body', WARD = 'business', RBK = 'own', spinT = 0, spinRaf = 0;
 const gOf = () => setup.look.body[0];
 function renderCreator() {
   const L = setup.look;
   const sw = (key, vals, cur, idx) => `<div class="sws">${vals.map(v => `<button type="button" class="sw ${cur === v ? 'on' : ''}" style="--c:${v}" data-k="${key}" data-v="${v}" ${idx !== undefined ? `data-i="${idx}"` : ''} aria-label="${key} colour ${v}"></button>`).join('')}</div>`;
   const chip = (key, v, label, on) => `<button type="button" class="txt ${on ? 'on' : ''}" data-k="${key}" data-v="${v}">${label}</button>`;
-  const tabs = RB.ready ? [['person', 'Person']] : [['body', 'Body'], ['hair', 'Hair'], ['wardrobe', 'Wardrobe']];
-  if (RB.ready) CT = 'person';
+  const tabs = RB.ready ? [['person', 'Person'], ['clothes', 'Clothes']] : [['body', 'Body'], ['hair', 'Hair'], ['wardrobe', 'Wardrobe']];
+  if (RB.ready && CT !== 'person' && CT !== 'clothes') CT = CT === 'wardrobe' ? 'clothes' : 'person';
   let body = '';
   if (CT === 'person') {
     const cur = rbOf(L), pool = rbPool(gOf());
     body = `<div class="opt"><span>Body</span><div class="sws">${chip('g', 'm', 'Man', gOf() === 'm')}${chip('g', 'f', 'Woman', gOf() === 'f')}</div></div>
       <div class="opt"><span>Height <em class="mut">${heightLabel(L)}</em></span><input type="range" id="htR" min="0.92" max="1.08" step="0.01" value="${L.ht}" aria-label="Height"></div>
       <div class="opt"><span>Who are you?</span><div class="rbgrid">${pool.map(a => `<button type="button" class="rbpick ${cur && cur.id === a.id ? 'on' : ''}" data-k="rb" data-v="${a.id}" aria-label="${a.id.replace(/_/g, ' ')}"><canvas width="84" height="112" data-rb="${a.id}"></canvas></button>`).join('')}</div></div>`;
+  } else if (CT === 'clothes') {
+    // outfits: your own head on another outfit (src/config/rboutfits.ts), seen in rooms and on the street
+    const cur = rbOf(L), g = cur ? cur.g : gOf(), mine = Object.entries(RB_OUTFITS).filter(([, o]) => o.g === g && RB.outfits[o.donor]);
+    const kinds = [['own', 'Own clothes'], ...RB_KINDS.filter(([k]) => mine.some(([, o]) => o.kind === k))];
+    if (!kinds.some(([k]) => k === RBK)) RBK = 'own';
+    const list = RBK === 'own' ? [['', 'Your own clothes']] : mine.filter(([, o]) => o.kind === RBK).map(([k, o]) => [k, o.label]);
+    body = `<div class="opt"><div class="seg small">${kinds.map(([k, n]) => `<button type="button" class="${RBK === k ? 'on' : ''}" data-k="rbk" data-v="${k}">${n}</button>`).join('')}</div></div>
+      <div class="opt"><span>Wear</span><div class="rbgrid">${list.map(([k, n]) => `<button type="button" class="rbpick ${(L.rbo || '') === k ? 'on' : ''}" data-k="rbo" data-v="${k}" aria-label="${n}" title="${n}"><canvas width="84" height="112" data-rbo="${k}"></canvas><small>${n}</small></button>`).join('')}</div></div>
+      <p class="mut small">Your clothes show in every room and on the street.</p>`;
   } else if (CT === 'body') {
     body = `<div class="opt"><span>Body</span><div class="sws">${chip('g', 'm', 'Man', gOf() === 'm')}${chip('g', 'f', 'Woman', gOf() === 'f')}</div></div>
       <div class="opt"><span>Build</span><div class="sws">${A.BODIES.filter(b => b.g === gOf()).map(b => chip('body', b.id, b.label, L.body === b.id)).join('')}</div></div>
@@ -89,6 +99,7 @@ function renderCreator() {
   }
   $('#creatorOpts').innerHTML = `<div class="seg ctabs">${tabs.map(([k, n]) => `<button type="button" class="${CT === k ? 'on' : ''}" data-k="tab" data-v="${k}">${n}</button>`).join('')}</div><div class="ctbody">${body}</div>`;
   document.querySelectorAll('#creatorOpts canvas[data-rb]').forEach(cv => spritePortrait(cv, { ...setup.look, rb: cv.dataset.rb }, { bg: '#e9e6df' }));
+  document.querySelectorAll('#creatorOpts canvas[data-rbo]').forEach(cv => spritePortrait(cv, { ...setup.look, rbo: cv.dataset.rbo || undefined }, { bg: '#e9e6df', full: true }));
   const r = $('#htR'); if (r) r.oninput = () => { setup.look.ht = +r.value; r.previousElementSibling.querySelector('em').textContent = heightLabel(setup.look); previewLoop(); };
   if (!$('#certOpts').dataset.done) { $('#certOpts').dataset.done = '1'; $('#certOpts').innerHTML = A.CERTS.map(c => `<label class="cert"><input type="checkbox" value="${c.id}" ${c.id === 'SDVOSB' && setup.bg === 'military' ? 'checked' : ''}><span><b>${c.full}</b>${c.rule}</span></label>`).join(''); }
   const bg = BACKGROUNDS.find(b => b.id === setup.bg);
@@ -102,6 +113,8 @@ function pickLookOpt(k, v, i) {
   if (k === 'ward') { WARD = v; return; }
   if (k === 'g') { setup.look = A.swapGender(L, v); if (RB.ready) { const p = rbPool(v); if (p.length) setup.look.rb = p[Math.floor(Math.random() * p.length)].id; } return; }
   if (k === 'rb') { L.rb = v; return; }
+  if (k === 'rbo') { if (v) L.rbo = v; else delete L.rbo; return; }
+  if (k === 'rbk') { RBK = v; return; }
   if (k === 'outfit') { const prev = L.oc[0]; L.outfit = v; L.oc = [...A.OUTFITS[v].colors]; if (prev && L.oc.length) L.oc[0] = prev; return; }
   if (k === 'oc') { L.oc[+i] = v; return; }
   L[k] = v;
@@ -409,5 +422,5 @@ A.bus.on(e => {
 });
 // exposed for automated browser tests
 window.__game = A;
-window.__ui = { openGym, W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor };
+window.__ui = { openGym, openWardrobe, W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor };
 loadWorldData();
