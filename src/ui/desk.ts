@@ -53,7 +53,11 @@ const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 's
   'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
 export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
 const PHONE_NO = 'That needs your laptop. Head to your desk at home or at the office.';
-let TEAM_F = 'all', TEAM_P = 0; let JUMP_FOCUS = ''; const TEAM_PAGE_SIZE = 40;
+let PIPE_ALL = false, PIPE_ST = '', TEAM_F = 'all', TEAM_P = 0, CTR_F = 'all', CTR_P = 0, LOG_F = 'all', LOG_P = 0, PIPE_STG = '';
+const CTR_PAGE = 12, LOG_PAGE = 60;
+/** Filter chips and a pager, shared by the long lists (Team, Contracts, Activity log). */
+function chips(act: string, cur: string, items: [string, string, number][]) { return `<div class="wsum teamf" role="group">${items.map(([k, l, n]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-id="${k}" aria-pressed="${cur === k}"><b>${n}</b> ${l}</button>`).join('')}</div>`; }
+function pagerHTML(act: string, page: number, pages: number, total: number, size: number, noun: string) { if (pages <= 1) return ''; const a = page * size + 1, b = Math.min(total, (page + 1) * size); return `<div class="pager">${btn('Previous', act, String(page - 1), 'sm ghost', page === 0)}<span>${a}–${b} of ${total} ${noun}</span>${btn('Next', act, String(page + 1), 'sm ghost', page >= pages - 1)}</div>`; } let JUMP_FOCUS = ''; const TEAM_PAGE_SIZE = 40;
 export function setApp(a) { APP = a; }
 const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -77,7 +81,7 @@ export function renderDock() {
   const html = APPS.map(a => {
     if (a.g) return `<div class="dockgrp" role="presentation">${a.g}</div>`;
     const { n, hot } = appBadge(a.id), num = ++k <= 9 ? k : 0;
-    const badge = n || '', sel = APP === a.id;
+    const badge = n > 99 ? '99+' : n || '', sel = APP === a.id;
     const attrs = `role="tab" aria-selected="${sel}" aria-controls="pane" tabindex="${sel ? 0 : -1}" data-act="app" data-id="${a.id}"${num ? ` aria-keyshortcuts="${num}"` : ''}`;
     const kb = num ? `<kbd class="dk" aria-hidden="true">${num}</kbd>` : '';
     if (a.id === 'acq' && ttm() < BALANCE.acquisitions.unlockTtm) return `<button class="app locked" ${attrs} title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span>${kb}</button>`;
@@ -401,7 +405,7 @@ function finView() {
 }
 
 let PIPE = 'tracked', HIRE_FORM = null, HIRE_DEPT = '';
-let PIPE_VIEW = (() => { try { return localStorage.getItem('govcon-pipeview') || 'board'; } catch { return 'board'; } })();
+let PIPE_VIEW = (() => { try { return localStorage.getItem('govcon-pipeview') || 'table'; } catch { return 'board'; } })();
 function pipeToggle() { return `<div class="pvt" role="group" aria-label="Pipeline view"><button class="${PIPE_VIEW === 'board' ? 'on' : ''}" data-act="pipeview" data-id="board">Board</button><button class="${PIPE_VIEW === 'table' ? 'on' : ''}" data-act="pipeview" data-id="table">Table</button></div>`; }
 // Table view of every live pursuit, like a capture management report.
 function pipelineTable() {
@@ -412,16 +416,21 @@ function pipelineTable() {
   ].sort((a, b) => (a.next[1] as number) - (b.next[1] as number));
   if (!rows.length) return '';
   const order = ['Forecast', 'Sources sought', 'RFP open', 'Writing', 'Submitted'];
+  const valOfRow = r => r.o.tier === 'vehicle' ? 0 : r.o.value;
+  const funnel = `<div class="pfun" role="group" aria-label="Filter by stage">${order.map(st => { const rs = rows.filter(r => r.stage === st), on = PIPE_STG === st;
+    return `<button class="pf s-${st.split(' ')[0].toLowerCase()}${on ? ' on' : ''}" data-act="pipestg" data-id="${on ? '' : st}" aria-pressed="${on}" ${rs.length || on ? '' : 'disabled'}><span>${st}</span><b>${rs.length}</b><small>${rs.length ? moneyShort(rs.reduce((a, r) => a + valOfRow(r), 0)) : '–'}</small></button>`; }).join('')}</div>`;
+  const all = rows.length, inStage = PIPE_STG ? rows.filter(r => r.stage === PIPE_STG) : rows, PT_MAX = 12, shownRows = PIPE_ALL ? inStage : inStage.slice(0, PT_MAX);
   const tot = rows.reduce((a, r) => a + (r.o.tier === 'vehicle' ? 0 : r.o.value), 0);
   const wtd = rows.reduce((a, r) => { const ch = r.p ? (r.p.submitted ? r.p.chance : winChance(r.o, r.p)) : winChance(r.o, null); return a + (r.o.tier === 'vehicle' ? 0 : r.o.value * (ch || 0) / 100); }, 0);
-  return `<section class="card ptab"><header class="soonh"><h2>Pipeline</h2><p class="sub">${rows.length} pursuits · ${moneyShort(tot)} total · ${moneyShort(wtd)} weighted by Pwin</p>${pipeToggle()}</header>
-    <div class="soonw"><table class="fin soont"><thead><tr><th>Opportunity / buyer</th><th class="num">Value</th><th>Set-aside</th><th>Vehicle / prime</th><th>Stage</th><th>Lead</th><th>Next milestone</th><th class="num">Capture</th><th class="num">Pwin</th></tr></thead><tbody>
-    ${rows.map(({ o, p, stage, next }) => { const ch = p ? (p.submitted ? p.chance : winChance(o, p)) : winChance(o, null); const d = next[1] as number;
+  return `<section class="card ptab"><header class="soonh"><h2>Pipeline</h2><p class="sub">${all} pursuits · ${moneyShort(tot)} total · ${moneyShort(wtd)} weighted by Pwin</p>${pipeToggle()}</header>
+    ${funnel}${PIPE_STG ? `<p class="sub pfnote">Showing ${shownRows.length} in ${PIPE_STG}. <button class="linkbtn" data-act="pipestg" data-id="">Show all stages</button></p>` : ''}
+    <div class="soonw"><table class="fin soont ptable"><thead><tr><th>Opportunity / buyer</th><th class="num">Value</th><th class="sa">Set-aside</th><th class="vp">Vehicle / prime</th><th class="st">Stage</th><th class="ld">Lead</th><th>Next milestone</th><th class="num cp">Capture</th><th class="num">Pwin</th></tr></thead><tbody>
+    ${shownRows.map(({ o, p, stage, next }) => { const ch = p ? (p.submitted ? p.chance : winChance(o, p)) : winChance(o, null); const d = next[1] as number;
       return `<tr data-act="app" data-id="${p ? 'props' : 'pipe'}" class="${d - S.day <= 3 && stage !== 'Submitted' && stage !== 'Forecast' ? 'hot' : ''}"><td class="sopp"><span>${esc(o.title)}</span><small>${esc(buyer(o.office)?.name || '')}</small></td>
-      <td class="num">${o.tier === 'vehicle' ? 'IDIQ' : moneyShort(o.value)}</td><td>${esc(saOf(o) || '–')}</td><td>${o.vehicle ? esc(vehicle(o.vehicle).name) : o.prime ? 'Sub to ' + esc(o.prime) : o.team ? 'Teamed: ' + esc(o.team) : 'Prime'}</td>
-      <td><i class="sstage s-${stage.split(' ')[0].toLowerCase()}">${stage}</i></td><td>${o.tier === 'vehicle' ? '–' : esc(p ? A.leadLabel(p, 'prop') : A.leadLabel(o, 'cap')).replace(/^No lead: .*/, 'No lead')}</td><td class="dt">${esc(next[0] as string)}<small>${d === S.day ? 'today' : d < S.day ? 'passed' : dateLabel(d, { month: 'short', day: 'numeric' }) + ' · ' + (d - S.day) + 'd'}</small></td>
-      <td class="num">${p ? Math.round(p.progress) + '% written' : Math.round(o.capture) + '%'}</td><td class="num">${ch != null ? `<span class="${chanceCls(ch)}">${ch}%</span>` : '–'}</td></tr>`; }).join('')}
-    </tbody></table></div></section>`;
+      <td class="num v">${o.tier === 'vehicle' ? 'IDIQ' : moneyShort(o.value)}</td><td class="sa">${esc(saOf(o) || '–')}</td><td class="vp">${o.vehicle ? esc(vehicle(o.vehicle).name) : o.prime ? 'Sub to ' + esc(o.prime) : o.team ? 'Teamed: ' + esc(o.team) : 'Prime'}</td>
+      <td class="st"><i class="sstage s-${stage.split(' ')[0].toLowerCase()}">${stage}</i></td><td class="ld">${o.tier === 'vehicle' ? '–' : esc(p ? A.leadLabel(p, 'prop') : A.leadLabel(o, 'cap')).replace(/^No lead: .*/, 'No lead')}</td><td class="dt">${esc(next[0] as string)}<small>${d === S.day ? 'today' : d < S.day ? 'passed' : dateLabel(d, { month: 'short', day: 'numeric' }) + ' · ' + (d - S.day) + 'd'}</small></td>
+      <td class="num cp"><span class="mbar" style="--v:${Math.round(p ? p.progress : o.capture)}%"></span>${p ? Math.round(p.progress) + '% written' : Math.round(o.capture) + '%'}</td><td class="num pw">${ch != null ? `<span class="${chanceCls(ch)}">${ch}%</span>` : '–'}</td></tr>`; }).join('')}
+    </tbody></table></div>${inStage.length > PT_MAX ? `<p class="sub">${PIPE_ALL ? `Showing all ${inStage.length}.` : `Showing the next ${PT_MAX} by date of ${inStage.length}.`} ${btn(PIPE_ALL ? 'Show fewer' : `Show all ${inStage.length}`, 'pipeall', '', 'sm ghost')}</p>` : ''}</section>`;
 }
 function pipelineBand() {
   const S = G.S;
@@ -483,14 +492,14 @@ function comingUp() {
   const total = ev.reduce((a, e) => a + (e.stage !== 'Active contract' && e.stage !== 'Finance' ? e.value || 0 : 0), 0);
   const rows = ev.slice(0, 10).map(e => `<tr data-act="app" data-id="${e.app}" class="${e.hot ? 'hot' : ''}">
       <td class="dt">${when(e.d)}<small>${e.d === S.day ? '' : `in ${e.d - S.day}d`}</small></td>
-      <td><b>${esc(e.k)}</b></td>
+      <td class="ms"><b>${esc(e.k)}</b></td>
       <td class="sopp"><span>${esc(e.title)}</span>${e.office ? `<small>${esc(buyer(e.office)?.name || '')}</small>` : ''}</td>
-      <td class="num">${e.value ? moneyShort(e.value) : '–'}</td>
-      <td>${e.sa ? esc(e.sa) : '–'}</td>
-      <td><i class="sstage s-${e.stage.split(' ')[0].toLowerCase()}">${esc(e.stage)}</i></td>
-      <td class="num">${e.pwin != null ? `<span class="${chanceCls(e.pwin)}">${e.pwin}%</span>` : '–'}</td></tr>`).join('');
+      <td class="num v">${e.value ? moneyShort(e.value) : '–'}</td>
+      <td class="sa">${e.sa ? esc(e.sa) : '–'}</td>
+      <td class="st"><i class="sstage s-${e.stage.split(' ')[0].toLowerCase()}">${esc(e.stage)}</i></td>
+      <td class="num pw">${e.pwin != null ? `<span class="${chanceCls(e.pwin)}">${e.pwin}%</span>` : '–'}</td></tr>`).join('');
   return `<section class="card soon"><header class="soonh"><h2>Coming up</h2><p class="sub">Next 14 days · ${ev.length} milestone${ev.length > 1 ? 's' : ''}${total ? ` · ${moneyShort(total)} in pursuits` : ''}</p></header>
-    <div class="soonw"><table class="fin soont"><thead><tr><th>Date</th><th>Milestone</th><th>Opportunity / buyer</th><th class="num">Value</th><th>Set-aside</th><th>Stage</th><th class="num">Pwin</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="soonw"><table class="fin soont cu"><thead><tr><th>Date</th><th>Milestone</th><th>Opportunity / buyer</th><th class="num">Value</th><th class="sa">Set-aside</th><th class="st">Stage</th><th class="num">Pwin</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${ev.length > 10 ? `<p class="sub">And ${ev.length - 10} more. Open the Pipeline for everything.</p>` : ''}</section>`;
 }
 function todayStrip() {
@@ -549,26 +558,30 @@ const VIEWS = {
         ${fig('People', S.employees.length + 1, `${moneyShort(burn())} monthly burn`)}
       </section>
       <div class="cols">
-        <section class="card"><h2>Contracts</h2>${S.contracts.length ? S.contracts.map(c => { const k = contractCoverage(c); return `<div class="row"><div><b>${esc(c.title)}</b><small>${esc(buyer(c.office || c.agency).short)} · ${valueLabel(c.annual, c.months)} · ${c.months - c.monthsDone} months left</small></div><span class="pill ${k.cov >= 0.9 ? 'good' : k.cov >= 0.5 ? 'mid' : 'bad'}">${Math.round(k.cov * 100)}% staffed</span></div>`; }).join('') : `<p class="empty">No contracts yet. Cold bids almost never win: pick a buying office in Customers, research its forecast, and work capture before the RFP drops.</p>`}
+        <section class="card"><header class="soonh"><h2>Contracts</h2>${S.contracts.length ? `<p class="sub">${S.contracts.length} active · ${moneyShort(S.contracts.reduce((a, c) => a + c.annual, 0))}/yr</p>` : ''}</header>${S.contracts.length ? (() => { const DASH_CTR = 8, cs = S.contracts.map(c => ({ c, k: contractCoverage(c) })).sort((a, b) => a.k.cov - b.k.cov || (a.c.months - a.c.monthsDone) - (b.c.months - b.c.monthsDone)).slice(0, DASH_CTR);
+          return `<div class="soonw"><table class="fin soont dctr"><thead><tr><th>Contract / buyer</th><th class="num">Annual</th><th class="num">Left</th><th class="num">Staffed</th></tr></thead><tbody>${cs.map(({ c, k }) => `<tr data-act="app" data-id="contracts" class="${k.cov < 0.5 ? 'hot' : ''}"><td class="sopp"><span>${esc(c.title)}</span><small>${esc(buyer(c.office || c.agency).short)}</small></td><td class="num">${moneyShort(c.annual)}</td><td class="num">${c.months - c.monthsDone} mo</td><td class="num"><span class="pill ${k.cov >= 0.9 ? 'good' : k.cov >= 0.5 ? 'mid' : 'bad'}">${Math.round(k.cov * 100)}%</span></td></tr>`).join('')}</tbody></table></div>${S.contracts.length > DASH_CTR ? `<p class="sub">Least staffed first. ${btn(`See all ${S.contracts.length} contracts`, 'app', 'contracts', 'sm ghost')}</p>` : ''}`; })() : `<p class="empty">No contracts yet. Cold bids almost never win: pick a buying office in Customers, research its forecast, and work capture before the RFP drops.</p>`}
           <h2 class="mt">Revenue and costs</h2>${chart}</section>
-        <section class="card"><h2>Recent activity</h2>${S.log.slice(0, 9).map(logRow).join('')}</section>
+        <section class="card"><h2>Recent activity</h2>${S.log.length ? S.log.slice(0, 9).map(logRow).join('') : '<p class="empty">Nothing yet. Wins, hires and payments show up here.</p>'}${S.log.length > 9 ? `<p class="sub">${btn('Open the activity log', 'app', 'log', 'sm ghost')}</p>` : ''}</section>
       </div>`;
   },
   pipe() {
     const S = G.S;
     const tracked = S.opps.filter(o => o.tracked), leads = S.opps.filter(o => !o.tracked);
-    const list = (PIPE === 'tracked' ? tracked : leads).sort((a, b) => (a.stage === 'rfp' ? a.due : a.rfpDay) - (b.stage === 'rfp' ? b.due : b.rfpDay));
+    const base = PIPE === 'tracked' ? tracked : leads, stN = k => base.filter(o => o.stage === k).length;
+    if (PIPE_ST && !stN(PIPE_ST)) PIPE_ST = '';
+    const list = base.filter(o => !PIPE_ST || o.stage === PIPE_ST).sort((a, b) => (a.stage === 'rfp' ? a.due : a.rfpDay) - (b.stage === 'rfp' ? b.due : b.rfpDay));
+    const stChips = base.length > 6 ? chips('pipest', PIPE_ST, [['', 'All stages', base.length], ...([['forecast', 'Forecast'], ['sources', 'Sources sought'], ['rfp', 'RFP open']] as [string, string][]).filter(([k]) => stN(k)).map(([k, l]) => [k, l, stN(k)] as [string, string, number])]) : '';
     const C = BALANCE.capture;
     return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
       <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Research offices', 'app', 'offices', 'pri')}</div></header>
-      ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}. ${(() => { const t = towerFor(i.co); return t ? `Their office is in <b>${esc(t.name)}</b>. <button class="btn sm" data-act="gpsto" data-id="${t.id}">Drive there</button> or` : 'Drive to their tower, or'; })()}</span>${sendSel('teaming', i.co)}</div>`).join('')}</section>` : ''; })()}
+      ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}.${(() => { const t = towerFor(i.co); return t ? ` Their office is in <b>${esc(t.name)}</b>.` : ''; })()}</span><span class="invacts">${(() => { const t = towerFor(i.co); return t ? `<button class="btn sm" data-act="gpsto" data-id="${t.id}">Drive there</button><i>or</i>` : ''; })()}${sendSel('teaming', i.co)}</span></div>`).join('')}</section>` : ''; })()}
       ${(() => { const r = A.bidRules(), team = A.wsCount('prop') > 0; return `<section class="card rules"><div><h2>Bid rules</h2><p class="sub">${team ? `Your proposal team starts bids on its own: the best RFPs that clear your bar and can be written in time, priced to the evaluation method. Right now they will run up to ${A.bidLimit()} at once.` : 'Put someone on the Proposals team and they will start bids on their own. Capture managers on Capture and BD qualify and work pursuits for you.'}</p></div>
         <div class="rulectl"><label><input type="checkbox" data-act="rule" data-id="on" ${r.on ? 'checked' : ''} ${team ? '' : 'disabled'}> Auto-bid</label>
         <label>Minimum win chance <select data-act="rule" data-id="minChance">${[10, 15, 25, 35, 50].map(v => `<option value="${v}" ${r.minChance === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
         <label>At most <select data-act="rule" data-id="maxOpen">${[0, 1, 2, 3, 5, 8, 12].map(v => `<option value="${v}" ${r.maxOpen === v ? 'selected' : ''}>${v || 'what the team can lead'}</option>`).join('')}</select> open proposals</label>
         <label><input type="checkbox" data-act="rule" data-id="tracked" ${r.tracked ? 'checked' : ''}> Only pursuits you track</label></div></section>`; })()}
       ${leadStrip('cap')}
-      <div class="tabs"><button class="${PIPE === 'tracked' ? 'on' : ''}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === 'leads' ? 'on' : ''}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
+      <div class="tabs"><button class="${PIPE === 'tracked' ? 'on' : ''}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === 'leads' ? 'on' : ''}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>${stChips}
       ${list.length ? `<div class="list">${list.map(o => {
         const ch = winChance(o, null), why = canBid(o), r = Math.round(rel(o.office)), v = o.vehicle ? vehicle(o.vehicle) : null;
         const meetWhy = r < C.meetMinRel ? `needs relationship ${C.meetMinRel}` : o.lastMeet && S.day - o.lastMeet < C.meetCooldown ? `again ${day(o.lastMeet + C.meetCooldown)}` : '';
@@ -603,7 +616,7 @@ const VIEWS = {
     const S = G.S;
     return `<header class="ph"><div><h1>Proposals</h1><p>Get each proposal to 100% before its due date, then submit. Each one has a lead: your proposal staff write, review and submit on their own; you can step in on any of them.</p></div></header>
       ${leadStrip('prop')}
-      ${S.props.length ? `<div class="list">${S.props.map(p => {
+      ${S.props.length ? `<div class="list">${S.props.slice().sort((a, b) => (+a.submitted - +b.submitted) || (a.submitted ? a.awardDay - b.awardDay : a.opp.due - b.opp.due)).map(p => {
         const o = p.opp, ch = winChance(o, p), pv = A.proposalSessionPreview(p).progress;
         return `<article class="prop ${p.submitted ? 'done' : ''}">${oppTags(o)}<h3>${esc(o.title)}</h3><p class="sub">${esc(buyer(o.office).name)} · ${valOf(o)} · due ${day(o.due)}</p>
           ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.${(() => { const w = A.leadOf(p, 'prop').who; return w ? ` Led by ${w === 'you' ? 'you' : esc(w.name)}.` : ''; })()}</p>${(p as any).orals ? ((p as any).orals.done ? `<p class="sub">Orals presented: ${(p as any).orals.delta >= 0 ? '+' : ''}${(p as any).orals.delta} win chance.</p>` : A.oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn('Present orals', 'mg', 'pitch', 'gold sm')}</p>` : `<p class="sub">Oral presentation on ${day((p as any).orals.day)}.</p>`) : ''}` : `
@@ -670,7 +683,13 @@ const VIEWS = {
     const S = G.S;
     return `<header class="ph"><div><h1>Contracts</h1><p>Monthly revenue is the annual value divided by 12, times how well the contract is staffed. Staffing and skill set your CPARS rating. Contracts of two years or more are a base year plus option years: strong CPARS keep the options coming.</p></div></header>
       ${A.openCEvents().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="cevent" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
-      ${S.contracts.length ? `<div class="list">${S.contracts.map(c => {
+      ${(() => { if (S.contracts.length <= 4) return ''; const short = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length, ending = S.contracts.filter(c => c.months - c.monthsDone <= 6).length, stop = S.contracts.filter(c => A.isStopped(c)).length;
+        return chips('ctrf', CTR_F, [['all', 'All contracts', S.contracts.length], ['short', 'Under 90% staffed', short], ['ending', 'Ending within 6 months', ending], ...(stop ? [['stopped', 'Stop-work', stop]] as [string, string, number][] : [])]); })()}
+      ${(() => { const pool = CTR_F === 'short' ? S.contracts.filter(c => contractCoverage(c).cov < 0.9).sort((a, b) => contractCoverage(a).cov - contractCoverage(b).cov) : CTR_F === 'ending' ? S.contracts.filter(c => c.months - c.monthsDone <= 6).sort((a, b) => (a.months - a.monthsDone) - (b.months - b.monthsDone)) : CTR_F === 'stopped' ? S.contracts.filter(c => A.isStopped(c)) : S.contracts;
+        const pages = Math.max(1, Math.ceil(pool.length / CTR_PAGE)); if (CTR_P >= pages) CTR_P = pages - 1;
+        const pg = pagerHTML('ctrp', CTR_P, pages, pool.length, CTR_PAGE, 'contracts');
+        if (S.contracts.length && !pool.length) return `<p class="empty big">No contracts in this view. ${btn('Show all contracts', 'ctrf', 'all', 'sm ghost')}</p>`;
+        return pg + (S.contracts.length ? `<div class="list">${pool.slice(CTR_P * CTR_PAGE, (CTR_P + 1) * CTR_PAGE).map(c => {
         const k = contractCoverage(c), staff = k.staff, cp = A.cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc(c.title)}</h3><p class="sub">${esc(buyer(c.office || c.agency).name)}${c.prime ? ` via ${esc(c.prime)}` : ''}${c.vehicle ? ` · ${vehicle(c.vehicle).name} task order` : ''} · ${valueLabel(c.annual, c.months)} · month ${c.monthsDone + 1} of ${c.months}</p></div>
           <div>${A.isStopped(c) ? `<span class="pill bad">Stop-work until ${day(c.stopUntil)}</span> ` : ''}${c.months >= 24 ? `<span class="pill">${c.monthsDone < 12 ? `Base year, ${Math.ceil(c.months / 12) - 1} option years` : `Option year ${Math.floor(c.monthsDone / 12)} of ${Math.ceil(c.months / 12) - 1}`}</span> ` : ''}${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? 'good' : c.avgCpars >= 3 ? 'mid' : 'bad'}">CPARS ${CPARS[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
@@ -679,7 +698,7 @@ const VIEWS = {
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + ' of 5', 'Score (rounded, 1 to 5)')}
           <div class="chips">${staff.map(e => `<span class="chip">${esc(e.name)} · ${esc(titleOf(e))}${e.split ? ' · half-time' : ''}</span>`).join('') || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
           <div class="acts">${btn('Deliver work yourself ' + cost('deliver'), 'deliver', c.id, 'pri', !!S.busy)} ${A.founderSeat() === c.id ? btn('Step off your seat', 'seat', c.id, 'ghost') : btn(`Take a full-time seat (${A.SEAT.e} energy every weekday)`, 'seat', c.id)}</div>${A.founderSeat() === c.id ? `<p class="sub">You are working this contract full time: one FTE billed, ${A.SEAT.e} energy and about ${A.SEAT.h} hours of your weekday.</p>` : ''}</article>`;
-      }).join('')}</div>` : `<p class="empty big">No contracts yet.</p>`}
+      }).join('')}</div>${pg}` : `<p class="empty big">No contracts yet. Win a bid from the Pipeline and it shows up here with its staffing, billing and CPARS. ${btn('Open the pipeline', 'app', 'pipe', 'sm pri')}</p>`); })()}
       ${S.pastPerf.length ? `<section class="card"><h2>Past performance</h2>${S.pastPerf.map(p => `<div class="row"><div><b>${esc(p.title)}</b><small>${agency(p.agency).name}</small></div><span class="pill ${p.bad ? 'bad' : ''}">${CPARS[p.rating]}</span></div>`).join('')}</section>` : ''}`;
   },
   team() {
@@ -699,16 +718,16 @@ const VIEWS = {
       ${(() => { const r = A.exitReasons(), n = r.reduce((a, x) => a + x[1], 0); return n >= 2 ? `<section class="card exits"><h2>Why people left</h2><p class="sub">${n} resignation${n > 1 ? 's' : ''} in the last 12 months. From exit interviews:</p><ul>${r.slice(0, 4).map(([w, k]) => `<li><b>${k}</b> ${esc(w)}</li>`).join('')}</ul></section>` : ''; })()}
       ${A.openIssues().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="issue" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
       ${TEAM_F.startsWith('one:') ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>` : ''}${S.employees.length ? `<div class="wsum teamf">${chip('all', 'Everyone', S.employees.length)}${nC ? chip('contracts', 'On contracts', nC) : ''}${counts.map(x => chip(x.k, WORKSTREAMS[x.k].name, x.n)).join('')}</div>` : ''}${pager}
-      ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
+      ${S.employees.length ? `<div class="table staff"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span><span class="vh">Actions</span></span></div>
       ${shown.map(e => { const mt = A.moraleTarget(e); return `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
-        <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${A.contactsText(e) ? ` · knows ${esc(A.contactsText(e))}` : ''}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const l = A.leading(e), items = [...l.cap.map(o => o.title), ...l.prop.map(p => p.opp.title + ' (proposal)')]; if (!items.length) return ''; const n = l.cap.length + l.prop.length, over = (l.cap.length && A.overloaded(e, 'cap')) || (l.prop.length && A.overloaded(e, 'prop')); return `<small class="leading ${over ? 'bad' : ''}">Leading: ${esc(items.slice(0, 3).join(', '))}${items.length > 3 ? ` and ${items.length - 3} more` : ''}${over ? ' (stretched thin)' : ''}</small>`; })()}${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
-        <span>${e.skill}/10${(() => { const a = A.altOf(e), x = e.xtrain, adj = (A.ADJACENT[e.fn] || []).filter(f => f !== a);
+        <span class="c-person"><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${A.contactsText(e) ? ` · knows ${esc(A.contactsText(e))}` : ''}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const l = A.leading(e), items = [...l.cap.map(o => o.title), ...l.prop.map(p => p.opp.title + ' (proposal)')]; if (!items.length) return ''; const n = l.cap.length + l.prop.length, over = (l.cap.length && A.overloaded(e, 'cap')) || (l.prop.length && A.overloaded(e, 'prop')); return `<small class="leading ${over ? 'bad' : ''}">Leading: ${esc(items.slice(0, 3).join(', '))}${items.length > 3 ? ` and ${items.length - 3} more` : ''}${over ? ' (stretched thin)' : ''}</small>`; })()}${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
+        <span class="c-skill" data-l="Skill">${e.skill}/10${(() => { const a = A.altOf(e), x = e.xtrain, adj = (A.ADJACENT[e.fn] || []).filter(f => f !== a);
           return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE.delivery.altFunctionCredit * 100)}% of a full ${esc(FUNCTIONS[a].noun.toLowerCase())}">Also ${esc(FUNCTIONS[a].name.toLowerCase())}</small>` : '')
-            + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span title="${esc(mt.parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} ${Math.round(mt.clamped(0, 100)) !== Math.round(e.morale) ? `<small>→ ${Math.round(mt.clamped(0, 100))}</small>` : ""}</span>
-        <span><select data-act="mode" data-id="${e.id}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
-        <span><select data-act="assign" data-id="${e.id}">${opts(e)}</select>${areasHTML(e)}${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
+            + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" aria-label="Cross-train ${esc(e.name)}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span class="c-mor" data-l="Morale" title="${esc(mt.parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} ${Math.round(mt.clamped(0, 100)) !== Math.round(e.morale) ? `<small>→ ${Math.round(mt.clamped(0, 100))}</small>` : ""}</span>
+        <span class="c-mode"><select data-act="mode" data-id="${e.id}" aria-label="Work mode for ${esc(e.name)}">${['remote', 'hybrid', 'onsite'].map(m => `<option ${e.mode === m ? 'selected' : ''} value="${m}">${m === 'onsite' ? 'On-site' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></span>
+        <span class="c-asg"><select data-act="assign" data-id="${e.id}" aria-label="Assignment for ${esc(e.name)}">${opts(e)}</select>${areasHTML(e)}${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
           return others.length || e.split ? `<select class="xtrain" data-act="split" data-id="${e.id}" title="Split their time 50/50 with a second contract. Good for small jobs that need half a person."><option value="">${e.split ? 'Stop splitting' : 'Also half-time on…'}</option>${others.map(c => `<option value="${c.id}" ${e.split === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''; })() : ''}</span>
-        <span>${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm')} ${btn('Let go', 'fire', e.id, 'ghost sm')}</span></div>`; }).join('')}</div>${pager}` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
+        <span class="c-act">${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm', false, `aria-label="Bonus ${esc(e.name)} $2,500"`)}${btn('Let go', 'fire', e.id, 'ghost sm danger', false, `aria-label="Let ${esc(e.name)} go"`)}</span></div>`; }).join('')}</div>${pager}` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
   },
   org() {
@@ -794,8 +813,8 @@ const VIEWS = {
     const S = G.S;
     if (ttm() < BALANCE.acquisitions.unlockTtm) return `<header class="ph"><div><h1>Acquisitions</h1><p>Locked until your trailing 12-month revenue reaches $2M. You are at ${moneyShort(ttm())}.</p></div></header>`;
     return `<header class="ph"><div><h1>Acquisitions</h1><p>Buying a firm brings its people, a contract and past performance at once.</p></div></header>
-      ${S.acqTargets.length ? `<div class="list">${S.acqTargets.map(t => `<article class="opp"><div><h3>${esc(t.name)}</h3><p class="sub">${t.size} employees · ${FUNCTIONS[t.domain].name} · mostly ${agency(t.agency).name}</p><p>${t.cert ? tag(t.cert, 'good') : ''}</p></div>
-        <div class="opp-side"><strong>${moneyShort(t.price)}<small> asking</small></strong><span class="sub">${moneyShort(t.rev)} revenue · ${(t.price / t.rev).toFixed(2)}x</span>${btn('Acquire', 'acquire', t.id, 'gold', S.cash < t.price)}</div></article>`).join('')}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
+      ${S.acqTargets.length ? `<div class="list">${S.acqTargets.map(t => `<article class="opp acqt"><div><h3>${esc(t.name)}</h3><p class="sub">${t.size} employees · ${FUNCTIONS[t.domain].name} · mostly ${agency(t.agency).name}</p><p>${t.cert ? tag(t.cert, 'good') : ''}</p></div>
+        <div class="opp-side"><strong>${moneyShort(t.price)}<small> asking</small></strong><span class="sub">${moneyShort(t.rev)} revenue · ${(t.price / t.rev).toFixed(2)}x</span><span>${btn(S.cash < t.price ? `Need ${moneyShort(t.price - S.cash)} more` : 'Acquire', 'acquire', t.id, 'gold', S.cash < t.price)}</span></div></article>`).join('')}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
   },
   me() {
     const S = G.S, p = S.player, bg = BACKGROUNDS.find(b => b.id === p.bg), nx = nextEnergyTier(S.fitness);
@@ -806,7 +825,7 @@ const VIEWS = {
       ${A.portfolio().length || A.holdings().length ? `<h3 class="mini">Real estate${A.holdings().length ? `, ${usd(A.equity())} equity in rentals` : ''}</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}${A.holdings().map(h => `<div class="re"><span>${esc(h.name)}<small class="sub"> ${h.occ >= 1 ? 'fully leased' : h.occ > 0 ? Math.round(h.occ * 100) + '% leased' : 'vacant'}, ${usd(h.rentMo)}/mo rent</small></span><span>Owe ${usd(h.loan)}</span><b>Worth ${usd(h.value)}</b>${btn('Sell', 'sellprop', h.id)}</div>`).join('')}` : ''}
         ${A.holdings().length ? '' : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
         <p class="sub">Pay yourself whenever you like. It is an owner distribution: no effect on profit, but the cash leaves the company. Coffee, meals, cars and club dues come out of your personal account first.</p>
-        <div class="row">${[1000, 5000, 25000, 100000].map(v => btn('Pay yourself ' + moneyShort(v), 'payme', v, '', S.cash < v)).join(' ')}</div>
+        <div class="acts payrow">${[1000, 5000, 25000, 100000].map(v => btn('Pay yourself ' + moneyShort(v), 'payme', v, '', S.cash < v)).join(' ')}</div>
         ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map(t => `<tr><td>${day(t.d)}</td><td>${esc(t.m)}</td><td class="num ${t.amt < 0 ? '' : 'good'}">${usd(t.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</section>
       <div class="cols"><section class="card me"><canvas width="340" height="440" data-look="me" class="portrait"></canvas>
         <div><h2>Skills</h2>${Object.keys(SKILL_NAMES).map(k => `<div class="skill"><span>${SKILL_NAMES[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? 'on' : ''}"></i>`).join('')}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div><div class="perks">${A.perksFor(k).map(pk => `<span class="perk ${p.skills[k] >= pk.at ? 'on' : ''}" title="${esc(pk.text)}"><b>${pk.at}</b>${esc(pk.name)}</span>`).join('')}</div>`).join('')}
@@ -850,14 +869,14 @@ const VIEWS = {
     const rows = rs.map(r => {
       const vs = r.beatYou || r.lostToYou ? `${r.lostToYou}–${r.beatYou}` : '';
       const bucket = r.rev >= 1e8 ? 'Over $100M' : r.rev >= 3e7 ? '$30M–$100M' : r.rev >= 1e7 ? '$10M–$30M' : r.rev >= 3e6 ? '$3M–$10M' : 'Under $3M';
-      return `<tr><td><b>${esc(r.name)}</b>${r.since ? ' <i class="tag good">New</i>' : ''}${r.cert ? ` <i class="tag">${esc(r.cert)}</i>` : ''}</td><td>${esc(agency(r.focus).name)}</td><td>${bucket}</td>
-        <td><div class="meter"><i style="width:${Math.round(r.str)}%"></i></div><small>${Math.round(r.str)}</small></td><td>${r.wins}</td><td>${vs ? `<b class="${r.lostToYou >= r.beatYou ? 'good' : 'bad'}">${vs}</b>` : '<small>never met</small>'}</td></tr>`;
+      return `<tr><td><b>${esc(r.name)}</b>${r.since ? ' <i class="tag good">New</i>' : ''}${r.cert ? ` <i class="tag">${esc(r.cert)}</i>` : ''}</td><td>${esc(agency(r.focus).name)}</td><td class="num">${bucket}</td>
+        <td class="str"><div class="meter"><i style="width:${Math.round(r.str)}%"></i></div><small>${Math.round(r.str)}</small></td><td class="num">${r.wins}</td><td class="num">${vs ? `<b class="${r.lostToYou >= r.beatYou ? 'good' : 'bad'}">${vs}</b>` : '<small>never met</small>'}</td></tr>`;
     }).join('');
     const nem = rs.filter(r => r.beatYou).sort((a, b) => b.beatYou - a.beatYou)[0];
     return `<header class="ph"><div><h1>Competitors</h1><p>The firms you keep running into. Strong ones defend their incumbent work harder, and they get stronger every time they beat you. Beating an incumbent takes its revenue and knocks its strength down. Revenue is an estimate from public award data.</p></div></header>
       ${nem ? `<section class="card"><h2>Your nemesis: ${esc(nem.name)}</h2><p>They have beaten you ${nem.beatYou} time${nem.beatYou > 1 ? 's' : ''}${nem.lostToYou ? ` and lost to you ${nem.lostToYou}` : ''}. They mostly work ${esc(agency(nem.focus).name)}. Map the competition on a pursuit and do a solution workshop to ghost them.</p></section>` : ''}
-      <section class="card"><table class="fin rivals"><thead><tr><th>Firm</th><th>Main customer</th><th>Revenue</th><th>Strength</th><th>Awards</th><th>You vs. them</th></tr></thead><tbody>
-      <tr class="you"><td><b>${esc(S.player.company)}</b> (you)</td><td>–</td><td>${moneyShort(mine)}</td><td></td><td>${S.stats.wins}</td><td></td></tr>${rows}</tbody></table></section>`;
+      <section class="card scroll"><table class="fin rivals"><thead><tr><th>Firm</th><th>Main customer</th><th class="num">Revenue</th><th>Strength</th><th class="num">Awards</th><th class="num" title="Your wins against them, then theirs against you">You vs. them</th></tr></thead><tbody>
+      <tr class="you"><td><b>${esc(S.player.company)}</b> (you)</td><td>–</td><td class="num">${moneyShort(mine)}</td><td></td><td class="num">${S.stats.wins}</td><td></td></tr>${rows}</tbody></table></section>`;
   },
   guide() {
     const g = GUIDE[GUIDE_T] || GUIDE.win, live = guideLive(GUIDE_T);
@@ -866,7 +885,16 @@ const VIEWS = {
     const steps = g.steps.map(([h, p], i) => `<li class="gstep">${ordered ? `<span class="gn">${i + 1}</span>` : ''}<div><h3>${h}${live[i] ? ` <i class="tag">${live[i]} now</i>` : ''}</h3><p>${p}</p></div></li>`).join('');
     return `<header class="ph"><div><h1>Guide</h1><p>${g.intro}</p></div></header><div class="tabs">${tabs}</div><section class="card"><${ordered ? 'ol' : 'ul'} class="guide ${ordered ? 'seq' : ''}">${steps}</${ordered ? 'ol' : 'ul'}></section>`;
   },
-  log() { return `<header class="ph"><div><h1>Activity log</h1></div></header><section class="card">${G.S.log.map(logRow).join('')}</section>`; },
+  log() {
+    const L = G.S.log, good = L.filter(l => l.kind === 'good'), bad = L.filter(l => l.kind === 'bad');
+    if (!L.length) return `<header class="ph"><div><h1>Activity log</h1></div></header><p class="empty big">Nothing has happened yet. Wins, hires, payments and problems are recorded here as they happen.</p>`;
+    const pool = LOG_F === 'good' ? good : LOG_F === 'bad' ? bad : L, pages = Math.max(1, Math.ceil(pool.length / LOG_PAGE));
+    if (LOG_P >= pages) LOG_P = pages - 1;
+    const pg = pagerHTML('logp', LOG_P, pages, pool.length, LOG_PAGE, 'entries');
+    return `<header class="ph"><div><h1>Activity log</h1><p>Everything that happened at the company, newest first.</p></div></header>
+      ${chips('logf', LOG_F, [['all', 'Everything', L.length], ['good', 'Good news', good.length], ['bad', 'Problems', bad.length]])}${pg}
+      <section class="card">${pool.length ? pool.slice(LOG_P * LOG_PAGE, (LOG_P + 1) * LOG_PAGE).map(logRow).join('') : '<p class="empty">Nothing in this view.</p>'}</section>${pg}`;
+  },
 };
 function logRow(l) { return `<div class="log ${l.kind}"><time>${day(l.day)}</time><p>${esc(l.text)}</p></div>`; }
 
@@ -894,7 +922,7 @@ export function onDeskClick(ev) {
     case 'research': doAction('research', id); break;
     case 'industry': doAction('industryDay', id); break;
     case 'track': { const o = S.opps.find(x => x.id === id); if (o) { o.tracked = true; A.log(`You added ${o.title} to your pursuits.`); } break; }
-    case 'pipetab': PIPE = id; break;
+    case 'pipetab': PIPE = id; PIPE_ST = ''; break;
     case 'guidetab': GUIDE_T = id; document.getElementById('pane').scrollTop = 0; break;
     case 'meet': doAction('meet', id); break;
     case 'zoom': doAction('zoom', id); break;
@@ -937,6 +965,13 @@ export function onDeskClick(ev) {
     case 'autoon': A.setAutopilot('on', !A.autopilot().on); break;
     case 'teamf': TEAM_F = id; TEAM_P = 0; break;
     case 'teamp': TEAM_P = Math.max(0, +id); break;
+    case 'ctrf': CTR_F = id; CTR_P = 0; if (APP !== 'contracts') { APP = 'contracts'; document.getElementById('pane').scrollTop = 0; } break;
+    case 'ctrp': CTR_P = Math.max(0, +id); document.getElementById('pane').scrollTop = 0; break;
+    case 'logf': LOG_F = id; LOG_P = 0; break;
+    case 'logp': LOG_P = Math.max(0, +id); document.getElementById('pane').scrollTop = 0; break;
+    case 'pipestg': PIPE_STG = id; break;
+    case 'pipest': PIPE_ST = id; break;
+    case 'pipeall': PIPE_ALL = !PIPE_ALL; break;
     case 'cap': { const r = A.buildCap(id); if (r) A.toast(r, 'bad'); break; }
     case 'loan': { const [t, v] = id.split('|'); const r = A.takeLoan(t, +v); if (r) A.toast(r, 'bad'); break; }
     case 'payoff': { const r = A.payoffLoan(id); if (r) A.toast(r, 'bad'); break; }
@@ -1089,7 +1124,8 @@ function autoCard() {
 }
 function staffPlan() {
   const S: any = G.S, gaps = A.staffingGaps(), rec = A.wsCount('recruit'), cap = A.reqCapacity(), on = S.autoStaff !== false;
-  const rows = gaps.map(g => `<li><b>${esc(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS[g.fn].noun.toLowerCase()}${g.short > 1 ? 's' : ''}${S.reqs.some(r => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ''}</li>`).join('');
+  const GAP_MAX = 8;
+  const rows = gaps.slice(0, GAP_MAX).map(g => `<li><b>${esc(g.c.title)}</b> needs ${g.short} more ${FUNCTIONS[g.fn].noun.toLowerCase()}${g.short > 1 ? 's' : ''}${S.reqs.some(r => r.forC === g.c.id && r.fn === g.fn) ? ' <span class="tag">requisition open</span>' : ''}</li>`).join('');
   const lead = rec < 1
     ? 'Hire a full-time recruiter and they will keep your contracts staffed: they move people off the bench, open requisitions for the gaps, screen applicants and make offers.'
     : on ? `Your recruiting team checks every Monday. They fill gaps from the bench first, then open requisitions. They can run ${cap} requisitions at once (${S.reqs.length} open).`
@@ -1097,7 +1133,7 @@ function staffPlan() {
   const load = A.hiringLoad(), bw = A.hiringBandwidth();
   const bwLine = `<p class="sub ${load >= bw ? 'warnline' : ''}">Onboarding: ${load} of ${bw} new hires in the last 30 days (you 5, each recruiter about 8 and each HR person about 3, more for senior people).${load >= bw ? ' Your team is at capacity: offers wait until someone frees up, unless you post through a staffing agency.' : ''}</p>`;
   return `<section class="card staffplan"><div class="req-head"><div><h2>Staffing plan</h2><p class="sub">${lead}</p>${bwLine}</div>${rec >= 1 ? `<span>${btn(on ? 'Turn off' : 'Turn on', 'autostaff', '', 'ghost sm')}</span>` : ''}</div>
-    ${gaps.length ? `<ul class="gaps">${rows}</ul>` : '<p class="empty">Every contract seat is filled.</p>'}</section>`;
+    ${gaps.length ? `<ul class="gaps">${rows}</ul>${gaps.length > GAP_MAX ? `<p class="sub">and ${gaps.length - GAP_MAX} more gaps, ${gaps.slice(GAP_MAX).reduce((a, g) => a + g.short, 0)} people in all. ${btn('See contracts that need people', 'ctrf', 'short', 'sm ghost')}</p>` : ''}` : '<p class="empty">Every contract seat filled. Nothing to recruit for right now.</p>'}</section>`;
 }
 
 

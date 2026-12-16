@@ -17,6 +17,15 @@ const comp = new Map();     // look key -> composed canvas
 const tops = new Map();     // look key -> first opaque row of the portrait
 const waiters = new Set();
 export function onSpritesReady(fn) { waiters.add(fn); }
+// One pending repaint per canvas. portrait() can ask twice per call (Rocketbox image and the legacy sheet),
+// and every load re-runs the waiters, so without this the waiter set doubled on each image load and a big
+// org chart blew past the Set size limit and hung the page.
+const pendingCv = new WeakSet();
+function repaintLater(cv, look, opts) {
+  if (pendingCv.has(cv)) return;
+  pendingCv.add(cv);
+  onSpritesReady(() => { pendingCv.delete(cv); if (cv.isConnected) portrait(cv, look, opts); });
+}
 
 function hex(h) { h = String(h || '#888').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -228,7 +237,7 @@ export function portrait(cv, look, opts = {}) {
   { const a = rbOf(look), o = a && rbDonor(look, a);
     let im = null;
     if (a) { if (o) { const c = composite(a, o, 'portrait', true); im = c ? c.src : null; } else im = rbImage(a.id + '/portrait.webp'); }
-    if (a && !im) { onSpritesReady(() => { if (cv.isConnected) portrait(cv, look, opts); }); }
+    if (a && !im) repaintLater(cv, look, opts);
     if (im) {
       ctx.clearRect(0, 0, W, H); if (opts.bg) { ctx.fillStyle = opts.bg; ctx.fillRect(0, 0, W, H); }
       if (opts.full) {
@@ -246,7 +255,7 @@ export function portrait(cv, look, opts = {}) {
   const sheet = compose(L);
   ctx.clearRect(0, 0, W, H);
   if (opts.bg) { ctx.fillStyle = opts.bg; ctx.fillRect(0, 0, W, H); }
-  if (!sheet) { if (raw.get(files(L)[0]) !== 'missing') onSpritesReady(() => { if (cv.isConnected) portrait(cv, look, opts); }); return; }
+  if (!sheet) { if (raw.get(files(L)[0]) !== 'missing') repaintLater(cv, look, opts); return; }
   const top = tops.get(keyOf(L)) || 40;
   if (opts.full) {
     // whole figure, scaled so the tallest body fits; shorter people really look shorter
