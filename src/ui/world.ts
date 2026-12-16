@@ -3,8 +3,8 @@
 // prop sprites and tinted character sprites walking in world metres.
 import * as A from '../api';
 import { UI } from './hooks';
-import { drawChar, preload } from './sprites';
-import { sfx, audioTick } from './audio';
+import { drawChar, preload, walkFrame } from './sprites';
+import { sfx, audioTick, footstep } from './audio';
 import { drawWeather, weatherLabel } from './weather';
 import { initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d } from './city';
@@ -293,11 +293,13 @@ function updateWorld(dt) {
   if (W.moving) {
     // screen right = (+x,+y), screen down = (+x,-y); vertical screen moves are foreshortened 2:1
     let vx = sx * S2 + sy * S2 * 1.4, vy = sx * S2 - sy * S2 * 1.4;
-    const len = Math.hypot(vx, vy), sp = 3.2 * dt; vx = vx / len * sp; vy = vy / len * sp;
+    const len = Math.hypot(vx, vy), sp = 2.5 * dt; vx = vx / len * sp; vy = vy / len * sp;
     W.dir = Math.abs(vx) >= Math.abs(vy) ? (vx > 0 ? 'se' : 'nw') : (vy > 0 ? 'ne' : 'sw');
     if (canStand(G.S.px + vx, G.S.py)) G.S.px += vx;
     if (canStand(G.S.px, G.S.py + vy)) G.S.py += vy;
     W.walkT += dt;
+    W.stepAcc = (W.stepAcc || 0) + sp;
+    if (W.stepAcc > 0.62) { W.stepAcc = 0; const id = W.scene.id; footstep(id === 'apartment' || id === 'coffee' ? 'wood' : id === 'office' || id === 'agency' ? 'carpet' : 'concrete'); }
     const ex = W.scene.d.exits.find(e => inRect(G.S.px, G.S.py, e.rect));
     if (ex) {
       if (W.scene.d.exterior) { enterScene(ex.to, 'spawn'); }
@@ -342,7 +344,7 @@ function dressFor(look, id) {
   const oc = [...base.colors]; if (A.dressCode() !== 'suits' && look.oc && look.oc[0] && oc.length) oc[0] = look.oc[0];
   return { ...look, outfit, oc };
 }
-function frameOf(moving, t, sit) { return sit ? 7 : moving ? 1 + (Math.floor(t * 8) % 6) : 0; }
+function frameOf(moving, t, sit, speed = 1.3) { return sit ? 7 : moving ? walkFrame(t * speed) : 0; }
 
 function drawWorld(ctx, cw, ch, dpr) {
   const sc = W.scene, d = sc.d;
@@ -383,7 +385,7 @@ function drawWorld(ctx, cw, ch, dpr) {
   if (cok) for (const p of d.props) if (p.flat && !(BUILD.hide && BUILD.hide === p.u)) ctx.drawImage(cim, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]);
   // depth-sorted props and people
   const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
-  chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
+  chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false, 2.5), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
   const props = d.props.filter(p => !p.flat && !(BUILD.hide && BUILD.hide === p.u)).sort((a, b) => ((a.foot[0] + a.foot[2]) - (a.foot[1] + a.foot[3])) - ((b.foot[0] + b.foot[2]) - (b.foot[1] + b.foot[3])));
   chars.sort((a, b) => (a.x - a.y) - (b.x - b.y));
   const list = props.map(p => ({ p }));

@@ -121,6 +121,31 @@ function check() {
   }
   B.ok = true;
 }
+// ---------- picking what you clicked: the piece's visible pixels, not just the floor under it ----------
+let ALPHA = null;
+function alphaAt(x, y) {
+  if (!ALPHA) {
+    const im = catImg(); if (!(im.complete && im.naturalWidth)) return 255;
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    ALPHA = { w: c.width, d: g.getImageData(0, 0, c.width, c.height).data };
+  }
+  x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= ALPHA.w) return 0;
+  return ALPHA.d[(y * ALPHA.w + x) * 4 + 3] || 0;
+}
+const depth = (p) => p.flat ? -1e9 : (p.foot[0] + p.foot[2]) - (p.foot[1] + p.foot[3]);
+/** The front-most piece whose sprite is under this screen point (scene pixels). */
+function pickAt(sx, sy) {
+  let best = null, bd = -Infinity;
+  for (const p of W.scene.d.props) {
+    if (!p.cat) continue; const a = p.a, x = sx - p.px[0], y = sy - p.px[1];
+    if (x < 0 || y < 0 || x >= a[2] || y >= a[3]) continue;
+    if (alphaAt(a[0] + x, a[1] + y) < 40) continue;
+    const dd = depth(p); if (dd > bd) { bd = dd; best = p; }
+  }
+  return best;
+}
+function scenePx(ev) { const cam = W.cam; if (!cam) return null; const r = ev.currentTarget.getBoundingClientRect(); return [(ev.clientX - r.left) / cam.z + cam.cx, (ev.clientY - r.top) / cam.z + cam.cy]; }
 /** Screen point (CSS pixels on the world canvas) to floor coordinates in metres. */
 function toFloor(mx, my) {
   const d = W.scene.d, cam = W.cam; if (!cam) return null;
@@ -132,7 +157,8 @@ function onMove(ev) {
   if (!BUILD.on || !W.scene) return;
   const r = ev.currentTarget.getBoundingClientRect(), p = toFloor(ev.clientX - r.left, ev.clientY - r.top); if (!p) return;
   B.mx = p[0]; B.my = p[1];
-  if (!cur()) return;
+  if (!cur()) { const sp = scenePx(ev), h = sp && pickAt(sp[0], sp[1]); BUILD.hover = h ? h.u : null; ev.currentTarget.style.cursor = h ? 'grab' : ''; return; }
+  ev.currentTarget.style.cursor = 'grabbing';
   const nx = Math.round(p[0] / GRID) * GRID, ny = Math.round(p[1] / GRID) * GRID;
   if (nx !== B.x || ny !== B.y) { B.x = nx; B.y = ny; const was = B.why; check(); if (was !== B.why) renderPanel(); }
 }
@@ -147,10 +173,10 @@ function onClick(ev) {
     else { const err = A.buyFurniture(B.key, B.fid, B.x, B.y, B.r); if (err) { A.toast(err, 'bad'); return; } }
     refreshScene(); check(); renderPanel(); return;
   }
-  // pick up the piece under the cursor (the smallest one wins, so a lamp beats the rug under it)
-  const hit = W.scene.d.props.filter(p => B.mx >= p.foot[0] && B.mx <= p.foot[2] && B.my >= p.foot[1] && B.my <= p.foot[3])
-    .sort((a, b) => (a.flat ? 1 : 0) - (b.flat ? 1 : 0) || (a.foot[2] - a.foot[0]) * (a.foot[3] - a.foot[1]) - (b.foot[2] - b.foot[0]) * (b.foot[3] - b.foot[1]))[0];
+  // pick up the piece you clicked on: its visible pixels, front-most first
+  const sp = scenePx(ev); const hit = sp && pickAt(sp[0], sp[1]);
   if (!hit) return;
+  BUILD.hover = null;
   const it = A.roomItems(B.key).find(i => i.u === hit.u); if (!it) return;
   B.u = it.u; B.fid = ''; B.r = it.r; B.x = it.x; B.y = it.y; BUILD.hide = it.u; check(); renderPanel();
 }
@@ -164,6 +190,13 @@ export function buildKey(e) {
 }
 // the ghost of what you are placing, tinted green where it fits and red where it does not
 BUILD.draw = (ctx, d, P) => {
+  if (BUILD.hover && !cur()) {
+    for (const p of d.props) if (p.u === BUILD.hover) {
+      const f = p.foot, q = [P(d, f[0], f[1]), P(d, f[2], f[1]), P(d, f[2], f[3]), P(d, f[0], f[3])];
+      ctx.fillStyle = 'rgba(201,162,58,0.22)'; ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
   const gp = ghost(); if (!gp.length) return;
   const im = catImg(); if (!(im.complete && im.naturalWidth)) return;
   for (const p of gp) {

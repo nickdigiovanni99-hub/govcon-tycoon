@@ -81,13 +81,18 @@ function facade(L: Look, seed = 0) {
 function shade(hex: string, k: number) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
 
 // ---------- car models (Kenney Car Kit, CC0) ----------
-const CARS: Record<string, { file: string; len: number; paint: number | 'white' | null }> = {
-  sedan: { file: 'sedan', len: 4.7, paint: 0.04 }, suv: { file: 'suv', len: 4.9, paint: 0.41 }, lux: { file: 'suv-luxury', len: 5.1, paint: 0.12 },
-  hatch: { file: 'hatchback-sports', len: 4.2, paint: 0.40 }, coupe: { file: 'sedan-sports', len: 4.6, paint: 0.04 }, pickup: { file: 'truck', len: 5.6, paint: 0.42 },
-  van: { file: 'van', len: 5.2, paint: 0.60 }, taxi: { file: 'taxi', len: 4.8, paint: null }, police: { file: 'police', len: 4.9, paint: null },
-  delivery: { file: 'delivery', len: 6.2, paint: null }, ambulance: { file: 'ambulance', len: 6.0, paint: null },
+// Procedural cars from art/cars3d.py: front faces +x, and the body paint is the material named 'paint'.
+const CARS: Record<string, { file: string; len: number; paint: 'mat' | null }> = {
+  sedan: { file: 'rc_sedan', len: 4.8, paint: 'mat' }, suv: { file: 'rc_suv', len: 4.85, paint: 'mat' }, lux: { file: 'rc_lux', len: 5.15, paint: 'mat' },
+  hatch: { file: 'rc_hatch', len: 4.2, paint: 'mat' }, coupe: { file: 'rc_coupe', len: 4.65, paint: 'mat' }, pickup: { file: 'rc_pickup', len: 5.6, paint: 'mat' },
+  van: { file: 'rc_van', len: 5.25, paint: 'mat' }, taxi: { file: 'rc_taxi', len: 4.8, paint: null }, police: { file: 'rc_police', len: 4.8, paint: null },
+  delivery: { file: 'rc_delivery', len: 6.3, paint: null }, ambulance: { file: 'rc_ambulance', len: 6.3, paint: null },
 };
 const paintCache = new Map<string, THREE.Material>();
+function carPaint(base: THREE.Material, color: string) {
+  const key = (base as any).uuid + color; let m = paintCache.get(key); if (m) return m;
+  const mm = (base as THREE.MeshPhysicalMaterial).clone(); mm.color = new THREE.Color(color); paintCache.set(key, mm); return mm;
+}
 function paintMat(base: THREE.Material, hue: number | 'white', color: string) {
   const key = (base as any).uuid + hue + color; let m = paintCache.get(key); if (m) return m;
   const mm = (base as THREE.MeshStandardMaterial).clone(); const tint = new THREE.Color(color);
@@ -364,8 +369,8 @@ export class City3D {
   }
   makeCar(model: string, color: string | null) {
     const def = CARS[model] || CARS.sedan, src = this.protos.get(def.file)!, c = src.clone(true);
-    c.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (color && def.paint != null) m.material = paintMat(m.material, def.paint, color); } });
-    const w = new THREE.Group(); c.rotation.y = Math.PI / 2; w.add(c); return w;   // Kenney cars face +z; heading 0 is +x
+    c.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (color && def.paint && m.material && m.material.name === 'paint') m.material = carPaint(m.material, color); } });
+    const w = new THREE.Group(); w.add(c); return w;   // these cars face +x, which is heading 0
   }
   async setPlayerCar(model: string, color: string | null) {
     await this.proto(model);

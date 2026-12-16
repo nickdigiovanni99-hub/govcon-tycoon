@@ -5,7 +5,7 @@ import * as A from '../api';
 import { sfx, audioTick } from './audio';
 import { currentWeather } from './weather';
 import { UI } from './hooks';
-import { drawChar, preload } from './sprites';
+import { drawChar, preload, walkFrame } from './sprites';
 import { City3D } from './city3d';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
 let BLOCKS, MEGAS, PLACES, GRID, MAP, RIVER, CUR = null;
@@ -721,7 +721,7 @@ export function drawCity(ctx, cw, ch, dpr) {
     else if (it.ped) {
       const [sx, sy] = toS(it.x, it.y);
       if (sx < -60 || sx > cw + 60 || sy < -10 || sy > ch + 140) continue;
-      const fr = it.ped.stop > 0 ? 0 : 1 + Math.floor(it.ped.wt * 8) % 6;
+      const fr = it.ped.stop > 0 ? 0 : walkFrame(it.ped.wt * 1.3);
       if (dark > 0.1) {
         const d = dstep(dark), L = it.ped.look, dir = pedDir(it.ped);
         if (!it.ped.key) it.ped.key = JSON.stringify(L);

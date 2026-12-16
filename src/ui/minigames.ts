@@ -4,7 +4,7 @@
 // power lift (time each rep). The sim side lives in sim/minigames.ts; this file is the play.
 import * as A from '../api';
 import { UI } from './hooks';
-import { drawChar, preload } from './sprites';
+import { drawChar, preload, walkFrame } from './sprites';
 import { sfx, mgNote, mgKick, mgHat, mgTick, mgThud } from './audio';
 
 // ---------- shared juice: particles, screen shake, pop text ----------
@@ -556,7 +556,7 @@ function pitch(body, done) {
     for (let i = 0; i < 3; i++) drawChar(ctx, panelLooks[i], 'sw', 7, 800 + i * 55, 384 - (panel > 0.7 ? 3 : 0), 0.42);
     ctx.fillStyle = '#3a4e6d'; ctx.fillRect(748, 372, 208, 8); ctx.fillStyle = '#24344d'; ctx.fillRect(756, 380, 192, 34); ctx.fillStyle = 'rgba(201,162,58,0.8)'; ctx.fillRect(830, 388, 44, 10);
     // presenter on the left: walks the stage when the streak is going
-    const walking = streak > 4, fr = walking ? 1 + (Math.floor(t * 8) % 6) : 0, px = 150 + (walking ? Math.sin(t * 0.9) * 30 : 0);
+    const walking = streak > 4, fr = walking ? walkFrame(t * 1.3) : 0, px = 150 + (walking ? Math.sin(t * 0.9) * 30 : 0);
     drawChar(ctx, G.S.player.look, walking && Math.cos(t * 0.9) < 0 ? 'sw' : 'se', fr, px, 420, 0.5);
     // lanes
     for (let i = 0; i < 4; i++) {

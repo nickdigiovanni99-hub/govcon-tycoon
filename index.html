@@ -622,6 +622,11 @@ table.fin td.bad{color:var(--red)}
 #build .bsel{border-top:1px solid #e2ddd2;padding:10px 14px 14px;display:grid;gap:4px;color:#4b5563}
 #build .bsel b{color:#17202b}
 #build .bacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.rbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;max-height:46vh;overflow:auto;padding:2px}
+.rbpick{padding:0;border:2px solid transparent;border-radius:10px;background:#e9e6df;cursor:pointer;overflow:hidden;line-height:0}
+.rbpick canvas{width:100%;height:auto}
+.rbpick.on{border-color:#13284a;box-shadow:0 0 0 2px #c9a23a}
+.rbpick:hover{border-color:#c9a23a}
 </style>
 </head>
 <body>

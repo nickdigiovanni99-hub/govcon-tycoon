@@ -1,7 +1,7 @@
 // @ts-nocheck
-// GovCon Tycoon: sound. Everything is synthesized with Web Audio, so there are no audio files to load:
-// a car engine that follows your speed, tyre squeal on the handbrake, city and office ambience,
-// soft UI clicks, and chimes for good and bad news.
+// GovCon Tycoon: sound. Recorded samples (CC0: Kenney interface and impact sounds, Lumea/Freesound keystrokes,
+// packed in assets/sfx.json) for clicks, doors, footsteps and office typing; Web Audio synthesis for the car
+// engine, tyre squeal, city and office room tone, and the chimes for good and bad news.
 
 const KEY = 'govcon-sound';
 const A = { ctx: null, master: null, on: localStorage.getItem(KEY) !== 'off', vol: 0.55, scene: '', layers: {}, noise: null };
@@ -16,6 +16,7 @@ function ensure() {
   const len = A.ctx.sampleRate * 3, buf = A.ctx.createBuffer(1, len, A.ctx.sampleRate), d = buf.getChannelData(0);
   let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
   A.noise = buf;
+  loadSamples();
   return A.ctx;
 }
 export function soundOn() { return A.on; }
@@ -40,7 +41,9 @@ function tone(freq, t0, dur, type = 'sine', vol = 0.15, to) {
 export function sfx(name) {
   if (!A.on || !ensure() || A.ctx.state !== 'running') return;
   const t = A.ctx.currentTime;
-  if (name === 'click') { tone(1800, t, 0.035, 'triangle', 0.035); }
+  if (name === 'click') { if (!play('click', 0.35)) tone(1800, t, 0.035, 'triangle', 0.035); }
+  else if (name === 'select') { play('select', 0.35); }
+  else if (name === 'door') { if (!play('open', 0.4)) { const s = noiseSrc(), f = filt('lowpass', 500), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); s.stop(t + 0.45); } play('close', 0.3, 0, 1, 0.35); }
   else if (name === 'good') { tone(784, t, 0.35, 'sine', 0.09); tone(1175, t + 0.09, 0.45, 'sine', 0.08); }
   else if (name === 'win') { [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.6, 'triangle', 0.08)); }
   else if (name === 'bad') { tone(330, t, 0.25, 'sine', 0.09); tone(262, t + 0.12, 0.35, 'sine', 0.08); }
@@ -72,6 +75,30 @@ export function mgTick(bad) { if (!live()) return; const t = A.ctx.currentTime; 
 export function mgThud() { if (!live()) return; const t = A.ctx.currentTime; tone(60, t, 0.35, 'sine', 0.28); tone(90, t, 0.2, 'triangle', 0.08); }
 
 // ---------- ambience beds ----------
+// ---------- recorded samples ----------
+const SMP = { buf: {} as Record<string, AudioBuffer[]>, loading: false };
+function loadSamples() {
+  if (SMP.loading || !A.ctx) return; SMP.loading = true;
+  fetch('assets/sfx.json').then(r => r.json()).then(async (j) => {
+    for (const [k, list] of Object.entries(j) as any) {
+      SMP.buf[k] = [];
+      for (const b64 of list) {
+        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        try { SMP.buf[k].push(await A.ctx.decodeAudioData(u.buffer)); } catch (e) { /* skip */ }
+      }
+    }
+  }).catch(() => {});
+}
+/** Play one take of a sample group: a little random pitch and level so repeats never sound identical. */
+function play(name, vol = 0.5, pan = 0, rate = 1, when = 0, to = null) {
+  const list = SMP.buf[name]; if (!list || !list.length || !A.ctx) return false;
+  const s = A.ctx.createBufferSource(); s.buffer = list[Math.floor(Math.random() * list.length)];
+  s.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
+  const g = gain(vol * (0.85 + Math.random() * 0.3), to || A.master);
+  if (pan && A.ctx.createStereoPanner) { const p = A.ctx.createStereoPanner(); p.pan.value = pan; s.connect(p); p.connect(g); } else s.connect(g);
+  s.start(A.ctx.currentTime + when); return true;
+}
+export function footstep(surface = 'carpet') { if (!live()) return; play('step_' + surface, 0.22); }
 function bed(name, build) {
   if (A.layers[name]) return A.layers[name];
   const out = gain(0); const L = { out, ...build(out) }; A.layers[name] = L; return L;
@@ -89,8 +116,10 @@ function officeBed() {
     const s = noiseSrc(), lp = filt('lowpass', 220); s.connect(lp); lp.connect(gain(0.5, out));
     const v = noiseSrc(), bp = filt('bandpass', 520, 1.8), vg = gain(0.0, out); v.connect(bp); bp.connect(vg);
     const lfo = A.ctx.createOscillator(), lg = A.ctx.createGain(); lfo.frequency.value = 0.37; lg.gain.value = 0.16; lfo.connect(lg); lg.connect(vg.gain); lfo.start();
-    vg.gain.value = 0.22;
-    return { next: 0 };
+    vg.gain.value = 0.07;
+    // typing reaches you through the room: a gentle low-pass and a separate level for the keystrokes
+    const keys = filt('lowpass', 5200); keys.connect(gain(1, out));
+    return { next: 0, keys, typists: [] };
   });
 }
 function rainBed() {
@@ -122,7 +151,17 @@ export function audioTick(where, info) {
   }
   if (inOffice && A.layers.office && info.people) {
     const L = A.layers.office;
-    if (t > L.next) { L.next = t + 0.08 + Math.random() * 0.25; const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(2400 + Math.random() * 1200, t + i * 0.07, 0.025, 'square', 0.006 + Math.random() * 0.006); }
+    // a few people typing in bursts at their own pace, each from their own side of the room
+    const want = Math.min(4, Math.ceil(info.people / 4));
+    while (L.typists.length < want) L.typists.push({ pan: Math.random() * 1.4 - 0.7, vol: 0.18 + Math.random() * 0.25, next: t + Math.random() * 3, left: 0, cps: 5 + Math.random() * 4 });
+    L.typists.length = Math.min(L.typists.length, want);
+    for (const p of L.typists) {
+      if (t < p.next) continue;
+      if (p.left <= 0) { p.left = 6 + Math.floor(Math.random() * 30); p.next = t + 1.5 + Math.random() * 6; continue; }
+      p.left--; const r = Math.random(), k = p.left === 0 ? (r < 0.5 ? 'enter' : 'key') : r < 0.16 ? 'space' : 'key';
+      play(k, p.vol * (k === 'key' ? 1 : 0.8), p.pan, 1, 0, L.keys);
+      p.next = t + (1 / p.cps) * (0.55 + Math.random() * 0.9);
+    }
   }
   if (info.rain || A.layers.rain) setLevel(rainBed(), inCity && info.rain ? 0.12 + info.rain * 0.22 : 0, 0.8);
   // the engine follows the car's speed; the handbrake squeals

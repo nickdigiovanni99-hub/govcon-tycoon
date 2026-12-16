@@ -9,7 +9,7 @@ import { portrait } from './people';
 import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadWorldData } from './world';
 import { initBuild, buildKey } from './build';
 import { PLACES } from '../config/city';
-import { portrait as spritePortrait, drawChar, onSpritesReady } from './sprites';
+import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d } from './city';
@@ -59,9 +59,15 @@ function renderCreator() {
   const L = setup.look;
   const sw = (key, vals, cur, idx) => `<div class="sws">${vals.map(v => `<button type="button" class="sw ${cur === v ? 'on' : ''}" style="--c:${v}" data-k="${key}" data-v="${v}" ${idx !== undefined ? `data-i="${idx}"` : ''} aria-label="${key} colour ${v}"></button>`).join('')}</div>`;
   const chip = (key, v, label, on) => `<button type="button" class="txt ${on ? 'on' : ''}" data-k="${key}" data-v="${v}">${label}</button>`;
-  const tabs = [['body', 'Body'], ['hair', 'Hair'], ['wardrobe', 'Wardrobe']];
+  const tabs = RB.ready ? [['person', 'Person']] : [['body', 'Body'], ['hair', 'Hair'], ['wardrobe', 'Wardrobe']];
+  if (RB.ready) CT = 'person';
   let body = '';
-  if (CT === 'body') {
+  if (CT === 'person') {
+    const cur = rbOf(L), pool = rbPool(gOf());
+    body = `<div class="opt"><span>Body</span><div class="sws">${chip('g', 'm', 'Man', gOf() === 'm')}${chip('g', 'f', 'Woman', gOf() === 'f')}</div></div>
+      <div class="opt"><span>Height <em class="mut">${heightLabel(L)}</em></span><input type="range" id="htR" min="0.92" max="1.08" step="0.01" value="${L.ht}" aria-label="Height"></div>
+      <div class="opt"><span>Who are you?</span><div class="rbgrid">${pool.map(a => `<button type="button" class="rbpick ${cur && cur.id === a.id ? 'on' : ''}" data-k="rb" data-v="${a.id}" aria-label="${a.id.replace(/_/g, ' ')}"><canvas width="84" height="112" data-rb="${a.id}"></canvas></button>`).join('')}</div></div>`;
+  } else if (CT === 'body') {
     body = `<div class="opt"><span>Body</span><div class="sws">${chip('g', 'm', 'Man', gOf() === 'm')}${chip('g', 'f', 'Woman', gOf() === 'f')}</div></div>
       <div class="opt"><span>Build</span><div class="sws">${A.BODIES.filter(b => b.g === gOf()).map(b => chip('body', b.id, b.label, L.body === b.id)).join('')}</div></div>
       <div class="opt"><span>Height <em class="mut">${heightLabel(L)}</em></span><input type="range" id="htR" min="0.9" max="1.1" step="0.01" value="${L.ht}" aria-label="Height"></div>
@@ -81,6 +87,7 @@ function renderCreator() {
       <div class="opt"><span>Shoes</span>${sw('shoe', A.PALETTE.shoe, L.shoe)}</div>`;
   }
   $('#creatorOpts').innerHTML = `<div class="seg ctabs">${tabs.map(([k, n]) => `<button type="button" class="${CT === k ? 'on' : ''}" data-k="tab" data-v="${k}">${n}</button>`).join('')}</div><div class="ctbody">${body}</div>`;
+  document.querySelectorAll('#creatorOpts canvas[data-rb]').forEach(cv => spritePortrait(cv, { ...setup.look, rb: cv.dataset.rb }, { bg: '#e9e6df' }));
   const r = $('#htR'); if (r) r.oninput = () => { setup.look.ht = +r.value; r.previousElementSibling.querySelector('em').textContent = heightLabel(setup.look); previewLoop(); };
   if (!$('#certOpts').dataset.done) { $('#certOpts').dataset.done = '1'; $('#certOpts').innerHTML = A.CERTS.map(c => `<label class="cert"><input type="checkbox" value="${c.id}" ${c.id === 'SDVOSB' && setup.bg === 'military' ? 'checked' : ''}><span><b>${c.full}</b>${c.rule}</span></label>`).join(''); }
   const bg = BACKGROUNDS.find(b => b.id === setup.bg);
@@ -92,7 +99,8 @@ function pickLookOpt(k, v, i) {
   const L = setup.look;
   if (k === 'tab') { CT = v; return; }
   if (k === 'ward') { WARD = v; return; }
-  if (k === 'g') { setup.look = A.swapGender(L, v); return; }
+  if (k === 'g') { setup.look = A.swapGender(L, v); if (RB.ready) { const p = rbPool(v); if (p.length) setup.look.rb = p[Math.floor(Math.random() * p.length)].id; } return; }
+  if (k === 'rb') { L.rb = v; return; }
   if (k === 'outfit') { const prev = L.oc[0]; L.outfit = v; L.oc = [...A.OUTFITS[v].colors]; if (prev && L.oc.length) L.oc[0] = prev; return; }
   if (k === 'oc') { L.oc[+i] = v; return; }
   L[k] = v;
@@ -107,7 +115,7 @@ function previewLoop() {
   const step = ts => {
     if ($('#s-look').hidden) return;
     const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height);
-    const t = ts / 1000, dir = DIRS4[Math.floor(t / 1.6) % 4], fr = 1 + Math.floor(t * 8) % 6;
+    const t = ts / 1000, dir = DIRS4[Math.floor(t / 1.6) % 4], fr = walkFrame(t * 1.3);
     drawChar(ctx, setup.look, dir, fr, cv.width / 2, cv.height - 14, 0.62);
     spinRaf = requestAnimationFrame(step);
   };
@@ -362,6 +370,7 @@ function openGps() {
 $('#prompt').onclick = () => interact();
 
 // boot
+loadRB(); onSpritesReady(function again() { if (RB.ready && !$('#s-look').hidden) renderCreator(); });
 $('#btnContinue').hidden = !A.hasSave();
 $('#btnSlots').hidden = ![1, 2, 3].some(n => A.slotInfo(n));
 showScreen('s-title'); requestAnimationFrame(titleLoop);

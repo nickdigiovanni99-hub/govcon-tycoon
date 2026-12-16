@@ -75,8 +75,53 @@ function compose(L) {
   return c;
 }
 
-// dir: 'se' | 'ne' | 'sw' | 'nw'. frame: 0 idle, 1-6 walk, 7 sit. (x, y) = feet on screen.
+// ---------- realistic people (Microsoft Rocketbox avatars, see art/rbpeople.py) ----------
+// One full-colour sheet per avatar: per direction (se, ne) idle, a 12-frame walk cycle and sit, then a portrait.
+export const RB = { list: [] as any[], byId: {} as any, ready: false, imgs: new Map(), PER: 14 };
+const RB_ROOT = 'assets/rb/';
+export function loadRB() {
+  if (RB.ready || (RB as any).loading) return; (RB as any).loading = true;
+  fetch(RB_ROOT + 'rb.json').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return; RB.list = j.list; RB.byId = Object.fromEntries(j.list.map(a => [a.id, a])); RB.ready = true;
+    const fns = [...waiters]; waiters.clear(); fns.forEach(f => f());
+  }).catch(() => {});
+}
+const BIZ_OUTFITS = /suit|shirt|blouse|blazer|vest|dress/;
+/** Which avatar a look is: its own pick, else one chosen from its gender and a hash of the rest of the look. */
+export function rbOf(look) {
+  if (!RB.ready || !look) return null;
+  if (look.rb && RB.byId[look.rb]) return RB.byId[look.rb];
+  const L = normLook(look), g = (L.body || 'm')[0], biz = BIZ_OUTFITS.test(L.outfit || '');
+  let pool = RB.list.filter(a => a.g === g && (!biz || a.biz)); if (!pool.length) pool = RB.list.filter(a => a.g === g);
+  if (!pool.length) return null;
+  return pool[Math.floor(hashLook({ b: L.body, s: L.skin, h: L.hair, c: L.hairColor, e: L.eye }) * pool.length) % pool.length];
+}
+export function rbPool(g, biz) { return RB.list.filter(a => a.g === g && (biz === undefined || !!a.biz === biz)); }
+function rbImg(a) {
+  let im = RB.imgs.get(a.id);
+  if (!im) { im = new Image(); im.onload = () => { const fns = [...waiters]; waiters.clear(); fns.forEach(f => f()); }; im.src = RB_ROOT + a.id + '.webp'; RB.imgs.set(a.id, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+// frame: 0 idle, 7 sit, 1-6 the old six-step walk, 100+k a step of the twelve-frame walk cycle
+function rbFrame(frame) { return frame === 7 ? 13 : frame >= 100 ? 1 + ((frame - 100) % 12) : frame >= 1 && frame <= 6 ? 1 + (frame - 1) * 2 : 0; }
+/** The walk frame for a walker who has covered `metres`: the cycle advances with distance, so feet never slide. */
+export function walkFrame(metres, stride = 1.3) { return 100 + (Math.floor((metres / stride) * 12) % 12 + 12) % 12; }
+
+// dir: 'se' | 'ne' | 'sw' | 'nw'. frame: 0 idle, 1-6 walk (or 100+k), 7 sit. (x, y) = feet on screen.
 export function drawChar(ctx, look, dir, frame, x, y, scale, breathe = 0) {
+  const a = rbOf(look), im = a && rbImg(a);
+  if (im) {
+    const s = scale, w = META.w, h = META.h, ht = look.ht || 1;
+    ctx.save(); ctx.fillStyle = 'rgba(20,24,32,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 22 * s, 9 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const flip = dir === 'sw' || dir === 'nw', row = dir === 'ne' || dir === 'nw' ? 1 : 0;
+    const sx = (row * RB.PER + rbFrame(frame)) * w;
+    ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1);
+    const sxs = s * (1 + (ht - 1) * 0.35), sys = s * ht * (1 + breathe * 0.008);
+    ctx.drawImage(im, sx, 0, w, h, -w / 2 * sxs, -META.anchor * sys, w * sxs, h * sys);
+    ctx.restore();
+    return true;
+  }
+  if (frame >= 100) frame = 1 + Math.floor(((frame - 100) % 12) / 2);
   const L = normLook(look), sheet = compose(L);
   const s = scale, w = META.w, h = META.h, ht = L.ht || 1, wide = L.body.endsWith('large') ? 1.08 : L.body.endsWith('heavy') ? 1.04 : 1;
   ctx.save(); ctx.fillStyle = 'rgba(20,24,32,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 26 * s * wide, 11 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -93,8 +138,24 @@ export function drawChar(ctx, look, dir, frame, x, y, scale, breathe = 0) {
 // Portrait into a canvas. opts.full draws the whole figure; otherwise head and shoulders.
 export function portrait(cv, look, opts = {}) {
   if (!cv) return;
-  const L = normLook(look);
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  { const a = rbOf(look), im = a && rbImg(a);
+    if (a && !im) { onSpritesReady(() => { if (cv.isConnected) portrait(cv, look, opts); }); }
+    if (im) {
+      const px = META.w * RB.PER * 2;
+      ctx.clearRect(0, 0, W, H); if (opts.bg) { ctx.fillStyle = opts.bg; ctx.fillRect(0, 0, W, H); }
+      if (opts.full) {
+        const ht = look.ht || 1, span = META.panchor - 30, s = Math.min(W / META.pw, (H - 24) / (span * 1.1));
+        const dw = META.pw * s * (1 + (ht - 1) * 0.35), foot = H - 22;
+        ctx.save(); ctx.fillStyle = 'rgba(20,24,32,0.18)'; ctx.beginPath(); ctx.ellipse(W / 2, foot + 4, 70 * s, 14 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.drawImage(im, px, 0, META.pw, META.ph, (W - dw) / 2, foot - META.panchor * s * ht, dw, META.ph * s * ht);
+        return;
+      }
+      const top = a.top || 50, cw = 130, ch = cw * (H / W);
+      ctx.drawImage(im, px + (META.pw - cw) / 2, Math.max(0, top - 12), cw, ch, 0, 0, W, H);
+      return;
+    } }
+  const L = normLook(look);
   const sheet = compose(L);
   ctx.clearRect(0, 0, W, H);
   if (opts.bg) { ctx.fillStyle = opts.bg; ctx.fillRect(0, 0, W, H); }
@@ -113,4 +174,7 @@ export function portrait(cv, look, opts = {}) {
   ctx.drawImage(sheet, cx, cy, cw, ch, 0, 0, W, H);
 }
 
-export function preload(looks) { looks.forEach(l => { if (!l) return; const L = normLook(l); files(L).forEach(f => f && load(f)); }); }
+export function preload(looks) {
+  loadRB();
+  looks.forEach(l => { if (!l) return; const a = rbOf(l); if (a) { rbImg(a); return; } const L = normLook(l); files(L).forEach(f => f && load(f)); });
+}
