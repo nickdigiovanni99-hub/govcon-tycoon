@@ -17,6 +17,7 @@ import { spatialMove, activate } from './keynav';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
 import { initHudTips } from './hudtips';
+import { osKey } from './os';
 import { gfxLevel, setGfx } from './c3/gfx';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
@@ -268,6 +269,8 @@ function toast (text, kind) {
   if (last && last.dataset.text === text && !last.classList.contains('out')) { last.dataset.n = String(+(last.dataset.n || 1) + 1); last.textContent = `${text} (×${last.dataset.n})`; return; }
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text; t.dataset.text = text;
   if (kind === 'good') sfx('good'); else if (kind === 'bad') sfx('bad');
+  // At a desk the computer shows its own notifications
+  if (MODE === 'desk' && UI.osNotify && UI.osNotify(text, kind, toastApp(text))) { if (G.S) renderHUD(); return; }
   // Click a toast to open the app it is about; hovering keeps it on screen. Bad news stays up longer.
   const app = toastApp(text); if (app) { t.classList.add('link'); t.title = 'Open ' + app.name; t.onclick = () => { t.remove(); if (MODE !== 'desk') setMode('desk'); deskOpen(app.id); }; }
   box.appendChild(t); while (box.children.length > 4) box.firstElementChild.remove();
@@ -365,6 +368,8 @@ addEventListener('keydown', e => {
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
   // the phone (home screen, apps, keypad, Esc to go back) gets first say on the desk
   if (MODE === 'desk' && !overlayOpen() && phoneKey(e)) { e.preventDefault(); return; }
+  // the computer (GovOS): Esc closes the launcher or the focused window, arrows move inside a window, 1 to 9 open dock apps
+  if (MODE === 'desk' && !MG.open && $('#event').hidden && $('#quirk').hidden && !($('#keys') && !$('#keys').hidden) && osKey(e)) { e.preventDefault(); return; }
   // a field typed in on the desk can keep focus after switching to the world (or after clicking back into the
   // window); hidden fields must never swallow driving keys
   if (e.target.matches('input,select,textarea')) { if (MODE === 'world' && !e.target.closest('#dialog,#quirk,#event,#jump,#build') ) { e.target.blur(); $('#world').focus(); } else { if (e.key === 'Escape' && MODE === 'desk' && $('#pane').contains(e.target)) { e.target.blur(); focusDock(); } return; } }

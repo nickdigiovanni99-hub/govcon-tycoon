@@ -123,7 +123,6 @@ export function focusPane() {
 let LAST_HTML = '', LAST_APP = '';
 // Big companies put thousands of <option>s on a page (every row has staff/contract pickers), and parsing them
 // was most of a redraw. Long selects render with only their current option and fill in when touched.
-let LAZY: string[] = [];
 function stepper(label, val, act, field, step = 1) {
   return `<div class="stepper"><span>${label}</span><button class="btn sm ghost" data-act="${act}" data-id="${field}|${-step}" aria-label="Earlier">−</button><b>${val}</b><button class="btn sm ghost" data-act="${act}" data-id="${field}|${step}" aria-label="Later">+</button></div>`;
 }
@@ -140,8 +139,7 @@ function scheduleCard() {
     <p class="hfx"><span class="${sl >= 7 ? 'good' : 'bad'}">${sl} hours of sleep</span> <button class="btn sm ${s.auto ? 'gold' : 'ghost'}" data-act="sched" data-id="auto|0" aria-pressed="${s.auto}">${s.auto ? 'Auto bedtime: on' : 'Auto bedtime: off'}</button></p></section>`;
 }
 
-function lazySelects(html: string) {
-  LAZY = [];
+function lazySelects(html: string, LAZY: string[]) {
   return html.replace(/<select([^>]*)>([\s\S]*?)<\/select>/g, (m, attrs, inner) => {
     const n = inner.split('<option').length - 1;
     if (n <= 6) return m;
@@ -153,7 +151,7 @@ function lazySelects(html: string) {
 function fillLazy(ev) {
   const t = ev.target;
   if (!t || t.tagName !== 'SELECT' || t.dataset.lz === undefined) return;
-  const inner = LAZY[+t.dataset.lz]; delete t.dataset.lz;
+  const inner = (ev.currentTarget.__lz || [])[+t.dataset.lz]; delete t.dataset.lz;
   if (inner !== undefined) { const v = t.value; t.innerHTML = inner; if ([...t.options].some(o => o.selected && o.hasAttribute('selected'))) return; t.value = v; }
 }
 // Keyboard: clickable rows and tiles that are not buttons still need a tab stop and Enter/Space.
@@ -174,7 +172,10 @@ function restorePaneFocus(el: HTMLElement, k) {
   const n = same[k.i] || same[0] || all.find(n => n.dataset.id === k.id) || all[Math.min(k.j, all.length - 1)];
   if (n) n.focus({ preventScroll: true });
 }
+// The OS shell (os.ts) takes over the desk when the player is at a desk: it hosts these apps in windows.
+const osOn = () => !phoneMode() && !!(UI as any).osRender;
 export function renderDesk(soft = false) {
+  if (osOn()) { document.getElementById('s-game')?.toggleAttribute('data-phone', false); syncPhone(); (UI as any).osRender(soft); return; }
   const el = document.getElementById('pane');
   if (soft) {
     const f = document.activeElement;
@@ -187,22 +188,23 @@ export function renderDesk(soft = false) {
   syncPhone();
   // On the phone, desk apps only draw when one is open inside the device.
   if (ph && !phonePaneShown()) { LAST_HTML = ''; return; }
-  const y = el.scrollTop;
-  SEND_OPTS = null;
-  const html = (VIEWS[APP] || VIEWS.dash)();
+  const html = viewHTML(APP);
   if (soft && html === LAST_HTML && APP === LAST_APP) return;
   LAST_HTML = html; LAST_APP = APP;
+  paintView(el, html);
+  applyJumpFocus(el);
+}
+/** The HTML of one desk app. Used by the dock pane, the phone and the OS windows. */
+export function viewHTML(id: string) { SEND_OPTS = null; return (VIEWS[id] || VIEWS.dash)(); }
+/** Put app HTML into an element: lazy selects, keyboard focus, drag and drop, portraits. */
+export function paintView(el: HTMLElement, html: string) {
+  const y = el.scrollTop;
   const fk = paneFocusKey(el);
-  el.innerHTML = lazySelects(html);
+  const lz: string[] = [];
+  el.innerHTML = lazySelects(html, lz); (el as any).__lz = lz;
   el.scrollTop = y;
   keyable(el);
-  if (fk) { restorePaneFocus(el, fk); if (!el.contains(document.activeElement)) focusPane(); }
-  if (JUMP_FOCUS) {
-    const f = JUMP_FOCUS; JUMP_FOCUS = '';
-    const hit = [...el.querySelectorAll('[data-id]')].find(n => (n as HTMLElement).dataset.id === f || (n as HTMLElement).dataset.id.split('|')[0] === f) as HTMLElement;
-    const box = hit && (hit.closest('tr, .card, .opp, .ctr, li') as HTMLElement || hit);
-    if (box) { box.scrollIntoView({ block: 'center' }); box.classList.add('jumpflash'); setTimeout(() => box.classList.remove('jumpflash'), 1600); }
-  }
+  if (fk) { restorePaneFocus(el, fk); if (!el.contains(document.activeElement) && el.id === 'pane') focusPane(); }
   if (!el.dataset.dnd) {
     el.dataset.dnd = '1';
     for (const k of ['pointerdown', 'mousedown', 'focusin', 'keydown', 'touchstart']) el.addEventListener(k, fillLazy, true);
@@ -211,21 +213,30 @@ export function renderDesk(soft = false) {
     el.addEventListener('dragleave', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) z.classList.remove('over'); });
     el.addEventListener('drop', ev => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (!z) return; ev.preventDefault(); const id = ev.dataTransfer.getData('text/plain'); if (id) { setAssign(id, z.dataset.drop); afterAction(); } });
   }
-  const S0 = G.S, byId = new Map(S0.employees.map(e => [e.id, e]));
+  const S0 = G.S; let byId = null;
   const paintCv = cv => {
     const id = cv.dataset.look, S = G.S;
     if (id.startsWith('exec:')) { const pr = A.profileOf(id.slice(5)); let x = pr.seed; portrait(cv, A.makeLook(() => (x = (x * 16807) % 2147483647) / 2147483647, { business: true })); return; }
+    if (!byId) byId = new Map(S0.employees.map(e => [e.id, e]));
     const p = id === 'me' ? { look: S.player.look } : byId.get(id) || S.candidates.find(x => x.id === id) || S.reqs.flatMap(r => r.applicants).find(x => x.id === id);
     if (p) portrait(cv, p.look);
   };
   // Paint portraits as they scroll into view: big companies have hundreds of them.
   const cvs = el.querySelectorAll('canvas[data-look]');
+  const po = (el as any).__po; if (po) { po.disconnect(); (el as any).__po = null; }
   if (cvs.length <= 30 || typeof IntersectionObserver === 'undefined') { cvs.forEach(paintCv); return; }
-  if (PORTRAIT_OBS) PORTRAIT_OBS.disconnect();
-  PORTRAIT_OBS = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) { PORTRAIT_OBS.unobserve(en.target); paintCv(en.target); } }, { rootMargin: '200px' });
-  cvs.forEach(cv => PORTRAIT_OBS.observe(cv));
+  const obs = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) { obs.unobserve(en.target); paintCv(en.target); } }, { rootMargin: '200px' });
+  (el as any).__po = obs;
+  cvs.forEach(cv => obs.observe(cv));
 }
-let PORTRAIT_OBS = null;
+/** After a quick jump, flash the row it was about. */
+export function applyJumpFocus(el: HTMLElement) {
+  if (!JUMP_FOCUS) return;
+  const f = JUMP_FOCUS; JUMP_FOCUS = '';
+  const hit = [...el.querySelectorAll('[data-id]')].find(n => (n as HTMLElement).dataset.id === f || (n as HTMLElement).dataset.id.split('|')[0] === f) as HTMLElement;
+  const box = hit && (hit.closest('tr, .card, .opp, .ctr, li') as HTMLElement || hit);
+  if (box) { box.scrollIntoView({ block: 'center' }); box.classList.add('jumpflash'); setTimeout(() => box.classList.remove('jumpflash'), 1600); }
+}
 let GUIDE_T = 'win';
 const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: string }> = {
   win: { name: 'How a win happens', intro: 'Most awards are decided before the RFP comes out. Each step below adds to your win chance, and every number shows up in the win breakdown when you hover a chance badge.', steps: [
@@ -912,13 +923,17 @@ const ADMIN = {
   loan: [6, 1, 'Loan paperwork'], payoff: [2, 0.25, 'Paying off a loan'], issue: [6, 1, 'Sorting out a people issue'], factor: [3, 0.5, 'Invoice financing'],
   applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
 };
+let CLICK_ROOT: HTMLElement = null;
+/** Scroll the app that was clicked back to the top (the dock pane, or an OS window). */
+function paneTop() { const el = CLICK_ROOT || document.getElementById('pane'); if (el) el.scrollTop = 0; }
 export function onDeskClick(ev) {
   const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
-  const id = b.dataset.id, a = b.dataset.act, S = G.S;
+  const id = b.dataset.id, a = b.dataset.act, S = G.S, before = APP;
+  CLICK_ROOT = b.closest('[data-scroll]') || document.getElementById('pane');
   if (phoneMode() && (LAPTOP_ACTS.has(a) || (a === 'app' && !PHONE_APPS.has(id)))) { A.toast(PHONE_NO, 'bad'); return; }
   const adm = ADMIN[a]; if (adm) { const r = A.adminTask(adm[2], adm[0], adm[1]); if (r) { A.toast(r, 'bad'); renderDesk(); return; } }
   switch (a) {
-    case 'app': APP = id; document.getElementById('pane').scrollTop = 0; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; break;
+    case 'app': APP = id; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; if (osOn()) { (UI as any).osOpenDesk(id); return; } paneTop(); break;
     case 'jump': openJump(); return;
     case 'phone': if (phoneOverlay()) closeOverlay(); else openPhone(); return;
     case 'gpsto': UI.gpsTo(id); return;
@@ -927,7 +942,7 @@ export function onDeskClick(ev) {
     case 'industry': doAction('industryDay', id); break;
     case 'track': { const o = S.opps.find(x => x.id === id); if (o) { o.tracked = true; A.log(`You added ${o.title} to your pursuits.`); } break; }
     case 'pipetab': PIPE = id; PIPE_ST = ''; break;
-    case 'guidetab': GUIDE_T = id; document.getElementById('pane').scrollTop = 0; break;
+    case 'guidetab': GUIDE_T = id; paneTop(); break;
     case 'meet': doAction('meet', id); break;
     case 'zoom': doAction('zoom', id); break;
     case 'partner': doAction('partner', id); break;
@@ -970,10 +985,10 @@ export function onDeskClick(ev) {
     case 'autoon': A.setAutopilot('on', !A.autopilot().on); break;
     case 'teamf': TEAM_F = id; TEAM_P = 0; break;
     case 'teamp': TEAM_P = Math.max(0, +id); break;
-    case 'ctrf': CTR_F = id; CTR_P = 0; if (APP !== 'contracts') { APP = 'contracts'; document.getElementById('pane').scrollTop = 0; } break;
-    case 'ctrp': CTR_P = Math.max(0, +id); document.getElementById('pane').scrollTop = 0; break;
+    case 'ctrf': CTR_F = id; CTR_P = 0; if (APP !== 'contracts') { APP = 'contracts'; paneTop(); } break;
+    case 'ctrp': CTR_P = Math.max(0, +id); paneTop(); break;
     case 'logf': LOG_F = id; LOG_P = 0; break;
-    case 'logp': LOG_P = Math.max(0, +id); document.getElementById('pane').scrollTop = 0; break;
+    case 'logp': LOG_P = Math.max(0, +id); paneTop(); break;
     case 'pipestg': PIPE_STG = id; break;
     case 'pipest': PIPE_ST = id; break;
     case 'pipeall': PIPE_ALL = !PIPE_ALL; break;
@@ -1001,6 +1016,7 @@ export function onDeskClick(ev) {
     case 'interview': doAction('interview', id); break;
     case 'offer': { const [rid, aid] = id.split(':'); offer(rid, aid); break; }
   }
+  if (osOn() && APP !== before) { const to = APP; APP = before; (UI as any).osOpenDesk(to, id); }
   afterAction();
 }
 export function onDeskChange(ev) {
@@ -1154,9 +1170,9 @@ function staffPlan() {
 
 // Quick jump (Ctrl+K or /): type a few letters to open any app, person, contract, bid or partner.
 type JumpItem = { k: string; label: string; sub: string; go: () => void };
-function jumpItems(): JumpItem[] {
+export function jumpItems(): JumpItem[] {
   const S = G.S, out: JumpItem[] = [];
-  const open = (app: string, focus = '') => () => { APP = app; JUMP_FOCUS = focus; document.getElementById('pane').scrollTop = 0; renderDesk(); };
+  const open = (app: string, focus = '') => () => { JUMP_FOCUS = focus; deskOpen(app); };
   for (const a of APPS) if (a.id) out.push({ k: 'App', label: a.name, sub: '', go: open(a.id) });
   for (const e of S.employees) out.push({ k: 'Person', label: e.name, sub: titleOf(e), go: () => { TEAM_F = 'one:' + e.id; TEAM_P = 0; open('team')(); } });
   for (const c of S.contracts) if (!c.terminated) out.push({ k: 'Contract', label: c.title, sub: agency(c.agency)?.name || '', go: open('contracts', c.id) });
@@ -1171,6 +1187,7 @@ function score(q: string, t: string) {
   let j = 0; for (const ch of t) if (ch === q[j]) j++; return j === q.length ? 0.5 : 0;
 }
 export function openJump() {
+  if (osOn()) { (UI as any).osLauncher(true); return; }
   let box = document.getElementById('jump');
   if (!box) {
     box = document.createElement('div'); box.id = 'jump';
@@ -1199,6 +1216,10 @@ export function openJump() {
   ul.onclick = ev => { const li = (ev.target as HTMLElement).closest('li[data-i]') as HTMLElement; if (li) go(+li.dataset.i); };
   box.hidden = false; q.value = ''; draw(); q.focus();
 }
-export function deskOpen(app: string) { APP = app; document.getElementById('pane').scrollTop = 0; renderDesk(); }
-export function closeJump() { const b = document.getElementById('jump'); if (b) { b.hidden = true; (b.querySelector('#jumpq') as HTMLElement).blur(); } }
-export function jumpOpen() { const b = document.getElementById('jump'); return !!b && !b.hidden; }
+export function deskOpen(app: string) { if (osOn()) { (UI as any).osOpenDesk(app); return; } APP = app; document.getElementById('pane').scrollTop = 0; renderDesk(); }
+export function closeJump() { if (osOn()) (UI as any).osLauncher(false); const b = document.getElementById('jump'); if (b) { b.hidden = true; (b.querySelector('#jumpq') as HTMLElement).blur(); } }
+export function jumpOpen() { if (osOn()) return !!(UI as any).osLauncherOpen(); const b = document.getElementById('jump'); return !!b && !b.hidden; }
+
+// Building blocks the OS apps (src/ui/os*.ts) reuse, so each action keeps one source of truth.
+export { btn, cost, leadSel, bdHTML, chanceCls, oppTags, sendSel, capPlan, quarterCard, reportCard, valOf, kpi, tag, esc as escHTML, STAGES, stageLine, careerCard, wellCard, todayStrip, newsCard, officeHoursCard, scheduleCard };
+export const deskState = { get fin() { return FIN; }, set fin(v) { FIN = v; }, get pipe() { return PIPE; }, set pipe(v) { PIPE = v; } };
