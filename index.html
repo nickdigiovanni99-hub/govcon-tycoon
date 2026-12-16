@@ -942,6 +942,29 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
 #phone select.send,#phone .acts select{max-width:100%;min-width:0;flex:1 1 140px}#phone .acts{flex-wrap:wrap}
 #hudCareer{display:block;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:4px;overflow:hidden;cursor:pointer}#hudCareer i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a23a,#f0cf6a);transition:width .5s}
 .career .ctier{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.career .ctier b{font-size:1.25em}.career .cbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 10px}.career .cbar i{display:block;height:100%;background:linear-gradient(90deg,#c9a23a,#f0cf6a)}.career .needs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;margin:0 0 12px;padding:0;list-style:none}.career .needs li small{display:block;color:var(--sub)}.career .needs li.ok{color:var(--green)}.career .chal{display:grid;gap:8px;margin-top:6px}.career .chal div{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}.career .chal div .cbar{grid-column:1/-1;margin:0;height:5px}.career .chal div.done{opacity:.6}.career .chal div.done span{text-decoration:line-through}
+/* phone: desk pages stacked for a narrow screen */
+.pbiz #pane .opp{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px}.pbiz #pane .opp-side{text-align:left;align-items:flex-start}
+.pbiz #pane table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.pbiz #pane .loanoffer,.pbiz #pane .partner{flex-direction:column;grid-template-columns:minmax(0,1fr)}
+.pbiz #pane .acts{flex-wrap:wrap}.pbiz #pane select{max-width:100%;min-width:0}
+.pbiz #pane label{flex-wrap:wrap}.pbiz #pane .reqform{grid-template-columns:minmax(0,1fr)}
+.pbiz #pane .ph-act{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:2px}.pbiz #pane .ph-act .btn{flex:0 0 auto;white-space:nowrap}
+.pbiz #pane .ph>div>p{display:none}
+.pbiz #pane .card{padding:12px 14px}
+.pbiz #pane .loanoffers{grid-template-columns:minmax(0,1fr)}
+#phone .pguide{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:3;pointer-events:none}
+@media(min-width:900px){#phone .pguide{left:calc(50% + var(--pw) / 2 + 28px);bottom:auto;top:50%;transform:translateY(-50%);align-items:flex-start;max-width:220px}}
+#phone .pexit{pointer-events:auto;border:1px solid rgba(255,255,255,.35);background:rgba(19,40,74,.85);color:#fff;font:600 13px var(--sans);padding:9px 14px;border-radius:999px;cursor:pointer;display:flex;gap:8px;align-items:center}
+#phone .pexit:hover{background:rgba(29,60,110,.95)}#phone .pguide small{color:rgba(255,255,255,.7);font-size:12px;line-height:1.45}#phone kbd{font:600 11px var(--sans);background:rgba(255,255,255,.16);border-radius:4px;padding:1px 5px}
+@media(max-width:899px){#phone .pguide small{display:none}}
+#phoneFab{position:fixed;left:18px;bottom:180px;z-index:5;width:54px;height:54px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(160deg,#1f3d6e,#13284a);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#phoneFab:hover{transform:translateY(-2px)}#phoneFab svg{width:26px;height:26px}#phoneFab b{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#e5484d;font:700 11px var(--sans);display:grid;place-items:center;padding:0 5px}#phoneFab b:empty{display:none}
+#phoneFab small{position:absolute;bottom:-18px;font:600 11px var(--sans);color:#fff;text-shadow:0 1px 3px #000}
+#phoneFab[hidden]{display:none}
+.pbiz #pane .table.staff .tr{grid-template-columns:44px minmax(0,1fr);gap:6px 10px;padding:10px 4px}.pbiz #pane .table.staff .tr.th{display:none}
+.pbiz #pane .table.staff .tr>:nth-child(n+3){grid-area:auto;grid-column:2;display:flex;flex-direction:column;align-items:stretch;gap:6px;position:static}.pbiz #pane .table.staff .tr>:nth-child(n+3) *{position:static}.pbiz #pane .table.staff .tr select{width:100%}.pbiz #pane .table.staff .tr>:last-child{flex-direction:row;flex-wrap:wrap}
+.pbiz #pane .table.staff .tr .av{grid-area:auto;grid-row:span 2}.pbiz #pane .table.staff .c-person{grid-area:auto;grid-column:2}.pbiz #pane .table.staff .tr{grid-template-areas:none}
+.pbiz #pane .table.staff .tr>.c-skill,.pbiz #pane .table.staff .tr>.c-mor{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px}.pbiz #pane .table.staff .c-skill select{flex:1 1 120px}
 </style>
 </head>
 <body>
@@ -994,6 +1017,7 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
   <div class="desk"><nav id="dock" aria-label="Apps"></nav><main id="pane" role="tabpanel" aria-label="App" tabindex="-1"></main></div>
   <div class="worldwrap">
     <canvas id="world" tabindex="0" aria-label="Game world"></canvas>
+    <button id="phoneFab" hidden title="Your phone: messages, mail, calls and every company app (H)" aria-label="Open your phone (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 18.5h3"/></svg><b></b><small>H</small></button>
     <div class="place" id="placeName"></div>
     <div class="keys" id="keysHint">WASD to walk · E to interact · Tab for desk · P to pause · ? all keys</div>
     <button id="prompt" hidden><kbd>E</kbd><span></span></button>

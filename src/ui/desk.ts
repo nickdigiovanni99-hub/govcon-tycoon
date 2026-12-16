@@ -135,7 +135,7 @@ function officeHoursCard() {
 }
 function scheduleCard() {
   const s = A.sched(), sl = A.plannedSleep();
-  return `<section class="card hourscard"><h2>Your schedule</h2><p class="sub">When you wake up, and when you go to bed. Under 7 hours of sleep costs energy the next morning; bed after 11 PM adds burnout.</p>
+  return `<section class="card hourscard"><h2>Your schedule</h2><p class="sub">When you wake up, and when you go to bed. About 8 hours fills your energy. Short nights build sleep debt that lowers your top energy until you catch up; bed after 1 AM, late coffee and stress make sleep worse.</p>
     <div class="steppers">${stepper('Wake up', A.fmtHour(s.wake), 'sched', 'wake', 0.5)}${stepper('Bedtime', A.fmtHour(s.bed), 'sched', 'bed', 0.5)}</div>
     <p class="hfx"><span class="${sl >= 7 ? 'good' : 'bad'}">${sl} hours of sleep</span> <button class="btn sm ${s.auto ? 'gold' : 'ghost'}" data-act="sched" data-id="auto|0" aria-pressed="${s.auto}">${s.auto ? 'Auto bedtime: on' : 'Auto bedtime: off'}</button></p></section>`;
 }

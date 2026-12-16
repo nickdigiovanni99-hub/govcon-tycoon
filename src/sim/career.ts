@@ -20,7 +20,12 @@ export const CAREER_TIERS: CareerTier[] = [
 ];
 
 const st = () => G.S as any;
-const car = () => (st().career ||= { tier: 0, xp: 0, lvl: 1, wk: null, streak: 0, best: 0, cnt: {} });
+const car = () => {
+  const c = (st().career ||= { tier: 0, xp: 0, lvl: 1, wk: null, streak: 0, best: 0, cnt: {} });
+  // old saves start at the tier they already qualify for, with no backlog of rewards
+  if (!c.init && G.S) { c.init = true; if (G.S.day > 3) while (c.tier < CAREER_TIERS.length - 1 && meets(CAREER_TIERS[c.tier + 1])) c.tier++; }
+  return c;
+};
 
 // ---------- tiers ----------
 function primeWins() { return (G.S.contracts as any[]).filter(c => c.tier !== 'sub' && !c.favor).length + ((G.S as any).pastPerf || []).filter((p: any) => p.tier && p.tier !== 'sub').length; }
@@ -140,7 +145,6 @@ export function careerStreak() { const c = car(); return { now: c.streak as numb
 /** Daily: tiers, challenges that complete from stats (wins, bids, hires), and a first set of challenges for old saves. */
 export function dailyCareer() {
   const c = car();
-  if (!c.init) { c.init = true; if (G.S.day > 3) while (c.tier < CAREER_TIERS.length - 1 && meets(CAREER_TIERS[c.tier + 1])) c.tier++; } // old saves start at their tier, no backlog of rewards
   if (!c.wk) weeklyChallenges();
   checkCareerTier(); checkChallenges();
 }

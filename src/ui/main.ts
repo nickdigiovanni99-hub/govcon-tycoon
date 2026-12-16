@@ -12,7 +12,7 @@ import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
 import { RB_OUTFITS, RB_KINDS } from '../config/rboutfits';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen, phoneMode, dockKey, dockOrder, focusDock, focusPane } from './desk';
-import { phoneKey, phoneAway, openPhone, phoneVisible, closeOverlay, focusPhone, PHONE_KEYS } from './phone';
+import { phoneKey, phoneAway, openPhone, phoneVisible, closeOverlay, focusPhone, PHONE_KEYS, phoneUnread } from './phone';
 import { spatialMove, activate } from './keynav';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
@@ -221,7 +221,8 @@ function afterAction () {
   if (MODE === 'desk') renderDesk();
   if (W.scene && G.S.scene === 'office' && MODE === 'world') refreshScene();
 };
-document.addEventListener('click', e => { if ((e.target as HTMLElement).closest?.('#hudCareer')) { setMode('desk'); deskOpen('dash'); setTimeout(() => document.getElementById('career')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); } });
+document.addEventListener('click', e => { if ((e.target as HTMLElement).closest?.('#phoneFab')) { setMode('desk'); openPhone(); return; } if ((e.target as HTMLElement).closest?.('#hudCareer')) { setMode('desk'); deskOpen('dash'); setTimeout(() => document.getElementById('career')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); } });
+let fabT = 0, fabU = 0;
 function renderHUD() {
   { const t = $('#tabDesk'), ph = phoneMode(); if (t && t.textContent !== (ph ? 'Phone' : 'Desk')) { t.textContent = ph ? 'Phone' : 'Desk'; t.title = ph ? 'Away from your desk you only have your phone' : ''; } }
   $('#hudCompany').textContent = G.S.player.company;
@@ -229,6 +230,7 @@ function renderHUD() {
   $('#hudClock').textContent = clockLabel(G.S.hour);
   $('#hudCash').textContent = (G.S.cash < 0 ? '-$' : '$') + Math.abs(G.S.cash).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#hudCash').classList.toggle('neg', G.S.cash < 0);
   $('#hudRep').textContent = Math.round(G.S.rep);
+  { const f = $('#phoneFab'); if (f) { const show = MODE === 'world' && !W.dialogOpen; if (f.hidden === show) f.hidden = !show; const now = performance.now(); if (now - fabT > 1000) { fabT = now; fabU = show ? phoneUnread() : 0; } const u = fabU; const bb = f.querySelector('b'); const t = u ? String(u) : ''; if (bb.textContent !== t) bb.textContent = t; } }
   { const x = A.careerXp(), el = $('#hudCareer'); if (el) { (el.firstElementChild as HTMLElement).style.width = (x.xp / x.need * 100).toFixed(1) + '%'; el.title = `${A.careerTier().name} · career level ${x.lvl} (${x.xp}/${x.need} XP). Click for your progress.`; } }
   const pct = G.S.energy / G.S.maxEnergy * 100;
   $('#energyBar').style.width = pct + '%'; $('#energyBar').dataset.low = pct < 25 ? '1' : '';

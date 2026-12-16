@@ -459,7 +459,8 @@ function build() {
         <div class="phome"></div>
         <div class="papp" hidden><div class="pcomm"></div><div class="pbiz" hidden></div></div>
         <button class="phbar" data-pk="home" aria-label="Home screen (Esc)"><i></i></button>
-      </div></div>`;
+      </div></div>
+    <div class="pguide" aria-hidden="false"><button class="pexit" data-pk="away">Put the phone away <kbd>Esc</kbd></button><small>Swipe up or press Esc for the home screen. Press <kbd>H</kbd> any time to take the phone out.</small></div>`;
   document.getElementById('s-game').appendChild(el);
   el.addEventListener('click', onClick);
   el.addEventListener('input', ev => { const t = ev.target as HTMLInputElement; if (t.dataset.pk === 'q') { P.q = t.value; refreshKeepInput(t); } if (t.dataset.pk === 'mapq') { P.mapq = t.value; refreshKeepInput(t); } });
