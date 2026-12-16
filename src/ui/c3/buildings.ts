@@ -134,10 +134,10 @@ export class Batcher {
     // dim sky reflections at night: the host drives emissiveIntensity on winMats with its night factor
     const mats = [...this.mats.values()].filter((m: any) => m.envMap) as THREE.MeshStandardMaterial[], wins = this.host.winMats;
     const base = new Map(mats.map(m => [m, m.envMapIntensity]));
-    if (out[0]) out[0].onBeforeRender = () => {
+    onFrame(this.host.scene, () => {
       let n = 0; for (const w of wins) if (w.emissiveIntensity > n) n = w.emissiveIntensity; n = Math.min(1, n / 1.4);
       for (const m of mats) m.envMapIntensity = base.get(m)! * (1 - 0.85 * n);
-    };
+    });
     this.groups.clear(); return out;
   }
 }
@@ -207,7 +207,7 @@ export class Buildings {
     const w = this.host.map.river; if (!this.dc || !w) return 'any';
     return x > w.x1 ? 'dc' : 'arl';
   }
-  setChunk(x: number, z: number) { const P = this.host.map.grid.pitch * 3; this.B.chunk = Math.floor(x / P) + ',' + Math.floor(z / P); }
+  setChunk(x: number, z: number) { const P = this.host.map.grid.pitch * 4.5; this.B.chunk = Math.floor(x / P) + ',' + Math.floor(z / P); }
   /** one lot: model id at x..x+w, z..z+d (36 x 36 or 72 x 36) */
   building(id: string, x: number, z: number, w: number, d: number, seed: number) {
     const Gd = this.host.map.grid, road = Gd.road, P = Gd.pitch, B = Gd.block;
@@ -250,10 +250,27 @@ export class Buildings {
     }
   }
 
+  /** low-detail but textured buildings beyond the map edge so the city doesn't just stop */
+  farSkyline(W: number, H: number) {
+    const b = this.B, r = rng(4242), prev = b.chunk; b.chunk = 'far';
+    const facs = ['precast', 'limestone', 'brick_red', 'apt_modern', 'precast_warm', 'apt_brick', 'granite'], glassy = ['cw_blue', 'cw_silver', 'cw_teal', 'cw_dark'];
+    for (let t = 0; t < 260; t++) {
+      const side = t % 4, u = r(), d = 70 + r() * 260, w = 18 + r() * 30, dd = w * (0.7 + r() * 0.6);
+      const x = side === 0 ? -d : side === 1 ? W + d : u * W, z = side === 2 ? -d : side === 3 ? H + d : u * H;
+      // Virginia (west) gets the odd glass tower; the District side stays low
+      const tall = this.dc ? side === 0 && r() < 0.3 : r() < 0.25;
+      const h = tall ? 40 + r() * 70 : 10 + r() * r() * 30;
+      const fac = 'f:' + (tall ? glassy[Math.floor(r() * glassy.length)] : facs[Math.floor(r() * facs.length)]);
+      const fl = tall ? 3.9 : 3.6, bay = tall ? 1.6 : 3;
+      b.fbox(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2, -0.6, Math.round(h / fl) * fl - 0.6, [fac, fac, fac, fac], 'f:roof', { ...FAC0, bay, floor: fl, yBase: -0.6, uOff: Math.floor(r() * 8), vOff: Math.floor(r() * 8) }, new THREE.Color().setHSL(0.1, 0.05, 0.85 + r() * 0.15), roofTone(t));
+    }
+    b.chunk = prev;
+  }
+
   // ---------- shared pieces ----------
   /** ground floor: storefronts and a lobby on the street sides, a plain base elsewhere */
-  groundFloor(fp: Box, L: Lot, gh: number, kind: Spec['base'], wallMat: string, f: Fac, col: THREE.Color, trim: THREE.Color) {
-    const b = this.B, r = L.r;
+  groundFloor(fp: Box, L: Lot, gh: number, kind: Spec['base'], wallMat: string, f: Fac, col: THREE.Color, trim: THREE.Color, lobbyStyle = 'lobby') {
+    const b = this.B, r = L.r, LB = 'f:' + lobbyStyle + '@0.9';
     const S: [number, number, number, number, number][] = [[fp.x1, fp.z0, -1, 0, fp.x1 - fp.x0], [fp.x1, fp.z1, 0, -1, fp.z1 - fp.z0], [fp.x0, fp.z1, 1, 0, fp.x1 - fp.x0], [fp.x0, fp.z0, 0, 1, fp.z1 - fp.z0]];
     let lobbyDone = false;
     S.forEach(([px, pz, rx, rz, len], k) => {
@@ -262,8 +279,8 @@ export class Buildings {
       const segs: [string, number][] = [];
       const lob = (kind === 'lobby' || kind === 'mixed') && !lobbyDone && len > 14;
       if (kind === 'rustic') segs.push(['f:limestone_w', len]);
-      else if (lob) { const lw = Math.min(len * 0.4, 10 + r() * 4), a = (len - lw) * (0.3 + r() * 0.4); if (kind === 'lobby') segs.push(['f:lobby@0.9', len]); else segs.push(['f:store@0.85', a], ['f:lobby@0.9', lw], ['f:store@0.85', len - lw - a]); lobbyDone = true; }
-      else segs.push([kind === 'lobby' ? 'f:lobby@0.9' : 'f:store@0.85', len]);
+      else if (lob) { const lw = Math.min(len * 0.4, 10 + r() * 4), a = (len - lw) * (0.3 + r() * 0.4); if (kind === 'lobby') segs.push([LB, len]); else segs.push(['f:store@0.85', a], [LB, lw], ['f:store@0.85', len - lw - a]); lobbyDone = true; }
+      else segs.push([kind === 'lobby' ? LB : 'f:store@0.85', len]);
       let s = 0;
       for (const [m, sl] of segs) {
         if (sl < 0.5) continue;
@@ -362,7 +379,7 @@ export class Buildings {
     const nf = Math.max(1, Math.round((H - gh) / spec.floor)); H = gh + nf * spec.floor;
     f.yBase = gh;
     const side4 = [fac, fac, fac, fac];
-    this.groundFloor(fp, L, gh, spec.base || 'store', fac, f, tint, trim);
+    this.groundFloor(fp, L, gh, spec.base || 'store', fac, f, tint, trim, spec.form === 'tower' && facName.startsWith('cw') ? 'lobby_dark' : 'lobby');
 
     if (spec.form === 'tower' && H > 45) {
       // podium (3-4 floors), a slimmer shaft, a setback near the top and a crown
@@ -376,17 +393,35 @@ export class Buildings {
       const tx0 = fp.x0 + inset + (w - inset * 2 - tw) * (sx * 0.8 + 0.1), tz0 = fp.z0 + inset + (d - inset * 2 - td) * (sz * 0.8 + 0.1);
       const sh: Box = { x0: tx0, z0: tz0, x1: tx0 + tw, z1: tz0 + td };
       const setAt = ph + Math.round((H - ph) * (0.7 + r() * 0.12) / spec.floor) * spec.floor;
-      b.fbox(sh.x0, sh.z0, sh.x1, sh.z1, ph, setAt, side4, 'f:roof', f, tint);
       const s2 = 1.6 + r() * 1.5, sh2: Box = { x0: sh.x0 + s2, z0: sh.z0 + s2, x1: sh.x1 - s2, z1: sh.z1 - s2 };
-      b.fbox(sh2.x0, sh2.z0, sh2.x1, sh2.z1, setAt, H, side4, null, f, tint);
-      this.parapet(sh, setAt, 1.1, 0.3, new THREE.Color('#8c949c'), 'p:metal');
+      const shape = spec.top === 'deco' ? 1 : r();
+      const cut = 2.5 + r() * 2.5, grow = (q: Box, d: number): Box => ({ x0: q.x0 - d, z0: q.z0 - d, x1: q.x1 + d, z1: q.z1 + d });
+      const poly = (q: Box): [number, number][] => shape < 0.35 ? [[q.x0 + cut, q.z0], [q.x1 - cut, q.z0], [q.x1, q.z0 + cut], [q.x1, q.z1 - cut], [q.x1 - cut, q.z1], [q.x0 + cut, q.z1], [q.x0, q.z1 - cut], [q.x0, q.z0 + cut]] : [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]];
+      if (shape < 0.35) {
+        // a chamfered-corner tower: an octagonal plan built as a prism
+        b.prism(poly(sh), ph, setAt, fac, 'f:roof', f, tint);
+        b.prism(poly(sh2), setAt, H, fac, null, f, tint);
+      } else if (shape < 0.55) {
+        // two interlocking slabs of different heights
+        const mx = (sh.x0 + sh.x1) / 2, hi = H, lo = setAt;
+        b.fbox(sh.x0, sh.z0, mx + 2, sh.z1, ph, lo, side4, 'f:roof', f, tint);
+        b.fbox(mx - 2, sh.z0 + s2, sh.x1, sh.z1 - s2, ph, hi, side4, null, { ...f, uOff: f.uOff + 3 }, tint.clone().multiplyScalar(0.94));
+        sh2.x0 = mx - 2;
+      } else {
+        b.fbox(sh.x0, sh.z0, sh.x1, sh.z1, ph, setAt, side4, 'f:roof', f, tint);
+        b.fbox(sh2.x0, sh2.z0, sh2.x1, sh2.z1, setAt, H, side4, null, f, tint);
+      }
+      const metalC = new THREE.Color('#8c949c');
+      if (shape >= 0.35 && shape < 0.55) this.parapet({ x0: sh.x0, z0: sh.z0, x1: sh2.x0, z1: sh.z1 }, setAt, 1.1, 0.3, metalC, 'p:metal');
+      else b.prism(poly(sh), setAt, setAt + 1.1, 'f:metal', 'f:metal', f, metalC, [poly(grow(sh, -0.3))]);
       if (spec.top === 'deco') this.decoTop(sh2, H, r, trim);
       else {
-        // crown: a louvred mechanical screen in glass fins plus a thin metal cap
+        // crown: the curtain wall carried up past the roof as a screen around the plant, with a metal cap
         const cr = 4 + r() * 3;
-        b.fbox(sh2.x0 + 0.01, sh2.z0 + 0.01, sh2.x1 - 0.01, sh2.z1 - 0.01, H, H + cr, side4.map(() => 'f:' + facName), 'f:roof', { ...f, vOff: f.vOff + 0.37 }, tint.clone().multiplyScalar(0.8));
-        b.solid('p:metal', sh2.x0 - 0.3, H + cr, sh2.z0 - 0.3, sh2.x1 + 0.3, H + cr + 0.5, sh2.z1 + 0.3, new THREE.Color('#9aa2aa'));
         this.rooftop({ x0: sh2.x0 + 1, z0: sh2.z0 + 1, x1: sh2.x1 - 1, z1: sh2.z1 - 1 }, H + 0.1, r, { many: true });
+        b.prism(poly(sh2), H, H + cr, fac, null, { ...f, vOff: f.vOff + 0.37 }, tint.clone().multiplyScalar(0.8), [poly(grow(sh2, -0.25))]);
+        b.prism(poly(grow(sh2, 0.3)), H + cr, H + cr + 0.5, 'f:metal', 'f:metal', f, new THREE.Color('#9aa2aa'), [poly(grow(sh2, -0.6))]);
+        b.prism(poly(sh2), H + 0.05, H + 0.06, 'f:roof', 'f:roof', f, roofTone(sh2.x0));
         if (r() < 0.35) { const g = new THREE.CylinderGeometry(0.15, 0.3, 14, 6); b.geom('p:metal', g, new THREE.Matrix4().makeTranslation((sh2.x0 + sh2.x1) / 2, H + cr + 7, (sh2.z0 + sh2.z1) / 2), new THREE.Color('#c8ccd0')); g.dispose(); }
       }
       this.collide(fp);
@@ -466,7 +501,7 @@ export class Buildings {
   }
   balconies(fp: Box, L: Lot, y0: number, y1: number, spec: Spec, r: () => number, tint: THREE.Color) {
     // slab balconies with glass or iron railings on the street faces, in stacked columns
-    const b = this.B, glassRail = r() < 0.6, rail = glassRail ? 'p:railglass' : 'p:dark', rc = glassRail ? new THREE.Color('#b4c8d4') : new THREE.Color('#25272a');
+    const b = this.B, glassRail = r() < 0.6, rail = 'p:railglass', rc = glassRail ? new THREE.Color('#b4c8d4') : new THREE.Color('#2a2c30');
     const slab = tint.clone().multiplyScalar(0.95);
     const sides: [number, number, number, number, number][] = [[fp.x1, fp.z0, -1, 0, fp.x1 - fp.x0], [fp.x1, fp.z1, 0, -1, fp.z1 - fp.z0], [fp.x0, fp.z1, 1, 0, fp.x1 - fp.x0], [fp.x0, fp.z0, 0, 1, fp.z1 - fp.z0]];
     sides.forEach(([px, pz, rx, rz, len], k) => {
@@ -676,7 +711,7 @@ export class Buildings {
     // raised on pilotis: a recessed glass ground floor under a heavy precast body
     const gh = 6, ins = 3;
     const g: Box = { x0: fp.x0 + ins, z0: fp.z0 + ins, x1: fp.x1 - ins, z1: fp.z1 - ins };
-    b.fbox(g.x0, g.z0, g.x1, g.z1, 0, gh, ['f:lobby@0.9', 'f:lobby@0.9', 'f:lobby@0.9', 'f:lobby@0.9'], null, { ...FAC0, bay: 5, floor: gh });
+    b.fbox(g.x0, g.z0, g.x1, g.z1, 0, gh, ['f:lobby_dark@0.9', 'f:lobby_dark@0.9', 'f:lobby_dark@0.9', 'f:lobby_dark@0.9'], null, { ...FAC0, bay: 5, floor: gh });
     const c = new THREE.Color('#b0aa9e');
     for (let x = fp.x0 + 1.2; x <= fp.x1 - 1.2; x += (fp.x1 - fp.x0 - 2.4) / Math.round((fp.x1 - fp.x0) / 7.5)) for (const z of [fp.z0 + 1.2, fp.z1 - 1.2]) b.solid('p:concrete', x - 0.6, 0, z - 0.6, x + 0.6, gh, z + 0.6, c);
     for (let z = fp.z0 + 1.2; z <= fp.z1 - 1.2; z += (fp.z1 - fp.z0 - 2.4) / Math.round((fp.z1 - fp.z0) / 7.5)) for (const x of [fp.x0 + 1.2, fp.x1 - 1.2]) b.solid('p:concrete', x - 0.6, 0, z - 0.6, x + 0.6, gh, z + 0.6, c);
@@ -751,10 +786,15 @@ export class Buildings {
     this.collide(fp);
   }
 }
+/** run f once per rendered frame (chained on the scene's onBeforeRender) */
+export function onFrame(scene: THREE.Scene, f: () => void) {
+  const prev = scene.onBeforeRender;
+  scene.onBeforeRender = function (this: any, ...a: any[]) { (prev as any).apply(this, a); f(); } as any;
+}
 function roofTone(h: number) {
   const t = Math.abs(Math.sin(h * 12.9898) * 43758.5453) % 1;
-  if (t < 0.2) return new THREE.Color('#d8d8d2'); // white membrane
-  if (t < 0.45) return new THREE.Color('#5a5a58'); // black
-  return new THREE.Color().setHSL(0.08, 0.05, 0.62 + t * 0.25);
+  if (t < 0.2) return new THREE.Color('#b4b4ae'); // white membrane, weathered
+  if (t < 0.45) return new THREE.Color('#4a4a48'); // black
+  return new THREE.Color().setHSL(0.08, 0.05, 0.5 + t * 0.22);
 }
 const AWN = ['#2f6f5e', '#8e2f2a', '#2f4f7a', '#b07a2a', '#1f1f1f', '#6a2a4a', '#3a5a2a', '#c9c2b0'];

@@ -116,6 +116,7 @@ export const STYLES: Record<string, Style> = {
   // ground floors
   store: { kind: 'store', wall: '#3a3a3a', glass: '#3a4a56', frame: '#2a2c2e', cols: 4, rows: 1, px: 1024 },
   lobby: { kind: 'lobby', wall: '#c9c1b0', glass: '#34495c', frame: '#2c2f33', cols: 4, rows: 1, px: 1024 },
+  lobby_dark: { kind: 'lobby', wall: '#3c434b', glass: '#34495c', frame: '#1c2024', cols: 4, rows: 1, px: 1024 },
   // landmarks
   arched_sand: { kind: 'arched', wall: '#9a4a3c', glass: '#2a2e33', frame: '#3a2a26', trim: '#b2604e', mat: 'stone', cols: 6, rows: 4 },
   arched_lime: { kind: 'arched', wall: '#dcd4c2', glass: '#2c343c', frame: '#3a3c3e', trim: '#ebe5d6', mat: 'stone', cols: 6, rows: 4 },
@@ -172,7 +173,7 @@ export function facade(name: string): Facade {
       const x = k * cw, y = r * ch, sp = ch * 0.26;
       // spandrel (opaque) at the slab, vision glass above
       g.fillStyle = hex(st.wall, rr(0.9, 1.1)); g.fillRect(x, y + ch - sp, cw, sp); d.fillStyle = dc(0, 0.3, st.metal ?? 0.5); d.fillRect(x, y + ch - sp, cw, sp);
-      glass(g, d, x, y, cw, ch - sp, G, { metal: st.metal ?? 0.5, refl: 1.4, blinds: rnd() < 0.45 });
+      glass(g, d, x, y, cw, ch - sp, G, { metal: st.metal ?? 0.5, refl: 1.4, blinds: rnd() < 0.22 });
     }
     // mullions and transoms
     g.fillStyle = F; d.fillStyle = dc(0, 0.35, 0.8);

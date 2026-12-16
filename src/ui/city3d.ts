@@ -18,69 +18,7 @@ export interface CityMap {
   places: { id: string; name: string; x: number; y: number }[];
 }
 
-// ---------- building looks ----------
-type Look = { wall: string; win: string; lit: string; roof: string; floor: number; bay: number; band?: string; glass?: boolean; awning?: string };
-const LOOKS: Record<string, Look> = {
-  tower_blue: { wall: '#3f5f82', win: '#1d2c3f', lit: '#ffd9a0', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  tower_teal: { wall: '#3d7474', win: '#173434', lit: '#ffe2b0', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  tower_dark: { wall: '#2e3540', win: '#141a22', lit: '#ffd49a', roof: '#4a5058', floor: 3.6, bay: 2.0, glass: true },
-  glass_mid: { wall: '#5a7d9a', win: '#22384d', lit: '#ffdcaa', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  glass_mid_b: { wall: '#6b8f8a', win: '#24403c', lit: '#ffdcaa', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  office_stone: { wall: '#cdbf9f', win: '#3b4652', lit: '#ffdca6', roof: '#8a8478', floor: 3.8, bay: 3.2, band: '#b8aa8a' },
-  office_gray: { wall: '#a3a9b0', win: '#2f3a46', lit: '#ffdca6', roof: '#777c82', floor: 3.8, bay: 3.0, band: '#8e949b' },
-  office_brick: { wall: '#9a5442', win: '#2b3138', lit: '#ffd59a', roof: '#6a5048', floor: 3.8, bay: 3.0, band: '#c9b9a0' },
-  gov_tower: { wall: '#bdb4a2', win: '#36404a', lit: '#ffe0b0', roof: '#8a8478', floor: 3.8, bay: 2.8, band: '#a59c8a' },
-  hotel: { wall: '#d2c1a5', win: '#39424c', lit: '#ffcf8a', roof: '#857a6c', floor: 3.4, bay: 3.0, band: '#b9a68a' },
-  apartments: { wall: '#a96550', win: '#2c3238', lit: '#ffcb85', roof: '#6c5a52', floor: 3.2, bay: 3.4, band: '#d5c6ad' },
-  rowhouses: { wall: '#b5694f', win: '#2c3238', lit: '#ffc77e', roof: '#5a4c48', floor: 3.4, bay: 3.0 },
-  brownstones: { wall: '#7d5544', win: '#2c3238', lit: '#ffc77e', roof: '#4f4440', floor: 3.4, bay: 3.0 },
-  retail: { wall: '#d9cbb3', win: '#2d4152', lit: '#fff0c8', roof: '#8c8a86', floor: 4.5, bay: 4.0, awning: '#2f6f5e' },
-  garage: { wall: '#9a9a95', win: '#3c3c3a', lit: '#e8e2c8', roof: '#7a7a76', floor: 3.0, bay: 6.0 },
-  brutalist: { wall: '#aaa498', win: '#2f3438', lit: '#ffdcaa', roof: '#86817a', floor: 4.0, bay: 3.6, band: '#99938a' },
-  civic: { wall: '#e6e0d2', win: '#4b5560', lit: '#ffe6bb', roof: '#a8a090', floor: 5.0, bay: 3.2, band: '#d4ccba' },
-  civic_wide: { wall: '#e2dccd', win: '#4b5560', lit: '#ffe6bb', roof: '#a8a090', floor: 5.0, bay: 3.2, band: '#d4ccba' },
-  terminal: { wall: '#c4ccd4', win: '#33485c', lit: '#fff0d0', roof: '#9098a0', floor: 5.0, bay: 4.0, glass: true },
-  pavilion: { wall: '#b08a62', win: '#2e4458', lit: '#ffe0aa', roof: '#6a5a4a', floor: 5.0, bay: 4.0, glass: true },
-  clubhouse: { wall: '#e6e0d2', win: '#3f4a55', lit: '#ffdca6', roof: '#7a4a3a', floor: 4.0, bay: 3.2 },
-  stucco: { wall: '#e8d9bf', win: '#3a4652', lit: '#ffd59a', roof: '#b86a4a', floor: 3.4, bay: 3.2 },
-  deco_mint: { wall: '#bfe3d0', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
-  deco_pink: { wall: '#f2c4c9', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
-  deco_yellow: { wall: '#f3dc8e', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
-  casino_tower: { wall: '#c9a54a', win: '#5a4310', lit: '#ffe9a8', roof: '#a8873a', floor: 3.4, bay: 2.2, glass: true },
-  hangar: { wall: '#9aa3ab', win: '#3c4650', lit: '#e8e2c8', roof: '#7c858e', floor: 6.0, bay: 8.0 },
-  deco_tower: { wall: '#e9e1cf', win: '#3a4652', lit: '#ffdca6', roof: '#a9a08c', floor: 3.6, bay: 2.8, band: '#c7bfa8' },
-};
-const ROW_COLORS = ['#b5694f', '#c98f5a', '#8f5d4b', '#d7c3a1', '#7b8a6a', '#a7584a', '#6f7f95', '#c7a774'];
-const lookFor = (id: string): Look => LOOKS[id] || LOOKS[id.replace(/_w$/, '')] || LOOKS[id.replace(/_b$/, '')] || LOOKS.office_gray;
-
-const texCache = new Map<string, { map: THREE.Texture; emis: THREE.Texture }>();
-function facade(L: Look, seed = 0) {
-  const key = L.wall + L.win + L.floor + L.bay + (L.glass ? 'g' : '') + seed;
-  let t = texCache.get(key); if (t) return t;
-  // one texture = 8 bays x 8 floors; buildings repeat it by their size
-  const S = 512, c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = c.height = e.width = e.height = S;
-  const g = c.getContext('2d')!, ge = e.getContext('2d')!;
-  g.fillStyle = L.wall; g.fillRect(0, 0, S, S); ge.fillStyle = '#000'; ge.fillRect(0, 0, S, S);
-  const cw = S / 8, ch = S / 8; let r = 1234 + seed * 77;
-  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-  for (let fy = 0; fy < 8; fy++) for (let bx = 0; bx < 8; bx++) {
-    const x = bx * cw, y = fy * ch;
-    if (L.glass) {
-      const sh = 0.85 + rnd() * 0.3; g.fillStyle = shade(L.win, sh); g.fillRect(x + 1, y + 3, cw - 2, ch - 6);
-      g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 1, y + 3, cw * 0.45, ch - 6);
-    } else {
-      const mx = cw * 0.22, my = ch * 0.2; g.fillStyle = shade(L.win, 0.9 + rnd() * 0.25); g.fillRect(x + mx, y + my, cw - mx * 2, ch - my * 1.7);
-      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + mx, y + my, cw - mx * 2, 3);
-      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + mx, y + ch - my * 0.7 - 3, cw - mx * 2, 3);
-    }
-    if (rnd() < 0.33) { ge.fillStyle = shade(L.lit, 0.7 + rnd() * 0.4); L.glass ? ge.fillRect(x + 1, y + 3, cw - 2, ch - 6) : ge.fillRect(x + cw * 0.22, y + ch * 0.2, cw * 0.56, ch * 0.66); }
-  }
-  if (L.band) { g.fillStyle = L.band; for (let fy = 0; fy < 8; fy++) g.fillRect(0, fy * ch, S, 4); }
-  const map = new THREE.CanvasTexture(c), emis = new THREE.CanvasTexture(e);
-  for (const x of [map, emis]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; }
-  t = { map, emis }; texCache.set(key, t); return t;
-}
-function shade(hex: string, k: number) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
+// ---------- building looks: procedural facades and building forms live in c3/facade.ts and c3/buildings.ts [buildings module] ----------
 
 // ---------- car models (Kenney Car Kit, CC0) ----------
 // Procedural cars from art/cars3d.py: front faces +x, and the body paint is the material named 'paint'.
@@ -169,15 +107,7 @@ export class City3D {
     // countryside beyond the map edge, and a skyline of far-off buildings so the city doesn't just stop
     const field = new THREE.Mesh(new THREE.PlaneGeometry(W + 3000, H + 3000), new THREE.MeshStandardMaterial({ color: '#56744a', roughness: 1 }));
     field.rotation.x = -Math.PI / 2; field.position.set(W / 2, -0.6, H / 2); add(field);
-    { let r = 4242; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-      const far = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#7d8794', roughness: 0.9 }), 260); let k = 0;
-      const col = new THREE.Color();
-      for (let t = 0; t < 260; t++) {
-        const side = t % 4, u = rnd(), d = 70 + rnd() * 260, w = 18 + rnd() * 30, h = 10 + rnd() * rnd() * 90;
-        const x = side === 0 ? -d : side === 1 ? W + d : u * W, z = side === 2 ? -d : side === 3 ? H + d : u * H;
-        const mm = new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion(), new THREE.Vector3(w, h, w * (0.7 + rnd() * 0.6))); far.setMatrixAt(k, mm); far.setColorAt(k, col.setHSL(0.58, 0.08, 0.42 + rnd() * 0.2)); k++;
-      }
-      add(far); }
+    this.bld.farSkyline(W, H); // [buildings module] textured low-detail buildings beyond the map edge
     // lane markings: dashed center lines on every road
     const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(3, 0.02, 0.22), new THREE.MeshStandardMaterial({ color: '#e8c560', roughness: 0.6 }), 4000);
     let n = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);

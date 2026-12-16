@@ -4,7 +4,7 @@
 // station, a gothic cathedral. Everything is merged through the Buildings batcher; trees are instanced
 // per species with a little wind sway in the vertex shader.
 import * as THREE from 'three';
-import { Buildings, rng, type Box, type V3 } from './buildings';
+import { Buildings, rng, onFrame, type Box, type V3 } from './buildings';
 import { STYLES } from './facade';
 
 const W = new THREE.Color('#ffffff');
@@ -88,7 +88,7 @@ function cards(r: () => number, n: number, cx: number, cy: number, cz: number, r
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
   // a dark core so the crown never looks hollow (uv into the solid corner of the texture)
-  const core = new THREE.IcosahedronGeometry(1, 1); core.scale(rx * 0.6, ry * 0.6, rz * 0.6);
+  const core = new THREE.IcosahedronGeometry(1, 1); core.scale(rx * 0.5, ry * 0.5, rz * 0.5);
   const P = core.attributes.position, Nn = core.attributes.normal, o = pos.length / 3;
   for (let i = 0; i < P.count; i++) push(cx + P.getX(i), cy + P.getY(i), cz + P.getZ(i), Nn.getX(i), Nn.getY(i), Nn.getZ(i), 0.99, 0.99, 0.62);
   for (let i = 0; i < P.count; i++) idx.push(o + i);
@@ -117,7 +117,7 @@ const SPECIES: Species[] = [
   // 1 elm: vase shape, crown high and wide
   { trunkH: 5.0, trunkR: 0.3, branches: 5, tint: ['#678c46', '#739652'], crown: r => mergeG([cards(r, 70, 0, 9.2, 0, 4.4, 2.6, 4.4, 2.4), cards(r, 20, 0, 6.8, 0, 2.6, 1.6, 2.6, 2.0)]) },
   // 2 maple: round and dense
-  { trunkH: 2.6, trunkR: 0.25, branches: 3, tint: ['#76984a', '#86a046', '#6a8a42', '#b0763a'], crown: r => cards(r, 64, 0, 5.4, 0, 2.9, 3.0, 2.9, 2.0) },
+  { trunkH: 2.6, trunkR: 0.25, branches: 3, tint: ['#76984a', '#86a046', '#6a8a42', '#b8583a'], crown: r => cards(r, 64, 0, 5.4, 0, 2.9, 3.0, 2.9, 2.0) },
   // 3 pine / cedar: a cone
   { trunkH: 1.4, trunkR: 0.25, branches: 0, tint: ['#3d5c36', '#47663c'], crown: r => cards(r, 80, 0, 7.4, 0, 2.9, 5.8, 2.9, 1.7, true) },
   // 4 cherry: small, wide and pink
@@ -172,7 +172,7 @@ export class Trees {
       for (const o of [tm, ...cms]) { o.castShadow = true; o.receiveShadow = true; scene.add(o); out.push(o); }
     });
     // advance the wind clock once per frame, before the first tree draws
-    if (out[0]) out[0].onBeforeRender = () => { uTime.value = performance.now() / 1000; };
+    onFrame(scene, () => { uTime.value = performance.now() / 1000; });
     this.pts = [];
   }
 }
@@ -330,7 +330,7 @@ export class Landmarks {
     B.geom('f:marble', py, M(cx, y0 + H + 4.5, cz), col('#f6f2ea')); py.dispose();
     // two red aircraft lights near the top
     B.solid('p:emissive', cx - 0.3, y0 + H - 3, cz - b1 / 2 - 0.05, cx + 0.3, y0 + H - 2.4, cz - b1 / 2 + 0.05, col('#ff3a2a'));
-    this.block(cx - 25, cz - 25, cx + 25, cz + 25);
+    this.block(cx - 31, cz - 31, cx + 31, cz + 31);
   }
 
   // ---------- the capitol ----------
@@ -344,7 +344,7 @@ export class Landmarks {
       const p = g.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), z = p.getZ(i), d = Math.max(Math.abs(x) / (tw / 2 + 4), Math.abs(z) / (td / 2 + 4));
-        const t = Math.max(0, Math.min(1, (1.75 - d) / 0.75)); p.setY(i, 0.3 + hill * t * t * (3 - 2 * t));
+        const t = Math.max(0, Math.min(1, (1.4 - d) / 0.4)); p.setY(i, 0.3 + hill * t * t * (3 - 2 * t));
       }
       g.computeVertexNormals();
       const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 13, uv.getY(i) * 13);
@@ -430,7 +430,9 @@ export class Landmarks {
     const head = new THREE.SphereGeometry(0.55 * s, 8, 6); B.geom('p:metal', head, M(cx, dy + 63 * s, cz), col('#4a5048')); head.dispose();
     // flags over each wing
     for (const oz of [-60, 60]) { const x = cx, z = cz + oz * s; B.solid('p:metal', x - 0.08, y0 + 22 * s, z - 0.08, x + 0.08, y0 + 32 * s, z + 0.08, col('#ddd')); B.quad('p:stone', [x, y0 + 32 * s, z], [x + 4 * s, y0 + 31.8 * s, z], [x + 4 * s, y0 + 29.6 * s, z], [x, y0 + 29.8 * s, z], [0, 0, 1, 0, 1, 1, 0, 1], col('#b22234')); }
-    this.block(cx - (tw / 2 + 3), cz - (td / 2 + 3), cx + tw / 2 + 3, cz + td / 2 + 3);
+    // the hill and everything on it (cars cannot climb it)
+    if (s >= 1) this.block(cx - (tw / 2 + 4) * 1.4 - 8.5, cz - Math.min(81, (td / 2 + 4) * 1.4), cx + (tw / 2 + 4) * 1.4, cz + Math.min(81, (td / 2 + 4) * 1.4));
+    else this.block(cx - (tw / 2 + 3), cz - (td / 2 + 3), cx + tw / 2 + 3, cz + td / 2 + 3);
   }
 
   // ---------- the five-sided headquarters ----------
