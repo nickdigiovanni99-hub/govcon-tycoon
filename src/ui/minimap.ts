@@ -19,6 +19,7 @@ export interface MapData {
   water: Rect[]; ground: { r: Rect; kind: string }[]; circles: { x: number; z: number; r: number; island: number; name: string }[];
   roads: MapRoad[]; nodes: Map<string, { x: number; z: number }>; buildings: Rect[]; paths: { pts: [number, number][]; w: number }[];
   landmarks: { x: number; z: number; name: string; icon: string; id?: string }[]; labels: { x: number; z: number; text: string; kind: string }[];
+  /** [cars] extra metres drawn south of z = -MARGIN (the airport) */ oz?: number;
   adj?: Map<string, { r: MapRoad; to: string }[]>; canvas?: HTMLCanvasElement; roadLabels?: { x: number; z: number; a: number; text: string; len: number; major: boolean }[];
 }
 export interface MapState {
@@ -32,7 +33,7 @@ const COL = {
   water: '#1d4a70', waterEdge: '#2d6290', bldg: '#52637d', bldgEdge: '#1f2b3d',
   local: '#7d8a9c', avenue: '#c4ccd8', parkway: '#a7c59b', freeway: '#e0894f', ramp: '#d8a070', casing: '#111b29', tunnel: '#9aa6b6',
   route: '#ffd24a', routeCase: '#5a4310', walk: '#8f8a74',
-  frame: 'rgba(19,40,74,0.92)', gold: '#c9a23a', ink: '#e9eef5', mut: '#9fb0c6',
+  apron: '#3a4658', runway: '#121a24', frame: 'rgba(19,40,74,0.92)', gold: '#c9a23a', ink: '#e9eef5', mut: '#9fb0c6',
 };
 // place kinds: disc colour and glyph
 const KIND: Record<string, { c: string; g: string; label: string }> = {
@@ -46,6 +47,7 @@ const KIND: Record<string, { c: string; g: string; label: string }> = {
   realty: { c: '#a8862a', g: 'key', label: 'Real estate' }, airport: { c: '#2f8fc0', g: 'plane', label: 'Airport' },
   casino: { c: '#9a2f5a', g: 'diamond', label: 'Casino' }, marina: { c: '#2a7fa8', g: 'anchor', label: 'Marina' },
   landmark: { c: '#b8902a', g: 'monument', label: 'Landmark' },
+  gas: { c: '#c8202f', g: 'pump', label: 'Gas station' }, mechanic: { c: '#1f4f8f', g: 'wrench', label: 'Auto shop' },
 };
 const kindOf = (k: string) => KIND[k] || { c: '#56708f', g: 'dot', label: 'Place' };
 
@@ -65,18 +67,18 @@ export const bigMapOpen = () => ST.big;
 
 // ---------- building the static map ----------
 function rasterize(D: MapData) {
-  const cw = Math.ceil((D.W + MARGIN * 2) * PX), ch = Math.ceil((D.H + MARGIN * 2) * PX);
+  const oz = D.oz || 0, cw = Math.ceil((D.W + MARGIN * 2) * PX), ch = Math.ceil((D.H + MARGIN * 2 + oz) * PX);
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const g = c.getContext('2d')!;
   // world (x, z) -> canvas: ((x + MARGIN) * PX, (z + MARGIN) * PX); the flip for the 2D city is applied when blitting
-  g.setTransform(PX, 0, 0, PX, MARGIN * PX, MARGIN * PX);
-  g.fillStyle = COL.bg; g.fillRect(-MARGIN, -MARGIN, D.W + MARGIN * 2, D.H + MARGIN * 2);
+  g.setTransform(PX, 0, 0, PX, MARGIN * PX, (MARGIN + oz) * PX);
+  g.fillStyle = COL.bg; g.fillRect(-MARGIN, -MARGIN - oz, D.W + MARGIN * 2, D.H + MARGIN * 2 + oz);
   g.fillStyle = COL.land; g.fillRect(0, 0, D.W, D.H);
   const rect = (r: Rect, f: string) => { g.fillStyle = f; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); };
   for (const q of D.ground) rect(q.r, (COL as any)[q.kind] || COL.block);
   // water, with a lighter shoreline
   g.save(); g.beginPath(); for (const r of D.water) g.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); g.clip();
-  g.fillStyle = COL.water; g.fillRect(-MARGIN, -MARGIN, D.W + MARGIN * 2, D.H + MARGIN * 2); g.restore();
+  g.fillStyle = COL.water; g.fillRect(-MARGIN, -MARGIN - oz, D.W + MARGIN * 2, D.H + MARGIN * 2 + oz); g.restore();
   g.strokeStyle = COL.waterEdge; g.lineWidth = 1.2;
   for (const r of D.water) g.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
   for (const r of D.water) { g.fillStyle = COL.water; g.fillRect(r[0] + 0.6, r[1] + 0.6, r[2] - r[0] - 1.2, r[3] - r[1] - 1.2); }
@@ -240,6 +242,8 @@ function glyph(g: CanvasRenderingContext2D, name: string, s: number) {
     case 'car': P([[-0.7, 0.25], [-0.6, -0.1], [-0.35, -0.42], [0.35, -0.42], [0.6, -0.1], [0.7, 0.25], [0.7, 0.42], [-0.7, 0.42]]); g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(-0.38, 0.45, 0.16, 0, 7); g.arc(0.38, 0.45, 0.16, 0, 7); g.fill(); break;
     case 'key': g.lineWidth = 0.17; g.beginPath(); g.arc(-0.3, 0, 0.28, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-0.02, 0); g.lineTo(0.66, 0); g.moveTo(0.42, 0); g.lineTo(0.42, 0.25); g.moveTo(0.6, 0); g.lineTo(0.6, 0.22); g.stroke(); break;
     case 'plane': P([[0, -0.72], [0.1, -0.2], [0.7, 0.12], [0.7, 0.25], [0.1, 0.08], [0.08, 0.45], [0.28, 0.62], [-0.28, 0.62], [-0.08, 0.45], [-0.1, 0.08], [-0.7, 0.25], [-0.7, 0.12], [-0.1, -0.2]]); break;
+    case 'pump': g.fillRect(-0.5, -0.62, 0.62, 1.2); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(-0.38, -0.48, 0.38, 0.3); g.fillStyle = '#fff'; g.lineWidth = 0.14; g.beginPath(); g.moveTo(0.12, -0.3); g.lineTo(0.5, -0.1); g.lineTo(0.5, 0.35); g.stroke(); break;
+    case 'wrench': g.lineWidth = 0.2; g.beginPath(); g.moveTo(-0.45, 0.45); g.lineTo(0.2, -0.2); g.stroke(); g.beginPath(); g.arc(0.32, -0.32, 0.3, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0.28, -0.7, 0.2, 0.36); break;
     case 'diamond': P([[0, -0.68], [0.5, 0], [0, 0.68], [-0.5, 0]]); break;
     case 'anchor': g.lineWidth = 0.15; g.beginPath(); g.moveTo(0, -0.45); g.lineTo(0, 0.58); g.moveTo(-0.3, -0.2); g.lineTo(0.3, -0.2); g.stroke(); g.beginPath(); g.arc(0, 0.12, 0.48, 0.2, Math.PI - 0.2); g.stroke(); g.beginPath(); g.arc(0, -0.56, 0.13, 0, 7); g.stroke(); break;
     case 'monument': P([[-0.14, 0.5], [-0.08, -0.45], [0, -0.68], [0.08, -0.45], [0.14, 0.5]]); g.fillRect(-0.48, 0.48, 0.96, 0.16); break;
@@ -333,7 +337,7 @@ function drawMini(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: MapD
   ctx.save(); ctx.beginPath(); ctx.roundRect(x0, y0, size, size, 8); ctx.clip();
   // the static map, rotated around the player
   ctx.save(); ctx.translate(ox, oy); ctx.rotate(rot); ctx.scale(k / PX, k * fy / PX);
-  ctx.imageSmoothingEnabled = true; ctx.drawImage(D.canvas!, -(S.x + MARGIN) * PX, -(S.z + MARGIN) * PX);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(D.canvas!, -(S.x + MARGIN) * PX, -(S.z + MARGIN + (D.oz || 0)) * PX);
   ctx.restore();
   // traffic
   ctx.fillStyle = 'rgba(230,236,245,0.75)';
@@ -405,14 +409,15 @@ function drawCompass(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: M
 
 function drawBig(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: MapData, S: MapState) {
   const pad = 28, top = 96, bottom = 34, legW = cw > 900 ? 190 : 0;
-  const fitK = Math.min((cw - pad * 2 - legW) / D.W, (ch - top - bottom) / D.H);
-  if (!ST.view) ST.view = { cx: D.W / 2, cz: D.H / 2, k: fitK };
+  const z0 = D.oz ? -150 : 0; // [cars] fit the airport terminal in too (the runway is a drag away)
+  const fitK = Math.min((cw - pad * 2 - legW) / D.W, (ch - top - bottom) / (D.H - z0));
+  if (!ST.view) ST.view = { cx: D.W / 2, cz: (D.H + z0) / 2, k: fitK };
   const V = ST.view, fy = D.flip ? -1 : 1, k = V.k, ox = (cw - legW) / 2, oy = top + (ch - top - bottom) / 2;
   const T = (x: number, z: number): [number, number] => [ox + (x - V.cx) * k, oy + (z - V.cz) * k * fy];
   bigT = { ox, oy, k, fy };
   ctx.fillStyle = 'rgba(10,18,32,0.94)'; ctx.fillRect(0, 0, cw, ch);
   ctx.save(); ctx.beginPath(); ctx.rect(0, top - 6, cw, ch - top - bottom + 12); ctx.clip();
-  ctx.save(); ctx.translate(ox, oy); ctx.scale(k / PX, k * fy / PX); ctx.drawImage(D.canvas!, -(V.cx + MARGIN) * PX, -(V.cz + MARGIN) * PX); ctx.restore();
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(k / PX, k * fy / PX); ctx.drawImage(D.canvas!, -(V.cx + MARGIN) * PX, -(V.cz + MARGIN + (D.oz || 0)) * PX); ctx.restore();
   // labels: water and districts, then roads
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const l of D.labels) {
@@ -603,7 +608,7 @@ export function mapFrom3D(key: string, label: string, c3: any, map: { blocks: Bl
   const net = c3.net, P = map.grid.pitch, R = map.grid.road, B = map.grid.block, W = net.W, H = net.H;
   const D: MapData = { key, label, W, H, flip: false, water: [], ground: [], circles: [], roads: [], nodes: new Map(), buildings: [], paths: [], landmarks: [], labels: [] };
   D.water = net.waterRects.map((r: Rect) => [...r] as Rect);
-  if (net.riverX) D.water.push([net.riverX[0], -MARGIN * 2, net.riverX[1], H + MARGIN * 2]);
+  if (net.riverX) D.water.push([net.riverX[0], -MARGIN * 2 - 700, net.riverX[1], H + MARGIN * 2]);
   const mall = net.mallRect as Rect | null;
   const inMall = (x: number, z: number) => !!mall && x > mall[0] - 1 && x < mall[2] && z > mall[1] - 1 && z < mall[3];
   for (const b of map.blocks) {
@@ -623,10 +628,18 @@ export function mapFrom3D(key: string, label: string, c3: any, map: { blocks: Bl
   }
   if (net.plan.riverwalk && net.riverX) { const rw = net.plan.riverwalk, x = rw.side === 'east' ? net.riverX[1] - rw.width / 2 : net.riverX[0] + rw.width / 2; D.paths.push({ pts: [[x, 0], [x, H]], w: rw.width * 0.8 }); }
   for (const c of net.circles) D.circles.push({ x: c.x, z: c.z, r: c.r, island: c.island, name: c.name });
+  // [cars] the airport south of the map: kerbed blocks, apron, taxiway and the runway, and the map grows to show them
+  if (net.airport) {
+    const ap = net.airport; D.oz = -ap.runwayZ + ap.runwayW / 2 + 20 - MARGIN;
+    for (const sb of net.blocks) if (sb.air) D.ground.push({ r: [sb.x0, sb.z0, sb.x1, sb.z1], kind: 'plaza' });
+    D.ground.push({ r: [ap.apron[0], ap.apron[1], ap.apron[2], ap.apron[3]], kind: 'apron' });
+    D.ground.push({ r: [-MARGIN, ap.taxiZ - 9, ap.runway[1] - 20, ap.taxiZ + 9], kind: 'runway' }, { r: [-MARGIN, ap.runwayZ - ap.runwayW / 2, ap.runway[1], ap.runwayZ + ap.runwayW / 2], kind: 'runway' });
+    D.labels.push({ x: 120, z: ap.runwayZ + 34, text: 'Reagan National Airport', kind: 'park' });
+  }
   for (const n of net.nodes) D.nodes.set(n.id, { x: n.x, z: n.z });
   for (const e of net.edges) D.roads.push({ id: e.id, a: e.a, b: e.b, pts: e.pts.map((p: number[]) => [p[0], p[2]]), ys: e.pts.map((p: number[]) => p[1]), cum: e.cum, len: e.len, cls: e.cls, struct: e.struct, width: e.width, name: e.name, cover: e.cover });
   // building footprints: the big colliders (trees, posts and benches are small)
-  for (const c of c3.colliders) { const w = c.x1 - c.x0, d = c.z1 - c.z0; if (w > 4 && d > 4 && w * d > 40 && c.x0 > -5 && c.z0 > -5 && c.x1 < W + 5 && c.z1 < H + 5) D.buildings.push([c.x0, c.z0, c.x1, c.z1]); }
+  for (const c of c3.colliders) { const w = c.x1 - c.x0, d = c.z1 - c.z0; if (w > 4 && d > 4 && w * d > 40 && c.x0 > -5 && c.z0 > (net.airport ? net.airport.fenceZ - 5 : -5) && c.x1 < W + 5 && c.z1 < H + 5) D.buildings.push([c.x0, c.z0, c.x1, c.z1]); }
   // landmarks
   megaLandmarks(map.megas, R, P, D.landmarks);
   const dc = !!net.plan.mall;

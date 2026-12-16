@@ -7,6 +7,8 @@ import { currentWeather } from './weather';
 import { UI } from './hooks';
 import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { City3D } from './city3d';
+import { airportLayout, DC_PLAN } from '../config/cityplan';
+import { carPlace } from './c3/carshop';
 import { OnFoot } from './c3/onfoot';
 import { StreetEvents } from './c3/streetevents';
 import { drawMap, mapFrom3D, mapFromGrid, mapClick, mapHover, mapDragStart, mapDragEnd, mapWheel, bigMapOpen, toggleBigMap, toggleMinimap, currentRoute } from './minimap';
@@ -124,7 +126,9 @@ function build() {
   setTimeout(() => { if (C.wantTarget) { const t = C.wantTarget; C.wantTarget = null; cityTarget(t); } }, 0);
   C.places = PLACES.map(p => {
     let r, side = 'S';
-    if (typeof p.at === 'string') { const m = MEGAS.find(q => q.id === p.at); r = megaRect(m); }
+    // [cars] the 3D airport sits beyond the map edge, at the terminal curb (src/config/cityplan.ts airportLayout); the 2D map keeps the old terminal lot
+    if (p.at === 'airport') { const ap = (CUR?.id === 'dc' || !CUR) && use3d() && !C.no3d ? airportLayout(DC_PLAN.airport) : null; if (ap) return { ...p, ex: ap.curb[0], ey: ap.curb[1], cx: ap.curb[0], cy: ap.curb[1] - 30, side: 'S' }; r = lotRect(blockAt(0, 1), 1); }
+    else if (typeof p.at === 'string') { const m = MEGAS.find(q => q.id === p.at); r = megaRect(m); }
     else { const [i, j, k] = p.at, b = blockAt(i, j); r = lotRect(b, k); if (k >= 0) side = b.wide ? (k === 0 ? 'S' : 'E') : (k < 2 ? 'S' : k === 3 ? 'E' : 'W'); }
     const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
     const e = side === 'S' ? [cx, r[1] - 6] : side === 'E' ? [r[2] + 6, cy] : [r[0] - 6, cy];
@@ -407,6 +411,7 @@ function sync3dIn() {
   // start on the road surface under the car (it may have been parked on the viaduct or in the tunnel)
   { const sf = c3.net && c3.net.surfaceAt(st.x, st.z, isFinite(st.y) ? st.y + 0.6 : 0.6); st.y = sf ? sf.y : 0; c3.carY = st.y; }
   if (c3.car) c3.car.visible = true;
+  c3.carSys.enter(); // [cars] battery, crank, gearbox mode
   const key = C.car.model + C.car.color; if (c3.ready && c3.carKey !== key) { c3.carKey = key; c3.setPlayerCar(C.car.model, C.car.color); }
 }
 function update3d(dt, keys) {
@@ -444,7 +449,7 @@ function draw3d(ctx, cw, ch, dpr) {
   }
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
   if (C.foot) { const f = c3.foot, run = f.speed > 2.4; ctx.beginPath(); ctx.roundRect(16, ch - 58, 132, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 15px "Public Sans", sans-serif'; ctx.fillText(run ? 'Running' : f.speed > 0.2 ? 'Walking' : 'On foot', 28, ch - 32); ctx.font = '600 11px "Public Sans", sans-serif'; ctx.fillStyle = '#c9d3df'; ctx.fillText(`Car ${Math.round(Math.hypot(C.car.x - car.x, C.car.y - car.y))} m away`, 28, ch - 19); return true; }
-  ctx.beginPath(); ctx.roundRect(16, ch - 58, 112, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(Math.abs(car.v) * 2.237)}`, 28, ch - 29); ctx.font = '600 12px "Public Sans", sans-serif'; ctx.fillText('mph', 72, ch - 29);
+  c3.carSys.drawHud(ctx, cw, ch); // [cars] dashboard: tach, speed, gear, fuel, temp, warning lights, damage (c3/carhud.ts)
   return true;
 }
 
@@ -583,6 +588,7 @@ function openPlace(p) {
       [...Object.entries(CAR_MODELS).filter(([k]) => !(S.garage || []).some(g => g.model === k)).map(([k, m]) => ({ label: `${m.name}, ${A.money(m.price)}`, fn: () => { if (!doA('buyCar', k + '|' + CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)])) { C.car.model = S.car.model; C.car.color = S.car.color; } } })),
        ...((S.garage || []).length > 1 ? [{ label: 'Switch cars', fn: () => { const g = S.garage, i = g.findIndex(x => x.model === S.car.model); S.car = { ...g[(i + 1) % g.length] }; C.car.model = S.car.model; C.car.color = S.car.color; } }] : [])]);
   }
+  if (p.kind === 'gas' || p.kind === 'mechanic') return carPlace(p, { onPaint: (col) => { C.car.color = col; if (C3) { C3.carKey = C.car.model + col; C3.setPlayerCar(C.car.model, col); } } }); // [cars] c3/carshop.ts
   if (p.kind === 'landmark') return dlg(p.blurb);
   if (p.kind === 'fedcenter') { UI.enterScene('agency', 'spawn'); return; }
 }
@@ -595,7 +601,7 @@ export function updateCity(dt) {
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
   if (C3 && use3d() && !C.no3d && C.foot && C3.foot) return walk(dt, k, m, { up: !!up, down: !!dn, left: !!lf, right: !!rt });
-  if (C3 && use3d() && !C.no3d) return after(dt, k, m, up, update3d(dt, { up: !!up, down: !!dn, left: !!lf, right: !!rt, brake: !!(k[' '] || k.Shift) }));
+  if (C3 && use3d() && !C.no3d) return after(dt, k, m, up, update3d(dt, { up: !!up, down: !!dn, left: !!lf, right: !!rt, brake: !!(k[' '] || k.Shift), q: !!k.q }));
   // Car controls: W gas, S brake then reverse, A/D steer (left and right as the driver sees it).
   // Steering needs speed, eases off at top speed, and flips in reverse like a real car.
   const steer = (lf ? 1 : 0) - (rt ? 1 : 0);
@@ -621,7 +627,7 @@ function after(dt, k, m, up, is3d) {
   const S = G.S, car = C.car, me = here();
   S.cx = car.x; S.cy = car.y; S.ca = car.a;
   const wx = currentWeather();
-  audioTick('city', { hour: S.hour, car: C.foot ? null : car, top: m.top, gas: !!up && !C.foot, skid: !C.foot && !!(k[' '] || k.Shift), rain: wx.kind === 'rain' || wx.kind === 'storm' ? wx.amt : 0 });
+  audioTick('city', { hour: S.hour, car: C.foot || is3d ? null : car, top: m.top, gas: !!up && !C.foot, skid: !C.foot && !is3d && !!(k[' '] || k.Shift), rain: wx.kind === 'rain' || wx.kind === 'storm' ? wx.amt : 0 });
   if (!is3d) { updateAI(dt); updatePeds(dt); }
   // nearby place (on foot: the walker reaching its entrance)
   let best = null;
@@ -678,17 +684,17 @@ export function cityFoot() {
   if (C3.events && C3.events.busy) return;
   if (!C.foot) {
     const v = Math.abs(C.car.v); if (v > 2.5) { UI.toast && UI.toast('Stop the car first.'); return; }
-    f.load(...footAvatar()); f.exit(); C.foot = true; sfx('door');
+    f.load(...footAvatar()); f.exit(); C.foot = true; sfx('door'); C3.st.engineOn = false; // [cars] engine off when you get out
   } else {
     if (!f.nearCar()) { UI.toast && UI.toast(`Your car is ${Math.round(f.carDist(f.x, f.z))} m away. Walk back to it (the red dot on the minimap).`); return; }
-    f.enter(); C.foot = false; sfx('door');
+    f.enter(); C.foot = false; sfx('door'); C3.carSys.enter(); // [cars] start it up again
   }
 }
 export const cityOnFoot = () => !!C.foot;
 /** The key hint line under the city view. */
 export function cityKeysHint() {
   return C.foot ? 'WASD walk · Shift run · drag or Q/R look around · E enter a place · F car · G GPS · M map · ? all keys'
-    : 'W gas · S brake/reverse · A/D steer · Space handbrake · F get out and walk · E stop at a place · G GPS · M map · ? all keys';
+    : 'W gas · S brake/reverse · A/D steer · Space handbrake · C camera · T auto/manual (Q/E shift) · F get out · E stop at a place · G GPS · M map · ? all keys';
 }
 // drag the city view to look around while walking
 let dragHooked = false;
@@ -722,7 +728,8 @@ export function cityInteract() {
     if (C.foot && C3 && C3.foot && C3.foot.parked) { const pk = C3.foot.parked; C.resumeFoot = { city: G.S.city || 'dc', x: pk.x, y: pk.z, a: pk.h }; }
     openPlace(C.near); return;
   }
-  if (C.promptF) cityFoot();
+  if (C.promptF) { cityFoot(); return; }
+  if (C3 && !C.foot) C3.carSys.upshift(); // [cars] E shifts up in manual
 }
 export function cityTarget(id) { if (!C.places) { C.wantTarget = id; return; } C.target = id ? C.places.find(p => p.id === id) : null; }
 export function cityZoom(d) { C.zoom = Math.max(0.26, Math.min(1.1, C.zoom * (d > 0 ? 1.12 : 1 / 1.12))); }
@@ -920,6 +927,7 @@ export function cityMapWheel(x, y, dy) { return mapWheel(x, y, dy, C.mapData); }
 /** M: full-screen map. N: minimize or restore the minimap. */
 export function cityMapKey(k) {
   if (k === 'm' || k === 'M') { toggleBigMap(); return true; }
+  if (C3 && use3d() && !C.no3d && !C.foot && !bigMapOpen() && C3.carSys.key(k)) return true; // [cars] C camera, T gearbox
   if (k === 'n' || k === 'N') { if (bigMapOpen()) toggleBigMap(false); toggleMinimap(); return true; }
   if (k === 'Escape' && bigMapOpen()) { toggleBigMap(false); return true; }
   return false;

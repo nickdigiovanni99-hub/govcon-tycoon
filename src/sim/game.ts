@@ -3,6 +3,7 @@ import { G, setState, syncSeed, log, money, toast } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { BACKGROUNDS, type Look } from '../config/content';
 import { upgradeLook } from '../config/looks';
+import { migrateCars } from './carcare';
 import { SAVE_VERSION, type GameState } from '../core/state';
 import { genOpp } from './opps';
 import { scheduleOnramps } from './capture';
@@ -74,6 +75,7 @@ export function migrate(raw: any): GameState {
     (raw.reqs || []).forEach((r: any) => (r.applicants || []).forEach(up));
   }
 
+  migrateCars(raw); // cars: fuel, wear, damage and upgrades (src/sim/carcare.ts); fills in old saves
   return raw as GameState;
 }
 let saveWarned = 0;
