@@ -9,6 +9,8 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildRoadNet, type RoadNet } from './c3/roadnet';   // ROADS
 import { buildRoads, type RoadsView } from './c3/roads';      // ROADS
 import { Traffic, type AICar } from './c3/traffic';          // ROADS
+import { Buildings } from './c3/buildings'; // [buildings module]
+import { Landmarks } from './c3/landmarks'; // [buildings module]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -19,69 +21,7 @@ export interface CityMap {
   places: { id: string; name: string; x: number; y: number }[];
 }
 
-// ---------- building looks ----------
-type Look = { wall: string; win: string; lit: string; roof: string; floor: number; bay: number; band?: string; glass?: boolean; awning?: string };
-const LOOKS: Record<string, Look> = {
-  tower_blue: { wall: '#3f5f82', win: '#1d2c3f', lit: '#ffd9a0', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  tower_teal: { wall: '#3d7474', win: '#173434', lit: '#ffe2b0', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  tower_dark: { wall: '#2e3540', win: '#141a22', lit: '#ffd49a', roof: '#4a5058', floor: 3.6, bay: 2.0, glass: true },
-  glass_mid: { wall: '#5a7d9a', win: '#22384d', lit: '#ffdcaa', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  glass_mid_b: { wall: '#6b8f8a', win: '#24403c', lit: '#ffdcaa', roof: '#5b6570', floor: 3.6, bay: 2.2, glass: true },
-  office_stone: { wall: '#cdbf9f', win: '#3b4652', lit: '#ffdca6', roof: '#8a8478', floor: 3.8, bay: 3.2, band: '#b8aa8a' },
-  office_gray: { wall: '#a3a9b0', win: '#2f3a46', lit: '#ffdca6', roof: '#777c82', floor: 3.8, bay: 3.0, band: '#8e949b' },
-  office_brick: { wall: '#9a5442', win: '#2b3138', lit: '#ffd59a', roof: '#6a5048', floor: 3.8, bay: 3.0, band: '#c9b9a0' },
-  gov_tower: { wall: '#bdb4a2', win: '#36404a', lit: '#ffe0b0', roof: '#8a8478', floor: 3.8, bay: 2.8, band: '#a59c8a' },
-  hotel: { wall: '#d2c1a5', win: '#39424c', lit: '#ffcf8a', roof: '#857a6c', floor: 3.4, bay: 3.0, band: '#b9a68a' },
-  apartments: { wall: '#a96550', win: '#2c3238', lit: '#ffcb85', roof: '#6c5a52', floor: 3.2, bay: 3.4, band: '#d5c6ad' },
-  rowhouses: { wall: '#b5694f', win: '#2c3238', lit: '#ffc77e', roof: '#5a4c48', floor: 3.4, bay: 3.0 },
-  brownstones: { wall: '#7d5544', win: '#2c3238', lit: '#ffc77e', roof: '#4f4440', floor: 3.4, bay: 3.0 },
-  retail: { wall: '#d9cbb3', win: '#2d4152', lit: '#fff0c8', roof: '#8c8a86', floor: 4.5, bay: 4.0, awning: '#2f6f5e' },
-  garage: { wall: '#9a9a95', win: '#3c3c3a', lit: '#e8e2c8', roof: '#7a7a76', floor: 3.0, bay: 6.0 },
-  brutalist: { wall: '#aaa498', win: '#2f3438', lit: '#ffdcaa', roof: '#86817a', floor: 4.0, bay: 3.6, band: '#99938a' },
-  civic: { wall: '#e6e0d2', win: '#4b5560', lit: '#ffe6bb', roof: '#a8a090', floor: 5.0, bay: 3.2, band: '#d4ccba' },
-  civic_wide: { wall: '#e2dccd', win: '#4b5560', lit: '#ffe6bb', roof: '#a8a090', floor: 5.0, bay: 3.2, band: '#d4ccba' },
-  terminal: { wall: '#c4ccd4', win: '#33485c', lit: '#fff0d0', roof: '#9098a0', floor: 5.0, bay: 4.0, glass: true },
-  pavilion: { wall: '#b08a62', win: '#2e4458', lit: '#ffe0aa', roof: '#6a5a4a', floor: 5.0, bay: 4.0, glass: true },
-  clubhouse: { wall: '#e6e0d2', win: '#3f4a55', lit: '#ffdca6', roof: '#7a4a3a', floor: 4.0, bay: 3.2 },
-  stucco: { wall: '#e8d9bf', win: '#3a4652', lit: '#ffd59a', roof: '#b86a4a', floor: 3.4, bay: 3.2 },
-  deco_mint: { wall: '#bfe3d0', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
-  deco_pink: { wall: '#f2c4c9', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
-  deco_yellow: { wall: '#f3dc8e', win: '#3a4652', lit: '#ffdca6', roof: '#e9e6df', floor: 3.4, bay: 3.0, band: '#e9e6df' },
-  casino_tower: { wall: '#c9a54a', win: '#5a4310', lit: '#ffe9a8', roof: '#a8873a', floor: 3.4, bay: 2.2, glass: true },
-  hangar: { wall: '#9aa3ab', win: '#3c4650', lit: '#e8e2c8', roof: '#7c858e', floor: 6.0, bay: 8.0 },
-  deco_tower: { wall: '#e9e1cf', win: '#3a4652', lit: '#ffdca6', roof: '#a9a08c', floor: 3.6, bay: 2.8, band: '#c7bfa8' },
-};
-const ROW_COLORS = ['#b5694f', '#c98f5a', '#8f5d4b', '#d7c3a1', '#7b8a6a', '#a7584a', '#6f7f95', '#c7a774'];
-const lookFor = (id: string): Look => LOOKS[id] || LOOKS[id.replace(/_w$/, '')] || LOOKS[id.replace(/_b$/, '')] || LOOKS.office_gray;
-
-const texCache = new Map<string, { map: THREE.Texture; emis: THREE.Texture }>();
-function facade(L: Look, seed = 0) {
-  const key = L.wall + L.win + L.floor + L.bay + (L.glass ? 'g' : '') + seed;
-  let t = texCache.get(key); if (t) return t;
-  // one texture = 8 bays x 8 floors; buildings repeat it by their size
-  const S = 512, c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = c.height = e.width = e.height = S;
-  const g = c.getContext('2d')!, ge = e.getContext('2d')!;
-  g.fillStyle = L.wall; g.fillRect(0, 0, S, S); ge.fillStyle = '#000'; ge.fillRect(0, 0, S, S);
-  const cw = S / 8, ch = S / 8; let r = 1234 + seed * 77;
-  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-  for (let fy = 0; fy < 8; fy++) for (let bx = 0; bx < 8; bx++) {
-    const x = bx * cw, y = fy * ch;
-    if (L.glass) {
-      const sh = 0.85 + rnd() * 0.3; g.fillStyle = shade(L.win, sh); g.fillRect(x + 1, y + 3, cw - 2, ch - 6);
-      g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 1, y + 3, cw * 0.45, ch - 6);
-    } else {
-      const mx = cw * 0.22, my = ch * 0.2; g.fillStyle = shade(L.win, 0.9 + rnd() * 0.25); g.fillRect(x + mx, y + my, cw - mx * 2, ch - my * 1.7);
-      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + mx, y + my, cw - mx * 2, 3);
-      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + mx, y + ch - my * 0.7 - 3, cw - mx * 2, 3);
-    }
-    if (rnd() < 0.33) { ge.fillStyle = shade(L.lit, 0.7 + rnd() * 0.4); L.glass ? ge.fillRect(x + 1, y + 3, cw - 2, ch - 6) : ge.fillRect(x + cw * 0.22, y + ch * 0.2, cw * 0.56, ch * 0.66); }
-  }
-  if (L.band) { g.fillStyle = L.band; for (let fy = 0; fy < 8; fy++) g.fillRect(0, fy * ch, S, 4); }
-  const map = new THREE.CanvasTexture(c), emis = new THREE.CanvasTexture(e);
-  for (const x of [map, emis]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; }
-  t = { map, emis }; texCache.set(key, t); return t;
-}
-function shade(hex: string, k: number) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
+// ---------- building looks: procedural facades and building forms live in c3/facade.ts and c3/buildings.ts [buildings module] ----------
 
 // ---------- car models (Kenney Car Kit, CC0) ----------
 // Procedural cars from art/cars3d.py: front faces +x, and the body paint is the material named 'paint'.
@@ -157,22 +97,16 @@ export class City3D {
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
   // ---------- static city ----------
+  bld!: Buildings; lm!: Landmarks; // [buildings module] merged buildings, landmarks, parks and trees
   build() {
+    this.bld = new Buildings(this); this.lm = new Landmarks(this.bld); // [buildings module]
     const M = this.map, Gd = M.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
     const add = (m: THREE.Object3D) => { this.scene.add(m); return m; };
     // ROADS: the road network and everything on it (asphalt, paint, sidewalks, river, bridges, freeway, tunnel,
     // street furniture, the countryside around the map) come from src/ui/c3/roadnet.ts and roads.ts
     this.net = buildRoadNet(M); this.roads = buildRoads(this.scene, this.net);
     this.lampMat = this.roads.lampMat; this.poolMat = this.roads.poolMat;
-    { let r = 4242; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-      const far = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#7d8794', roughness: 0.9 }), 260); let k = 0;
-      const col = new THREE.Color();
-      for (let t = 0; t < 260; t++) {
-        const side = t % 4, u = rnd(), d = 70 + rnd() * 260, w = 18 + rnd() * 30, h = 10 + rnd() * rnd() * 90;
-        const x = side === 0 ? -d : side === 1 ? W + d : u * W, z = side === 2 ? -d : side === 3 ? H + d : u * H;
-        const mm = new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion(), new THREE.Vector3(w, h, w * (0.7 + rnd() * 0.6))); far.setMatrixAt(k, mm); far.setColorAt(k, col.setHSL(0.58, 0.08, 0.42 + rnd() * 0.2)); k++;
-      }
-      add(far); }
+    this.bld.farSkyline(W, H); // [buildings module] textured low-detail buildings beyond the map edge
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     // block plates: sidewalk, park grass, plaza
     const walk = new THREE.MeshStandardMaterial({ color: '#b9b6ae', roughness: 0.9 }), grass = new THREE.MeshStandardMaterial({ color: '#5f8a4c', roughness: 1 }), plaza = new THREE.MeshStandardMaterial({ color: '#d2cbbb', roughness: 0.9 });
@@ -185,16 +119,14 @@ export class City3D {
       if (b.kind === 'water') continue;
       if (this.net.mallRect && x0 > this.net.mallRect[0] - 1 && x0 < this.net.mallRect[2] && z0 > this.net.mallRect[1] - 1 && z0 < this.net.mallRect[3]) continue; // ROADS: the Mall is one park (roads.ts)
       if (b.kind === 'park') {
-        curb(x0, z0, B, B, walk); const g = new THREE.Mesh(new THREE.BoxGeometry(B - 8, 0.25, B - 8), grass); g.position.set(x0 + B / 2, 0.2, z0 + B / 2); g.receiveShadow = true; add(g);
-        let r = b.i * 31 + b.j * 17; const rnd = () => ((r = (r * 16807 + 11) % 2147483647) / 2147483647);
-        const mon = (b as any).monument || ((b as any).name === 'The Monument' ? 'obelisk' : null);
-        for (let k = 0; k < (b.trees || 8); k++) { const tx = x0 + 6 + rnd() * (B - 12), tz = z0 + 6 + rnd() * (B - 12); if (mon && Math.hypot(tx - x0 - B / 2, tz - z0 - B / 2) < 18) continue; trees.push([tx, tz, 0.8 + rnd() * 0.5]); }
-        if (mon) this.landmark(mon, x0 + B / 2, z0 + B / 2);
+        curb(x0, z0, B, B, walk);
+        this.lm.park(b as any, x0, z0, B); // [buildings module] lawn, walks, park trees, monuments, Mall landmarks
         continue;
       }
       curb(x0, z0, B, B, b.kind === 'plaza' ? plaza : (b.kind as string) === 'beach' ? (this.sandMat ||= new THREE.MeshStandardMaterial({ color: '#e3d3a4', roughness: 1 })) : walk);
       if ((b.kind as string) === 'beach' && (b as any).monument) this.landmark((b as any).monument, x0 + B / 2, z0 + B / 2);
       if (b.kind !== 'lots' || !b.lots) continue;
+      if (this.bld.dc && b.i === 11 && b.j === 5) { this.lm.station(x0, z0, B); continue; } // [buildings module] the rail station takes this block
       b.lots.forEach((id, k) => {
         if (!id) return;
         let lx: number, lz: number, lw: number, ld: number;
@@ -208,6 +140,7 @@ export class City3D {
       if (mg.model === 'pentagon') this.pentagon((x0 + x1) / 2, (z0 + z1) / 2, Math.min(x1 - x0, z1 - z0) * 0.42);
       else this.capitol((x0 + x1) / 2, (z0 + z1) / 2);
     }
+    this.lm.finish(); // [buildings module] merge all building/landmark geometry per district and material, plant trees
     // trees (instanced): trunk + two-lobe crown
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 3, 6), new THREE.MeshStandardMaterial({ color: '#5a4535' }), trees.length);
     const cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.4, 1), new THREE.MeshStandardMaterial({ color: '#4f7a3e', roughness: 1, flatShading: true }), trees.length * 2);
@@ -240,70 +173,14 @@ export class City3D {
     }
     this.skids.count = Math.min(600, this.skidN); this.skids.instanceMatrix.needsUpdate = true;
   }
-  // ---------- landmarks ----------
-  landmark(id: string, cx: number, cz: number) {
-    const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, opt: any = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...opt })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; };
-    const block = (r: number) => this.colliders.push({ x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r });
-    if (id === 'obelisk') { add(new THREE.BoxGeometry(7, 2, 7), '#d8d2c4', cx, 1, cz); add(new THREE.CylinderGeometry(2.2, 3.4, 140, 4).rotateY(Math.PI / 4), '#ece6d8', cx, 71, cz); add(new THREE.ConeGeometry(2.3, 7, 4).rotateY(Math.PI / 4), '#ece6d8', cx, 144.5, cz); block(4); }
-    else if (id === 'obs_tower') { add(new THREE.CylinderGeometry(1.2, 3.2, 150, 8), '#e9e6df', cx, 75, cz); add(new THREE.CylinderGeometry(15, 7, 6, 24), '#f0eee8', cx, 150, cz); add(new THREE.CylinderGeometry(4, 15, 3, 24), '#d9a441', cx, 154.5, cz, { metalness: 0.3 }); add(new THREE.CylinderGeometry(0.3, 0.3, 18, 6), '#c9c9c9', cx, 165, cz); block(4); }
-    else if (id === 'rocket') { add(new THREE.CylinderGeometry(3, 3, 85, 16), '#f2f2ee', cx, 44, cz); add(new THREE.ConeGeometry(3, 12, 16), '#e9e6df', cx, 92.5, cz); for (const a of [0, 1, 2, 3]) add(new THREE.CylinderGeometry(1.4, 1.4, 30, 10), '#f2f2ee', cx + Math.cos(a * Math.PI / 2) * 4.6, 16, cz + Math.sin(a * Math.PI / 2) * 4.6); add(new THREE.CylinderGeometry(3.05, 3.05, 6, 16), '#1d1f23', cx, 60, cz); block(7); }
-    else if (id === 'pier' || id === 'marina') {
-      add(new THREE.BoxGeometry(id === 'pier' ? 8 : 50, 0.8, id === 'pier' ? 60 : 10), '#8b6b4a', cx, 0.6, cz);
-      if (id === 'marina') for (let k = 0; k < 6; k++) { const bx = cx - 20 + k * 8; add(new THREE.BoxGeometry(2.6, 1.2, 8), '#f4f2ec', bx, 0.9, cz + 9); add(new THREE.CylinderGeometry(0.08, 0.08, 9, 4), '#d0d0d0', bx, 5.5, cz + 9); }
-      else add(new THREE.CylinderGeometry(9, 9, 1.2, 24, 1, true), '#c0392b', cx, 14, cz - 20);
-    }
-  }
-  corMats = new Map<string, THREE.MeshStandardMaterial>();
-  corMat(c: string) { let m = this.corMats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }); this.corMats.set(c, m); } return m; }
+  // ---------- landmarks and buildings: see c3/buildings.ts and c3/landmarks.ts [buildings module] ----------
+  landmark(id: string, cx: number, cz: number) { this.lm.landmark(id, cx, cz); }
   building(id: string, x: number, z: number, w: number, d: number, seed: number) {
-    if (id === 'state_capitol') { this.capitol(x + w / 2, z + d / 2); return; }
-    const L = lookFor(id), dim = this.map.dims[id] || this.map.dims[id.replace(/_w$/, '')];
-    const set = 3.5; let bw = w - set * 2, bd = d - set * 2;
-    if (dim && /_w$/.test(id)) bw = Math.min(bw, d - set * 2);
-    let h = dim ? Math.max(6, dim.top * 0.55) : 20;
-    if (id === 'retail') h = 7 + (seed % 3) * 1.5; if (id.startsWith('rowhouses') || id === 'brownstones') h = 11 + (seed % 3);
-    const bx = x + set + bw / 2, bz = z + set + bd / 2;
-    const parts: [number, number, number, number, number][] = []; // cx, cz, w, d, h
-    if (id.startsWith('rowhouses') || id === 'brownstones') { const n = 4; for (let k = 0; k < n; k++) parts.push([bx - bw / 2 + bw / n * (k + 0.5), bz, bw / n - 0.2, bd, h + ((seed + k) % 3) * 0.8]); }
-    else if (L.glass && h > 45) { parts.push([bx, bz, bw, bd, h * 0.62], [bx, bz, bw * 0.78, bd * 0.78, h * 0.86], [bx, bz, bw * 0.56, bd * 0.56, h]); }
-    else parts.push([bx, bz, bw, bd, h]);
-    parts.forEach(([cx, cz, pw, pd, ph], k) => {
-      const LL = id.startsWith('rowhouses') ? { ...L, wall: ROW_COLORS[(seed + k) % ROW_COLORS.length] } : L;
-      const t = facade(LL, id.startsWith('rowhouses') ? (seed + k) % 4 : seed % 3);
-      const wallM = new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emis, emissive: '#ffffff', emissiveIntensity: 0, roughness: L.glass ? 0.25 : 0.85, metalness: L.glass ? 0.35 : 0, envMapIntensity: 0.8 });
-      this.winMats.push(wallM);
-      const g = new THREE.BoxGeometry(pw, ph, pd);
-      // tile the facade by real size: one texture covers 8 bays x 8 floors
-      const uv = g.attributes.uv as THREE.BufferAttribute, nrm = g.attributes.normal as THREE.BufferAttribute;
-      for (let v = 0; v < uv.count; v++) { const nx = Math.abs(nrm.getX(v)), ny = Math.abs(nrm.getY(v)); const span = nx > 0.5 ? pd : pw; if (ny > 0.5) { uv.setXY(v, 0, 0); continue; } uv.setXY(v, uv.getX(v) * span / (LL.bay * 8), uv.getY(v) * ph / (LL.floor * 8)); }
-      const roof = new THREE.MeshStandardMaterial({ color: L.roof, roughness: 0.95 });
-      const m = new THREE.Mesh(g, [wallM, wallM, roof, roof, wallM, wallM]); m.position.set(cx, ph / 2 + 0.18, cz); m.castShadow = m.receiveShadow = true; this.scene.add(m);
-      // cornice on top and a darker storefront plinth at street level give each block a silhouette
-      const cor = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.7, 0.7, pd + 0.7), this.corMat(L.band || L.roof)); cor.position.set(cx, ph + 0.5, cz); cor.castShadow = true; this.scene.add(cor);
-      if (!L.glass && ph > 8) { const pl = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.3, 4.2, pd + 0.3), this.corMat(shade(L.wall, 0.55))); pl.position.set(cx, 2.3, cz); pl.receiveShadow = true; this.scene.add(pl); }
-      // roof parapet and a mechanical box for texture on top
-      if (ph > 15) { const box = new THREE.Mesh(new THREE.BoxGeometry(pw * 0.3, 2.4, pd * 0.25), new THREE.MeshStandardMaterial({ color: '#8f9398' })); box.position.set(cx + pw * 0.15, ph + 1.4, cz - pd * 0.1); box.castShadow = true; this.scene.add(box); }
-    });
-    if (L.awning) { const a = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, 0.25, 1.8), new THREE.MeshStandardMaterial({ color: ['#2f6f5e', '#8e2f2a', '#2f4f7a', '#b07a2a'][seed % 4] })); a.position.set(bx, 3.4, z + set - 0.6); a.rotation.x = 0.25; a.castShadow = true; this.scene.add(a); }
-    this.colliders.push({ x0: x + set - 0.3, z0: z + set - 0.3, x1: x + set + bw + 0.3, z1: z + set + bd + 0.3 });
+    if (id === 'state_capitol') { this.lm.capitol(x + w / 2, z + d / 2, 0.45); return; }
+    this.bld.building(id, x, z, w, d, seed);
   }
-  pentagon(cx: number, cz: number, R: number) {
-    const shape = new THREE.Shape(), hole = new THREE.Path();
-    for (let k = 0; k <= 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; const p = [Math.cos(a) * R, Math.sin(a) * R], ph = [Math.cos(a) * R * 0.45, Math.sin(a) * R * 0.45]; k ? shape.lineTo(p[0], p[1]) : shape.moveTo(p[0], p[1]); k ? hole.lineTo(ph[0], ph[1]) : hole.moveTo(ph[0], ph[1]); }
-    shape.holes.push(hole);
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 22, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#c9c2b2', roughness: 0.9 })); m.position.set(cx, 0.18, cz); m.castShadow = m.receiveShadow = true; this.scene.add(m);
-    this.colliders.push({ x0: cx - R * 0.95, z0: cz - R * 0.95, x1: cx + R * 0.95, z1: cz + R * 0.95 });
-  }
-  capitol(cx: number, cz: number) {
-    const white = new THREE.MeshStandardMaterial({ color: '#efeadf', roughness: 0.7 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(110, 22, 38), white); body.position.set(cx, 11, cz);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(14, 15, 18, 32), white); drum.position.set(cx, 31, cz);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), white); dome.position.set(cx, 40, cz);
-    const lan = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.4, 8, 12), white); lan.position.set(cx, 57, cz);
-    for (const m of [body, drum, dome, lan]) { m.castShadow = m.receiveShadow = true; this.scene.add(m); }
-    this.colliders.push({ x0: cx - 56, z0: cz - 20, x1: cx + 56, z1: cz + 20 });
-  }
+  pentagon(cx: number, cz: number, R: number) { this.lm.pentagon(cx, cz, R); }
+  capitol(cx: number, cz: number) { this.lm.capitol(cx, cz); }
   // ---------- cars ----------
   // Kenney Car Kit models share one palette texture; paint is the texels of one hue (or white),
   // recolored in the shader so every car can wear any colour.
