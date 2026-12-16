@@ -231,7 +231,7 @@ function socialChoices(e) {
 }
 
 // ---------- entering scenes ----------
-function sceneKey(id) { return id === 'office' ? 'office_' + G.S.office : id; }
+function sceneKey(id) { return id === 'office' ? 'office_' + G.S.office : id === 'apartment' ? A.homeKey() : id; }
 // An office shows only the workstations you have people for, plus two spares: it fills up as you hire.
 function staffedOffice(d) {
   const all = (d.spots.seats || []).length; if (!all) return d;
@@ -302,7 +302,7 @@ function layoutScene(id, base) {
     if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), u: it.u }; continue; }
     (f.seats || []).forEach((st, k) => { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : WALK[f.id] ? dirOf(...rot(0, 1, it.r)) : dirOf(-ox, -oy), key: it.u + '#' + k }); });
   }
-  const d = { ...base, img: key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
+  const d = { ...base, img: base.bg ? base.img : key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
   return { d, mydeskU: mydesk && mydesk.u };
 }
 const GYM_NAMES = { tread: 'treadmill', row: 'rowing', squat: 'squats', bench: 'bench press', dead: 'deadlifts', curl: 'curls' };
@@ -324,6 +324,8 @@ function layoutActs(id, d, mydeskU) {
     }
     if (a) acts[p.id] = a;
   }
+  // [homes] a dining table at home: have friends or a partner executive over for dinner
+  if (home) for (const p of d.props) if (!acts[p.id] && A.DINING_RE.test(p.f || '') && !p.flat) acts[p.id] = { label: 'Host a dinner', fn: () => (UI as any).dinnerDialog && (UI as any).dinnerDialog() };
   // gathering spaces in the office: one prompt per piece, with its menu
   if (!home) for (const p of d.props) {
     const f = A.FURN_BY_ID[p.f]; if (!f || !f.space || f.space === 'private') continue;
@@ -500,7 +502,7 @@ function drawWorld(ctx, cw, ch, dpr) {
       ctx.drawImage(bare, 0, 0);
       for (const r of d.shadowRects) if (r.i < d.keep) ctx.drawImage(sh, r.a[0], r.a[1], r.a[2], r.a[3], r.px[0], r.px[1], r.a[2], r.a[3]);
     } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
-  } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
+  } else if (bg.complete && bg.naturalWidth) { if (d.bg) ctx.drawImage(bg, d.bg[0], d.bg[1], d.bg[2], d.bg[3], 0, 0, d.bg[2], d.bg[3]); else ctx.drawImage(bg, 0, 0); }
   // doorways: a lit threshold on the floor so exits are easy to find
   const labels = [];
   const pulse = 0.55 + 0.25 * Math.sin(W.t * 2.4);

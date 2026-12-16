@@ -1,5 +1,6 @@
 import { sched, fmtHour } from './schedule';
-import { hasFurniture, roomKey } from './rooms';
+import { hasFurniture, roomKey, hasDiningTable } from './rooms';
+import { moveHome, friendDinner } from './homes';
 import { hasPerk, PERKS } from './perks';
 import { dressMeetMult } from './culture';
 import { recordTask, burnoutCostMult } from './wellbeing';
@@ -134,6 +135,8 @@ export const ACTIONS: Record<string, ActionFn> = {
   socialize: (arg) => { const [eid, kind] = String(arg).split('|'); const r = socialize(eid, kind, spend, G.S.player.skills.lead); if (!r) gainXP('lead', 2); return r; },
   teamSocial: () => { const r = teamSocial(spend); if (!r) gainXP('lead', 4); return r; },
   stretch: () => stretch(spend),
+  moveHome: (arg) => { const [id, mode] = String(arg).split('|'); return moveHome(id, mode || 'rent', spend); },
+  friendDinner: () => friendDinner(spend, hasDiningTable()),
   partner: (arg) => { const [co, kind] = String(arg).split('|'); const r = partnerOuting(co, kind, spend, G.S.player.skills.bd); if (!r) gainXP('bd', 5); return r; },
   minigame: (id) => { const d = MINIGAMES[id || '']; if (!d) return 'Unknown game.'; return spend(d.e, d.h); },
   register: () => {
@@ -225,7 +228,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   coffee: (arg) => {
     const S = G.S, E = B.energy;
     // your own espresso machine at home, or the office coffee bar from build mode, makes it a dollar or free
-    const own = arg === 'home' ? hasFurniture('apartment', 'coffee') : arg === 'office' ? hasFurniture(roomKey('office'), 'coffee') : false;
+    const own = arg === 'home' ? hasFurniture(roomKey('apartment'), 'coffee') : arg === 'office' ? hasFurniture(roomKey('office'), 'coffee') : false;
     if (arg === 'home' && !own) return 'Buy an espresso machine in build mode first.';
     const bar = hasAmenity('coffee') || arg === 'office';
     if (!bar && S.cash < E.coffeeCost) return `Not even $${E.coffeeCost}? Ouch.`;
@@ -372,11 +375,11 @@ export const ACTIONS: Record<string, ActionFn> = {
 export /** Furniture that does this, in the room you are standing in (or at home when you are at your desk). */
 function haveHere(act: string) {
   const S = G.S as any, sc = S.scene === 'office' || S.scene === 'apartment' ? roomKey(S.scene) : null;
-  return (sc && hasFurniture(sc, act)) || hasFurniture('apartment', act) || (S.office !== 'home' && hasFurniture('office_' + S.office, act));
+  return (sc && hasFurniture(sc, act)) || hasFurniture(roomKey('apartment'), act) || (S.office !== 'home' && hasFurniture('office_' + S.office, act));
 }
 const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
-  cook: 'Cooking', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
+  cook: 'Cooking', moveHome: 'Moving house', friendDinner: 'Dinner with friends', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
   interview: 'Interviewing', host: 'Hosting a partner at the office', socialize: 'Spending time with your team', teamSocial: 'At the team social', stretch: 'Stretching', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
 };

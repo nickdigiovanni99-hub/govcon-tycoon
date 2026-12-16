@@ -124,7 +124,25 @@ function build() {
   C.sprites = sprites.sort((a, b) => (a.x - a.y) - (b.x - b.y));
   // places: entrance points on the road beside each lot
   setTimeout(() => { if (C.wantTarget) { const t = C.wantTarget; C.wantTarget = null; cityTarget(t); } }, 0);
-  C.places = PLACES.map(p => {
+  syncHomeDef();
+  C.places = PLACES.map(placeOf);
+  buildMinimap();
+}
+// [homes] the 'home' place follows wherever you live now (src/sim/homes.ts): Clarendon studio, Dupont, the Wharf, Capitol Hill, Kalorama
+function syncHomeDef() {
+  const h = PLACES && PLACES.find(p => p.id === 'home'); if (!h || !G.S || (CUR && CUR.id !== 'dc')) return false;
+  const d = A.homeDef(A.myHome().id); if (h.at[0] === d.at[0] && h.at[1] === d.at[1] && h.at[2] === d.at[2] && h.name === d.place) return false;
+  h.at = d.at.slice(); h.name = d.place; h.blurb = `Your home: ${d.name}, ${d.hood}.`; return true;
+}
+export function syncHomePlace() {
+  if (!syncHomeDef() || !C.places) return;
+  const i = C.places.findIndex(p => p.id === 'home'); if (i < 0) return;
+  Object.assign(C.places[i], placeOf(PLACES.find(p => p.id === 'home')));
+  C.mapPlacesSrc = null;
+  const r = C3 && C3.places && C3.places.find(q => q.id === 'home'); if (r) { r.x = C.places[i].ex; r.z = C.places[i].ey; r.name = C.places[i].name; r.ring.position.set(r.x, 0.25, r.z); }
+}
+function placeOf(p) {
+  {
     let r, side = 'S';
     // [cars] the 3D airport sits beyond the map edge, at the terminal curb (src/config/cityplan.ts airportLayout); the 2D map keeps the old terminal lot
     if (p.at === 'airport') { const ap = (CUR?.id === 'dc' || !CUR) && use3d() && !C.no3d ? airportLayout(DC_PLAN.airport) : null; if (ap) return { ...p, ex: ap.curb[0], ey: ap.curb[1], cx: ap.curb[0], cy: ap.curb[1] - 30, side: 'S' }; r = lotRect(blockAt(0, 1), 1); }
@@ -133,8 +151,7 @@ function build() {
     const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
     const e = side === 'S' ? [cx, r[1] - 6] : side === 'E' ? [r[2] + 6, cy] : [r[0] - 6, cy];
     return { ...p, ex: e[0], ey: e[1], cx, cy, side };
-  });
-  buildMinimap();
+  }
 }
 function solidAt(x, y) {
   if (x < 1 || y < 1 || x > MAP.w - 1 || y > MAP.h - 1) return true;
@@ -455,7 +472,7 @@ function draw3d(ctx, cw, ch, dpr) {
 
 // ---------- entering and leaving ----------
 export function enterCity(spot) {
-  const S = G.S;
+  const S = G.S; syncHomePlace();
   S.car ||= { model: 'sedan', color: '#2f4a6b' }; S.garage ||= [{ ...S.car }];
   const city = useCity(S.city); toggleBigMap(false);
   const p = (C.places || []).find(q => q.spot === spot || q.id === spot);

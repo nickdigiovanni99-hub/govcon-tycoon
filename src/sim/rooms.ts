@@ -1,14 +1,15 @@
 // GovCon Tycoon: build mode. The furniture in your home and office, what it costs, and what it does.
-// Rooms are keyed 'apartment' or 'office_<type>'. Each starts with the layout it was rendered with.
+// Rooms are keyed 'apartment' (the studio), 'home_<size>' or 'office_<type>'. Each starts with the layout it was rendered with.
 import { G, log, toast, money, changed } from './ctx';
 import { FURN_BY_ID, type Furn } from '../config/furniture';
 import { DEFAULT_ROOMS } from '../config/rooms_default';
 import { post } from '../core/ledger';
 import { payPersonal, personal } from './money';
+import { homeKey, isHomeKey, homeDef, myHome, homePrestige, DINING_RE } from './homes';
 
 export interface Placed { u: string; f: string; x: number; y: number; r: number }
 const rooms = (): Record<string, { items: Placed[] }> => ((G.S as any).rooms ||= {});
-export function roomKey(scene: string) { return scene === 'office' ? 'office_' + (G.S as any).office : scene === 'apartment' ? 'apartment' : scene; }
+export function roomKey(scene: string) { return scene === 'office' ? 'office_' + (G.S as any).office : scene === 'apartment' ? homeKey() : scene; }
 export function roomItems(key: string): Placed[] {
   const R = rooms();
   if (!R[key]) {
@@ -17,7 +18,7 @@ export function roomItems(key: string): Placed[] {
   }
   return R[key].items;
 }
-const isHome = (key: string) => key === 'apartment';
+const isHome = (key: string) => isHomeKey(key);
 export function canPlaceHere(f: Furn, key: string) { return f.where === 'any' || (f.where === 'home') === isHome(key); }
 /** Buy a piece and put it down. Home furniture comes out of your personal account, office build-out from the company. */
 export function buyFurniture(key: string, fid: string, x: number, y: number, r: number): string {
@@ -52,11 +53,41 @@ export function hasFurniture(key: string, act: string) { return roomItems(key).s
 
 // ---------- effects ----------
 /** Home comfort: better sleep (morning energy) and a little burnout relief every night at home. */
-export function homeComfort() { const c = roomItems('apartment').reduce((a, i) => a + (FURN_BY_ID[i.f]?.comfort || 0), 0); return Math.round(c * 10) / 10; }
+export function homeComfort() { const c = homeDef(myHome().id).comfort + roomItems(homeKey()).reduce((a, i) => a + (FURN_BY_ID[i.f]?.comfort || 0), 0); return Math.round(c * 10) / 10; }
 // The starter apartment scores about 9: only what you add beyond that counts.
 export const BASE_COMFORT = 9;
-export function comfortEnergy() { return Math.max(0, Math.min(15, Math.round(homeComfort() - BASE_COMFORT))); }
-export function comfortRelief() { return Math.max(0, Math.min(4, (homeComfort() - BASE_COMFORT) / 5)); }
+// bigger homes raise the ceiling: more room for comfort, a better night's sleep
+export function comfortEnergy() { return Math.max(0, Math.min(15 + 2 * homePrestige(), Math.round(homeComfort() - BASE_COMFORT))); }
+export function comfortRelief() { return Math.max(0, Math.min(4 + 0.5 * homePrestige(), (homeComfort() - BASE_COMFORT) / 5)); }
+/** Somewhere to seat guests for dinner at home. */
+export function hasDiningTable() { return roomItems(homeKey()).some(i => DINING_RE.test(i.f)); }
+
+// ---------- moving house: what comes along ----------
+/** Built-ins stay with the home they came with; everything else is yours and moves. */
+export const FIXTURES = new Set(['kitchen', 'kitchen_run', 'fridge', 'fridge2', 'island', 'range', 'toilet', 'bath_vanity', 'shower', 'clawfoot', 'fireplace']);
+export interface Stored { f: string; x?: number; y?: number; r?: number }
+export const storage = (): Stored[] => ((G.S as any).homeStore ||= []);
+/** Empty a home you are leaving: its built-ins stay, your furniture goes on the truck (into storage, with where it stood). */
+export function packHome(key: string): number {
+  const items = roomItems(key), keep = items.filter(i => i.u.startsWith(key + '-') && FIXTURES.has(i.f)), go = items.filter(i => !keep.includes(i));
+  for (const i of go) storage().push({ f: i.f, x: i.x, y: i.y, r: i.r });
+  rooms()[key] = { items: keep }; changed(); return go.length;
+}
+/** Take a piece out of storage and put it down (free: you already own it). */
+export function placeStored(key: string, idx: number, x: number, y: number, r: number): string {
+  const st = storage(), s = st[idx]; if (!s || !FURN_BY_ID[s.f]) return 'That is not in storage.';
+  st.splice(idx, 1); roomItems(key).push({ u: G.rng.id(), f: s.f, x, y, r }); changed(); return '';
+}
+export function sellStored(idx: number): string {
+  const S = G.S as any, st = storage(), s = st[idx]; if (!s) return ''; const f = FURN_BY_ID[s.f], back = Math.round((f?.price || 0) * 0.5);
+  st.splice(idx, 1); S.personal = Math.round(((S.personal || 0) + back) * 100) / 100; toast(`Sold the ${(f?.name || 'piece').toLowerCase()} from storage for ${money(back)}`); changed(); return '';
+}
+/** Send a placed piece back to storage (at home). */
+export function storeFurniture(key: string, u: string): string {
+  const items = roomItems(key), it = items.find(i => i.u === u); if (!it) return '';
+  if (FIXTURES.has(it.f) && it.u.startsWith(key + '-')) return 'Built-ins stay with the home.';
+  rooms()[key].items = items.filter(i => i !== it); storage().push({ f: it.f }); changed(); return '';
+}
 export interface OfficeStats { desks: number; collab: number; focus: number; morale: number; collabPct: number; focusPct: number }
 let OSC: { k: string; v: OfficeStats } | null = null;
 export function officeStats(): OfficeStats {
