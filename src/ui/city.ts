@@ -403,6 +403,7 @@ function update3d(dt, keys) {
   const m = CAR_MODELS[C.car.model] || CAR_MODELS.sedan, s = c3.st, x0 = s.x, z0 = s.z;
   if (c3.ready) { c3.drive(dt, keys, m.top, m.accel); c3.stepAI(dt); } c3.stepPeds(dt);
   const car = C.car; car.x = s.x; car.y = s.z; car.a = s.h; car.v = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h);
+  car.rpm = s.rpm; car.thr = s.thr; car.gear = s.gear;   // the engine sound follows the gearbox
   C.meter = (C.meter || 0) + Math.hypot(s.x - x0, s.z - z0);
   return true;
 }

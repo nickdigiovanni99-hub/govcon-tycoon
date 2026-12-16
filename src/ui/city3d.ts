@@ -11,6 +11,8 @@ import { buildRoads, type RoadsView } from './c3/roads';      // ROADS
 import { Traffic, type AICar } from './c3/traffic';          // ROADS
 import { Buildings } from './c3/buildings'; // [buildings module]
 import { Landmarks } from './c3/landmarks'; // [buildings module]
+import { newVehState, specFor, stepVehicle, VehState, DriveWorld } from './c3/vehicle';
+import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -23,35 +25,15 @@ export interface CityMap {
 
 // ---------- building looks: procedural facades and building forms live in c3/facade.ts and c3/buildings.ts [buildings module] ----------
 
-// ---------- car models (Kenney Car Kit, CC0) ----------
-// Procedural cars from art/cars3d.py: front faces +x, and the body paint is the material named 'paint'.
+// ---------- car models ----------
+// Procedural cars from art/cars3d.py (see src/ui/c3/carfx.ts): front faces +x, lengths in metres, the body
+// paint is the material named 'paint'. paint: 'mat' means the game re-tints it; null keeps the livery.
 const CARS: Record<string, { file: string; len: number; paint: 'mat' | null }> = {
-  sedan: { file: 'rc_sedan', len: 4.8, paint: 'mat' }, suv: { file: 'rc_suv', len: 4.85, paint: 'mat' }, lux: { file: 'rc_lux', len: 5.15, paint: 'mat' },
-  hatch: { file: 'rc_hatch', len: 4.2, paint: 'mat' }, coupe: { file: 'rc_coupe', len: 4.65, paint: 'mat' }, pickup: { file: 'rc_pickup', len: 5.6, paint: 'mat' },
-  van: { file: 'rc_van', len: 5.25, paint: 'mat' }, taxi: { file: 'rc_taxi', len: 4.8, paint: null }, police: { file: 'rc_police', len: 4.8, paint: null },
-  delivery: { file: 'rc_delivery', len: 6.3, paint: null }, ambulance: { file: 'rc_ambulance', len: 6.3, paint: null },
+  sedan: { file: 'rc_sedan', len: 4.85, paint: 'mat' }, suv: { file: 'rc_suv', len: 4.7, paint: 'mat' }, lux: { file: 'rc_lux', len: 5.15, paint: 'mat' },
+  hatch: { file: 'rc_hatch', len: 4.25, paint: 'mat' }, coupe: { file: 'rc_coupe', len: 4.7, paint: 'mat' }, pickup: { file: 'rc_pickup', len: 5.8, paint: 'mat' },
+  van: { file: 'rc_van', len: 5.1, paint: 'mat' }, taxi: { file: 'rc_taxi', len: 4.85, paint: null }, police: { file: 'rc_police', len: 4.85, paint: null },
+  delivery: { file: 'rc_delivery', len: 6.4, paint: null }, ambulance: { file: 'rc_ambulance', len: 6.4, paint: null },
 };
-const paintCache = new Map<string, THREE.Material>();
-function carPaint(base: THREE.Material, color: string) {
-  const key = (base as any).uuid + color; let m = paintCache.get(key); if (m) return m;
-  const mm = (base as THREE.MeshPhysicalMaterial).clone(); mm.color = new THREE.Color(color); paintCache.set(key, mm); return mm;
-}
-function paintMat(base: THREE.Material, hue: number | 'white', color: string) {
-  const key = (base as any).uuid + hue + color; let m = paintCache.get(key); if (m) return m;
-  const mm = (base as THREE.MeshStandardMaterial).clone(); const tint = new THREE.Color(color);
-  mm.onBeforeCompile = (sh) => {
-    sh.uniforms.uTint = { value: tint }; sh.uniforms.uHue = { value: hue === 'white' ? -1 : hue };
-    sh.fragmentShader = 'uniform vec3 uTint; uniform float uHue;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
-        float sat = mx > 0.0 ? d / mx : 0.0, h = 0.0;
-        if (d > 0.0) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
-        float hd = abs(h - uHue); hd = min(hd, 1.0 - hd);
-        bool paint = uHue < 0.0 ? (sat < 0.12 && mx > 0.7) : (sat > 0.35 && hd < 0.05);
-        if (paint) diffuseColor.rgb = uTint * (uHue < 0.0 ? mx : clamp(mx * 1.15, 0.0, 1.2)); }`);
-  };
-  mm.customProgramCacheKey = () => 'paint' + hue; paintCache.set(key, mm); return mm;
-}
-
 async function loadPacked(url: string): Promise<any> {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const j = await r.json(), bin = atob(j.glb), u8 = new Uint8Array(bin.length);
@@ -75,7 +57,7 @@ export class City3D {
   ai: AICar[] = [];
   // ROADS: the road graph (surfaceAt / walkableAt / signal for every module), road meshes, AI traffic, the player's road height
   net!: RoadNet; roads: RoadsView | null = null; traffic: Traffic | null = null; carY = 0; roadT = 0;
-  st = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, speed: 0 };
+  st: VehState = newVehState(); playerModel = 'sedan'; carFx: CarFx | null = null;
   camDist = 12; camPos = new THREE.Vector3(); ready = false;
   places: { id: string; name: string; x: number; z: number; ring: THREE.Mesh }[] = [];
   seaMat: THREE.MeshStandardMaterial | null = null; sandMat: THREE.MeshStandardMaterial | null = null;
@@ -168,7 +150,7 @@ export class City3D {
     const fx = Math.cos(h), fz = Math.sin(h), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -h);
     for (const side of [-0.8, 0.8]) {
       const px = x - fx * 1.5 - fz * side, pz = z - fz * 1.5 + fx * side;
-      m.compose(new THREE.Vector3(px, 0.07, pz), q, new THREE.Vector3(1, 1, 1));
+      m.compose(new THREE.Vector3(px, this.st.y + 0.07, pz), q, new THREE.Vector3(1, 1, 1));
       this.skids.setMatrixAt(this.skidN % 600, m); this.skidN++;
     }
     this.skids.count = Math.min(600, this.skidN); this.skids.instanceMatrix.needsUpdate = true;
@@ -182,29 +164,41 @@ export class City3D {
   pentagon(cx: number, cz: number, R: number) { this.lm.pentagon(cx, cz, R); }
   capitol(cx: number, cz: number) { this.lm.capitol(cx, cz); }
   // ---------- cars ----------
-  // Kenney Car Kit models share one palette texture; paint is the texels of one hue (or white),
-  // recolored in the shader so every car can wear any colour.
+  // Car prototypes: one loaded model per file, prepared once (shared materials, AI level of detail, wheels).
   protos = new Map<string, THREE.Object3D>();
   async proto(model: string) {
     const def = CARS[model] || CARS.sedan; let p = this.protos.get(def.file);
     if (!p) {
-      const g = await loadPacked(this.base + def.file + '.json'); p = g.scene;
-      const size = new THREE.Box3().setFromObject(p!).getSize(new THREE.Vector3()); p!.scale.setScalar(def.len / Math.max(size.x, size.z));
-      this.protos.set(def.file, p!);
+      const g = await loadPacked(this.base + def.file + '.json'); p = g.scene as THREE.Object3D;
+      if (!this.protos.has(def.file)) { prepareCar(p, def.file, this.renderer); this.protos.set(def.file, p); } else p = this.protos.get(def.file)!;
     }
-    return p;
+    return p!;
   }
-  makeCar(model: string, color: string | null) {
-    const def = CARS[model] || CARS.sedan, src = this.protos.get(def.file)!, c = src.clone(true);
-    c.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (color && def.paint && m.material && m.material.name === 'paint') m.material = carPaint(m.material, color); } });
-    const w = new THREE.Group(); w.add(c); return w;   // these cars face +x, which is heading 0
+  /** A car for the scene: AI level of detail by default (wheels drawn instanced), full = the player's car with live wheels and lamps. */
+  makeCar(model: string, color: string | null, full = false) {
+    const def = CARS[model] || CARS.sedan, src = this.protos.get(def.file)!;
+    const w = cloneCar(src, def.paint ? color : null, full);   // these cars face +x, which is heading 0
+    if (!this.carFx) this.carFx = new CarFx(this.scene);
+    this.carFx.track(w); return w;
   }
+  beam: THREE.Mesh | null = null;
   async setPlayerCar(model: string, color: string | null) {
     await this.proto(model);
     if (this.car) this.scene.remove(this.car);
-    this.car = this.makeCar(model, color); this.scene.add(this.car);
-    this.head = new THREE.SpotLight('#fff2d6', 0, 60, 0.5, 0.5, 1.2); this.head.position.set(1.8, 0.9, 0); this.head.target.position.set(20, -2, 0); this.car.add(this.head, this.head.target);
-    this.car.position.set(this.st.x, 0.02, this.st.z); this.car.rotation.y = -this.st.h;
+    this.playerModel = CARS[model] ? model : 'sedan';
+    this.car = this.makeCar(model, color, true); this.scene.add(this.car);
+    const len = (this.car.userData.car?.len || 4.8) / 2;
+    this.head = new THREE.SpotLight('#fff2d6', 0, 70, 0.45, 0.55, 1.2); this.head.position.set(len - 0.2, 0.8, 0); this.head.target.position.set(len + 22, -1.5, 0); this.car.add(this.head, this.head.target);
+    // a soft pool of headlight on the road ahead (additive, only at night)
+    if (!this.beam) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d')!;
+      const gr = g.createRadialGradient(64, 128, 4, 64, 128, 128); gr.addColorStop(0, 'rgba(255,240,215,0.9)'); gr.addColorStop(0.5, 'rgba(255,236,205,0.35)'); gr.addColorStop(1, 'rgba(255,236,205,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.beam.renderOrder = 2;
+    }
+    this.beam.scale.set(16, 1, 7.5); this.beam.position.set(len + 8, 0.06, 0); this.car.add(this.beam);
+    this.car.position.set(this.st.x, this.st.y, this.st.z); this.car.rotation.set(0, -this.st.h, 0, 'YZX');
   }
   async loadCars(model: string, color: string | null, n = 46) {
     // a simple stand-in car so you can drive the moment the street appears
@@ -212,11 +206,11 @@ export class City3D {
     body.position.y = 0.75; const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1.7), new THREE.MeshStandardMaterial({ color: '#2a3440', roughness: 0.3 })); cab.position.set(-0.2, 1.65, 0);
     ph.add(body, cab); this.car = ph; this.scene.add(ph); this.ready = true;
     try { await this.setPlayerCar(model, color); } catch (e) { console.warn('car model failed', e); }
-    const mix = ['sedan', 'sedan', 'suv', 'hatch', 'taxi', 'van', 'pickup', 'sedan', 'suv', 'lux', 'delivery', 'police', 'coupe'];
+    const mix = ['sedan', 'sedan', 'suv', 'hatch', 'taxi', 'van', 'pickup', 'sedan', 'suv', 'lux', 'delivery', 'police', 'coupe', 'ambulance'];
     const ok: string[] = [];
     await Promise.all([...new Set(mix)].map(async m => { try { await this.proto(m); ok.push(m); } catch (e) { console.warn('traffic model failed', m, e); } }));
     if (!ok.length) return;
-    const tint = ['#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#3d5677', '#c46a3c', '#e9e6df', '#2f4a6b', '#7a2230'];
+    const tint = ['#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#3d5677', '#c46a3c', '#e9e6df', '#2f4a6b', '#7a2230', '#5c6670', '#f1efe9'];
     for (let k = 0; k < n; k++) {
       let m = mix[k % mix.length]; if (!ok.includes(m)) m = ok[k % ok.length];
       const o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
@@ -229,41 +223,54 @@ export class City3D {
     this.traffic?.step(dt, this.roadT, { x: this.st.x, y: this.carY, z: this.st.z, v: this.st.speed });
     this.roads?.update(this.roadT, dt, this.st.x, this.st.z);
   }
-  // ---------- player car: a small tire model ----------
-  drive(dt: number, k: { up: boolean; down: boolean; left: boolean; right: boolean; brake: boolean }, top = 22, acc = 8.5) {
-    const s = this.st, fx = Math.cos(s.h), fz = Math.sin(s.h);
-    let vl = s.vx * fx + s.vz * fz, vs = -s.vx * fz + s.vz * fx;
-    if (k.up) vl += acc * (1 - Math.max(0, vl) / top) * dt;
-    if (k.down) vl += (vl > 0.5 ? -16 : -5 * (1 + vl / 7)) * dt;
-    if (!k.up && !k.down) vl -= Math.sign(vl) * Math.min(Math.abs(vl), 2.2 * dt);
-    if (k.brake) vl -= Math.sign(vl) * Math.min(Math.abs(vl), 9 * dt);
-    vl *= 1 - 0.04 * dt; vl = Math.max(-7, Math.min(top * 1.05, vl));
-    const want = (k.left ? -1 : 0) + (k.right ? 1 : 0), maxS = 0.62 / (1 + Math.abs(vl) / 14);
-    s.steer += (want * maxS - s.steer) * Math.min(1, dt * 7);
-    s.h += vl / 2.7 * Math.tan(s.steer) * dt;
-    vs *= Math.exp(-(k.brake ? 1.6 : 11) * dt);
-    if (k.brake && Math.abs(vl) > 6) vs += vl * Math.tan(s.steer) * 0.25 * dt * 10;
-    const nfx = Math.cos(s.h), nfz = Math.sin(s.h);
-    s.vx = nfx * vl - nfz * vs; s.vz = nfz * vl + nfx * vs;
-    if (Math.abs(vs) > 2.2 || (k.brake && Math.abs(vl) > 5) || (k.down && vl > 8)) this.skid(s.x, s.z, s.h);
-    let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
-    // collisions: push out of buildings, the river and other cars
-    const R = 1.7;
+  // ---------- player car: physics in c3/vehicle.ts ----------
+  /** Deepest contact of a circle (one of the car's three) with buildings, the river, the city edge or AI cars. */
+  carContact(x: number, z: number, R: number) {
+    let best: { nx: number; nz: number; d: number } | null = null;
+    const take = (nx: number, nz: number, d: number) => { if (d > 0 && (!best || d > best.d)) best = { nx, nz, d }; };
     for (const c of this.colliders) {
-      if (nx + R < c.x0 || nx - R > c.x1 || nz + R < c.z0 || nz - R > c.z1) continue;
-      const pl = nx + R - c.x0, pr = c.x1 - (nx - R), pt = nz + R - c.z0, pb = c.z1 - (nz - R), m = Math.min(pl, pr, pt, pb);
-      if (m === pl) { nx = c.x0 - R; s.vx = Math.min(0, s.vx) * -0.25; } else if (m === pr) { nx = c.x1 + R; s.vx = Math.max(0, s.vx) * -0.25; }
-      else if (m === pt) { nz = c.z0 - R; s.vz = Math.min(0, s.vz) * -0.25; } else { nz = c.z1 + R; s.vz = Math.max(0, s.vz) * -0.25; }
+      if (x + R < c.x0 || x - R > c.x1 || z + R < c.z0 || z - R > c.z1) continue;
+      const qx = Math.max(c.x0, Math.min(c.x1, x)), qz = Math.max(c.z0, Math.min(c.z1, z)), dx = x - qx, dz = z - qz, dd = Math.hypot(dx, dz);
+      if (dd > 1e-6) { if (dd < R) take(dx / dd, dz / dd, R - dd); }
+      else { const pl = x - c.x0, pr = c.x1 - x, pt = z - c.z0, pb = c.z1 - z, m = Math.min(pl, pr, pt, pb);
+        if (m === pl) take(-1, 0, pl + R); else if (m === pr) take(1, 0, pr + R); else if (m === pt) take(0, -1, pt + R); else take(0, 1, pb + R); }
     }
-    if (this.inRiver(nx, nz)) { nx = s.x; nz = s.z; s.vx *= -0.3; s.vz *= -0.3; }
-    for (const a of this.ai) { const dx = nx - a.x, dz = nz - a.z, d = Math.hypot(dx, dz); if (Math.abs(a.y - this.carY) > 2.5) continue; /* ROADS: other levels */ if (d < 3.6 && d > 0.01) { nx = a.x + dx / d * 3.6; nz = a.z + dz / d * 3.6; s.vx *= 0.6; s.vz *= 0.6; } }
-    for (const p of this.peds) { if (!p.on) continue; const q = p.o.position, dx = nx - q.x, dz = nz - q.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { nx = q.x + dx / d * 2.4; nz = q.z + dz / d * 2.4; s.vx *= 0.5; s.vz *= 0.5; p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } }
-    { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; if (nx < 2 || nx > W - 2) { nx = Math.max(2, Math.min(W - 2, nx)); s.vx *= -0.2; } if (nz < 2 || nz > H - 2) { nz = Math.max(2, Math.min(H - 2, nz)); s.vz *= -0.2; } }
-    // ROADS: ride on the road surface (ramps, viaduct, bridges, tunnel); where there is none (water, walls, drops) it's a wall
-    if (this.net) { const here = this.net.surfaceAt(s.x, s.z, this.carY), sf = this.net.surfaceAt(nx, nz, this.carY); if (sf) this.carY = sf.y; else if (here) { nx = s.x; nz = s.z; s.vx *= -0.3; s.vz *= -0.3; } else { const g = this.net.surfaceAt(nx, nz, 0) || this.net.surfaceAt(nx, nz, 8); if (g) this.carY = g.y; } }
-    s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
-    if (this.car) { this.car.position.set(s.x, this.carY + 0.02, s.z); /* ROADS: carY */ this.car.rotation.y = -s.h; this.car.rotation.z = Math.max(-0.05, Math.min(0.05, -vs * 0.01)); }
+    const w = this.water;
+    if (w && !this.net && x + R > w.x0 && x - R < w.x1) { // the road net (when present) decides water via surfaceAt
+      const Gd = this.map.grid, j = Math.floor(z / Gd.pitch), z0 = j * Gd.pitch, z1 = z0 + Gd.road;
+      if (w.bridges.includes(j) && z >= z0 && z <= z1) { if (x > w.x0 && x < w.x1) { take(0, 1, z0 - (z - R)); take(0, -1, (z + R) - z1); } }
+      else if (x < (w.x0 + w.x1) / 2) take(-1, 0, x + R - w.x0); else take(1, 0, w.x1 - (x - R));
+    }
+    { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; take(1, 0, R + 1 - x); take(-1, 0, x + R - (W - 1)); take(0, 1, R + 1 - z); take(0, -1, z + R - (H - 1)); }
+    for (const a of this.ai) {
+      const o = a.o as THREE.Object3D; if (!o || !o.visible) continue;
+      if (Math.abs(o.position.y - this.st.y) > 2.5) continue; // ROADS: cars on another level (viaduct, tunnel)
+      const ax = o.position.x, az = o.position.z; if (Math.abs(ax - x) > 6 || Math.abs(az - z) > 6) continue;
+      const hh = -o.rotation.y, half = ((o.userData.car?.len || 4.8) / 2) - 0.95;
+      for (const f of [half, 0, -half]) {
+        const cx = ax + Math.cos(hh) * f, cz = az + Math.sin(hh) * f, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+        if (d < R + 0.95 && d > 1e-4) take(dx / d, dz / d, R + 0.95 - d);
+      }
+    }
+    return best as { nx: number; nz: number; d: number } | null;
   }
+  drive(dt: number, k: { up: boolean; down: boolean; left: boolean; right: boolean; brake: boolean }, top = 22, acc = 8.5) {
+    const s = this.st, sp = specFor(this.playerModel, top, acc), net = (this as any).net;
+    const world: DriveWorld = { contact: (x, z, R) => this.carContact(x, z, R) };
+    if (net && net.surfaceAt) world.surface = (x, z, y) => { const r = net.surfaceAt(x, z, y); return r ? r.y : null; };
+    stepVehicle(s, sp, k, dt, world); this.carY = s.y; // ROADS: other modules read carY
+    // pedestrians step aside; the car slows instead of mowing them down
+    for (const p of this.peds) { if (!p.on) continue; const q = p.o.position, dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { s.x = q.x + dx / d * 2.4; s.z = q.z + dz / d * 2.4; s.vx *= 0.5; s.vz *= 0.5; p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } }
+    const fx = Math.cos(s.h), fz = Math.sin(s.h), vlat = -s.vx * fz + s.vz * fx;
+    if (Math.abs(vlat) > 2.4 || (s.slip > 0.25 && s.speed > 0.5) || (s.hb > 0.6 && s.speed > 4)) this.skid(s.x, s.z, s.h);
+    const car = this.car; if (!car) return;
+    car.position.set(s.x, s.y, s.z); car.rotation.set(0, -s.h, s.grade, 'YZX');
+    const u = car.userData, body = u.body as THREE.Object3D | null;
+    if (body) { body.rotation.z = s.pitch; body.rotation.x = s.roll; body.position.y = u.body.userData.y0 + s.bob; }
+    if (u.wheels) for (const w of u.wheels as THREE.Object3D[]) { w.rotation.y = w.userData.front ? -s.steer : 0; w.rotation.z = -(w.userData.front ? s.spinF : s.spinR); }
+    if (u.tail) (u.tail as THREE.MeshStandardMaterial).emissiveIntensity = s.braking ? 1.7 : 0.35 + this.night() * 0.9;
+  }
+  night() { const h = this.lastHour < 0 ? 12 : this.lastHour; return Math.max(0, Math.min(1, h < 6 || h > 19.5 ? 1 : h > 17.5 ? (h - 17.5) / 2 : h < 7 ? (7 - h) : 0)); }
   // ---------- frame ----------
   wx = 0; // 0 clear .. 1 storm: greys the sky and dims the sun
   setHour(h: number) {
@@ -311,15 +318,51 @@ export class City3D {
     this.adapt();
     if (cv.width !== Math.floor(w * this.renderer.getPixelRatio()) || cv.height !== Math.floor(hh * this.renderer.getPixelRatio())) { this.renderer.setSize(w, hh, false); this.cam.aspect = w / hh; this.cam.updateProjectionMatrix(); }
     if (Math.abs(hour - this.lastHour) > 0.02 || this.wx !== this.lastWx) { this.setHour(hour); this.lastHour = hour; this.lastWx = this.wx; }
-    const s = this.st, back = this.camDist, up = this.camDist * 0.55 + 2;
-    const want = new THREE.Vector3(s.x - Math.cos(s.h) * back, up + this.carY, s.z - Math.sin(s.h) * back);
-    // ROADS: keep the camera under the freeway deck or the tunnel ceiling when the car is below one
-    if (this.net) { const c1 = this.net.ceilingAt(s.x, s.z, this.carY), c2 = this.net.ceilingAt(want.x, want.z, this.carY), c = Math.min(c1 ?? 1e9, c2 ?? 1e9); if (c < 1e8) want.y = Math.min(want.y, c - 0.6); }
-    if (this.camPos.lengthSq() === 0) this.camPos.copy(want); else this.camPos.lerp(want, 1 - Math.exp(-dt * 3.5));
-    this.cam.position.copy(this.camPos); this.cam.lookAt(s.x + Math.cos(s.h) * 6, 1.2 + this.carY, s.z + Math.sin(s.h) * 6); // ROADS: + carY
+    const s = this.st; this.followCam(dt);
+    if (this.carFx) this.carFx.update(dt, this.night(), this.cam);
+    if (this.beam) (this.beam.material as THREE.MeshBasicMaterial).opacity = this.night() * 0.55;
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     this.renderer.render(this.scene, this.cam);
+  }
+  // ---------- chase camera: spring follow that swings into turns, eases back with speed, avoids buildings ----------
+  camYaw = 0; camLook = new THREE.Vector3(); camClip = 1; camFov = 50;
+  followCam(dt: number) {
+    const s = this.st, cam = this.cam, snap = this.camPos.lengthSq() === 0;
+    const sp = Math.min(1, s.speed / 40), fwdV = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h);
+    // heading the camera trails: the car's nose, swung toward the direction of travel when sliding forward
+    let want = s.h; if (fwdV > 3) { const vh = Math.atan2(s.vz, s.vx); let dv = vh - s.h; dv = Math.atan2(Math.sin(dv), Math.cos(dv)); want += dv * 0.6; }
+    let d = want - this.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.camYaw = snap ? want : this.camYaw + d * (1 - Math.exp(-dt * (2.6 + sp * 1.5)));
+    const dist = this.camDist * 0.72 + 1.2 + sp * 2.4, hgt = this.camDist * 0.26 + 1.25 + sp * 0.3;
+    const px = s.x, pz = s.z, cy = Math.cos(this.camYaw), sy = Math.sin(this.camYaw);
+    let dx = -cy * dist, dz = -sy * dist;
+    // pull in when a building stands between the car and the camera
+    let tmin = 1;
+    for (const c of this.colliders) {
+      if (Math.max(px, px + dx) < c.x0 - 0.5 || Math.min(px, px + dx) > c.x1 + 0.5 || Math.max(pz, pz + dz) < c.z0 - 0.5 || Math.min(pz, pz + dz) > c.z1 + 0.5) continue;
+      let t0 = 0, t1 = 1;
+      for (const [p, q, lo, hi] of [[px, dx, c.x0 - 0.5, c.x1 + 0.5], [pz, dz, c.z0 - 0.5, c.z1 + 0.5]]) {
+        if (Math.abs(q) < 1e-6) { if (p < lo || p > hi) { t0 = 2; break; } continue; }
+        let a = (lo - p) / q, b = (hi - p) / q; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) break;
+      }
+      if (t0 <= t1 && t0 < tmin) tmin = t0;
+    }
+    const f = Math.max(0.3, tmin - 0.06);
+    this.camClip = snap || f < this.camClip ? f : this.camClip + (f - this.camClip) * (1 - Math.exp(-dt * 1.5));
+    dx *= this.camClip; dz *= this.camClip;
+    const want3 = new THREE.Vector3(px + dx, s.y + hgt + (1 - this.camClip) * 2.2, pz + dz);
+    // ROADS: keep the camera under the freeway deck or the tunnel ceiling when the car is below one
+    if (this.net && this.net.ceilingAt) { const c1 = this.net.ceilingAt(px, pz, s.y), c2 = this.net.ceilingAt(want3.x, want3.z, s.y), c = Math.min(c1 ?? 1e9, c2 ?? 1e9); if (c < 1e8) want3.y = Math.min(want3.y, c - 0.6); }
+    if (snap) this.camPos.copy(want3); else this.camPos.lerp(want3, 1 - Math.exp(-dt * 9));
+    // look a little ahead and into the turn
+    const ahead = 3 + Math.min(10, Math.abs(fwdV) * 0.3), turn = Math.max(-3, Math.min(3, s.r * 3.5));
+    const look = new THREE.Vector3(s.x + Math.cos(s.h) * ahead - Math.sin(s.h) * turn, s.y + 1.15, s.z + Math.sin(s.h) * ahead + Math.cos(s.h) * turn);
+    if (snap) this.camLook.copy(look); else this.camLook.lerp(look, 1 - Math.exp(-dt * 7));
+    cam.position.copy(this.camPos);
+    if (s.bump > 0) { const b = s.bump * s.bump * 0.18; cam.position.x += (Math.random() - 0.5) * b; cam.position.y += (Math.random() - 0.5) * b; }
+    cam.lookAt(this.camLook);
+    const fov = 50 + sp * 8; if (Math.abs(fov - this.camFov) > 0.05) { this.camFov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   // ---------- pedestrians (Quaternius Ultimate Modular people, CC0) ----------
   peds: { o: THREE.Object3D; mix: THREE.AnimationMixer; walk: THREE.AnimationAction; idle: THREE.AnimationAction; x0: number; z0: number; B: number; t: number; dir: number; v: number; pause: number; on: boolean }[] = [];

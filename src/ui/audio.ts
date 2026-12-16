@@ -167,11 +167,20 @@ export function audioTick(where, info) {
   // the engine follows the car's speed; the handbrake squeals
   if (inCity && info.car) {
     const E = engine(), sp = Math.abs(info.car.v), top = info.top || 30;
-    const r = sp / top, gear = Math.min(4, Math.floor(r * 4.2)), inGear = r * 4.2 - gear;
-    const f = 38 + 30 * gear * 0.35 + inGear * 55 + (info.gas ? 12 : 0);
-    E.o.frequency.setTargetAtTime(f, t, 0.08); E.o2.frequency.setTargetAtTime(f / 2, t, 0.08);
-    E.lp.frequency.setTargetAtTime(260 + r * 900 + (info.gas ? 300 : 0), t, 0.1);
-    setLevel(E, 0.07 + r * 0.09 + (info.gas ? 0.04 : 0), 0.15);
+    const r = sp / top;
+    if (info.car.rpm) {
+      // 3D city: real revs from the gearbox (firing note of a four-cylinder = rpm / 30 Hz), load opens the filter
+      const rpm = info.car.rpm, thr = info.car.thr || 0, f = rpm / 30;
+      E.o.frequency.setTargetAtTime(f, t, 0.04); E.o2.frequency.setTargetAtTime(f / 2, t, 0.04);
+      E.lp.frequency.setTargetAtTime(240 + rpm * 0.12 + thr * 900, t, 0.06);
+      setLevel(E, 0.06 + Math.min(1, rpm / 6500) * 0.07 + thr * 0.06, 0.08);
+    } else {
+      const gear = Math.min(4, Math.floor(r * 4.2)), inGear = r * 4.2 - gear;
+      const f = 38 + 30 * gear * 0.35 + inGear * 55 + (info.gas ? 12 : 0);
+      E.o.frequency.setTargetAtTime(f, t, 0.08); E.o2.frequency.setTargetAtTime(f / 2, t, 0.08);
+      E.lp.frequency.setTargetAtTime(260 + r * 900 + (info.gas ? 300 : 0), t, 0.1);
+      setLevel(E, 0.07 + r * 0.09 + (info.gas ? 0.04 : 0), 0.15);
+    }
     E.sg.gain.setTargetAtTime(info.skid && sp > 5 ? 0.05 : 0, t, 0.05);
   } else if (A.layers.engine) { setLevel(A.layers.engine, 0, 0.2); A.layers.engine.sg.gain.setTargetAtTime(0, t, 0.05); }
 }
