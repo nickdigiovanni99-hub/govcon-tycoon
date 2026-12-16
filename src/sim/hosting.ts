@@ -3,7 +3,7 @@
 // (build mode furniture tagged with a `space`). Plus the home gym: workouts at home on equipment you own.
 import { G, log, toast, changed, money, gameDate, isWeekend, dateLabel } from './ctx';
 import { FURN_BY_ID } from '../config/furniture';
-import { roomItems, hasFurniture } from './rooms';
+import { roomItems, hasFurniture, roomKey } from './rooms';
 import { post } from '../core/ledger';
 import { prel, addPrel, profileOf } from './partners';
 import { invite } from './actions';
@@ -192,15 +192,15 @@ export function weeklyRapport() { for (const e of G.S.employees as any[]) if (e.
 /** The exercises your home equipment allows. */
 export function homeGymExercises(): string[] {
   const out = new Set<string>();
-  for (const it of roomItems('apartment')) for (const x of FURN_BY_ID[it.f]?.gym || []) out.add(x);
+  for (const it of roomItems(roomKey('apartment'))) for (const x of FURN_BY_ID[it.f]?.gym || []) out.add(x);
   return [...out];
 }
-export const hasHomeGym = () => hasFurniture('apartment', 'gym');
+export const hasHomeGym = () => hasFurniture(roomKey('apartment'), 'gym');
 /** Home workouts earn this share of a full gym session's fitness. */
 export const HOME_GYM_MULT = 0.8;
 export function stretch(spend: Spend): string {
   const S = G.S as any;
-  if (!hasFurniture('apartment', 'stretch')) return 'Buy a yoga mat in build mode first.';
+  if (!hasFurniture(roomKey('apartment'), 'stretch')) return 'Buy a yoga mat in build mode first.';
   if (S.stretchDay === S.day) return 'You already stretched today. Any more and it is just lying on the floor.';
   const e = spend(0, 0.5); if (e) return e;
   S.stretchDay = S.day; S.energy = Math.min(S.maxEnergy, S.energy + 6); if (S.wb) S.wb.burn = Math.max(0, S.wb.burn - 1);

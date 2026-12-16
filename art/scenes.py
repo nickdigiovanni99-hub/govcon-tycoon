@@ -433,6 +433,7 @@ def build_and_render(S, extra=None):
     sc.cycles.max_bounces = 6
     lighting(S)
     if extra: extra()
+    elif isinstance(S, Home): home_shell(S)
     elif not S.exterior: room_shell(S)
     for d in S.decor: group(PROPS[d['kind']](**d['kw']), d['x'], d['y'], d['rot'])
     prop_objs = []
@@ -453,7 +454,7 @@ def build_and_render(S, extra=None):
     target = right * cu + up * cv
     cam = iso_camera(sc, target, wpx, hpx, SPPM)
     bpy.context.view_layer.update(); P = proj_matrix(sc, cam)
-    samples = 16 if FAST else 96
+    samples = 16 if FAST else (40 if isinstance(S, Home) else 96)
     # background: props cast shadows but are invisible to the camera
     for p, objs, fp, top in prop_objs:
         for o in objs: o.visible_camera = False
@@ -492,7 +493,7 @@ def build_and_render(S, extra=None):
         out_props.append(dict(id=p['id'], kind=p['kind'], x=p['x'], y=p['y'], foot=[round(v, 3) for v in fp], solid=p['solid'], img=f'{S.id}__{p["id"]}', px=[int(x0), int(y0)]))
         for o in bpy.data.objects:
             if o.type in ('MESH', 'FONT'): o.visible_camera = True
-    return dict(id=S.id, name=S.name, w=S.w, d=S.d, exterior=S.exterior, img=S.id, size=[wpx, hpx], proj=P, props=out_props, exits=S.exits, spots=S.spots, blocks=S.blocks, ppm=SPPM)
+    return dict(id=S.id, name=S.name, w=S.w, d=S.d, exterior=S.exterior, img=S.id, size=[wpx, hpx], proj=P, props=out_props, exits=S.exits, spots=S.spots, blocks=S.blocks, ppm=SPPM, **({'doors': home_doors(S)} if isinstance(S, Home) else {}))
 
 # ---------------- scene definitions ----------------
 SCENES = []
@@ -637,6 +638,219 @@ def office_hq():
         S.exit(7.0, -0.6, 9.0, 0.25, 'street', 'tower_door', 'Leave headquarters'); S.spot('spawn', 8.0, 0.8); S.spot('mydesk', 19.6, 14.25)
     desks = [(x, y) for x in (2.4, 4.9, 7.4, 9.9, 12.4) for y in (2.8, 4.2, 5.6, 7.0, 8.4, 9.8)]
     return office_scene('office_hq', 'Headquarters', 22, 15, 'walnut', desks, extra)
+
+# ---------------- homes: the housing ladder (studio is the apartment above) ----------------
+# Each home is a furnished-by-you layout scene: only the shell is rendered (floors per room, full-height outer
+# walls with windows at the back and left, cut-down partition walls with doorways, a balcony or yard), and the
+# game puts catalog furniture on top. Partitions are low "walls down" stubs so nothing behind them is hidden.
+HOMES = []
+def home(fn): HOMES.append(fn); SCENES.append(fn); return fn
+
+def brick(name, c1='#9a4f3a', c2='#8a4532', mortar='#cfc6b6', bw=0.22, bh=0.075):
+    def build(nt, b):
+        tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); comb = nt.nodes.new('ShaderNodeCombineXYZ')
+        add = nt.nodes.new('ShaderNodeMath'); add.operation = 'ADD'
+        nt.links.new(tc.outputs['Object'], sep.inputs[0]); nt.links.new(sep.outputs[0], add.inputs[0]); nt.links.new(sep.outputs[1], add.inputs[1])
+        nt.links.new(add.outputs[0], comb.inputs[0]); nt.links.new(sep.outputs[2], comb.inputs[1])
+        mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1 / bw, 1 / bh, 1); nt.links.new(comb.outputs[0], mp.inputs[0])
+        br = nt.nodes.new('ShaderNodeTexBrick'); br.inputs['Scale'].default_value = 1; br.offset = 0.5; br.inputs['Mortar Size'].default_value = 0.06
+        br.inputs['Color1'].default_value = (*srgb_to_lin(c1), 1); br.inputs['Color2'].default_value = (*srgb_to_lin(c2), 1); br.inputs['Mortar'].default_value = (*srgb_to_lin(mortar), 1)
+        br.inputs['Bias'].default_value = 0.1; br.inputs['Brick Width'].default_value = 1; br.inputs['Row Height'].default_value = 1
+        nt.links.new(mp.outputs[0], br.inputs['Vector']); nt.links.new(br.outputs['Color'], b.inputs['Base Color'])
+        b.inputs['Roughness'].default_value = 0.85
+    return node_mat(name, build)
+
+def home_floor(kind):
+    return {
+        'deck': lambda: planks('f_deck', '#8d7a66', '#7e6c59', 0.14, 2.0, 0.7), 'grass': lambda: noisy('f_grass', '#5f8a47', 0.16, 25, 0.95),
+        'pavers': lambda: tiles('f_pav', '#b9ab95', '#ad9f88', 0.45, 0.012, 0.85), 'stone': lambda: tiles('f_stone', '#d8d1c3', '#cdc5b5', 0.8, 0.008, 0.6),
+        'herring': lambda: planks('f_her', '#b98a5c', '#a97c51', 0.12, 0.6), 'bath': lambda: tiles('f_bath', '#eef0f0', '#e4e7e8', 0.3, 0.006, 0.25),
+        'carpet_warm': lambda: noisy('f_carpw', '#b5aa98', 0.06, 140, 0.97), 'kitchen': lambda: tiles('f_kit', '#d9d4ca', '#cbc4b7', 0.45, 0.006, 0.3),
+    }.get(kind) or (lambda: floor_mat(kind))
+
+class Home(Scene):
+    def __init__(s, sid, name, w, d, floor, wall_color='#e9e4da', wall_h=2.75):
+        super().__init__(sid, name, w, d, floor, wall_color, wall_h)
+        s.zones = []      # (x0, y0, x1, y1, floor kind): rooms with their own floor
+        s.parts = []      # cut-down partition walls (x0, y0, x1, y1): axis-aligned center lines
+        s.outer = []      # full outer wall runs: (axis 'back'|'left', a, b, height, material kind, windows [(a, b, sill, top)])
+        s.rails = []      # glass balcony rails (x0, y0, x1, y1)
+        s.extras = []     # callables that add baked decor (pools, hedges)
+        s.thresh = []
+    def zone(s, x0, y0, x1, y1, kind): s.zones.append((x0, y0, x1, y1, kind))
+    def wall(s, x0, y0, x1, y1, gaps=()):
+        # a straight partition with doorway gaps [(a, b)] measured along it
+        horiz = abs(y1 - y0) < 1e-6; a0, a1 = (x0, x1) if horiz else (y0, y1); cur = a0
+        for g0, g1 in sorted(gaps) + [(a1, a1)]:
+            if g0 - cur > 0.02:
+                seg = (cur, y0, g0, y0) if horiz else (x0, cur, x0, g0); s.parts.append(seg)
+                t = 0.07
+                s.block(*((seg[0], y0 - t, seg[2], y0 + t) if horiz else (x0 - t, seg[1], x0 + t, seg[3])))
+            if g1 > g0: s.thresh.append((x0, y0, g0, g1, horiz))
+            cur = g1
+    def run(s, axis, a, b, h=None, kind='wall', wins=()): s.outer.append((axis, a, b, h or s.wall_h, kind, list(wins)))
+    def rail(s, x0, y0, x1, y1): s.rails.append((x0, y0, x1, y1))
+
+LOW = 0.42  # partition stub height
+def home_doors(S):
+    # doorway gaps as floor rects (kept clear when the game unpacks your furniture after a move)
+    return [[round(g0, 2), round(y0 - 0.6, 2), round(g1, 2), round(y0 + 0.6, 2)] if hz else [round(x0 - 0.6, 2), round(g0, 2), round(x0 + 0.6, 2), round(g1, 2)] for x0, y0, g0, g1, hz in S.thresh]
+def home_shell(S):
+    wall_m = mat('wall' + S.wall_color, S.wall_color, 0.85); cap = mat('wallcap', '#33404f', 0.6); base = mat('baseboard', '#f4f2ed', 0.4)
+    trim = mat('trim', '#f2efe8', 0.4); t = 0.14
+    box('floor', (S.w, S.d, 0.1), (S.w / 2, S.d / 2, -0.1), home_floor(S.floor)(), 0.0)
+    box('plinth', (S.w + 0.13, S.d + 0.13, 0.3), (S.w / 2 - 0.065, S.d / 2 + 0.065, -0.4), mat('plinth', '#2a3340', 0.6), 0.0)
+    for i, (x0, y0, x1, y1, k) in enumerate(S.zones):
+        box('zone', (x1 - x0, y1 - y0, 0.012), ((x0 + x1) / 2, (y0 + y1) / 2, -0.004 + i * 0.0004), home_floor(k)(), 0.0)
+    mats = {'wall': wall_m, 'brick': brick('brickw'), 'garden': brick('brickg', '#8e5a45', '#7f4f3c', '#bfb5a3')}
+    for axis, a, b, H, kind, wins in S.outer:
+        wm = mats[kind]; cur = a; segs = []
+        for wa, wb, sill, top in sorted(wins):
+            segs += [(cur, wa, 0, H), (wa, wb, 0, sill), (wa, wb, top, H)]; cur = wb
+            mid, ln = (wa + wb) / 2, wb - wa
+            if axis == 'back':
+                box('glass', (ln, 0.03, top - sill), (mid, S.d + t / 2, sill), glass(), 0.0)
+                for k in range(1, max(2, int(ln / 1.1) + 1)):
+                    box('mull', (0.05, t + 0.02, top - sill), (wa + ln * k / max(2, int(ln / 1.1) + 1), S.d + t / 2, sill), trim, 0.005)
+                box('sill', (ln + 0.1, t + 0.1, 0.04), (mid, S.d + t / 2 - 0.03, sill - 0.04), trim, 0.008)
+                box('head', (ln + 0.1, t + 0.04, 0.06), (mid, S.d + t / 2, top), trim, 0.005)
+            else:
+                box('glass', (0.03, ln, top - sill), (-t / 2, mid, sill), glass(), 0.0)
+                for k in range(1, max(2, int(ln / 1.1) + 1)):
+                    box('mull', (t + 0.02, 0.05, top - sill), (-t / 2, wa + ln * k / max(2, int(ln / 1.1) + 1), sill), trim, 0.005)
+                box('sill', (t + 0.1, ln + 0.1, 0.04), (-t / 2 + 0.03, mid, sill - 0.04), trim, 0.008)
+                box('head', (t + 0.04, ln + 0.1, 0.06), (-t / 2, mid, top), trim, 0.005)
+        segs.append((cur, b, 0, H))
+        for sa, sb, z0, z1 in segs:
+            if sb - sa < 1e-3 or z1 - z0 < 1e-3: continue
+            ext = t if (axis == 'back' and sb >= S.w - 1e-6) else 0
+            if axis == 'back': box('wall', (sb - sa + ext, t, z1 - z0), ((sa + sb + ext) / 2, S.d + t / 2, z0), wm, 0.0)
+            else: box('wall', (t, sb - sa, z1 - z0), (-t / 2, (sa + sb) / 2, z0), wm, 0.0)
+        if kind == 'wall':
+            if axis == 'back': box('bb', (b - a, 0.02, 0.1), ((a + b) / 2, S.d - 0.01, 0), base, 0.0)
+            else: box('bb', (0.02, b - a, 0.1), (0.01, (a + b) / 2, 0), base, 0.0)
+        if axis == 'back': box('cap', (b - a + (t if b >= S.w - 1e-6 else 0), t, 0.03), ((a + b) / 2, S.d + t / 2, H), cap, 0.0)
+        else: box('cap', (t, b - a, 0.03), (-t / 2, (a + b) / 2, H), cap, 0.0)
+    ch = min([r[3] for r in S.outer if (r[0] == 'back' and r[1] < 1e-6) or (r[0] == 'left' and r[2] >= S.d - 1e-6)] or [S.wall_h])
+    box('corner', (t, t, ch), (-t / 2, S.d + t / 2, 0), wall_m, 0.0)
+    box('cornercap', (t, t, 0.03), (-t / 2, S.d + t / 2, ch), cap, 0.0)
+    pt = 0.12
+    for x0, y0, x1, y1 in S.parts:
+        if abs(y1 - y0) < 1e-6:
+            box('part', (x1 - x0, pt, LOW), ((x0 + x1) / 2, y0, 0), wall_m, 0.0); box('pcap', (x1 - x0, pt, 0.025), ((x0 + x1) / 2, y0, LOW), cap, 0.0)
+        else:
+            box('part', (pt, y1 - y0, LOW), (x0, (y0 + y1) / 2, 0), wall_m, 0.0); box('pcap', (pt, y1 - y0, 0.025), (x0, (y0 + y1) / 2, LOW), cap, 0.0)
+    thr = mat('thresh', '#6b4f38', 0.45)
+    for x0, y0, g0, g1, horiz in S.thresh:
+        if horiz: box('thr', (g1 - g0, pt + 0.02, 0.012), ((g0 + g1) / 2, y0, 0), thr, 0.002)
+        else: box('thr', (pt + 0.02, g1 - g0, 0.012), (x0, (g0 + g1) / 2, 0), thr, 0.002)
+    rail_m = mat('railsteel', '#3b4148', 0.35, 0.7)
+    for x0, y0, x1, y1 in S.rails:
+        horiz = abs(y1 - y0) < 1e-6; ln = (x1 - x0) if horiz else (y1 - y0)
+        if horiz:
+            box('rglass', (ln, 0.025, 0.95), ((x0 + x1) / 2, y0, 0.08), glass(), 0.0); box('rtop', (ln, 0.06, 0.05), ((x0 + x1) / 2, y0, 1.03), rail_m, 0.01)
+            for k in range(int(ln / 1.5) + 2): box('rpost', (0.05, 0.05, 1.05), (x0 + min(ln, k * 1.5), y0, 0), rail_m, 0.005)
+        else:
+            box('rglass', (0.025, ln, 0.95), (x0, (y0 + y1) / 2, 0.08), glass(), 0.0); box('rtop', (0.06, ln, 0.05), (x0, (y0 + y1) / 2, 1.03), rail_m, 0.01)
+            for k in range(int(ln / 1.5) + 2): box('rpost', (0.05, 0.05, 1.05), (x0, y0 + min(ln, k * 1.5), 0), rail_m, 0.005)
+    # the front door: a mat and a dark frame line at the cut edge
+    for e in S.exits:
+        x0, _, x1, _ = e['rect']
+        box('doormat', (x1 - x0 - 0.1, 0.6, 0.015), ((x0 + x1) / 2, 0.38, 0), noisy('doormat', '#4a4038', 0.1, 120, 0.95), 0.004)
+        box('sillst', (x1 - x0 + 0.1, 0.16, 0.02), ((x0 + x1) / 2, 0.0, 0), mat('stonesill', '#9a948a', 0.5), 0.003)
+    for fn in S.extras: fn()
+
+def soft_crown(r, loc, material, seed):
+    import bmesh
+    rnd = random.Random(seed)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+    for v in bm.verts:
+        k = 1 + 0.09 * math.sin(v.co.x * 7 + seed) * math.cos(v.co.y * 6 - seed) + rnd.uniform(-0.03, 0.03)
+        v.co.x *= r[0] * k; v.co.y *= r[1] * k; v.co.z *= r[2] * k
+    me = bpy.data.meshes.new('crown'); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('crown', me); bpy.context.scene.collection.objects.link(ob); ob.location = loc
+    me.materials.append(material)
+    for f in me.polygons: f.use_smooth = True
+    return ob
+LEAFM = lambda n, c: noisy(n, c, 0.22, 14, 0.9)
+def shrub(x, y, r=0.45, seed=1, flower=None):
+    rnd = random.Random(seed)
+    for i in range(3):
+        a = rnd.uniform(0, 6.28); k = rnd.uniform(0.7, 1.0)
+        soft_crown((r * k, r * k, r * 0.85 * k), (x + math.cos(a) * r * 0.4, y + math.sin(a) * r * 0.4, r * 0.75), LEAFM('hedge', '#47703c') if i else LEAFM('hedge2', '#55803f'), seed * 5 + i)
+    if flower:
+        for i in range(5): ellipsoid('fl', (0.05, 0.05, 0.04), (x + rnd.uniform(-r, r) * 0.7, y + rnd.uniform(-r, r) * 0.7, r * 1.35), mat('flw' + flower, flower, 0.6))
+
+def yard_tree(x, y, h=3.6, seed=3):
+    cyl('trunk', 0.09, h * 0.55, (x, y, 0), mat('bark', '#5a4535', 0.9), r2=0.06)
+    soft_crown((1.05, 1.05, 1.0), (x, y, h * 0.8), LEAFM('tf2', '#4f7a47'), seed)
+    soft_crown((0.7, 0.7, 0.65), (x + 0.45, y - 0.3, h * 0.66), LEAFM('tf1', '#5d8a50'), seed + 7)
+
+@home
+def home_1bed():
+    S = Home('home_1bed', 'One-bedroom, The Corcoran', 10, 7, 'oak', '#e8e2d6')
+    S.zone(0, 3.7, 2.9, 7, 'kitchen'); S.zone(6.5, 3.0, 10, 7, 'carpet_warm'); S.zone(6.5, 0, 10, 3.0, 'bath')
+    S.wall(6.5, 0, 6.5, 7, gaps=[(1.0, 1.95), (4.6, 5.6)]); S.wall(6.5, 3.0, 10, 3.0)
+    S.run('left', 0, 7, wins=[(1.0, 3.0, 0.8, 2.35)]); S.run('back', 0, 10, wins=[(3.3, 5.7, 0.8, 2.35), (7.4, 9.4, 0.8, 2.35)])
+    S.exit(3.6, -0.6, 4.8, 0.25, 'street', 'apartment_door', 'Leave for the street')
+    S.spot('spawn', 4.2, 0.8); S.spot('sleep', 8.0, 4.3)
+    return S
+
+@home
+def home_condo():
+    S = Home('home_condo', 'Two-bedroom condo, Wharf Residences', 13, 9, 'herring', '#ebe7df', 2.85)
+    S.zone(0, 0, 3.4, 5.5, 'stone'); S.zone(0, 5.5, 4.0, 9, 'carpet_warm'); S.zone(4.0, 5.5, 6.5, 9, 'bath'); S.zone(6.5, 5.5, 11, 9, 'carpet_warm'); S.zone(11, 0, 13, 9, 'deck')
+    S.wall(0, 5.5, 11, 5.5, gaps=[(2.5, 3.45), (4.8, 5.7), (7.3, 8.3)]); S.wall(4.0, 5.5, 4.0, 9); S.wall(6.5, 5.5, 6.5, 9)
+    S.wall(11, 0, 11, 9, gaps=[(1.4, 3.4), (6.6, 7.6)])
+    S.run('left', 0, 9, wins=[(3.7, 5.2, 0.35, 2.6), (6.2, 8.4, 0.35, 2.6)])
+    S.run('back', 0, 11, wins=[(0.5, 3.5, 0.25, 2.6), (7.1, 10.5, 0.25, 2.6)])
+    S.run('back', 11, 13, h=0.08, kind='wall'); S.rail(11.05, 8.98, 13, 8.98)
+    S.rail(13.0, 0.0, 13.0, 9.0)
+    S.exit(5.0, -0.6, 6.2, 0.25, 'street', 'apartment_door', 'Leave for the street')
+    S.spot('spawn', 5.6, 0.8); S.spot('sleep', 8.8, 6.3)
+    return S
+
+@home
+def home_row():
+    S = Home('home_row', 'Capitol Hill rowhouse', 9, 14, 'walnut', '#ece6da', 2.9)
+    S.zone(0, 6, 4.5, 10.5, 'kitchen'); S.zone(5.5, 0, 9, 2.4, 'bath'); S.zone(5.5, 2.4, 9, 6, 'carpet_warm'); S.zone(0, 10.5, 9, 14, 'pavers'); S.zone(0.15, 13.05, 9, 14, 'grass')
+    S.wall(0, 6, 9, 6, gaps=[(1.8, 3.5), (6.4, 7.3)]); S.wall(5.5, 0, 5.5, 6, gaps=[(0.7, 1.6), (4.4, 5.3)]); S.wall(5.5, 2.4, 9, 2.4)
+    S.wall(0, 10.5, 9, 10.5, gaps=[(5.4, 6.9)])
+    S.run('left', 0, 10.5, kind='brick'); S.run('left', 10.5, 14, h=1.9, kind='garden'); S.run('back', 0, 9, h=1.9, kind='garden')
+    S.block(0, 13.0, 9, 14)
+    def yard():
+        for i, x in enumerate((0.7, 2.0, 3.4, 6.2, 7.6)): shrub(x, 13.5, 0.42, i + 1, '#d9a8b8' if i % 2 else None)
+        yard_tree(8.3, 13.3, 3.4, 5)
+    S.extras.append(yard)
+    S.exit(1.0, -0.6, 2.2, 0.25, 'street', 'apartment_door', 'Leave for the street')
+    S.spot('spawn', 1.6, 0.8); S.spot('sleep', 7.2, 3.3)
+    return S
+
+@home
+def home_house():
+    S = Home('home_house', 'House in Kalorama', 18, 14, 'oak', '#ece8df', 3.0)
+    S.zone(0, 8.5, 5.5, 14, 'marble'); S.zone(0, 0, 4.5, 3.5, 'rubber'); S.zone(0, 3.5, 4.5, 8.5, 'walnut'); S.zone(9.5, 8.5, 14, 14, 'carpet_warm')
+    S.zone(12, 8.5, 14, 11, 'bath'); S.zone(11, 4.5, 14, 8.5, 'carpet_warm'); S.zone(14, 0, 18, 6.5, 'stone'); S.zone(14, 6.5, 18, 14, 'grass')
+    S.wall(0, 8.5, 14, 8.5, gaps=[(6.0, 9.0), (9.9, 10.8)]); S.wall(9.5, 8.5, 9.5, 14)
+    S.wall(12, 8.5, 12, 11, gaps=[(9.35, 10.3)]); S.wall(12, 11, 14, 11)
+    S.wall(4.5, 0, 4.5, 8.5, gaps=[(1.4, 2.4), (5.4, 6.4)]); S.wall(0, 3.5, 4.5, 3.5)
+    S.wall(11, 4.5, 11, 8.5); S.wall(11, 4.5, 14, 4.5, gaps=[(12.0, 12.9)])
+    S.wall(14, 0, 14, 14, gaps=[(1.2, 2.9), (12.0, 13.1)])
+    S.run('left', 0, 14, wins=[(0.6, 2.9, 0.8, 2.5), (4.3, 7.7, 0.8, 2.5), (9.4, 12.6, 0.8, 2.5)])
+    S.run('back', 0, 14, wins=[(5.9, 9.1, 0.4, 2.55), (10.3, 13.5, 0.8, 2.5)])
+    S.run('back', 14, 18, h=1.6, kind='garden')
+    S.block(15.0, 8.0, 17.4, 12.4); S.block(14, 13.2, 18, 14)
+    def yard():
+        stone = mat('coping', '#d9d3c6', 0.5)
+        box('pool', (2.4, 4.4, 0.02), (16.2, 10.2, 0.0), mat('poolw', '#4f9fbf', 0.04, emit=('#8fd0e6', 0.18)), 0.0)
+        for (sx, sy, lx, ly) in ((16.2, 7.95, 2.7, 0.15), (16.2, 12.45, 2.7, 0.15), (14.9, 10.2, 0.15, 4.65), (17.5, 10.2, 0.15, 4.65)):
+            box('coping', (lx, ly, 0.06), (sx, sy, 0.0), stone, 0.01)
+        for i, x in enumerate((14.6, 15.6, 16.6, 17.5)): shrub(x, 13.55, 0.42, i + 11, '#e8d27a' if i % 2 else None)
+        for i, y in enumerate((7.2, 8.6, 10.0, 11.4)): shrub(17.6, y, 0.34, i + 21, '#f0f0f0' if i % 2 else None)
+    S.extras.append(yard); S.block(17.2, 6.8, 18, 12.0)
+    S.exit(6.6, -0.6, 8.0, 0.25, 'street', 'apartment_door', 'Leave for the street')
+    S.spot('spawn', 7.3, 0.8); S.spot('sleep', 11.2, 12.2)
+    return S
 
 # ---- decor builders (flat things baked into backgrounds) ----
 @prop_builder

@@ -6,6 +6,7 @@ import { towerFor } from '../config/city';
 import { portrait } from './people';
 import { openMinigame, minigameCards } from './minigames';
 import { FOCUSABLE } from './keynav';
+import { homesView } from './homes';
 import { syncPhone, phonePaneShown, phoneUnread, openPhone, phoneOverlay, closeOverlay } from './phone';
 const { G, money, moneyShort, valueLabel, dateLabel, clockLabel, agency, buyer, vehicle, rel, winChance, winBreakdown, canBid, eligibleSetAside, pastPerfCount, seatsUsed, office, levelOf, titleOf,
   coverage: contractCoverage, burn, monthlyBilling: monthlyRev, creditLimit, ttm, ACHIEVEMENTS, CPARS, FUNCTIONS, FN_IDS, WORKSTREAMS, OFFICES, LEVELS, SKILL_NAMES, BACKGROUNDS,
@@ -41,6 +42,7 @@ export const APPS = [
   { id: 'acq', name: 'Acquisitions', ic: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z' },
   { g: 'You' },
   { id: 'me', name: 'Founder', ic: 'M12 12a5 5 0 100-10 5 5 0 000 10zm-9 10c0-5 4-8 9-8s9 3 9 8z' },
+  { id: 'homes', name: 'Homes', ic: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5' },
   { id: 'breaks', name: 'Breaks', ic: 'M12 2a10 10 0 100 20 10 10 0 000-20zm-1 5h2v6h-2zm0 8h2v2h-2z' },
   { id: 'ach', name: 'Achievements', ic: 'M7 2h10v3h4c0 4-2 7-5 7.5A5 5 0 0113 15v3h4v3H7v-3h4v-3a5 5 0 01-3-2.5C5 12 3 9 3 5h4z' },
   { id: 'guide', name: 'Guide', ic: 'M4 4h7a3 3 0 013 3v14a2 2 0 00-2-2H4zm16 0h-7a3 3 0 00-3 3v14a2 2 0 012-2h8z' },
@@ -48,7 +50,7 @@ export const APPS = [
 ];
 export let APP = 'dash';
 // Away from your desk you only have your phone: a few apps, and nothing that needs the laptop.
-export const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'ach', 'guide', 'log']);
+export const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'homes', 'ach', 'guide', 'log']);
 const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 'sole', 'write', 'review', 'submit', 'price', 'chore', 'sellprop', 'lease', 'stReg', 'stCert',
   'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
 export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
@@ -797,6 +799,7 @@ const VIEWS = {
       ${S.acqTargets.length ? `<div class="list">${S.acqTargets.map(t => `<article class="opp"><div><h3>${esc(t.name)}</h3><p class="sub">${t.size} employees · ${FUNCTIONS[t.domain].name} · mostly ${agency(t.agency).name}</p><p>${t.cert ? tag(t.cert, 'good') : ''}</p></div>
         <div class="opp-side"><strong>${moneyShort(t.price)}<small> asking</small></strong><span class="sub">${moneyShort(t.rev)} revenue · ${(t.price / t.rev).toFixed(2)}x</span>${btn('Acquire', 'acquire', t.id, 'gold', S.cash < t.price)}</div></article>`).join('')}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
   },
+  homes() { return homesView(); },
   me() {
     const S = G.S, p = S.player, bg = BACKGROUNDS.find(b => b.id === p.bg), nx = nextEnergyTier(S.fitness);
     const curve = BALANCE.energy.curve;
@@ -899,6 +902,7 @@ export function onDeskClick(ev) {
     case 'meet': doAction('meet', id); break;
     case 'zoom': doAction('zoom', id); break;
     case 'partner': doAction('partner', id); break;
+    case 'movehome': { const before = A.myHome().id + A.myHome().own; doAction('moveHome', id); if (A.myHome().id + A.myHome().own !== before) (UI as any).afterHomeMove(); break; }
     case 'host': doAction('host', id); break;
     case 'homegym': UI.openGym && UI.openGym('home'); return;
     case 'decide': { const [i, c] = id.split('|'); const r = A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }

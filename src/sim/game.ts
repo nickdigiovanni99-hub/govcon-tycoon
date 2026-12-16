@@ -25,7 +25,7 @@ export function newGame(bgId: string, player: { name: string; company: string; l
     stats: { bids: 0, wins: 0, losses: 0, workouts: 0, exceptional: 0, acquisitions: 0, terminations: 0, hires: 0, quits: 0 },
     scene: 'apartment', px: 5.5, py: 5.5, gameOver: false,
   };
-  setState(S);
+  setState(S); (S as any).home = { id: 'studio', own: false, since: 1 };
   for (let i = 0; i < 4; i++) S.opps.push(genOpp({ tier: i < 2 ? 'micro' : undefined }));
   S.opps.push(genOpp({ tier: 'micro', stage: 'forecast', seen: 'forecast' }));
   scheduleOnramps();
@@ -75,6 +75,7 @@ export function migrate(raw: any): GameState {
     (raw.reqs || []).forEach((r: any) => (r.applicants || []).forEach(up));
   }
 
+  raw.home ||= { id: 'studio', own: false, since: raw.day || 1 }; // homes: old saves keep the studio (src/sim/homes.ts)
   migrateCars(raw); // cars: fuel, wear, damage and upgrades (src/sim/carcare.ts); fills in old saves
   return raw as GameState;
 }

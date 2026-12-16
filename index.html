@@ -309,6 +309,10 @@ select.send{font:inherit;font-size:12.5px;font-weight:600;padding:5px 8px;border
 .capplan{list-style:none;margin:10px 0 0;padding:10px 12px;border:1px solid var(--line,#d9dee5);border-radius:10px;display:grid;gap:6px;font-size:13px}
 .capplan li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.capplan li i{width:16px;height:16px;border-radius:50%;border:1.5px solid #9aa6b2;display:inline-grid;place-items:center;font-style:normal;font-size:11px;flex:none}
 .capplan li.ok i{background:#2f7d4f;border-color:#2f7d4f;color:#fff}.capplan li.ok span{opacity:.75}.capplan li span{flex:1;min-width:180px}.capplan select{max-width:260px;font-size:12px}
+.hlist{display:grid;gap:12px}.hcard{display:grid;grid-template-columns:minmax(180px,300px) minmax(0,1fr);gap:16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.hcard.here{border-color:#c9a23a;box-shadow:0 0 0 1px #c9a23a inset}.hcard h3{margin:0 0 2px;font:700 18px var(--serif)}.hcard p{margin:6px 0}.hcard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hphoto{width:100%;aspect-ratio:1.45;object-fit:cover;border-radius:8px;background:linear-gradient(135deg,#dfe6ee,#c9d3de);opacity:.35;transition:opacity .3s}.hphoto.on{opacity:1}
+@media (max-width:640px){.hcard{grid-template-columns:1fr}}
 .offthumb{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:center 40%;border-radius:8px;display:block;margin-bottom:10px;background:#1b2330}
 .gaps{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}.gaps li{line-height:1.45}
 .req h3{font:700 18px var(--serif)}

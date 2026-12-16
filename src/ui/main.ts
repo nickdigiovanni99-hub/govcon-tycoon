@@ -461,5 +461,5 @@ A.bus.on(e => {
 });
 // exposed for automated browser tests
 window.__game = A;
-window.__ui = { deskOpen, openGym, openWardrobe, W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor };
+window.__ui = { deskOpen, openGym, openWardrobe, W, CITY, enterScene, afterAction, unreachablePlaces, useCity, cityLoading, weatherFor, setMode };
 loadWorldData();

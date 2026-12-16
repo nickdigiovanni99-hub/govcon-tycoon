@@ -9,6 +9,8 @@ import { invite } from './actions';
 import { towerFor } from '../config/city';
 import { hash01 } from '../core/rng';
 import { titleOf, staffChanged } from './derived';
+import { homePrestige, homeDef, myHome } from './homes';
+import { hasDiningTable } from './rooms';
 
 export interface PrimeProfile { co: string; exec: string; title: string; likes: 'golf' | 'dinner' | 'data'; focus: string; size: string; seed: number }
 const EXEC_NAMES = ['Dana Whitcombe', 'Marcus Feld', 'Priya Natarajan', 'Colin Ashby', 'Renee Castillo', 'Walt Brennan', 'Simone Achebe', 'Greg Halvorsen'];
@@ -46,6 +48,7 @@ const OUTINGS = {
   dinner: { label: 'Dinner at the Wharf', cost: 312.4, e: 12, h: 3, gain: 13, min: 30, why: 'Steak and a long talk about where they are going next.' },
   casino: { label: 'Night at the casino', cost: 850, e: 15, h: 4, gain: 16, min: 15, why: 'Blackjack and a late steak. Some executives love it.' },
   charter: { label: 'Charter a boat', cost: 1240, e: 14, h: 5, gain: 18, min: 30, why: 'An afternoon on the water with nobody else to talk to.' },
+  home: { label: 'Dinner at your place', cost: 240, e: 10, h: 3, gain: 13, min: 20, why: 'You cook, they relax. Nothing builds trust like a dinner at your own table.' },
   yacht: { label: 'Day on their yacht', cost: 0, e: 12, h: 6, gain: 22, min: 60, why: 'They invited you. This is where the real conversations happen.' },
 } as Record<string, { label: string; cost: number; e: number; h: number; gain: number; min: number; why: string }>;
 export const PARTNER_OUTINGS = OUTINGS;
@@ -55,11 +58,19 @@ export function partnerOuting(co: string, kind: string, spend: (e: number, h: nu
   const S = G.S as any, o = OUTINGS[kind], p = profileOf(co); if (!o || !p) return 'Unknown.';
   const r = prel(co); if (r < o.min) return `${p.exec} does not know you well enough for that yet (relationship ${o.min} needed, you have ${Math.round(r)}).`;
   const last = S.partners?.[co]?.touch; if (last === S.day) return `You already saw ${p.exec} today.`;
+  if (kind === 'home') {
+    if (delegateName) return 'Dinner at your place has to be you.';
+    if (!hasDiningTable()) return 'You need a dining table at home to host dinner. Add one in build mode (B).';
+    if (S.scene && S.scene !== 'apartment' && S.scene !== 'city') return 'Host dinner from home.';
+  }
   if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
   if (!delegateName) { const e = spend(o.e, o.h); if (e) return e; }
   if (o.cost) post(S, { d: S.day, a: 'bd', pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
   const likes = (p.likes === 'golf' && kind === 'golf') || (p.likes === 'dinner' && (kind === 'dinner' || kind === 'casino')) || (p.likes === 'data' && kind === 'lunch');
-  const gain = o.gain * (0.7 + bdSkill * 0.06) * (likes ? 1.35 : 1) * (delegateName ? 0.8 : 1);
+  // a fine home impresses: dinner there lands better, and executives with expensive taste (the dinner and casino crowd) notice where you live
+  const pres = homePrestige(), lux = p.likes === 'dinner' ? 1 + 0.03 * pres : 1, home = kind === 'home' ? 1 + 0.07 * pres : 1;
+  const gain = o.gain * (0.7 + bdSkill * 0.06) * (likes || (kind === 'home' && p.likes === 'dinner') ? 1.35 : 1) * (delegateName ? 0.8 : 1) * lux * home;
+  if (kind === 'home' && pres >= 3) { S.rep = Math.min(100, (S.rep || 0) + (pres >= 5 ? 1 : 0.5)); }
   addPrel(co, gain); S.partners[co].touch = S.day; S.partners[co].met = (S.partners[co].met || 0) + 1;
   // good outings sometimes turn into a teaming invitation
   let extra = '';

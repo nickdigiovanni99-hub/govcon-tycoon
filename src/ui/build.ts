@@ -23,7 +23,7 @@ function panel() {
         e.stopPropagation(); return;
       }
       const it = e.target.closest && e.target.closest('.bitem');
-      if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pickFurn(it.dataset.f); }
+      if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); if (it.dataset.st != null) pickStored(+it.dataset.st); else pickFurn(it.dataset.f); }
     });
   }
   return el;
@@ -68,7 +68,7 @@ const thumb = (s, r, box = 74) => {
   return `<span class="bthw"><i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-image:url(assets/catalog/catalog__atlas${i}.webp);background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${(pageHeight(i) * sc).toFixed(1)}px"></i></span>`;
 };
 function statsLine() {
-  const home = B.key === 'apartment';
+  const home = A.isHomeKey(B.key);
   if (home) {
     const c = A.homeComfort(), e = A.comfortEnergy();
     return `<div class="bst"><b>Home comfort ${c}</b><span>${e ? `+${e} energy each morning, less burnout every night at home` : 'Add comfort to wake up with more energy'}</span>
@@ -79,7 +79,7 @@ function statsLine() {
     <span>Collaboration +${o.collabPct}% output for people in the office</span><span>Focus +${o.focusPct}%</span><span>Morale +${o.morale.toFixed(1)}</span>
     <span>Company cash ${money(G.S.cash)}</span></div>`;
 }
-const home = () => B.key === 'apartment';
+const home = () => A.isHomeKey(B.key);
 const ACT_WORD = { sleep: 'sleep here', laptop: 'work here', coffee: 'coffee', cook: 'cook here', tv: 'watch TV', play: 'play (eases burnout)', nap: 'power naps', wardrobe: 'change clothes', mydesk: 'your desk', relax: 'relax (eases burnout)' };
 function effects(f) {
   const e = [];
@@ -117,9 +117,11 @@ function card(f, vars) {
 export function renderPanel() {
   const el = panel(); if (!BUILD.on) return;
   const isHome = home(), { bases, vars } = catalog();
-  const cats = A.CATEGORIES.filter(c => bases.some(f => f.group === c));
+  const cats = A.CATEGORIES.filter(c => bases.some(f => f.group === c)), st = isHome ? A.storage() : [];
+  if (st.length) cats.unshift('In storage');
   if (!cats.includes(B.group)) B.group = cats[0];
   const q = norm(B.q).trim();
+  const storeView = !q && B.group === 'In storage';
   const shown = q ? bases.filter(f => matches(f, q) || (vars[f.id] || []).some(v => matches(v, q))) : bases.filter(f => f.group === B.group);
   const sel = B.u ? A.roomItems(B.key).find(i => i.u === B.u) : null, sf = A.FURN_BY_ID[sel ? sel.f : B.fid];
   const gridScroll = el.querySelector('.bgrid')?.scrollTop || 0, railScroll = el.querySelector('.brail')?.scrollTop || 0;
@@ -128,11 +130,11 @@ export function renderPanel() {
     ${statsLine()}
     <div class="bsearch"><input id="bsearch" type="search" placeholder="Search ${bases.length} pieces: sofa, desk, plant..." value="${(B.q || '').replace(/"/g, '&quot;')}" autocomplete="off" spellcheck="false" aria-label="Search the catalog"></div>
     <div class="bbody">
-      <nav class="brail" aria-label="Categories">${cats.map(c => `<button data-g="${c}" class="${!q && c === B.group ? 'on' : ''}">${c}<i>${bases.filter(f => f.group === c).length}</i></button>`).join('')}</nav>
-      <div class="bgrid">${shown.length ? shown.map(f => card(f, vars)).join('') : `<p class="bnone">Nothing matches "${B.q}".</p>`}</div>
+      <nav class="brail" aria-label="Categories">${cats.map(c => `<button data-g="${c}" class="${!q && c === B.group ? 'on' : ''}">${c}<i>${c === 'In storage' ? st.length : bases.filter(f => f.group === c).length}</i></button>`).join('')}</nav>
+      <div class="bgrid">${storeView ? st.map((x, i) => storeCard(x, i)).join('') : shown.length ? shown.map(f => card(f, vars)).join('') : `<p class="bnone">Nothing matches "${B.q}".</p>`}</div>
     </div>
     <div class="bsel">${sf ? `<b>${sel ? 'Moving' : 'Placing'}: ${sf.name}</b><span>${sf.desc}</span>${sel && sf.moveFee ? `<span>Built in: moving it costs ${money(sf.moveFee)}.</span>` : ''}
-      <div class="bacts"><button class="btn sm" data-b="rot">Turn (R)</button>${sel ? `<button class="btn sm" data-b="sell">Sell for ${money(Math.round(sf.price / 2))} (Del)</button>` : ''}<button class="btn sm ghost" data-b="cancel">Cancel (Esc)</button></div>
+      <div class="bacts"><button class="btn sm" data-b="rot">Turn (R)</button>${sel ? `<button class="btn sm" data-b="sell">Sell for ${money(Math.round(sf.price / 2))} (Del)</button>` : ''}${sel && isHome && !(A.FIXTURES.has(sel.f) && sel.u.startsWith(B.key + '-')) ? '<button class="btn sm" data-b="store">To storage</button>' : ''}${!sel && B.sidx != null ? '<button class="btn sm" data-b="sellst">Sell from storage</button>' : ''}<button class="btn sm ghost" data-b="cancel">Cancel (Esc)</button></div>
       ${sel && !isHome ? assignUI(sel) : ''}
       ${B.why ? `<span class="bad">${B.why}</span>` : ''}`
       : `<span>Pick something to buy, or click a piece in the room to move it. Walk with WASD to see more of the room.</span>`}</div>`;
@@ -152,15 +154,24 @@ function onPanelChange(e) {
   const t = e.target; if (!t.dataset || !t.dataset.seat) return;
   A.assignSeat(t.dataset.seat, t.value); refreshScene(); renderPanel();
 }
+// your own furniture waiting in storage after a move: place it for free
+function storeCard(x, i) {
+  const f = A.FURN_BY_ID[x.f]; if (!f) return '';
+  return `<div class="bitem${B.sidx === i ? ' on' : ''}" data-st="${i}" role="button" tabindex="0" title="${f.desc.replace(/"/g, '&quot;')}">${thumb(f.parts[0].s, f.rots[0])}<b>${f.name}</b><small>Yours: free to place</small></div>`;
+}
+function pickStored(i) { const s = A.storage()[i]; if (!s) return; cancelMove(); B.fid = s.f; B.sidx = i; B.r = A.FURN_BY_ID[s.f].rots[0]; B.why = ''; check(); renderPanel(); document.getElementById('world').focus(); }
 function pickFurn(fid) { cancelMove(); B.fid = fid; B.r = A.FURN_BY_ID[B.fid].rots[0]; B.why = ''; check(); renderPanel(); document.getElementById('world').focus(); }
 function onPanelClick(e) {
   const t = e.target.closest('button, .bitem'); if (!t) return;
   if (t.dataset.g) { B.group = t.dataset.g; B.q = ''; renderPanel(); const g = panel().querySelector('.bgrid'); if (g) g.scrollTop = 0; return; }
+  if (t.dataset.st != null) { pickStored(+t.dataset.st); return; }
   if (t.dataset.f) { pickFurn(t.dataset.f); return; }
   const b = t.dataset.b;
   if (b === 'close') toggleBuild(false);
   else if (b === 'rot') turn();
   else if (b === 'sell') sell();
+  else if (b === 'store' && B.u) { const err = A.storeFurniture(B.key, B.u); if (err) A.toast(err, 'bad'); cancelMove(); refreshScene(); renderPanel(); }
+  else if (b === 'sellst' && B.sidx != null) { A.sellStored(B.sidx); B.sidx = null; B.fid = ''; renderPanel(); }
   else if (b === 'cancel') { cancelMove(); B.fid = ''; renderPanel(); }
   document.getElementById('world').focus();
 }
@@ -168,7 +179,7 @@ function onPanelClick(e) {
 // ---------- placing ----------
 function cur() { const f = A.FURN_BY_ID[B.u ? (A.roomItems(B.key).find(i => i.u === B.u) || {}).f : B.fid]; return f; }
 function turn() { const f = cur(); if (!f) return; const rs = f.rots, i = rs.indexOf(B.r); B.r = rs[(i + 1) % rs.length]; check(); }
-function cancelMove() { B.u = ''; BUILD.hide = null; B.why = ''; }
+function cancelMove() { B.u = ''; BUILD.hide = null; B.why = ''; B.sidx = null; }
 function sell() { if (!B.u) return; A.sellFurniture(B.key, B.u); cancelMove(); refreshScene(); renderPanel(); }
 const overlap = (a, b, pad = 0) => a[0] < b[2] - pad && a[2] > b[0] + pad && a[1] < b[3] - pad && a[3] > b[1] + pad;
 function ghost() { const f = cur(); if (!f) return []; return itemProps(W.scene.d, { u: 'ghost', f: f.id, x: B.x, y: B.y, r: B.r }); }
@@ -182,8 +193,8 @@ function check() {
     for (const b of d.blocks || []) if (overlap(p.foot, b, 0.02)) { B.why = 'Something is in the way.'; return; }
     if (G.S.px > p.foot[0] - 0.2 && G.S.px < p.foot[2] + 0.2 && G.S.py > p.foot[1] - 0.2 && G.S.py < p.foot[3] + 0.2) { B.why = 'You are standing there.'; return; }
   }
-  if (!B.u && f) {
-    const home = B.key === 'apartment', have = home ? A.personal() + G.S.cash : G.S.cash;
+  if (!B.u && f && B.sidx == null) {
+    const home = A.isHomeKey(B.key), have = home ? A.personal() + G.S.cash : G.S.cash;
     if (have < f.price) { B.why = `You need ${money(f.price)}.`; return; }
   }
   B.ok = true;
@@ -241,6 +252,7 @@ function onClick(ev) {
     check();
     if (!B.ok) { A.toast(B.why || 'Cannot place that here.', 'bad'); renderPanel(); return; }
     if (B.u) { const err = A.moveFurniture(B.key, B.u, B.x, B.y, B.r); if (err) { A.toast(err, 'bad'); return; } cancelMove(); }
+    else if (B.sidx != null) { const err = A.placeStored(B.key, B.sidx, B.x, B.y, B.r); if (err) { A.toast(err, 'bad'); return; } B.sidx = null; B.fid = ''; }
     else { const err = A.buyFurniture(B.key, B.fid, B.x, B.y, B.r); if (err) { A.toast(err, 'bad'); return; } }
     refreshScene(); check(); renderPanel(); return;
   }
