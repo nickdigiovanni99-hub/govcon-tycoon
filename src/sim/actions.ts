@@ -235,7 +235,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (S.coffeeDay !== S.day) { S.coffeeDay = S.day; S.coffees = 0; }
     if ((S.coffees || 0) >= E.coffeeMax) return 'Two coffees is your limit. Your hands are shaking.';
     const e = spend(0, A.coffee.h); if (e) return e;
-    S.coffees = (S.coffees || 0) + 1; if (!bar) payPersonal(arg === 'home' ? 1 : E.coffeeCost, 'Coffee');
+    S.coffees = (S.coffees || 0) + 1; (S as any).lastCoffeeHour = S.hour; if (!bar) payPersonal(arg === 'home' ? 1 : E.coffeeCost, 'Coffee');
     S.energy = Math.min(S.maxEnergy, S.energy + E.coffee + (bar ? 4 : 0)); return '';
   },
   // ---- at home or the office (build mode furniture) ----

@@ -933,7 +933,7 @@ export function onDeskClick(ev) {
     case 'movehome': { const before = A.myHome().id + A.myHome().own; doAction('moveHome', id); if (A.myHome().id + A.myHome().own !== before) (UI as any).afterHomeMove(); break; }
     case 'host': doAction('host', id); break;
     case 'homegym': UI.openGym && UI.openGym('home'); return;
-    case 'decide': { const [i, c] = id.split('|'); const r = A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }
+    case 'decide': { const [i, c] = id.split('|'); const d = A.openDecisions().find(x => x.id === i), cost = d?.options[+c]?.cost; const r = (cost ? A.adminTask(d!.title, cost[0], cost[1]) : '') || A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'rfi': doAction('rfi', id); break;
     case 'solution': doAction('solution', id); break;
     case 'sole': doAction('soleSource', id); break;
@@ -1115,7 +1115,7 @@ function wellCard() {
   if (!d.rec) tips.push('do something for yourself: coffee, the gym, golf, a night out');
   if (S.lastWorkout !== S.day) tips.push(A.hasHomeGym() ? 'work out, at the gym or on your home gym' : 'get to the gym');
   if (S.hour > 21) tips.push('get to bed before 11 PM');
-  return `<section class="card well"><h2>You: ${state}</h2><p class="sub">Burnout <b>${b}</b> of 100. Today: ${d.work.toFixed(1)} hours of work${d.lunch ? ', lunch taken' : ''}${d.rec ? ', some time for yourself' : ''}. Every task you do yourself costs energy and time${b > 20 ? `, and right now ${Math.round((A.burnoutCostMult() - 1) * 100)}% more energy than usual` : ''}. Long days, late nights, skipped lunches and no gym build burnout; hire people to take work off your plate.</p>
+  return `<section class="card well"><h2>You: ${state}</h2><p class="sub">${A.sleepSummary() ? esc(A.sleepSummary()) + ' ' : ''}Burnout <b>${b}</b> of 100. Today: ${d.work.toFixed(1)} hours of work${d.lunch ? ', lunch taken' : ''}${d.rec ? ', some time for yourself' : ''}. Every task you do yourself costs energy and time${b > 20 ? `, and right now ${Math.round((A.burnoutCostMult() - 1) * 100)}% more energy than usual` : ''}. Long days, late nights, skipped lunches and no gym build burnout; hire people to take work off your plate.</p>
     <div class="bar"><i style="width:${b}%;background:${b >= 60 ? 'var(--red)' : b >= 30 ? '#d9a441' : 'var(--green)'}"></i></div>
     ${tips.length ? `<p class="sub">To recover: ${tips.join('; ')}.</p>` : ''}</section>`;
 }

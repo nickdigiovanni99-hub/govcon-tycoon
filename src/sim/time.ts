@@ -1,5 +1,6 @@
 import { sched } from './schedule';
 import { comfortEnergy, hasFurniture, roomKey } from './rooms';
+import { nightSleep, logNight } from './sleep';
 import { away } from './travel';
 import { dailyBidRules } from './bids';
 import { dailyDelivery } from './delivery';
@@ -42,15 +43,16 @@ function dailyTick() {
 }
 export function sleep(passedOut = false) {
   const S = G.S, T = B.time; if (S.gameOver) return;
-  const late = S.hour > T.lateHour, burnHit = closeWellbeingDay(S.hour, passedOut);
+  const burnHit = closeWellbeingDay(S.hour, passedOut), bedHour = S.hour;
   S.busy = undefined;
   nightAway();
-  const sc = sched(), slept = passedOut ? 5 : Math.min(12, 24 + sc.wake - S.hour), short = Math.max(0, 7 - slept);
+  const sc = sched();
   S.day++; S.hour = sc.wake;
   dailyTick();
   const home = !away(), bed = !home || hasFurniture(roomKey('apartment'), 'sleep');
-  S.energy = Math.max(10, S.maxEnergy - (passedOut ? T.passOutPenalty : late ? T.latePenalty : 0) - burnHit + (home ? comfortEnergy() : 0) - (bed ? 0 : 15));
-  if (short > 0 && !passedOut) { S.energy = Math.max(10, S.energy - Math.round(short * 6)); log(`Only ${slept.toFixed(1)} hours of sleep. You start the day ${Math.round(short * 6)} energy down.`, 'bad'); }
+  const n = nightSleep(passedOut ? 26 : bedHour, sc.wake, passedOut, bed, home, (S as any).wb?.burn || 0);
+  S.energy = Math.max(10, Math.min(S.maxEnergy, n.energy - burnHit + (home ? Math.round(comfortEnergy() * 0.5) : 0)));
+  if (!passedOut) logNight(n.night, n.notes);
   if (!bed && !passedOut) log('No bed at home: you slept on the floor. Buy one in build mode.', 'bad');
   dailySeat();
   if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');

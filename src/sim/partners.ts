@@ -8,7 +8,7 @@ import { genOpp } from './opps';
 import { invite } from './actions';
 import { towerFor } from '../config/city';
 import { hash01 } from '../core/rng';
-import { titleOf, staffChanged } from './derived';
+import { titleOf, staffChanged, wsCount, wsPeople } from './derived';
 import { homePrestige, homeDef, myHome } from './homes';
 import { hasDiningTable } from './rooms';
 
@@ -99,11 +99,29 @@ export function execLookSeed(co: string) { return profileOf(co)?.seed ?? Math.fl
 // ---------- decisions partners put to you ----------
 /** Rough enterprise value: about 0.9x trailing revenue plus cash. */
 export function valuation() { const S = G.S as any; const ttm = (S.months || []).slice(-12).reduce((a: number, m: any) => a + (m.pl?.revenue || 0), 0); return Math.round(ttm * 0.9 + Math.max(0, S.cash)); }
-export interface PartnerDecision { id: string; co: string; kind: string; title: string; text: string; options: { label: string; note: string }[]; until: number; data?: any }
+export interface PartnerDecision { id: string; co: string; kind: string; title: string; text: string; options: { label: string; note: string; cost?: [number, number] }[]; until: number; data?: any }
 const decisions = () => ((G.S as any).decisions ||= []) as PartnerDecision[];
 export const openDecisions = () => decisions().filter(d => d.until >= G.S.day);
 
-function propose(): PartnerDecision | null {
+const negOdds = (r: number) => Math.min(0.85, 0.3 + r * 0.007);
+const NEG_OPT = (r: number, what: string) => ({ label: `Negotiate for ${what}`, note: `About ${Math.round(negOdds(r) * 100)}% chance they agree. If not, they may still take the original deal, or walk. Costs 6 energy, 30 min.`, cost: [6, 0.5] as [number, number] });
+export function dataCall(): PartnerDecision | null {
+  const S = G.S as any, rng = G.rng;
+  const warm = PRIMES.filter(c => prel(c) >= 8); if (!warm.length) return null;
+  const co = rng.pick(warm), r = prel(co), p = profileOf(co)!;
+  const b = rng.pick(BUYERS.filter((x: any) => x.agency !== 'sled')), value = rng.pick([8, 12, 20, 35, 60, 90]) * 1e6;
+  const due = S.day + rng.int(20, 40), what = rng.pick(['two key-personnel résumés and your rates', 'a capability statement and three past-performance write-ups', 'labor rates for six categories and a staffing plan', 'résumés for two leads and a one-page technical approach']);
+  const staff = [...wsPeople('bd' as any), ...wsPeople('prop' as any)].sort((a: any, b2: any) => b2.skill - a.skill)[0] as any;
+  const team = wsCount('bd' as any) + wsCount('prop' as any) >= 0.5;
+  const opts: any[] = [{ label: 'Answer it yourself', note: `12 energy, 1.5 hours. A strong answer puts you on their team with solid capture. Relationship +4.`, cost: [12, 1.5] }];
+  const acts = ['self'];
+  if (team) { opts.push({ label: `Hand it to ${staff ? staff.name.split(' ')[0] : 'your capture team'}`, note: 'Costs you nothing. Slightly weaker answer than your own. Relationship +3.' }); acts.push('team'); }
+  opts.push({ label: 'Skip it', note: 'Relationship -2. They team with someone else.' }); acts.push('no');
+  return { id: rng.id(), co, kind: 'datacall', until: S.day + 5, title: `Data call from ${co}`,
+    text: `${p.exec} at ${co} is building a team for a ${money(value)} ${b.short} recompete due in about ${due - S.day} days and sent a data call: they want ${what} by the end of the week.`,
+    options: opts, data: { office: b.id, agency: b.agency, value, due, acts } };
+}
+export function propose(): PartnerDecision | null {
   const S = G.S as any, rng = G.rng;
   const warm = PRIMES.filter(c => prel(c) >= 15); if (!warm.length) return null;
   const co = rng.pick(warm), r = prel(co), p = profileOf(co)!, first = p.exec.split(' ')[0];
@@ -124,18 +142,18 @@ function propose(): PartnerDecision | null {
   }
   if (kind === 'favor') {
     const e = rng.pick(benched), months = rng.pick([2, 3]), annual = Math.round(e.salary * 1.85 / 1000) * 1000;
-    return { ...base, title: `${co} needs a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()}`, data: { eid: e.id, months, annual },
+    return { ...base, title: `${co} needs a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()}`,
       text: `${p.exec} calls: "One of our programs just lost a ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].noun.toLowerCase()} and the customer is watching. Can we borrow ${e.name} for ${months} months? We'll pay time and materials, about ${money(annual / 12)} a month."`,
-      options: [{ label: `Lend ${e.name.split(' ')[0]} for ${months} months`, note: `A short subcontract with ${co}. They come off the bench and bill. Relationship +8.` }, { label: 'Not right now', note: 'Relationship -3.' }] };
+      options: [{ label: `Lend ${e.name.split(' ')[0]} for ${months} months`, note: `A short subcontract with ${co}. They come off the bench and bill. Relationship +8.` }, NEG_OPT(r, 'a higher rate'), { label: 'Not right now', note: 'Relationship -3.' }], data: { eid: e.id, months, annual, acts: ['yes', 'neg', 'no'] } };
   }
   if (kind === 'seat') {
     // a spot on a program they already run: you staff it, they pay T&M, and it becomes past performance
     const fns = ['swe', 'cyber', 'data', 'pm', 'ba', 'itops'], fn = rng.pick(fns) as keyof typeof FUNCTIONS, n = rng.pick([1, 1, 2, 2, 3, 4]), months = rng.pick([12, 18, 24, 36]);
     const b = rng.pick(BUYERS.filter((x: any) => x.agency !== 'sled')), annual = Math.round(n * (B.delivery.billPerFte * 0.82) / 1000) * 1000;
     const noun = FUNCTIONS[fn].noun.toLowerCase();
-    return { ...base, title: `${co} offers ${n} seat${n > 1 ? 's' : ''} on a ${b.short} program`, data: { fn, n, months, annual, office: b.id, agency: b.agency },
+    return { ...base, title: `${co} offers ${n} seat${n > 1 ? 's' : ''} on a ${b.short} program`,
       text: `${p.exec} calls: "We are adding ${n} ${noun}${n > 1 ? 's' : ''} on our ${b.short} program and want your company to fill ${n > 1 ? 'them' : 'it'}. ${months} months, time and materials, about ${money(annual)} a year to you. You'd have about 30 days to get people in the seats."`,
-      options: [{ label: `Take the ${n > 1 ? `${n} seats` : 'seat'}`, note: `A ${months}-month subcontract under ${co}: staff it to keep CPARS strong, and it becomes past performance. Relationship +6.` }, { label: 'Pass this time', note: 'Relationship -2.' }] };
+      options: [{ label: `Take the ${n > 1 ? `${n} seats` : 'seat'}`, note: `A ${months}-month subcontract under ${co}: staff it to keep CPARS strong, and it becomes past performance. Relationship +6.` }, NEG_OPT(r, 'a higher rate'), { label: 'Pass this time', note: 'Relationship -2.' }], data: { fn, n, months, annual, office: b.id, agency: b.agency, acts: ['yes', 'neg', 'no'] } };
   }
   if (kind === 'exclusive') {
     const rival = rng.pick(PRIMES.filter(c => c !== co));
@@ -145,9 +163,9 @@ function propose(): PartnerDecision | null {
   }
   if (kind === 'drop') {
     const o = S.opps.find((x: any) => x.tracked && x.tier !== 'sub' && x.tier !== 'vehicle' && x.tier !== 'micro' && x.value >= 1e6); if (!o) return null;
-    return { ...base, title: `${co} wants your seat on ${o.title}`, data: { oid: o.id },
+    return { ...base, title: `${co} wants your seat on ${o.title}`,
       text: `${first} heard you are chasing ${o.title} as a prime. ${co} is bidding it too and wants you on their team instead, with a guaranteed 30% work share.`,
-      options: [{ label: 'Team with them', note: 'Your prime pursuit becomes a sub role with strong capture, at 30% of the value.' }, { label: 'Compete as a prime', note: 'Relationship -8. They will be your competitor.' }] };
+      options: [{ label: 'Team with them', note: 'Your prime pursuit becomes a sub role with strong capture, at 30% of the value.' }, NEG_OPT(r, 'a 40% work share'), { label: 'Compete as a prime', note: 'Relationship -8. They will be your competitor.' }], data: { oid: o.id, share: 0.3, acts: ['yes', 'neg', 'no'] } };
   }
   const val = Math.max(500000, valuation()), amt = Math.round(val * 0.2 / 1000) * 1000;
   return { ...base, title: `${co} offers to invest`, data: { amt },
@@ -157,14 +175,32 @@ function propose(): PartnerDecision | null {
 export function dailyDecisions() {
   const S = G.S as any;
   (S as any).decisions = decisions().filter(d => d.until >= S.day);
-  if (openDecisions().length >= 2 || !G.rng.chance(1 / 45)) return;
-  const d = propose(); if (!d) return;
+  if (openDecisions().length >= 3) return;
+  const d = G.rng.chance(1 / 30) ? dataCall() : G.rng.chance(1 / 45) ? propose() : null; if (!d) return;
   decisions().push(d); log(`${d.title}. Open Partners to decide.`, 'big'); toast(d.title);
 }
 export function decide(id: string, choice: number): string {
   const S = G.S as any, d = decisions().find(x => x.id === id); if (!d) return 'That offer expired.';
   S.decisions = decisions().filter(x => x.id !== id);
-  const yes = choice === 0;
+  const act: string = d.data?.acts?.[choice] ?? (choice === 0 ? 'yes' : 'no');
+  let yes = act === 'yes' || act === 'self' || act === 'team';
+  if (act === 'neg') {
+    const ok = G.rng.chance(negOdds(prel(d.co)));
+    if (ok) {
+      yes = true; addPrel(d.co, 1);
+      if (d.kind === 'drop') d.data.share = 0.4; else d.data.annual = Math.round(d.data.annual * 1.12 / 1000) * 1000;
+      log(`${profileOf(d.co)!.exec} agreed to ${d.kind === 'drop' ? 'a 40% work share' : `${money(d.data.annual)} a year`}.`, 'good'); toast(`${d.co} took your counter`);
+    } else if (G.rng.chance(0.5)) { yes = true; addPrel(d.co, -1); log(`${d.co} held firm, and you took the original deal.`); }
+    else { addPrel(d.co, -4); log(`${d.co} walked away from the deal after your counter.`, 'bad'); changed(); return ''; }
+  }
+  if (d.kind === 'datacall') {
+    if (!yes) { addPrel(d.co, -2); log(`You skipped ${d.co}'s data call.`); changed(); return ''; }
+    const x = d.data, r = prel(d.co), o = genOpp({ tier: 'sub', seen: 'network' }) as any;
+    o.prime = d.co; o.tracked = true; o.office = x.office; o.agency = x.agency; o.value = Math.round(x.value * G.rng.pick([0.2, 0.25, 0.3]));
+    o.capture = Math.min(90, (act === 'self' ? 40 : 34) + r * 0.3); o.due = x.due; S.opps.push(o);
+    addPrel(d.co, act === 'self' ? 4 : 3);
+    log(`${d.co} put you on their team for ${o.title} (${money(o.value)} work share).`, 'good'); changed(); return '';
+  }
   if (d.kind === 'poach') {
     const e = S.employees.find((x: any) => x.id === d.data.eid); if (!e) return 'They already left.';
     if (yes) { S.employees = S.employees.filter((x: any) => x !== e); post(S, { d: S.day, a: 'fees', pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` }); addPrel(d.co, 12); log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, 'good'); }
@@ -190,7 +226,7 @@ export function decide(id: string, choice: number): string {
     else { addPrel(d.co, -5); log(`You told ${d.co} you stay independent.`); }
   } else if (d.kind === 'drop') {
     const o = S.opps.find((x: any) => x.id === d.data.oid); if (!o) return 'That pursuit is gone.';
-    if (yes) { o.tier = 'sub'; o.prime = d.co; o.value = Math.round(o.value * 0.3); o.capture = Math.max(o.capture, 55); o.setAside = 'Sub'; o.lcats = o.lcats.map((l: any) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) })); addPrel(d.co, 8); log(`You joined ${d.co}'s team on ${o.title}.`, 'good'); }
+    if (yes) { o.tier = 'sub'; o.prime = d.co; o.value = Math.round(o.value * (d.data.share || 0.3)); o.capture = Math.max(o.capture, 55); o.setAside = 'Sub'; o.lcats = o.lcats.map((l: any) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) })); addPrel(d.co, 8); log(`You joined ${d.co}'s team on ${o.title}.`, 'good'); }
     else { addPrel(d.co, -8); o.rivalPrime = d.co; log(`You will compete with ${d.co} on ${o.title}.`); }
   } else if (d.kind === 'equity') {
     if (yes) { post(S, { d: S.day, a: 'equity', pl: 0, cash: d.data.amt, m: `Equity investment from ${d.co} (20%)` }); S.ownership = (S.ownership ?? 1) * 0.8; addPrel(d.co, 10); log(`${d.co} invested ${money(d.data.amt)} for 20%. You now own ${Math.round(S.ownership * 100)}% of the company.`, 'big'); }

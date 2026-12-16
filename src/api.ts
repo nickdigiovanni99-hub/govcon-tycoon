@@ -57,3 +57,4 @@ export type * from './core/state';
 export * from './sim/quarter';
 export * from './sim/culture';
 export * from './sim/schedule';
+export * from './sim/sleep';

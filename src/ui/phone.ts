@@ -129,7 +129,7 @@ function liveTexts(): Live[] {
   for (const d of A.openDecisions()) {
     const p = A.profileOf(d.co);
     out.push({ key: 'dec:' + d.id, t: 'p:' + d.co, name: p ? `${p.exec} (${d.co})` : d.co, text: d.text,
-      replies: d.options.map((o, i) => ({ label: o.label, note: o.note, run: () => A.adminTask('Partner call', 5, 0.5) || A.decide(d.id, i) })) });
+      replies: d.options.map((o, i) => ({ label: o.label, note: o.note, run: () => A.adminTask('Partner call', o.cost ? o.cost[0] : 5, o.cost ? o.cost[1] : 0.5) || A.decide(d.id, i) })) });
   }
   for (const i of A.openIssues()) {
     const eid = i.data?.eid || i.data?.a, e = S.employees.find(x => x.id === eid);

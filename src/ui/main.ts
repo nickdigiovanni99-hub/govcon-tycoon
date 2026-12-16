@@ -304,9 +304,11 @@ function showQuirk() {
 }
 function closeDialog() { $('#dialog').hidden = true; W.dialogOpen = false; $('#world').focus(); }
 function confirmSleep () {
-  showDialog({ name: 'Bedtime', role: clockLabel(G.S.hour), text: G.S.day % 30 === 0 ? 'Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?' : 'Call it a day? Energy refills overnight. Going to bed after 11 PM costs 15 energy tomorrow.' + (A.away() && !A.ownsIn(A.curCity()) ? ` You are in ${A.cityOf(A.curCity()).name}: the hotel charges ${A.money(A.cityOf(A.curCity()).hotel)} tonight.` : ''), choices: [{ label: 'Sleep', fn: doSleep }] });
+  const blk = A.sleepBlock(); if (blk) { toast(blk, 'bad'); return; }
+  showDialog({ name: 'Bedtime', role: clockLabel(G.S.hour), text: G.S.day % 30 === 0 ? 'Tomorrow is month end: payroll and rent go out, contract revenue comes in. Sleep now?' : `Call it a day? Energy comes back by the hour: about 8 hours for a full tank. After 1 AM, late coffee or stress make sleep worse, and short nights build sleep debt.${(G.S as any).sleepDebt >= 1 ? ` You owe ${((G.S as any).sleepDebt).toFixed(1)} hours right now.` : ''}` + (A.away() && !A.ownsIn(A.curCity()) ? ` You are in ${A.cityOf(A.curCity()).name}: the hotel charges ${A.money(A.cityOf(A.curCity()).hotel)} tonight.` : ''), choices: [{ label: 'Sleep', fn: doSleep }] });
 };
 function doSleep() {
+  const blk = A.sleepBlock(); if (blk) { toast(blk, 'bad'); return; }
   A.sleep(); A.save(); afterAction();
   if (A.away()) { if (MODE === 'world') enterScene('city', A.curCity() + (A.ownsIn(A.curCity()) ? '_realty' : '_hotel')); }
   else if (G.S.scene !== 'apartment' && MODE === 'world') { enterScene('apartment', 'sleep'); }
