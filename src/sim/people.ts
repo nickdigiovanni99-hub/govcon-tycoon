@@ -117,7 +117,7 @@ export function dailyPeople() {
     const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
     const ex = e as any;
-    if (ex.flight && S.day > ex.flight) { delete ex.flight; ex.quit = true; S.stats.quits++; ((S as any).exits ||= []).push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); log(`${e.name} left for a competitor. Nobody countered.`, 'bad'); continue; }
+    if (ex.flight && S.day > ex.flight) { delete ex.flight; ex.quit = true; S.stats.quits++; const xs: any[] = ((S as any).exits ||= []); xs.push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); if (xs.length > 60) xs.shift(); log(`${e.name} left for a competitor. Nobody countered.`, 'bad'); continue; }
     if (ex.flight) continue;
     if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(P.quitChance)) { counterIssue(e, rivalName()); continue; }
     if (e.morale < P.quitBelow && G.rng.chance(P.quitChance)) {
@@ -144,12 +144,15 @@ export function marketPay(fn: Person['fn'], level: string, clearance: string) {
 export function reqRate(r: Req) {
   const P = B.people, S = G.S;
   return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
-    * (1 + wsCount('recruit') * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
+    * (1 + Math.min(P.reqRecruiterMax, wsCount('recruit')) * P.reqRecruiter) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
     * (P.reqClearance[r.clearance] ?? 1) * (P.reqLevel[r.level] ?? 1);
 }
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
 export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + wsCount('recruit') * B.people.onboardRecruiter + wsCount('hr') * B.people.onboardHr);
 export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && !(e as any).viaAgency).length;
+/** Staffing firms add hands, but not without limit: they can place about as many people a month as your own team can onboard, plus a few. */
+export const agencyBandwidth = () => Math.floor(B.people.agencyBase + hiringBandwidth() * B.people.agencyShare);
+export const agencyLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && (e as any).viaAgency).length;
 export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting']; title?: string }) {
   const S = G.S, L = levelOf(spec.level);
   if (S.rep < L.rep) { toast(`${L.name} candidates expect a company with reputation ${L.rep}+`, 'bad'); return null; }
@@ -202,6 +205,7 @@ export function offer(rid: string, aid: string) {
   if (r.mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
   const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee) : 0;
   if (S.cash < fee) { toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
+  if (r.posting === 'agency' && agencyLoad() >= agencyBandwidth()) { toast(`The staffing firms placed ${agencyLoad()} people with you in 30 days and have nobody else cleared and ready. Grow your own recruiting team.`, 'bad'); return; }
   if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
   if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
@@ -222,12 +226,14 @@ export function dailyReqs() {
     for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P.screenDays) a.known = true;
     const gone = r.applicants.filter(a => S.day - (a.applied || 0) > P.applicantDays);
     if (gone.length) r.applicants = r.applicants.filter(a => !gone.includes(a));
+    // a popular posting stops taking resumes once the pile is full (older ones are the screened ones; keep those)
+    if (r.applicants.length > P.applicantsMax) r.applicants.length = P.applicantsMax;
   }
   // A full-time recruiter runs your requisitions for you: screens, then offers the best fit.
   if (wsCount('recruit') >= 1) {
     for (const r of [...S.reqs]) {
       if ((r as any).auto === false) continue;
-      if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) continue;
+      if (r.posting !== 'agency' ? hiringLoad() >= hiringBandwidth() : agencyLoad() >= agencyBandwidth()) continue;
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
       if (best && r.mode !== 'remote' && seatsUsed() >= totalSeats() && (r as any).forC) r.mode = 'remote'; // no desk free: the recruiter offers remote rather than stall
@@ -395,7 +401,8 @@ export function weeklyStaffing() {
   const S: any = G.S;
   if (wsCount('recruit') < 1) return;
   // the first full-time recruiter switches the staffing plan on (once; after that it is the player's call)
-  if (!S.staffInit) { S.staffInit = true; if (S.autoStaff === false) { S.autoStaff = true; log('Your recruiters will now keep contracts staffed on their own: bench first, then requisitions. Turn it off in Hiring, Staffing plan.', 'good'); } }
+  // (an explicit choice the player made before then, or since, is respected: see setAutoStaff)
+  if (!S.staffInit) { S.staffInit = true; if (S.autoStaff === false && !S.autoStaffSet) { S.autoStaff = true; log('Your recruiters will now keep contracts staffed on their own: bench first, then requisitions. Turn it off in Hiring, Staffing plan.', 'good'); } }
   if (S.autoStaff === false) return;
   const rc = (wsPeople('recruit') as Person[]).sort((a, b) => wsShare(b, 'recruit') - wsShare(a, 'recruit'))[0], rn = rc ? rc.name : 'Your recruiter';
   rebalanceStaff(true);
@@ -426,4 +433,4 @@ export function weeklyStaffing() {
     tally('recruit', 'opened', 1); if (rc) personTally(rc.id, 'opened'); teamLog(`${rn} opened a requisition for ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? 's' : ''} on ${g.c.title}.`, rc);
   }
 }
-export function setAutoStaff(on: boolean) { (G.S as any).autoStaff = on; }
+export function setAutoStaff(on: boolean) { const S = G.S as any; S.autoStaff = on; S.autoStaffSet = true; S.staffInit = true; }

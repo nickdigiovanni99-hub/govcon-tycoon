@@ -18,7 +18,7 @@ import { genOpp, buyer, officesOf, rel, addRel, field, evalOf } from './opps';
 import { BUYERS } from '../config/content';
 import { CAR_MODELS } from '../config/city';
 import { payPersonal, personal } from './money';
-import { baseEnergy, fitnessBonus, nextEnergyTier, hasCert } from './derived';
+import { baseEnergy, fitnessBonus, nextEnergyTier, hasCert, addRep } from './derived';
 import { addPropWork, proposalSession, reviewReady, runReview, REVIEWS, qaReady, askQuestions } from './bids';
 import { checkAchievements } from './achievements';
 import { sleep } from './time';
@@ -118,7 +118,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const e = spend(A.teaming.e, A.teaming.h); if (e) return e;
     S.invites = S.invites.filter((i: any) => i.co !== co);
     const o = genOpp({ tier: 'sub', seen: 'network' }); o.prime = co as string; o.capture = 30; o.tracked = true; o.due = S.day + G.rng.int(14, 24); S.opps.push(o);
-    S.rep = Math.min(100, S.rep + 1); gainXP('bd', 10); addPrel(co as string, 6);
+    addRep(1); gainXP('bd', 10); addPrel(co as string, 6);
     log(`Teaming meeting at ${co}. They want you on ${o.title} as a subcontractor, with a strong head start.`, 'good'); return '';
   },
   mixer: () => {

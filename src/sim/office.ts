@@ -5,7 +5,7 @@ import { BALANCE as B, LEVELS } from '../config/balance';
 import { AGENCIES, COMPANY_PREFIX, COMPANY_SUFFIX, FUNCTIONS, SERVICES, type ServiceDomain } from '../config/content';
 import { clamp } from '../core/modifiers';
 import { post } from '../core/ledger';
-import { branchSeats, seatsUsed, ttm } from './derived';
+import { branchSeats, seatsUsed, ttm, addRep } from './derived';
 import { genCandidate, salaryFor } from './people';
 import { checkAchievements } from './achievements';
 
@@ -44,7 +44,7 @@ export function acquire(tid: string) {
   }
   S.pastPerf.push({ title: t.name + ' legacy work', agency: t.agency, rating: 4 });
   S.acqTargets = S.acqTargets.filter(x => x.id !== tid); S.stats.acquisitions++;
-  S.rep = clamp(S.rep + 6, 0, 100);
+  addRep(6);
   log(`You acquired ${t.name}: ${t.size} people and ${money(t.rev)} in revenue.`, 'big'); checkAchievements();
 }
 void LEVELS;

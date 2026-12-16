@@ -72,6 +72,8 @@ export function pmFor(c: Contract): Person | null {
 /** Daily: two days after a scope offer or complaint lands, the contract's PM handles it unless you already did. */
 export function dailyDelivery() {
   const S = G.S;
+  // offers and complaints nobody answered lapse; drop them (and ones for contracts that ended) so they do not pile up
+  if (cevents().some(e => e.until < S.day)) (S as any).cevents = cevents().filter(e => e.until >= S.day && S.contracts.some(c => c.id === e.cid));
   for (const ev of openCEvents()) {
     const c = S.contracts.find(x => x.id === ev.cid); if (!c) continue;
     const pm = pmFor(c); if (!pm) continue;

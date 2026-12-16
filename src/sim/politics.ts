@@ -55,6 +55,8 @@ export function weeklyPolitics() {
   const S = G.S, rng = G.rng, E = S.employees;
   const alive = new Set(E.map(e => e.id));
   (S as any).bonds = bonds().filter(b => alive.has(b.a) && alive.has(b.b));
+  // issues nobody answered lapse (openIssues hides them); drop them so they do not pile up in the save
+  (S as any).issues = issues().filter(i => i.until >= S.day);
   if (E.length < 3) return;
   const groups = new Map<string, Person[]>(); for (const e of E) { const g = groups.get(e.assign) || []; g.push(e); groups.set(e.assign, g); }
   const tries = Math.min(60, Math.ceil(E.length / 3));
@@ -126,7 +128,7 @@ export function resolveIssue(id: string, choice: number): string {
     const e = S.employees.find(x => x.id === i.data.eid) as any; if (!e) return '';
     delete e.flight;
     if (choice === 0) { e.salary += i.data.raise; e.morale = Math.min(100, Math.max(e.morale, 45) + 25); e.countered = S.day; for (const o of S.employees) if (o !== e && o.fn === e.fn) o.morale -= 1; log(`You countered and ${e.name} is staying.`, 'good'); }
-    else { S.employees = S.employees.filter(x => x !== e); S.stats.quits++; ((S as any).exits ||= []).push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); log(`${e.name} left for a competitor. You parted on good terms.`); }
+    else { S.employees = S.employees.filter(x => x !== e); S.stats.quits++; const ex: any[] = ((S as any).exits ||= []); ex.push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); if (ex.length > 60) ex.shift(); log(`${e.name} left for a competitor. You parted on good terms.`); }
   } else {
     const e = S.employees.find(x => x.id === i.data.eid); if (!e) return '';
     if (choice === 0) {

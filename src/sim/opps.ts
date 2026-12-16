@@ -131,7 +131,10 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     const Z = (B as any).size, r = sizeReceipts(), t = Math.min(1, Math.max(0, (r - Z.standard) / (Z.midTierTop - Z.standard)));
     b.add(t < 1 ? 'Mid-tier: too big for set-asides, too small to beat the giants' : 'Large business, competing with the giants', Z.midTierPenalty * (1 - 0.6 * t));
   }
-  if (isBlueBird(opp)) b.add('Blue bird: you never met this customer', W.blueBird);
+  // blue birds: on real set-aside and open competitions the evaluators favor firms that shaped the requirement,
+  // so a cold bid tops out near blueBirdMax however strong the company is (added at the end, below)
+  const coldCap = isBlueBird(opp) && !['micro', 'sub', 'to'].includes(opp.tier);
+  if (isBlueBird(opp) && !coldCap) b.add('Blue bird: you never met this customer', W.blueBird);
   else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W.captureWeight);
   if (opp.tier !== 'vehicle') { const cl = leadBonus('cap', opp); if (cl) b.add(cl[0], cl[1]); }
   if (prop && opp.tier !== 'vehicle') { const pl = leadBonus('prop', prop); if (pl) b.add(pl[0], pl[1]); }
@@ -179,7 +182,14 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.tier === 'sub' && opp.prime) { const pr = prel(opp.prime); b.add(pr >= 1 ? `Relationship with ${opp.prime} (${tierOf(pr).name.toLowerCase()})` : `Nobody at ${opp.prime} knows you`, pr >= 1 ? pr * 0.22 : -6); }
   if ((opp as any).rivalPrime) b.add(`Competing against ${(opp as any).rivalPrime}`, -6);
   if (opp.tier === 'sub' && opp.prime) { const n = S.contracts.filter(c => c.prime === opp.prime).length; if (n >= 2) b.add(`You already sub on ${n} ${opp.prime} contracts; they spread work across small firms`, -Math.min(40, (n - 1) * 7)); }
-  if (opp.tier !== 'micro' && opp.tier !== 'vehicle') { const n = S.contracts.filter(c => S.day - c.startDay < 180 && c.tier !== 'micro').length; if (n > 5) b.add(`${n} new contracts in six months: evaluators doubt you can staff another`, -Math.min(20, (n - 5) * 1.5)); }
+  if (opp.tier !== 'micro' && opp.tier !== 'vehicle') {
+    const fresh = S.contracts.filter(c => S.day - c.startDay < 180 && c.tier !== 'micro'), n = fresh.length, room = 5 + Math.floor(S.employees.length / 25);
+    if (n > room) b.add(`${n} new contracts in six months: evaluators doubt you can staff another`, -Math.min(20, (n - room) * 1.5));
+    // growth rate: seats won in the last six months plus this job, against the people you have. Doubling in half a year is a red flag.
+    const seats = fresh.reduce((a, c) => a + c.lcats.reduce((x, l) => x + l.n, 0), 0) + opp.lcats.reduce((a, l) => a + l.n, 0);
+    const g = seats / Math.max(W.growthFloor, S.employees.length);
+    if (g > W.growthPivot) b.add(`Growing fast: ${Math.round(seats)} new seats in six months on a staff of ${S.employees.length}`, -Math.min(W.growthMax, W.growthEach * Math.log2(g / W.growthPivot)));
+  }
   if (opp.tier !== 'sub' && opp.tier !== 'micro') { const n = S.contracts.filter(c => c.office === opp.office && c.tier !== 'sub' && c.tier !== 'micro').length; if (n >= 3) b.add(`You already hold ${n} contracts with ${buyer(opp.office).short}; contracting officers spread awards`, -Math.min(18, (n - 2) * 3)); }
   if (opp.tier !== 'sub' && opp.tier !== 'micro' && mentors()) b.add('Mentor-protege past performance from a partner prime', Math.min(2, mentors()) * W.ppEach);
   if (opp.tier === 'sub') b.add(S.contacts ? `People you know at primes (${S.contacts})` : 'No contacts at the prime', S.contacts ? Math.min(W.contactMax, S.contacts * W.contactEach) : W.noContacts);
@@ -203,6 +213,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   }
   const cap = capacity();
   if (opp.value > cap) b.add('Agency doubts you can handle a job this size', -Math.min(W.capacityMaxPenalty, W.capacityBasePenalty + W.capacityLogPenalty * Math.log2(opp.value / cap)));
+  if (coldCap) b.add('Blue bird: you never met this customer or shaped the requirement', Math.min(W.blueBird, W.blueBirdMax - b.raw()));
   return b;
 }
 /** Annual value of the biggest job you can cite: finished contracts, or live ones with six good months. */

@@ -14,7 +14,7 @@ import { FUNCTIONS } from '../config/content';
 import type { Contract } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
-import { branchList, coverage, creditLimit, office, overheadSavings, wsCount, staffByContract, staffChanged, bureaucracy, isSmall, sizeReceipts } from './derived';
+import { branchList, coverage, creditLimit, office, overheadSavings, wsCount, staffByContract, staffChanged, bureaucracy, isSmall, sizeReceipts, addRep } from './derived';
 import { cityOf } from '../config/cities';
 import { netDaysFor, txFeeFor } from './sled';
 import { agency, buyer, addRel, genOpp } from './opps';
@@ -24,6 +24,8 @@ export const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Go
 export function cparsBreakdown(c: Contract) {
   const k = coverage(c), C = B.cpars;
   const b = new Breakdown('CPARS score').add('Floor', C.base).add(`Staffing ${Math.round(k.cov * 100)}%`, k.cov * C.coverage);
+  // the CO notices empty seats long before the work stops: a contract a third unstaffed is a problem, half unstaffed is a failure
+  if (k.cov < C.understaffedFrom) b.add('Seats left unfilled', -C.understaffed * (C.understaffedFrom - k.cov));
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
   b.add('Contracts and compliance team', wsCount('contracts') * C.contractsWeight);
   if (k.staff.some(e => e.fn === 'pm')) b.add('Program manager on the contract', C.pmBonus);
@@ -36,7 +38,7 @@ export function cparsBreakdown(c: Contract) {
 
 function processContracts(day: number) {
   const S = G.S, C = B.cpars;
-  let billed = 0;
+  let billed = 0, goods = 0;
   const byC = staffByContract();
   for (const c of S.contracts) {
     const k = coverage(c, byC);
@@ -49,7 +51,7 @@ function processContracts(day: number) {
     c.cpars.push(score); c.monthsDone++; c.selfDays = 0;
     c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
     if (score === 5) S.stats.exceptional++;
-    if (score >= 4) S.rep = clamp(S.rep + C.goodRep, 0, 100);
+    if (score >= 4) goods++;
     if (score <= 2) { S.rep = clamp(S.rep + C.badRep, 0, 100); log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, 'bad'); }
     if (score <= 1) {
       c.badMonths++;
@@ -66,6 +68,8 @@ function processContracts(day: number) {
     } else c.badMonths = 0;
     if (!c.terminated) monthlyDelivery(c);
   }
+  // good ratings build reputation, but a known name comes from years of it, not from holding many contracts at once
+  if (goods) addRep(C.goodRep * Math.min(B.rep.cparsMonthlyMax, goods));
   for (const c of S.contracts.filter(c => !c.terminated && c.monthsDone >= c.months)) {
     S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3, annual: c.annual });
     log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, 'good');
@@ -92,7 +96,7 @@ export function dailyFinance(day: number) {
     if (!rev) continue;
     post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
     c.billedMonth = cents((c.billedMonth || 0) + rev);
-    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays), amt: rev, c: c.id, m: c.title });
+    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays), amt: rev, c: c.id }); // title is looked up when it is paid
     const fee = cents(rev * txFeeFor(c.office));
     if (fee) post(S, { d: day, a: 'fees', pl: -fee, cash: -fee, c: c.id, m: 'State e-procurement fee, ' + c.title });
   }
@@ -118,7 +122,7 @@ export function dailyFinance(day: number) {
   if (due.length) {
     S.arq = (S.arq || []).filter(x => x.due > day);
     const by: Record<string, { amt: number; m: string }> = {};
-    for (const x of due) { const k = x.c || 'x'; (by[k] ||= { amt: 0, m: x.m || 'Invoice' }).amt += x.amt; }
+    for (const x of due) { const k = x.c || 'x'; (by[k] ||= { amt: 0, m: x.m || S.contracts.find(c => c.id === x.c)?.title || (S.months[S.months.length - 1]?.byContract[k]?.title) || 'Invoice' }).amt += x.amt; }
     for (const [k, v] of Object.entries(by)) post(S, { d: day, a: 'collections', pl: 0, cash: v.amt, c: k === 'x' ? undefined : k, m: 'Payment received: ' + v.m });
   }
   S.ar = cents((S.arq || []).reduce((a, x) => a + x.amt, 0));
@@ -139,6 +143,9 @@ function postCosts(day: number) {
   monthlyLoans(day);
   const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
   post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
+  // corporate costs that grow with the business: audit, legal, accounting systems, business insurance, state taxes
+  const ga = Math.round((S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy());
+  if (ga > 0) post(S, { d: day, a: 'ga', pl: -ga, cash: -ga, m: 'Audit, legal, accounting systems and business taxes' });
 }
 
 const B_size = () => (B as any).size.standard;

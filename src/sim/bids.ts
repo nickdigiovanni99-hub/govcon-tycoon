@@ -10,7 +10,7 @@ import { FUNCTIONS } from '../config/content';
 import type { Proposal, Opp } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field, winBreakdown } from './opps';
-import { personOutput, bureaucracy, wsCount, wsPeople, wsShare } from './derived';
+import { personOutput, bureaucracy, wsCount, wsPeople, wsShare, addRep, ttm } from './derived';
 import { tally } from './backoffice';
 import { checkAchievements } from './achievements';
 import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead, totalSlots, personTally, teamLog, first, leadsChanged } from './leads';
@@ -114,7 +114,7 @@ function award(p: Proposal) {
   S.library = Math.min(B.proposal.libraryMax, S.library + 1);
   if (o.tier === 'vehicle') {
     const v = vehicle(o.vehicle!);
-    if (win) { S.vehicles[v.id] = { status: 'held', day: S.day }; S.rep = clamp(S.rep + 5, 0, 100); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
+    if (win) { S.vehicles[v.id] = { status: 'held', day: S.day }; addRep(5); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
       modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}\n\nTask orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true); }
     else { delete S.vehicles[v.id]; S.stats.losses++; log(`Not selected for ${v.name}. ${v.how === 'apply' ? 'GSA rejected the offer; fix the gaps and reapply.' : 'Wait for the next on-ramp.'}`, 'bad');
       modal('Not selected', `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`); }
@@ -134,7 +134,8 @@ function award(p: Proposal) {
   const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * (p.price === 'aggressive' && hasPerk('rates') ? 0.985 : B.pricing[p.price])), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
   S.contracts.push(c);
-  S.rep = clamp(S.rep + (o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8), 0, 100);
+  // a win builds your name in proportion to how big it is for you: a small sub barely registers for a large firm
+  addRep((o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8) * Math.max(B.rep.minWinShare, Math.min(1, c.annual / Math.max(1, ttm() * B.rep.bigWinShare))));
   addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
   log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? 's' : ''}.`, 'big');
   const firstWin = S.stats.wins === 1;
@@ -206,7 +207,7 @@ export const bidRules = (): BidRules => {
   if (r.v !== 2) { r.v = 2; if (r.maxOpen === 3) r.maxOpen = 0; } // the old default was a flat 3
   return r;
 };
-export function setBidRule(k: keyof BidRules, v: any) { (bidRules() as any)[k] = v; }
+export function setBidRule(k: keyof BidRules, v: any) { const r: any = bidRules(); r[k] = v; if (k === 'on') { r.set = true; r.init = true; } }
 /** How many proposals the bid rules will keep open at once. */
 export function bidLimit() { const r = bidRules(), cap = Math.max(1, totalSlots('prop')); return r.maxOpen > 0 ? Math.min(r.maxOpen, cap) : cap; }
 /** Days the team would need to write this one if the person with the most room took it. */
@@ -226,7 +227,7 @@ export function dailyBidRules() {
   const S = G.S, r = bidRules();
   if (wsCount('prop') <= 0) return;
   // the first proposal hire switches the bid rules on: the team picks up RFPs your capture team is tracking
-  if (!(r as any).init) { (r as any).init = true; if (!r.on) { r.on = true; log('Your proposal team will now pick up RFPs you are tracking on their own. Tune it in Pipeline, Bid rules.', 'good'); } }
+  if (!(r as any).init) { (r as any).init = true; if (!r.on && !(r as any).set) { r.on = true; log('Your proposal team will now pick up RFPs you are tracking on their own. Tune it in Pipeline, Bid rules.', 'good'); } }
   if (!r.on) return;
   const open = S.props.filter(p => !p.submitted).length;
   const cands = S.opps.filter(o => o.stage === 'rfp' && o.tier !== 'vehicle' && (!r.tracked || o.tracked) && !canBid(o));
@@ -240,7 +241,7 @@ export function dailyBidRules() {
     return;
   }
   // do not pile on work you cannot staff: with many open seats on current contracts, the team waits
-  const gaps = staffingGaps().reduce((a, g) => a + g.short, 0), maxGap = Math.max(2, Math.round(S.employees.length * 0.12));
+  const gaps = staffingGaps().reduce((a, g) => a + g.short, 0), maxGap = Math.max(2, Math.round(S.employees.length * B.win.bidRulesMaxGap));
   if (gaps > maxGap) {
     if (cands.length && S.day - ((S as any).lastGapNote || -99) >= 14) { (S as any).lastGapNote = S.day; teamLog(`Bid rules are holding off on new RFPs: ${gaps} seats are still open on current contracts. Staff those first, or a cure notice comes next.`, null, 'bad'); }
     return;

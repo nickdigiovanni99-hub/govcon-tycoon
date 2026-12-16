@@ -32,6 +32,15 @@ export function hasCert(c: string) {
 /** Average annual revenue over the last three years (or since founding): what the SBA size standard looks at. */
 export function sizeReceipts() { const m = G.S.months.slice(-36); if (!m.length) return 0; return m.reduce((a, x) => a + (x.pl.revenue || 0), 0) / Math.max(1, m.length / 12); }
 export function isSmall() { return sizeReceipts() < (B as any).size.standard; }
+/**
+ * Change reputation. Gains shrink as reputation climbs (it takes years of good work to be a known name),
+ * losses land in full.
+ */
+export function addRep(d: number) {
+  const S = G.S, R = B.rep;
+  if (d > 0) d *= Math.max(R.minGain, Math.min(1, (100 - S.rep) / (100 - R.softFrom)));
+  S.rep = Math.max(0, Math.min(100, S.rep + d));
+}
 /** Overhead multiplier for big companies: more layers, more process. */
 export function bureaucracy() { const n = G.S.employees.length, Z = (B as any).size; return n > Z.bureaucracyFrom ? 1 + Z.bureaucracyPerDoubling * Math.log2(n / Z.bureaucracyFrom) : 1; }
 export function eligibleSetAside(sa: string) {
@@ -122,7 +131,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings());
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy();
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {

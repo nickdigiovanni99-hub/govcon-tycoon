@@ -31,6 +31,33 @@ export function closeDay(S: GameState, d: number) {
   for (let k = S.ledger.length - 1; k >= 0 && S.ledger[k].d >= d; k--) { const t = S.ledger[k]; if (t.d !== d) continue; if (t.cash > 0) i += t.cash; else o -= t.cash; }
   (S.days ||= []).push({ d, in: cents(i), out: cents(o), end: cents(S.cash), r: Math.round(S.rep * 10) / 10 });
   if (S.days.length > 400) S.days.splice(0, S.days.length - 400);
+  if (d % 3 === 0) compactOpen(S, d);
+}
+/**
+ * Every three days, inside the open month: lines older than three days fold into one accrual line per account and contract
+ * (dated the first of the month) and one cash line per day and account. Month totals, contract P&L and the daily
+ * cash view come out the same; only the line-by-line detail of older days goes. Without this a 600-person firm
+ * carried 20,000+ lines (3 MB) by month-end.
+ */
+export function compactOpen(S: GameState, day: number) {
+  if (S.ledger.length < 1500) return;
+  const open = monthIndex(day), start = (open - 1) * 30 + 1, cut = day - 3;
+  const rest: Txn[] = [], acc = new Map<string, Txn>(), cash = new Map<string, Txn & { n: number }>();
+  for (const t of S.ledger) {
+    if (t.d < start || t.d > cut) { rest.push(t); continue; }
+    if (t.pl) {
+      const k = t.a + '|' + (t.c || ''), m = acc.get(k);
+      if (!m) acc.set(k, { d: start, a: t.a, pl: t.pl, cash: 0, c: t.c, m: t.m }); else m.pl = cents(m.pl + t.pl);
+    }
+    if (t.cash) {
+      const k = t.d + '|' + t.a + '|' + (t.cash > 0 ? 1 : 0), m = cash.get(k);
+      if (!m) cash.set(k, { d: t.d, a: t.a, pl: 0, cash: t.cash, m: t.m, n: 1 }); else { m.cash = cents(m.cash + t.cash); m.n++; }
+    }
+  }
+  const folded: Txn[] = [...acc.values(), ...[...cash.values()].map(m => ({ d: m.d, a: m.a, pl: 0, cash: m.cash, m: m.n > 1 ? `${ACCOUNT_NAMES[m.a]} (${m.n} items)` : m.m }))];
+  const before = rest.filter(t => t.d < start), after = rest.filter(t => t.d >= start);
+  folded.sort((x, y) => x.d - y.d);
+  S.ledger = before.concat(folded, after);
 }
 export const monthIndex = (day: number) => Math.floor((day - 1) / 30) + 1;
 
@@ -65,7 +92,7 @@ export function compact(S: GameState) {
   const folded: Txn[] = [...merged.values()].map(m => ({ d: m.d, a: m.a, pl: 0, cash: m.cash, m: m.n > 1 ? `${ACCOUNT_NAMES[m.a]} (${m.n} items)` : m.m }));
   folded.sort((x, y) => x.d - y.d);
   S.ledger = folded.concat(keep);
-  const old = S.months.length - 24;
+  const old = S.months.length - 13;
   for (let i = 0; i < old; i++) if (Object.keys(S.months[i].byContract).length) S.months[i].byContract = {};
 }
 

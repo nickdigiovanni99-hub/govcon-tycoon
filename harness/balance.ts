@@ -8,7 +8,7 @@ const ONLY = process.argv[4];
 const STRATS: Strategy[] = ([
   { name: 'solo',    maxOpen: 2, hires: false, greedy: false, corp: false },
   { name: 'careful', maxOpen: 2, hires: true,  greedy: false, corp: true },
-  { name: 'greedy',  maxOpen: 4, hires: true,  greedy: true,  corp: false },
+  { name: 'greedy',  maxOpen: 4, hires: true,  greedy: true,  corp: true }, // grows the corporate team early and keeps almost no reserve
 ] as Strategy[]).filter(s => !ONLY || s.name === ONLY);
 const TRACE = !!process.argv[5];
 const years = +(process.argv[2] || 10), seeds = +(process.argv[3] || 6);
@@ -17,7 +17,7 @@ const BGS = ['capture', 'finance', 'grad'];
 function playDay(st: Strategy) {
   const S = G.S, C = A.BALANCE.capture;
   const fte = (o: A.Opp) => o.lcats.reduce((a, l) => a + l.n, 0);
-  const affordable = (o: A.Opp) => o.tier === 'vehicle' || (st.greedy ? fte(o) <= 6 + S.employees.length : st.hires ? fte(o) <= 1.5 + S.employees.length * 0.25 && o.value < 250000 + A.ttm() * 0.8 : fte(o) + S.contracts.reduce((a, c) => a + c.lcats.reduce((x, l) => x + l.n, 0), 0) + S.props.reduce((a, p) => a + fte(p.opp), 0) <= 1.3);
+  const affordable = (o: A.Opp) => o.tier === 'vehicle' || (st.greedy ? fte(o) <= 6 + S.employees.length : st.hires ? fte(o) <= 1.5 + S.employees.length * 0.25 && o.value < 250000 + A.ttm() * 0.8 && o.value / Math.max(0.5, fte(o)) >= 160000 : fte(o) + S.contracts.reduce((a, c) => a + c.lcats.reduce((x, l) => x + l.n, 0), 0) + S.props.reduce((a, p) => a + fte(p.opp), 0) <= 1.3);
   // target offices: the three warmest, or the first three if cold
   const targets = [...A.BUYERS].sort((a, b) => A.rel(b.id) - A.rel(a.id)).slice(0, 3);
   for (let g = 0; g < 16; g++) {
@@ -59,7 +59,7 @@ function playDay(st: Strategy) {
   }
   // back office: a sensible founder outsources once there are a few people, and does the rest by hand
   for (const d of A.choresDue()) { if (S.employees.length >= 4 && !A.vendorOn(d.c.vendor)) A.setVendor(d.c.vendor, true); else A.doChore(d.c.id); }
-  (G.S as any).autoStaff = false; // the bot staffs contracts itself
+  if ((G.S as any).autoStaff !== false) A.setAutoStaff(false); // the bot staffs contracts itself
   if (st.hires) manage(st);
   A.sleep();
 }
@@ -90,7 +90,7 @@ function manage(st: Strategy) {
     if (k.cov >= 0.95) { S.reqs.filter(r => (r as any).tag === 'c:' + c.id).forEach(r => A.closeReq(r.id)); continue; }
     const bench = S.employees.find(e => e.assign === 'bench' && c.lcats.some(l => l.fn === e.fn));
     if (bench) { A.setAssign(bench.id, 'c:' + c.id); continue; }
-    if (S.cash < reserve) continue;
+    if (S.cash < (st.greedy ? reserve : burn * 0.5)) continue; // a won contract pays for its own staff: careful players still staff it
     const l = c.lcats.find(l => true)!;
     hireFor(l.fn, 'c:' + c.id, c.annual / Math.max(1, k.req) / 1.3);
   }
@@ -100,7 +100,7 @@ function manage(st: Strategy) {
     const want: [string, A.FnId, number][] = [['prop', 'prop', n >= 12 ? 1 + Math.floor(n / 25) : 0], ['recruit', 'recruit', n >= 8 ? 1 + Math.floor(n / 25) : 0],
       ['bd', 'bd', n >= 6 ? 1 + Math.floor(n / 25) : 0], ['hr', 'hr', n >= 20 ? Math.ceil(n / 50) : 0], ['ops', 'admin', n >= 25 ? Math.ceil(n / 40) : 0], ['contracts', 'contracts', n >= 30 ? 1 : 0]];
     for (const [ws, fn, cnt] of want) {
-      if (S.employees.filter(e => e.assign === ws).length >= cnt || S.cash < burn * 3) { S.reqs.filter(r => (r as any).tag === ws).forEach(r => A.closeReq(r.id)); continue; }
+      if (S.employees.filter(e => e.assign === ws).length >= cnt || S.cash < (st.greedy ? burn * 0.5 : burn * 3)) { S.reqs.filter(r => (r as any).tag === ws).forEach(r => A.closeReq(r.id)); continue; }
       hireFor(fn, ws, 400000);
     }
   }
@@ -113,29 +113,77 @@ function manage(st: Strategy) {
   for (const e of S.employees.filter(e => e.assign === 'bench' && S.day - (e.hiredDay || 0) > 60)) if (!S.contracts.some(c => A.coverage(c).cov < 1)) A.fire(e.id);
 }
 
+const BRK: Record<string, { n: number; parts: Record<string, number>; ch: number }> = {};
+process.on('exit', () => { if (process.env.SWEEP) { console.log(`SWEEP: peak save ${(PEAK.n / 1e6).toFixed(2)} MB on day ${PEAK.day} (${PEAK.heads} people, ledger ${PEAK.ledger} lines ${(PEAK.lb / 1e6).toFixed(2)} MB)`); console.log(`SWEEP: ${BUGS.size} problem kinds`); for (const [k, v] of BUGS) console.log('  BUG', k, '::', v); } for (const [k, b] of Object.entries(BRK)) { console.log(`BREAKDOWN ${k} n=${b.n} avg chance ${(b.ch / b.n).toFixed(1)}`); for (const [l, v] of Object.entries(b.parts).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 22)) console.log('   ', (v / b.n).toFixed(1).padStart(6), l); } });
+// SWEEP=1: check the state for broken numbers, stuck items and runaway arrays every 30 days, and report save size at the end.
+const BUGS = new Map<string, string>(); const PEAK = { n: 0, day: 0, heads: 0, ledger: 0, lb: 0 };
+function bug(k: string, v: string) { if (!BUGS.has(k)) BUGS.set(k, `day ${G.S.day}: ${v}`); }
+function sweep(tag: string) {
+  const S: any = G.S;
+  const walk = (x: any, path: string, depth: number) => {
+    if (depth > 7 || x == null) return;
+    if (typeof x === 'number') { if (!isFinite(x)) bug('nonfinite ' + path.replace(/\[\d+\]/g, '[]'), `${path} = ${x}`); return; }
+    if (typeof x !== 'object') return;
+    if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) walk(x[i], path + '[' + i + ']', depth + 1); return; }
+    for (const k of Object.keys(x)) { if (x[k] === undefined && !['autoLead', 'lead'].includes(k)) {} walk(x[k], path + '.' + k, depth + 1); }
+  };
+  walk(S, 'S', 0);
+  for (const k of ['cash', 'rep', 'energy', 'ar', 'day'] as const) if (typeof S[k] !== 'number' || !isFinite(S[k])) bug('bad ' + k, String(S[k]));
+  if (S.rep < 0 || S.rep > 100) bug('rep range', String(S.rep));
+  if (S.ar < -1) bug('negative AR', String(S.ar));
+  for (const e of S.employees) {
+    if (!isFinite(e.morale) || e.morale < 0 || e.morale > 100) bug('morale range', `${e.name} ${e.morale}`);
+    if (!(e.salary > 0)) bug('salary', `${e.name} ${e.salary}`);
+    if (e.assign.startsWith('c:') && !S.contracts.some((c: any) => 'c:' + c.id === e.assign)) bug('employee on missing contract', `${e.name} ${e.assign}`);
+    if (e.split && !S.contracts.some((c: any) => c.id === e.split)) bug('split on missing contract', `${e.name} ${e.split}`);
+  }
+  const ids = new Set<string>(); for (const e of S.employees) { if (ids.has(e.id)) bug('duplicate employee id', e.id); ids.add(e.id); }
+  for (const c of S.contracts) {
+    if (c.monthsDone > c.months + 1) bug('contract past end', `${c.title} ${c.monthsDone}/${c.months}`);
+    if (c.terminated) bug('terminated contract kept', c.title);
+    if (c.lcats.some((l: any) => !(l.n > 0))) bug('contract with empty labor cat', c.title);
+  }
+  for (const p of S.props) {
+    if (!p.submitted && S.day > p.opp.due + 1) bug('unsubmitted proposal past due', `${p.opp.title} due ${p.opp.due}`);
+    if (p.submitted && S.day > p.awardDay + 1) bug('submitted proposal never awarded', `${p.opp.title} award ${p.awardDay}`);
+  }
+  for (const o of S.opps) if (o.due < S.day - 1) bug('stale opp', `${o.title} due ${o.due}`);
+  for (const r of S.reqs) { if (r.seats <= 0) bug('req with no seats', r.id); if (r.forC && !S.contracts.some((c: any) => c.id === r.forC)) bug('req for missing contract', r.id); if (S.day - r.opened > 400) bug('req open > 400 days', `${r.fn} opened ${r.opened}`); }
+  for (const i of (S.issues || [])) if (i.day != null && S.day - i.day > 120) bug('issue open > 120 days', JSON.stringify(i).slice(0, 120));
+  for (const [k, v] of Object.entries(S)) if (Array.isArray(v) && v.length > 1500) bug('big array ' + k, String(v.length));
+  if (S.day % 90 === 0) { const n = JSON.stringify(S).length; if (n > PEAK.n) Object.assign(PEAK, { n, day: S.day, heads: S.employees.length, ledger: S.ledger.length, lb: JSON.stringify(S.ledger).length }); }
+  void tag;
+}
 const SEEN = new Set<string>(); const BIDLOG: [string, string, number, number, number][] = [];
 process.on('exit', () => { if (!TRACE) return; const g: Record<string, number[]> = {}; for (const [st, t, c, ch] of BIDLOG) { const k = `${st} ${t} ${c < 1 ? 'bluebird' : c < 30 ? 'cap<30' : c < 60 ? 'cap30-60' : 'cap60+'}`; (g[k] ||= []).push(ch); } for (const k of Object.keys(g).sort()) console.log(k.padEnd(28), 'n', String(g[k].length).padStart(4), 'avg chance', (g[k].reduce((a, b) => a + b, 0) / g[k].length).toFixed(1)); });
 const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0; };
 const fmt = (v: number) => A.moneyShort(v);
 console.log(`GovCon Tycoon balance run: ${years} years, ${seeds} seeds per background, backgrounds ${BGS.join(', ')}\n`);
 for (const st of STRATS) {
+  const YR: Record<number, { rev: number[]; heads: number[]; margin: number[]; dead: number; n: number; bids: number[] }> = {};
   const rows: Record<string, number[]> = { y1: [], y3: [], y5: [], y10: [], heads: [], term: [], died: [], firstWin: [], margin: [], cashMin: [] };
   for (const bg of BGS) for (let s = 0; s < seeds; s++) {
     A.newGame(bg, { name: 'Bot', company: 'Bot Co', look: {} as any, certs: s % 2 ? ['8(a)'] : ['WOSB'] }, 1000 + s * 7919 + bg.length); G.instant = true;
-    let firstWin = 0, cashMin = Infinity;
+    let firstWin = 0, cashMin = Infinity, lastBids = 0;
     const snap: Record<number, number> = {};
     for (let d = 0; d < years * 360 && !G.S.gameOver; d++) {
-      playDay(st);
+      try { playDay(st); } catch (e: any) { bug('exception ' + String(e?.message).slice(0, 80), String(e?.stack).split('\n').slice(0, 4).join(' | ')); if (!process.env.SWEEP) throw e; }
+      if (process.env.SWEEP && G.S.day % 30 === 0) sweep(st.name);
       if (process.env.DUMP && G.S.day === +(process.env.DUMPDAY || 1000) && s === 0 && bg === 'capture') require('fs').writeFileSync(process.env.DUMP, JSON.stringify(G.S));
-      for (const p of G.S.props) if (p.submitted && !SEEN.has(p.id)) { SEEN.add(p.id); BIDLOG.push([st.name, p.opp.tier, Math.round(p.opp.capture), p.chance || 0, A.rel(p.opp.office)]); }
+      for (const p of G.S.props) if (p.submitted && !SEEN.has(p.id)) { SEEN.add(p.id); BIDLOG.push([st.name, p.opp.tier, Math.round(p.opp.capture), p.chance || 0, A.rel(p.opp.office)]); if (process.env.BREAK && G.S.day > +(process.env.BREAK)) { const k = p.opp.tier; const b = (BRK[k] ||= { n: 0, parts: {} as Record<string, number>, ch: 0 }); b.n++; b.ch += p.chance || 0; for (const it of A.winBreakdown(p.opp, p).parts) { const lbl = it.label.replace(/[0-9$.,%()]+/g, '#').replace(/: .*/, '').slice(0, 48); b.parts[lbl] = (b.parts[lbl] || 0) + it.value; } } }
       if (!firstWin && G.S.stats.wins) firstWin = G.S.day;
       cashMin = Math.min(cashMin, G.S.cash);
-      if (G.S.day % 360 === 1) snap[(G.S.day - 1) / 360] = A.ttm();
-      if (TRACE && s === 0 && bg === 'capture' && G.S.day % 90 === 1) { const m = G.S.months[G.S.months.length - 1]; const p = m ? A.pnl(m) : null; const asg: Record<string, number> = {}; G.S.employees.forEach(e => { const k = e.assign.startsWith('c:') ? 'contract' : e.assign; asg[k] = (asg[k] || 0) + 1; });
-        console.log(`  d${G.S.day} cash ${fmt(G.S.cash)} rev ${p ? fmt(p.revenue) : 0} op ${p ? fmt(p.operating) : 0} contracts ${G.S.contracts.length} cov ${G.S.contracts.map(c => Math.round(A.coverage(c).cov * 100)).join(',')} ${JSON.stringify(asg)}`); }
+      if (G.S.day % 360 === 1) { const yr = (G.S.day - 1) / 360; snap[yr] = A.ttm(); if (yr >= 1) { const ms = G.S.months.slice(-12).map(m => A.pnl(m)); const rv = ms.reduce((a, m) => a + m.revenue, 0); (YR[yr] ||= { rev: [], heads: [], margin: [], dead: 0, n: 0, bids: [] }); YR[yr].n++; YR[yr].rev.push(rv); YR[yr].heads.push(G.S.employees.length); if (rv > 0) YR[yr].margin.push(ms.reduce((a, m) => a + m.operating, 0) / rv * 100); YR[yr].bids.push(G.S.stats.bids - (lastBids || 0)); lastBids = G.S.stats.bids; } }
+      if (TRACE && s === +(process.env.TS || 0) && bg === (process.env.TBG || 'capture') && G.S.day % 90 === 1) { const m = G.S.months[G.S.months.length - 1]; const p = m ? A.pnl(m) : null; const asg: Record<string, number> = {}; G.S.employees.forEach(e => { const k = e.assign.startsWith('c:') ? 'contract' : e.assign; asg[k] = (asg[k] || 0) + 1; });
+        console.log(`  d${G.S.day} cash ${fmt(G.S.cash)} rev ${p ? fmt(p.revenue) : 0} op ${p ? fmt(p.operating) : 0} contracts ${G.S.contracts.length} ${process.env.DIAG ? `opps ${G.S.opps.length} (fc ${G.S.opps.filter(o => o.stage === 'forecast').length} ss ${G.S.opps.filter(o => o.stage === 'sources').length} rfp ${G.S.opps.filter(o => o.stage === 'rfp').length}) tracked ${G.S.opps.filter(o => o.tracked).length} capFree ${A.freeSlots('cap')}/${A.totalSlots('cap')} propOpen ${G.S.props.filter(p => !p.submitted).length}/${A.bidLimit()} gaps ${A.staffingGaps().reduce((a, g) => a + g.short, 0)} rep ${Math.round(G.S.rep)} warm ${A.BUYERS.filter(b => A.rel(b.id) >= 30).length} wins ${G.S.stats.wins}/${G.S.stats.bids}` : `cov ${G.S.contracts.map(c => Math.round(A.coverage(c).cov * 100)).join(',')}`} ${JSON.stringify(asg)}`); }
     }
+    if (G.S.gameOver) for (let y = Math.floor(G.S.day / 360) + 1; y <= years; y++) { (YR[y] ||= { rev: [], heads: [], margin: [], dead: 0, n: 0, bids: [] }).dead++; YR[y].n++; YR[y].rev.push(0); YR[y].heads.push(0); }
+    if (!G.S.gameOver && !snap[years]) { const y = years; const ms = G.S.months.slice(-12).map(m => A.pnl(m)); const rv = ms.reduce((a, m) => a + m.revenue, 0); (YR[y] ||= { rev: [], heads: [], margin: [], dead: 0, n: 0, bids: [] }); YR[y].n++; YR[y].rev.push(rv); YR[y].heads.push(G.S.employees.length); if (rv > 0) YR[y].margin.push(ms.reduce((a, m) => a + m.operating, 0) / rv * 100); YR[y].bids.push(G.S.stats.bids - lastBids); }
     rows.y1.push(snap[1] || 0); rows.y3.push(snap[3] || 0); rows.y5.push(snap[5] || 0); rows.y10.push(snap[10] || A.ttm());
     if (G.S.gameOver && TRACE) console.log("  died", bg, s, "day", G.S.day, "heads", G.S.employees.length, "contracts", G.S.contracts.length, "terms", G.S.stats.terminations, G.S.log.slice(0,4).map(l=>l.text).join(" / "));
+    if (process.env.SWEEP) { sweep(st.name); const js = JSON.stringify(G.S); const sz: [string, number][] = Object.entries(G.S).map(([k, v]) => [k, JSON.stringify(v)?.length || 0]); sz.sort((a, b) => b[1] - a[1]);
+      console.log(`  save ${bg}${s} ${(js.length / 1e6).toFixed(2)} MB day ${G.S.day} heads ${G.S.employees.length}: ` + sz.slice(0, 10).map(([k, n]) => `${k} ${(n / 1e3).toFixed(0)}k${Array.isArray((G.S as any)[k]) ? '/' + (G.S as any)[k].length : ''}`).join(', ')); }
+    if (process.env.SEEDS) console.log(`  seed ${bg}${s}: ${G.S.gameOver ? 'DIED day ' + G.S.day : 'ok'} ttm ${fmt(A.ttm())} heads ${G.S.employees.length} terms ${G.S.stats.terminations} wins ${G.S.stats.wins}/${G.S.stats.bids} rep ${Math.round(G.S.rep)} y: ${Object.values(snap).map(v => fmt(v)).join(' ')}`);
     rows.heads.push(G.S.employees.length); (rows as any).wr = ((rows as any).wr || []).concat([G.S.stats.bids ? G.S.stats.wins / G.S.stats.bids * 100 : 0]); rows.term.push(G.S.stats.terminations); rows.died.push(G.S.gameOver ? 1 : 0);
     rows.firstWin.push(firstWin || 9999); rows.cashMin.push(cashMin);
     const last = G.S.months.slice(-12).map(m => A.pnl(m)); const rev = last.reduce((a, m) => a + m.revenue, 0);
@@ -146,5 +194,7 @@ for (const st of STRATS) {
   const ex = rows as any;
   console.log(`${st.name.toUpperCase()}  bankrupt ${rows.died.reduce((a, b) => a + b, 0)}/${n}  first win day median ${pct(rows.firstWin, 0.5)}`);
   console.log(`  revenue last 12 months (median, 10th-90th pct): yr1 ${fmt(pct(rows.y1, .5))} (${fmt(pct(rows.y1, .1))}-${fmt(pct(rows.y1, .9))})  yr3 ${fmt(pct(rows.y3, .5))}  yr5 ${fmt(pct(rows.y5, .5))}  yr10 ${fmt(pct(rows.y10, .5))} (${fmt(pct(rows.y10, .1))}-${fmt(pct(rows.y10, .9))})`);
+  console.log('  yr  revenue med (p10-p90)        heads med (p90)  margin med (p10-p90)  bids/yr med  dead(cum)');
+  for (let y = 1; y <= years; y++) { const r = YR[y]; if (!r) continue; console.log(`  ${String(y).padStart(2)}  ${fmt(pct(r.rev, .5)).padStart(7)} (${fmt(pct(r.rev, .1))}-${fmt(pct(r.rev, .9))})`.padEnd(36) + `${String(pct(r.heads, .5)).padStart(6)} (${pct(r.heads, .9)})`.padEnd(17) + `${pct(r.margin, .5).toFixed(1).padStart(6)}% (${pct(r.margin, .1).toFixed(0)}..${pct(r.margin, .9).toFixed(0)})`.padEnd(22) + `${String(pct(r.bids, .5)).padStart(8)}     ${r.dead}/${r.n}`); }
   console.log(`  headcount median ${pct(rows.heads, .5)}  terminations median ${pct(rows.term, .5)}  operating margin last yr median ${pct(rows.margin, .5).toFixed(1)}%  win rate median ${pct(ex.wr, .5).toFixed(0)}%  lowest cash median ${fmt(pct(rows.cashMin, .5))}\n`);
 }
