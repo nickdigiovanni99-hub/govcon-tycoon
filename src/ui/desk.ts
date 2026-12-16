@@ -167,7 +167,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
   people: { name: 'People', intro: 'Every person bills against a seat. Benched staff cost salary and earn nothing.', steps: [
     ['Hiring', 'Open a requisition, wait for applicants, interview, offer. Founders can onboard 5 people a month; recruiters and HR raise that cap.'],
     ['Morale', 'Pay, workload, bonds with coworkers and the office drive morale. Skilled unhappy people bring you a rival offer: counter it or wish them well.'],
-    ['Delegation', 'Send staff to meetings, let the proposal team run reviews, and hire a corporate team so you are not doing every task yourself.'],
+    ['Delegation', 'Every pursuit and proposal has a lead. Capture managers qualify and work pursuits, proposal staff write, review and submit, recruiters fill open seats, and program managers answer customers. Leave a lead on Auto or pick one in Pipeline and Proposals. Anything you lead yourself waits for your hours.'],
     ['Exit interviews', 'The Team app lists why people left. Fix the top reason first.'],
   ] },
   calendar: { name: 'The federal calendar', intro: 'The government buys on a fiscal year that starts October 1.', steps: [
@@ -308,11 +308,11 @@ function pipelineTable() {
   const tot = rows.reduce((a, r) => a + (r.o.tier === 'vehicle' ? 0 : r.o.value), 0);
   const wtd = rows.reduce((a, r) => { const ch = r.p ? (r.p.submitted ? r.p.chance : winChance(r.o, r.p)) : winChance(r.o, null); return a + (r.o.tier === 'vehicle' ? 0 : r.o.value * (ch || 0) / 100); }, 0);
   return `<section class="card ptab"><header class="soonh"><h2>Pipeline</h2><p class="sub">${rows.length} pursuits · ${moneyShort(tot)} total · ${moneyShort(wtd)} weighted by Pwin</p>${pipeToggle()}</header>
-    <div class="soonw"><table class="fin soont"><thead><tr><th>Opportunity / buyer</th><th class="num">Value</th><th>Set-aside</th><th>Vehicle / prime</th><th>Stage</th><th>Next milestone</th><th class="num">Capture</th><th class="num">Pwin</th></tr></thead><tbody>
+    <div class="soonw"><table class="fin soont"><thead><tr><th>Opportunity / buyer</th><th class="num">Value</th><th>Set-aside</th><th>Vehicle / prime</th><th>Stage</th><th>Lead</th><th>Next milestone</th><th class="num">Capture</th><th class="num">Pwin</th></tr></thead><tbody>
     ${rows.map(({ o, p, stage, next }) => { const ch = p ? (p.submitted ? p.chance : winChance(o, p)) : winChance(o, null); const d = next[1] as number;
       return `<tr data-act="app" data-id="${p ? 'props' : 'pipe'}" class="${d - S.day <= 3 && stage !== 'Submitted' && stage !== 'Forecast' ? 'hot' : ''}"><td class="sopp"><span>${esc(o.title)}</span><small>${esc(buyer(o.office)?.name || '')}</small></td>
       <td class="num">${o.tier === 'vehicle' ? 'IDIQ' : moneyShort(o.value)}</td><td>${esc(saOf(o) || '–')}</td><td>${o.vehicle ? esc(vehicle(o.vehicle).name) : o.prime ? 'Sub to ' + esc(o.prime) : o.team ? 'Teamed: ' + esc(o.team) : 'Prime'}</td>
-      <td><i class="sstage s-${stage.split(' ')[0].toLowerCase()}">${stage}</i></td><td class="dt">${esc(next[0] as string)}<small>${d === S.day ? 'today' : d < S.day ? 'passed' : dateLabel(d, { month: 'short', day: 'numeric' }) + ' · ' + (d - S.day) + 'd'}</small></td>
+      <td><i class="sstage s-${stage.split(' ')[0].toLowerCase()}">${stage}</i></td><td>${o.tier === 'vehicle' ? '–' : esc(p ? A.leadLabel(p, 'prop') : A.leadLabel(o, 'cap')).replace(/^No lead: .*/, 'No lead')}</td><td class="dt">${esc(next[0] as string)}<small>${d === S.day ? 'today' : d < S.day ? 'passed' : dateLabel(d, { month: 'short', day: 'numeric' }) + ' · ' + (d - S.day) + 'd'}</small></td>
       <td class="num">${p ? Math.round(p.progress) + '% written' : Math.round(o.capture) + '%'}</td><td class="num">${ch != null ? `<span class="${chanceCls(ch)}">${ch}%</span>` : '–'}</td></tr>`; }).join('')}
     </tbody></table></div></section>`;
 }
@@ -420,6 +420,7 @@ const VIEWS = {
       ${(() => { const q = A.quirkView(); return q ? `<section class="card quirkc"><div><h2>${esc(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn('See what happened', 'quirk', '', 'sm pri')}</section>` : ''; })()}
       ${wellCard()}
       ${plateCard()}
+      ${teamCard()}
       ${reportCard(false)}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400) return ''; const g = left[0];
@@ -450,11 +451,12 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Pipeline</h1><p>Win chance comes from capture work done before the RFP: meetings with the program office, answering the sources sought, solutioning. A bid you first see when the RFP drops is a blue bird and almost never wins.</p></div>
       <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Research offices', 'app', 'offices', 'pri')}</div></header>
       ${(() => { const inv = (S.invites || []).filter(i => i.until >= S.day); return inv.length ? `<section class="card invites"><h2>Teaming invitations</h2>${inv.map(i => `<div class="invrow"><span><b>${esc(i.co)}</b> invited you in, until ${day(i.until)}. ${(() => { const t = towerFor(i.co); return t ? `Their office is in <b>${esc(t.name)}</b>. <button class="btn sm" data-act="gpsto" data-id="${t.id}">Drive there</button> or` : 'Drive to their tower, or'; })()}</span>${sendSel('teaming', i.co)}</div>`).join('')}</section>` : ''; })()}
-      ${(() => { const r = A.bidRules(), team = A.wsCount('prop') > 0; return `<section class="card rules"><div><h2>Bid rules</h2><p class="sub">${team ? 'Let your capture and proposals team start bids on their own. They pick the best RFPs that clear your bar and price them to the evaluation method.' : 'Put someone on the Capture and proposals team to let them start bids on their own.'}</p></div>
+      ${(() => { const r = A.bidRules(), team = A.wsCount('prop') > 0; return `<section class="card rules"><div><h2>Bid rules</h2><p class="sub">${team ? `Your proposal team starts bids on its own: the best RFPs that clear your bar and can be written in time, priced to the evaluation method. Right now they will run up to ${A.bidLimit()} at once.` : 'Put someone on the Proposals team and they will start bids on their own. Capture managers on Capture and BD qualify and work pursuits for you.'}</p></div>
         <div class="rulectl"><label><input type="checkbox" data-act="rule" data-id="on" ${r.on ? 'checked' : ''} ${team ? '' : 'disabled'}> Auto-bid</label>
         <label>Minimum win chance <select data-act="rule" data-id="minChance">${[10, 15, 25, 35, 50].map(v => `<option value="${v}" ${r.minChance === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
-        <label>At most <select data-act="rule" data-id="maxOpen">${[1, 2, 3, 5, 8].map(v => `<option value="${v}" ${r.maxOpen === v ? 'selected' : ''}>${v}</option>`).join('')}</select> open proposals</label>
+        <label>At most <select data-act="rule" data-id="maxOpen">${[0, 1, 2, 3, 5, 8, 12].map(v => `<option value="${v}" ${r.maxOpen === v ? 'selected' : ''}>${v || 'what the team can lead'}</option>`).join('')}</select> open proposals</label>
         <label><input type="checkbox" data-act="rule" data-id="tracked" ${r.tracked ? 'checked' : ''}> Only pursuits you track</label></div></section>`; })()}
+      ${leadStrip('cap')}
       <div class="tabs"><button class="${PIPE === 'tracked' ? 'on' : ''}" data-act="pipetab" data-id="tracked">Pursuits<b>${tracked.length}</b></button><button class="${PIPE === 'leads' ? 'on' : ''}" data-act="pipetab" data-id="leads">New leads<b>${leads.length}</b></button></div>
       ${list.length ? `<div class="list">${list.map(o => {
         const ch = winChance(o, null), why = canBid(o), r = Math.round(rel(o.office)), v = o.vehicle ? vehicle(o.vehicle) : null;
@@ -479,6 +481,7 @@ const VIEWS = {
           <p>${oppTags(o)}</p>
           <div class="stagebar">${[0, 1, 2].map(i => `<i class="${i <= stIdx ? 'on' : ''}"></i>`).join('')}</div>
           ${o.tier === 'vehicle' ? `<p class="sub">${esc(v.blurb)} Needs ${v.minPP} past performance and reputation ${v.minRep}${v.cert ? ', ' + v.cert + ' only' : ''}.</p>` : `<p class="sub">Needs ${o.lcats.map(l => `${l.n} FTE ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(', ')}${o.reqPP ? ` · ${o.reqPP}+ past performance` : ''} · relationship with ${esc(buyer(o.office).short)}: ${r}</p>`}
+          ${o.tier === 'vehicle' || !o.tracked ? '' : leadSel('cap', o)}
           <div class="acts">${acts.join(' ')}</div>${o.tier === 'vehicle' || !o.tracked ? '' : capPlan(o)}</div>
           <div class="opp-side"><strong>${o.tier === 'vehicle' ? 'Vehicle' : valueLabel(o.value, o.months).replace(/(\/yr| total)/, '<small>$1</small>')}${o.months ? `<small> · ${o.months} mo</small>` : ''}</strong>
           ${o.tier === 'vehicle' ? '' : `<label class="lbl" style="text-align:right">Capture ${Math.round(o.capture)}/100</label><div class="meter big c"><i style="width:${o.capture}%"></i></div>`}
@@ -487,11 +490,13 @@ const VIEWS = {
   },
   props() {
     const S = G.S;
-    return `<header class="ph"><div><h1>Proposals</h1><p>Get each proposal to 100% before its due date, then submit. Capture work gives you a head start on quality.</p></div></header>
+    return `<header class="ph"><div><h1>Proposals</h1><p>Get each proposal to 100% before its due date, then submit. Each one has a lead: your proposal staff write, review and submit on their own; you can step in on any of them.</p></div></header>
+      ${leadStrip('prop')}
       ${S.props.length ? `<div class="list">${S.props.map(p => {
         const o = p.opp, ch = winChance(o, p), pv = A.proposalSessionPreview(p).progress;
         return `<article class="prop ${p.submitted ? 'done' : ''}">${oppTags(o)}<h3>${esc(o.title)}</h3><p class="sub">${esc(buyer(o.office).name)} · ${valOf(o)} · due ${day(o.due)}</p>
-          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.</p>${(p as any).orals ? ((p as any).orals.done ? `<p class="sub">Orals presented: ${(p as any).orals.delta >= 0 ? '+' : ''}${(p as any).orals.delta} win chance.</p>` : A.oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn('Present orals', 'mg', 'pitch', 'gold sm')}</p>` : `<p class="sub">Oral presentation on ${day((p as any).orals.day)}.</p>`) : ''}` : `
+          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.${(() => { const w = A.leadOf(p, 'prop').who; return w ? ` Led by ${w === 'you' ? 'you' : esc(w.name)}.` : ''; })()}</p>${(p as any).orals ? ((p as any).orals.done ? `<p class="sub">Orals presented: ${(p as any).orals.delta >= 0 ? '+' : ''}${(p as any).orals.delta} win chance.</p>` : A.oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn('Present orals', 'mg', 'pitch', 'gold sm')}</p>` : `<p class="sub">Oral presentation on ${day((p as any).orals.day)}.</p>`) : ''}` : `
+          ${leadSel('prop', p)}${(() => { const c = A.leadPerson(o, 'cap'); return c ? `<p class="sub">Capture lead: ${esc(c.name)}</p>` : ''; })()}
           <label class="lbl">Progress ${Math.round(p.progress)}%</label><div class="meter big"><i style="width:${p.progress}%"></i></div>
           <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
           ${o.tier === 'vehicle' ? '' : (() => { const ptw = A.priceToWin(o); const pb = A.priceBuild(o, p.price); return `<div class="seg price3">${['aggressive', 'balanced', 'premium'].map(x => { const q = A.priceBuild(o, x); return `<button class="${p.price === x ? 'on' : ''}" data-act="price" data-id="${p.id}" data-v="${x}"><b>${x[0].toUpperCase() + x.slice(1)}${ptw === x ? ' <i class="ptw">Price to win</i>' : ''}</b><small>${o.months < 12 ? moneyShort(q.bid * o.months / 12) + ' total' : moneyShort(q.bid) + '/yr'}${o.tier === 'micro' ? '' : ` · ${Math.round(q.fee * 100)}% before G&amp;A`}</small></button>`; }).join('')}</div>
@@ -585,7 +590,7 @@ const VIEWS = {
       ${TEAM_F.startsWith('one:') ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>` : ''}${S.employees.length ? `<div class="wsum teamf">${chip('all', 'Everyone', S.employees.length)}${nC ? chip('contracts', 'On contracts', nC) : ''}${counts.map(x => chip(x.k, WORKSTREAMS[x.k].name, x.n)).join('')}</div>` : ''}${pager}
       ${S.employees.length ? `<div class="table"><div class="tr th"><span></span><span>Person</span><span>Skill</span><span>Morale</span><span>Work mode</span><span>Assignment</span><span></span></div>
       ${shown.map(e => { const mt = A.moraleTarget(e); return `<div class="tr"><canvas width="88" height="88" data-look="${e.id}" class="av"></canvas>
-        <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${A.contactsText(e) ? ` · knows ${esc(A.contactsText(e))}` : ''}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
+        <span><b>${esc(e.name)}</b> <i class="tag" title="${esc(A.TRAITS[A.traitOf(e)].text)}">${A.TRAITS[A.traitOf(e)].name}</i><small>${esc(titleOf(e))} · ${money(e.salary)}${A.contactsText(e) ? ` · knows ${esc(A.contactsText(e))}` : ''}${e.clearance !== 'None' ? ' · ' + e.clearance : ''}${e.hub ? ' · HUBZone' : ''}</small>${(() => { const l = A.leading(e), items = [...l.cap.map(o => o.title), ...l.prop.map(p => p.opp.title + ' (proposal)')]; if (!items.length) return ''; const n = l.cap.length + l.prop.length, over = (l.cap.length && A.overloaded(e, 'cap')) || (l.prop.length && A.overloaded(e, 'prop')); return `<small class="leading ${over ? 'bad' : ''}">Leading: ${esc(items.slice(0, 3).join(', '))}${items.length > 3 ? ` and ${items.length - 3} more` : ''}${over ? ' (stretched thin)' : ''}</small>`; })()}${(() => { const t = A.ties(e.id), nm = id => esc((S.employees.find(x => x.id === id) || {}).name || ''); return t.f.length || t.r.length ? `<small class="ties">${t.f.length ? `Friends: ${t.f.map(nm).join(', ')}` : ''}${t.f.length && t.r.length ? ' · ' : ''}${t.r.length ? `<b class="bad">Rivals: ${t.r.map(nm).join(', ')}</b>` : ''}</small>` : ''; })()}</span>
         <span>${e.skill}/10${(() => { const a = A.altOf(e), x = e.xtrain, adj = (A.ADJACENT[e.fn] || []).filter(f => f !== a);
           return (a ? `<small class="alt" title="Counts as ${Math.round(BALANCE.delivery.altFunctionCredit * 100)}% of a full ${esc(FUNCTIONS[a].noun.toLowerCase())}">Also ${esc(FUNCTIONS[a].name.toLowerCase())}</small>` : '')
             + (x ? `<small class="alt">Training in ${esc(FUNCTIONS[x.fn].name.toLowerCase())} until ${day(x.done)}</small>` : adj.length ? `<select class="xtrain" data-act="xtrain" data-id="${e.id}" title="Cross-training costs ${money(BALANCE.delivery.crossTrainCost)} and takes ${BALANCE.delivery.crossTrainDays} days"><option value="">Train…</option>${adj.map(f => `<option value="${f}">${esc(FUNCTIONS[f].name)}</option>`).join('')}</select>` : ''); })()}</span><span title="${esc(mt.parts.map(p => p.label + ' ' + (p.value > 0 ? '+' : '') + Math.round(p.value)).join(', '))}"><i class="mood" style="--m:${e.morale}"></i>${Math.round(e.morale)} ${Math.round(mt.clamped(0, 100)) !== Math.round(e.morale) ? `<small>→ ${Math.round(mt.clamped(0, 100))}</small>` : ""}</span>
@@ -851,8 +856,33 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'xtrain' && s.value) { const err = A.crossTrain(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
   if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
   if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
+  if (s.dataset.act === 'lead') { const [k, id] = s.dataset.id.split('|'); const err = A.setLead(k, id, s.value); if (err) A.toast(err, 'bad'); }
   if (s.dataset.act === 'rule') A.setBidRule(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);
   afterAction();
+}
+/** Who leads a pursuit or proposal: Auto (shows who the system picked), you, or a named person with their load. */
+function leadSel(kind, x) {
+  const pool = A.leadPool(kind), cur = x.lead || '', loads = A.leadLoads(kind), lab = A.leadLabel(x, kind);
+  const who = A.leadPerson(x, kind), over = who && A.overloaded(who, kind);
+  return `<div class="leadsel"><label><span>${kind === 'cap' ? 'Capture lead' : 'Proposal lead'}</span><select data-act="lead" data-id="${kind}|${x.id}">
+    <option value="" ${!cur ? 'selected' : ''}>${esc(cur ? 'Auto' : lab)}</option><option value="you" ${cur === 'you' ? 'selected' : ''}>You (costs your energy)</option>
+    ${pool.map(e => `<option value="${e.id}" ${cur === e.id ? 'selected' : ''}>${esc(e.name)}, ${esc(titleOf(e))} (${loads.get(e.id)?.length || 0} of ${A.leadSlots(e, kind)})</option>`).join('')}</select></label>
+    ${over ? `<small class="warnline">${esc(who.name)} is stretched thin: ${A.leadLoad(who, kind)} leads with room for ${A.leadSlots(who, kind)}. Everything they lead slows down.</small>` : cur === 'you' ? '<small>Your team chips in, but it moves when you put in the hours.</small>' : !who && pool.length ? '<small>Everyone on the team is at capacity. Hire, or take it yourself.</small>' : ''}</div>`;
+}
+/** Who is on what: each lead's load against their room. */
+function leadStrip(kind) {
+  const pool = A.leadPool(kind); if (!pool.length) return '';
+  const loads = A.leadLoads(kind), used = pool.reduce((a, e) => a + Math.min(loads.get(e.id)?.length || 0, A.leadSlots(e, kind)), 0), tot = A.totalSlots(kind);
+  const ppl = [...pool].sort((a, b) => (loads.get(b.id)?.length || 0) - (loads.get(a.id)?.length || 0)).slice(0, 8);
+  return `<p class="leadstrip"><b>${kind === 'cap' ? 'Capture team' : 'Proposal team'}: ${used} of ${tot} lead slots in use.</b> ${ppl.map(e => { const n = loads.get(e.id)?.length || 0, sl = A.leadSlots(e, kind); return `<span class="${n > sl ? 'bad' : n === 0 ? 'idle' : ''}">${esc(e.name)} ${n}/${sl}</span>`; }).join('')}${pool.length > 8 ? `<span class="idle">and ${pool.length - 8} more</span>` : ''}</p>`;
+}
+/** Dashboard: what the team did this week without you. */
+function teamCard() {
+  const S = G.S; if (!S.employees.length) return '';
+  const wk = A.teamWeek(), fd = A.feed().filter(f => S.day - f.day <= 7).slice(0, 6);
+  if (!wk.length && !fd.length) return '';
+  return `<section class="card teamwk"><h2>Your team this week</h2>${wk.length ? `<ul class="twk">${wk.map(x => `<li><b>${esc(x.team)}</b><span>${esc(x.text)}</span></li>`).join('')}</ul>` : ''}
+    ${fd.length ? `<h3>Done without you</h3>${fd.map(f => `<div class="log ${f.kind === 'bad' ? 'bad' : 'good'}"><time>${day(f.day)}</time><p>${esc(f.text)}</p></div>`).join('')}` : ''}</section>`;
 }
 /** The capture plan on a pursuit: what's done, what's left, and the two picks (teaming partner, key personnel). */
 function capPlan(o) {

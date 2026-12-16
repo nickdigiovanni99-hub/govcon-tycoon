@@ -36,6 +36,7 @@ export * from './sim/travel';
 export * from './config/cities';
 export * from './sim/time';
 export * from './sim/capture';
+export * from './sim/leads';
 export * from './sim/minigames';
 export * from './sim/quirks';
 export * from './sim/money';

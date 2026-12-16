@@ -4,7 +4,10 @@ import { hasCap } from './capabilities';
 import { G, log, toast, money, valueLabel } from './ctx';
 import type { Contract } from '../core/state';
 import { addRel, agency } from './opps';
-import { staffChanged } from './derived';
+import { staffChanged, titleOf, wsCount } from './derived';
+import { teamLog, personTally, first } from './leads';
+import { tally } from './backoffice';
+import type { Person } from '../core/state';
 
 export interface CEvent { id: string; cid: string; kind: 'mod' | 'escalation'; title: string; text: string; until: number; data: any; options: { label: string; note: string }[] }
 export const cevents = (): CEvent[] => ((G.S as any).cevents ||= []);
@@ -35,14 +38,14 @@ export function monthlyDelivery(c: Contract) {
     cevents().push({ id: rng.id(), cid: c.id, kind, until: S.day + 10, data: { add, val }, title: `Scope growth on ${c.title}`,
       text: `The COR wants to add work: ${add} more FTE for about ${money(val)} a year more. You'd have to staff it.`,
       options: [{ label: `Accept the modification (+${valueLabel(val, 12)})`, note: `Revenue grows, and you need ${add} more people on it.` }, { label: 'Decline', note: 'No new staffing burden. The customer is a little disappointed.' }] });
-    log(`The customer on ${c.title} wants to grow the scope. Open Contracts to answer.`); toast('Scope growth offer in Contracts');
+    { const pm = pmFor(c); log(`The customer on ${c.title} wants to grow the scope. ${pm ? `${pm.name} will answer in two days unless you do (Contracts).` : 'Open Contracts to answer.'}`); toast('Scope growth offer in Contracts'); }
   } else {
     const staff = S.employees.filter(e => e.assign === 'c:' + c.id); if (!staff.length) return;
     const e = staff.slice().sort((a, b) => a.skill - b.skill)[0];
     cevents().push({ id: rng.id(), cid: c.id, kind, until: S.day + 7, data: { eid: e.id }, title: `Customer complaint on ${c.title}`,
       text: `The COR says ${e.name} is missing deadlines and wants someone else on the contract.`,
       options: [{ label: `Pull ${e.name.split(' ')[0]} off the contract`, note: 'The customer is happy. They go to the bench and their morale drops.' }, { label: `Stand behind ${e.name.split(' ')[0]}`, note: 'Relationship with the customer drops. Their morale and loyalty go up.' }] });
-    log(`A customer complaint came in on ${c.title}. Open Contracts to respond.`, 'bad'); toast('Customer complaint in Contracts');
+    { const pm = pmFor(c); log(`A customer complaint came in on ${c.title}. ${pm ? `${pm.name} will handle it in two days unless you step in (Contracts).` : 'Open Contracts to respond.'}`, 'bad'); toast('Customer complaint in Contracts'); }
   }
 }
 export function resolveCEvent(id: string, choice: number): string {
@@ -59,4 +62,32 @@ export function resolveCEvent(id: string, choice: number): string {
     else { if (e) e.morale = Math.min(100, e.morale + 10); addRel(off, -6); log(`You stood behind ${e?.name || 'your employee'} on ${c.title}. The COR is not pleased.`, 'bad'); }
   }
   return '';
+}
+
+/** A program manager on the contract: they take customer issues off your plate. */
+export function pmFor(c: Contract): Person | null {
+  const S = G.S;
+  return S.employees.filter(e => e.fn === 'pm' && (e.assign === 'c:' + c.id || (e as any).split === c.id)).sort((a, b) => b.skill - a.skill)[0] || null;
+}
+/** Daily: two days after a scope offer or complaint lands, the contract's PM handles it unless you already did. */
+export function dailyDelivery() {
+  const S = G.S;
+  for (const ev of openCEvents()) {
+    const c = S.contracts.find(x => x.id === ev.cid); if (!c) continue;
+    const pm = pmFor(c); if (!pm) continue;
+    const x = ev as any; x.pmDay ??= S.day + 2; if (S.day < x.pmDay) continue;
+    const off = c.office || c.agency;
+    if (ev.kind === 'mod') {
+      const canStaff = (wsCount('recruit') >= 1 && (S as any).autoStaff !== false) || S.employees.some(e => e.assign === 'bench' && c.lcats.some(l => l.fn === e.fn));
+      (S as any).cevents = cevents().filter(v => v !== ev);
+      if (canStaff) { c.annual += ev.data.val; const l = c.lcats.slice().sort((a, b) => b.n - a.n)[0]; if (l) l.n += ev.data.add; staffChanged(); addRel(off, 4); } else addRel(off, -1);
+      teamLog(canStaff ? `${pm.name} (${titleOf(pm)}) signed the scope growth on ${c.title}: +${money(ev.data.val)} a year, ${ev.data.add} more seat${ev.data.add > 1 ? 's' : ''} for recruiting to fill.` : `${pm.name} turned down the scope growth on ${c.title}: nobody to staff it. Hire a recruiter and they will say yes next time.`, pm, canStaff ? 'good' : '');
+    } else {
+      const e = S.employees.find(p => p.id === ev.data.eid);
+      (S as any).cevents = cevents().filter(v => v !== ev);
+      if (e) e.morale = Math.max(0, e.morale - 3); addRel(off, 1);
+      teamLog(`${pm.name} handled the complaint on ${c.title}: a coaching plan for ${e ? first(e) : 'the team'} and a call with the COR. The customer is satisfied.`, pm, 'good');
+    }
+    tally('pm', 'issues', 1); personTally(pm.id, 'issues');
+  }
 }

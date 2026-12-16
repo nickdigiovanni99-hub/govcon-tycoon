@@ -2,6 +2,7 @@ import { sched } from './schedule';
 import { comfortEnergy, hasFurniture } from './rooms';
 import { away } from './travel';
 import { dailyBidRules } from './bids';
+import { dailyDelivery } from './delivery';
 import { dailyCreds } from './credentials';
 import { weeklyPolitics } from './politics';
 import { G, syncSeed, changed, log } from './ctx';
@@ -29,7 +30,7 @@ function dailyTick() {
   dailyPartners();
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
-  dailySled();
+  dailySled(); dailyDelivery();
   if (S.day % 7 === 1) { weeklyReport(); weeklyStaffing(); weeklyPolitics(); }
   dailyChores();
   dailyPeople(); dailyCreds();

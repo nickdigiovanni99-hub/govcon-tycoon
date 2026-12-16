@@ -16,6 +16,7 @@ import { cityOf } from '../config/cities';
 import { sledBlock, stateCert, stateOf } from './sled';
 import { STATES } from '../config/states';
 import { bdInsider } from './people';
+import { leadBonus } from './leads';
 
 export const agency = (id: string) => AGENCIES.find(a => a.id === id)!;
 export const buyer = (id: string) => BUYERS.find(b => b.id === id) || BUYERS.find(b => b.agency === id)!;
@@ -132,6 +133,8 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   }
   if (isBlueBird(opp)) b.add('Blue bird: you never met this customer', W.blueBird);
   else if (opp.capture > 0) b.add(`Capture work on this pursuit (${Math.round(opp.capture)} of 100)`, opp.capture * W.captureWeight);
+  if (opp.tier !== 'vehicle') { const cl = leadBonus('cap', opp); if (cl) b.add(cl[0], cl[1]); }
+  if (prop && opp.tier !== 'vehicle') { const pl = leadBonus('prop', prop); if (pl) b.add(pl[0], pl[1]); }
   b.add('Relationship with ' + buyer(opp.office).short, rel(opp.office) * W.relWeight);
   { const ins = bdInsider(opp.office); if (ins) b.add(`${ins.name} on your BD team knows this office`, 4); }
   const bc = buyer(opp.office)?.city;

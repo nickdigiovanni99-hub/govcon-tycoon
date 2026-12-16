@@ -102,6 +102,7 @@ export function titleOf(e: Person) {
 /** Bump whenever someone's assignment changes so the staff index is rebuilt. */
 let staffVer = 0, staffKey = '', staffMap: Map<string, Person[]> | null = null, staffArr: Person[] | null = null;
 export function staffChanged() { staffVer++; }
+export const staffVersion = () => staffVer;
 function staffIndex() { const S = G.S, k = `${S.day}|${S.employees.length}|${staffVer}`; if (k !== staffKey || !staffMap || staffArr !== S.employees) { staffMap = staffByContract(); staffKey = k; staffArr = S.employees; } return staffMap; }
 /** Staff grouped by contract, for callers that check many contracts in one go. */
 export function staffByContract() { const m = new Map<string, Person[]>(); const put = (k: string, e: Person) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(e); }; for (const e of G.S.employees) if (e.assign.startsWith('c:')) { put(e.assign.slice(2), e); const sp = (e as any).split; if (sp) put(sp, e); } return m; }

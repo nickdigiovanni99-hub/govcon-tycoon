@@ -3,7 +3,9 @@
 import { G, log, toast, dateLabel, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { BUYERS, VEHICLES } from '../config/content';
-import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle, canBid, winChance } from './opps';
+import type { Opp } from '../core/state';
+import { genOpp, genVehicleOpp, rel, addRel, buyer, vehicle, canBid, winChance, evalOf, EVAL_NAME } from './opps';
+import { assignLeads, freeSlots, nextLead, leadPool, leadPerson, leadLoads, leadOutput, supportOutput, leadsChanged, teamLog, personTally, first } from './leads';
 import { tally } from './backoffice';
 import { bdInsider } from './people';
 import { wsCount, pastPerfCount } from './derived';
@@ -20,6 +22,10 @@ export function applyForVehicle(vid: string) {
   log(`You started a ${v.name} offer. Write it from Pipeline when you're ready; GSA takes about ${Math.round(v.reviewDays / 30)} months to review.`);
 }
 
+/** Could you bid this once the RFP is out? (set-aside eligibility, registrations, clearances) */
+const biddable = (o: Opp) => !canBid({ ...o, stage: 'rfp' });
+/** Go/no-go: the win chance if capture works it before the RFP (today's number if the RFP is already out). */
+const potential = (o: Opp) => o.stage === 'rfp' ? winChance(o, null) : winChance({ ...o, capture: Math.max(o.capture, 60), meets: Math.max(o.meets || 0, 2) }, null);
 export function dailyCapture() {
   const S = G.S, C = B.capture, rng = G.rng;
   // lifecycle: forecast -> sources sought -> RFP
@@ -30,7 +36,7 @@ export function dailyCapture() {
     }
     if (o.stage === 'sources' && S.day >= o.rfpDay) {
       o.stage = 'rfp';
-      if (o.tracked) { log(`The RFP for ${o.title} is out. Proposals due ${dateLabel(o.due, { month: 'short', day: 'numeric' })}.`, 'good'); toast(`RFP released: ${o.title}`); }
+      if (o.tracked) { const e = leadPerson(o, 'cap'); log(`The RFP for ${o.title} is out. Proposals due ${dateLabel(o.due, { month: 'short', day: 'numeric' })}.${e ? ` ${first(e)} has the capture file ready for the proposal team.` : ''}`, 'good'); toast(`RFP released: ${o.title}`); }
     }
   }
   // warm offices tell you what's coming
@@ -38,19 +44,53 @@ export function dailyCapture() {
     const o = genOpp({ office: b.id, stage: 'forecast', seen: 'forecast' }); S.opps.push(o);
     log(`Your contact at ${b.short} gave you a heads-up on ${o.title}, expected ${dateLabel(o.rfpDay, { month: 'short', year: 'numeric' })}.`, 'good');
   }
-  // BD staff: find forecasts, warm up offices and work tracked pursuits
+  // BD staff: find forecasts, warm up offices, and capture leads qualify and work their pursuits
   const bd = wsCount('bd');
   if (bd > 0) {
-    if (rng.chance(Math.min(0.9, C.bdForecastChance * bd))) { const o = genOpp({ stage: rng.chance(0.6) ? 'forecast' : 'sources', seen: 'forecast' }); S.opps.push(o); tally('bd', 'found', 1); log(`Your BD team found ${o.title} on the ${buyer(o.office).short} forecast.`); }
-    // capture qualifies leads on its own: the best untracked opportunity you can actually compete for
-    const nTracked = S.opps.filter(o => o.tracked).length, cap = 2 + Math.floor(bd * 2.5);
-    if (nTracked < cap && rng.chance(Math.min(0.6, 0.18 * bd))) {
-      const pick = S.opps.filter(o => !o.tracked && o.tier !== 'vehicle' && o.due > S.day + 10 && !(o.stage === 'rfp' && canBid(o)))
-        .map(o => ({ o, s: o.value * winChance(o, null) / 100 })).sort((a, b) => b.s - a.s)[0];
-      if (pick && winChance(pick.o, null) >= 15) { pick.o.tracked = true; tally('bd', 'tracked', 1); log(`Your capture team qualified ${pick.o.title} (${winChance(pick.o, null)}% win chance today) and started tracking it.`, 'good'); }
+    const pool = leadPool('cap');
+    if (rng.chance(Math.min(0.9, C.bdForecastChance * bd))) {
+      // they look for work you can actually bid: a few tries to skip set-asides you no longer qualify for
+      let o = genOpp({ stage: rng.chance(0.6) ? 'forecast' : 'sources', seen: 'forecast' });
+      for (let k = 0; k < 3 && !biddable(o); k++) o = genOpp({ stage: o.stage, seen: 'forecast' });
+      S.opps.push(o); tally('bd', 'found', 1); const who = pool.length ? rng.pick(pool) : null; if (who) personTally(who.id, 'found'); log(`${who ? first(who) : 'Your BD team'} found ${o.title} on the ${buyer(o.office).short} forecast.`); }
+    assignLeads('cap');
+    // go/no-go: a capture manager with room picks the best untracked opportunity you can compete for
+    const tries = Math.min(freeSlots('cap'), 1 + Math.floor(bd / 4));
+    for (let i = 0; i < tries && rng.chance(Math.min(0.6, 0.18 * bd)); i++) {
+      const cands = S.opps.filter(o => !o.tracked && o.tier !== 'vehicle' && o.due > S.day + 10 && biddable(o) && !((o as any).nogo > S.day - 30))
+        .map(o => ({ o, c: potential(o) })).sort((a, b) => b.o.value * b.c - a.o.value * a.c);
+      const pick = cands.find(x => x.c >= 10) || cands[0];
+      const who = nextLead('cap'); if (!pick || !who) break;
+      if (pick.c >= 10) {
+        pick.o.tracked = true; (pick.o as any).autoLead = who.id; leadsChanged(); tally('bd', 'tracked', 1); personTally(who.id, 'qualified');
+        teamLog(`${who.name} qualified ${pick.o.title} for ${buyer(pick.o.office).short} (go, about ${pick.c}% if we work it) and is leading the pursuit.`, who, 'good');
+      } else {
+        (pick.o as any).nogo = S.day; tally('bd', 'nogo', 1);
+        if (S.day - ((S as any).lastNoGo || -99) >= 7) { (S as any).lastNoGo = S.day; teamLog(`${first(who)} looked at ${pick.o.title} and passed (no-go, about ${pick.c}% even if we work it).`, who); }
+        break;
+      }
     }
     const tracked = S.opps.filter(o => o.tracked && o.stage !== 'rfp' && o.tier !== 'vehicle');
-    for (const o of tracked) { const g = Math.min(100, o.capture + C.bdDailyCapture * bd / tracked.length * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g); }
+    const loads = leadLoads('cap'), sup = supportOutput('cap');
+    for (const o of tracked) {
+      const e = leadPerson(o, 'cap');
+      const out = (e ? leadOutput(e, 'cap', loads.get(e.id)?.length || 1) : 0) + sup / tracked.length;
+      const g = Math.min(100, o.capture + C.bdDailyCapture * out * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g);
+      if (!e) continue;
+      // the lead does the visible steps on their own: answer the sources sought, meet the program office
+      if (o.stage === 'sources' && !o.rfiDone && rng.chance(0.2)) {
+        const gain = (C.rfiBase * 0.6 + e.skill * 0.5) * (1 - o.capture / 120); o.rfiDone = true; o.capture = Math.min(100, o.capture + gain); tally('bd', 'rfi', 1); personTally(e.id, 'rfi');
+        teamLog(`${e.name} answered the sources sought for ${o.title} (capture +${Math.round(gain)}).`, e);
+      } else if (rel(o.office) < C.meetMinRel && rng.chance(0.15)) {
+        addRel(o.office, C.researchRel); tally('bd', 'intro', 1); personTally(e.id, 'intro');
+        if (rel(o.office) >= C.meetMinRel) teamLog(`${e.name} worked the phones at ${buyer(o.office).short}. They will take a meeting about ${o.title} now.`, e);
+      } else if (rel(o.office) >= C.meetMinRel && (o.meets || 0) < 2 && (!o.lastMeet || S.day - o.lastMeet >= C.meetCooldown * 2) && rng.chance(0.12)) {
+        o.meets = (o.meets || 0) + 1; o.lastMeet = S.day; addRel(o.office, C.meetRel * 0.5); tally('bd', 'meets', 1); personTally(e.id, 'meets');
+        const learned = !o.evKnown ? ` They will buy it as ${EVAL_NAME[evalOf(o)].toLowerCase()}.` : o.meets >= 2 ? ' Now we know their pain points.' : '';
+        if (o.stage !== 'rfp') o.evKnown = true;
+        teamLog(`${e.name} met ${buyer(o.office).short} about ${o.title}.${learned}`, e);
+      }
+    }
     if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * bd); else addRel(rng.pick(BUYERS).id, 0.6 * bd);
     tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * bd);
   }
