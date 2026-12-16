@@ -218,8 +218,11 @@ function substep(s: VehState, sp: CarSpec, k: DriveKeys, dt: number, world: Driv
   // ---- ground ----
   if (world.surface) {
     const hx = Math.cos(s.h) * sp.wb / 2, hz = Math.sin(s.h) * sp.wb / 2;
-    const yf = world.surface(s.x + hx, s.z + hz, s.y + 0.6), yr = world.surface(s.x - hx, s.z - hz, s.y + 0.6);
-    if (yf == null || yr == null || (!s.air && Math.max(yf, yr) > s.y + 0.6)) {
+    let yf = world.surface(s.x + hx, s.z + hz, s.y + 0.6), yr = world.surface(s.x - hx, s.z - hz, s.y + 0.6);
+    // already off the road (pushed onto a curb or into a corner)? never trap the car: let it move out freely
+    const was = (px !== s.x || pz !== s.z) && (world.surface(px + hx, pz + hz, s.y + 0.6) == null || world.surface(px - hx, pz - hz, s.y + 0.6) == null);
+    if (was) { yf ??= s.y; yr ??= s.y; }
+    if (yf == null || yr == null || (!s.air && !was && Math.max(yf, yr) > s.y + 0.6)) {
       // no road there (or a step too tall to climb): a wall. Step back and bounce off along the travel direction
       s.x = px; s.z = pz; const sp2 = Math.hypot(s.vx, s.vz);
       if (sp2 > 6) s.bump = Math.min(1, sp2 / 20);

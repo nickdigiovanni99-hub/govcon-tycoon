@@ -45,6 +45,12 @@ const APPS = [
   { id: 'log', name: 'Activity log', ic: 'M4 4h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm0 5h16v2H4z' },
 ];
 export let APP = 'dash';
+// Away from your desk you only have your phone: a few apps, and nothing that needs the laptop.
+const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'ach', 'guide', 'log']);
+const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 'sole', 'write', 'review', 'submit', 'price', 'chore', 'sellprop', 'lease', 'stReg', 'stCert',
+  'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
+export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
+const PHONE_NO = 'That needs your laptop. Head to your desk at home or at the office.';
 let TEAM_F = 'all', TEAM_P = 0; let JUMP_FOCUS = ''; const TEAM_PAGE_SIZE = 40;
 export function setApp(a) { APP = a; }
 const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -55,6 +61,7 @@ export function renderDock() {
   const apps = S.reqs.reduce((a, r) => a + r.applicants.length, 0);
   document.getElementById('dock').innerHTML = APPS.map(a => {
     if (a.g) return `<div class="dockgrp">${a.g}</div>`;
+    if (phoneMode() && !PHONE_APPS.has(a.id)) return '';
     let badge = '', hot = false;
     if (a.id === 'pipe') { badge = S.opps.filter(o => o.tracked).length || ''; hot = rfps > 0; }
     if (a.id === 'props') badge = S.props.filter(p => !p.submitted).length || '';
@@ -109,10 +116,12 @@ export function renderDesk(soft = false) {
     const f = document.activeElement;
     if (f && el.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
   }
+  if (phoneMode() && !PHONE_APPS.has(APP)) APP = 'dash';
+  document.getElementById('s-game')?.toggleAttribute('data-phone', phoneMode());
   renderDock();
   const y = el.scrollTop;
   SEND_OPTS = null;
-  const html = (VIEWS[APP] || VIEWS.dash)();
+  const html = (phoneMode() ? `<div class="phonebar"><b>Your phone</b><span>Calls, email and a few apps. Proposals, hiring paperwork and the books wait for your laptop.</span></div>` : '') + (VIEWS[APP] || VIEWS.dash)();
   if (soft && html === LAST_HTML && APP === LAST_APP) return;
   LAST_HTML = html; LAST_APP = APP;
   el.innerHTML = lazySelects(html);
@@ -804,6 +813,7 @@ const ADMIN = {
 export function onDeskClick(ev) {
   const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
   const id = b.dataset.id, a = b.dataset.act, S = G.S;
+  if (phoneMode() && (LAPTOP_ACTS.has(a) || (a === 'app' && !PHONE_APPS.has(id)))) { A.toast(PHONE_NO, 'bad'); return; }
   const adm = ADMIN[a]; if (adm) { const r = A.adminTask(adm[2], adm[0], adm[1]); if (r) { A.toast(r, 'bad'); renderDesk(); return; } }
   switch (a) {
     case 'app': APP = id; document.getElementById('pane').scrollTop = 0; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; break;

@@ -149,11 +149,19 @@ export class Traffic {
         if (Math.abs(rx * c.dz - rz * c.dx) > 1.7 || Math.abs(o.y - c.y) > 2.5) continue;
         const g = al - CL; if (g < gap) { gap = g; vl = o.v * Math.max(0, o.dx * c.dx + o.dz * c.dz); }
       }
+      // a car stuck behind the stopped player for a few seconds stops treating them as solid and drives through
+      // (otherwise a queue boxes the player in and they can never back out)
+      const cc = c as any;
+      if (cc.ghost && player && Math.hypot(c.x - player.x, c.z - player.z) > 16) cc.ghost = false;
+      let blockedByPlayer = false;
       for (const o of others) {
+        if (cc.ghost && o === player) continue;
         const rx = o.x - c.x, rz = o.z - c.z, al = rx * c.dx + rz * c.dz; if (al <= 0 || al > 30) continue;
         if (Math.abs(rx * c.dz - rz * c.dx) > 2.0 || Math.abs(o.y - c.y) > 2.5) continue;
-        const g = al - CL; if (g < gap) { gap = g; vl = 0; }
+        const g = al - CL; if (g < gap) { gap = g; vl = 0; if (o === player) blockedByPlayer = true; }
       }
+      cc.byPlayer = blockedByPlayer && c.v < 0.5 ? (cc.byPlayer || 0) + dt : 0;
+      if (cc.byPlayer > 4) { cc.ghost = true; cc.byPlayer = 0; }
       // IDM
       const v = c.v, ss = s0 + Math.max(0, v * T + v * (v - vl) / (2 * Math.sqrt(A * Bc)));
       let acc = A * (1 - Math.pow(v / Math.max(0.5, v0), 4)) - (gap < 1e8 ? A * Math.pow(ss / Math.max(0.3, gap), 2) : 0);

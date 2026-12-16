@@ -250,7 +250,7 @@ export class City3D {
     }
     { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; take(1, 0, R + 1 - x); take(-1, 0, x + R - (W - 1)); take(0, 1, R + 1 - z); take(0, -1, z + R - (H - 1)); }
     for (const a of this.ai) {
-      const o = a.o as THREE.Object3D; if (!o || !o.visible) continue;
+      const o = a.o as THREE.Object3D; if (!o || !o.visible || (a as any).ghost) continue;
       if (Math.abs(o.position.y - this.st.y) > 2.5) continue; // ROADS: cars on another level (viaduct, tunnel)
       const ax = o.position.x, az = o.position.z; if (Math.abs(ax - x) > 6 || Math.abs(az - z) > 6) continue;
       const hh = -o.rotation.y, half = ((o.userData.car?.len || 4.8) / 2) - 0.95;
@@ -265,9 +265,17 @@ export class City3D {
     const s = this.st, sp = specFor(this.playerModel, top, acc), net = (this as any).net;
     const world: DriveWorld = { contact: (x, z, R) => this.carContact(x, z, R) };
     if (net && net.surfaceAt) world.surface = (x, z, y) => { const r = net.surfaceAt(x, z, y); return r ? r.y : null; };
-    stepVehicle(s, sp, k, dt, world); this.carY = s.y; // ROADS: other modules read carY
-    // pedestrians step aside; the car slows instead of mowing them down
-    for (const p of this.peds) { if (!p.on) continue; const q = p.o.position, dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { s.x = q.x + dx / d * 2.4; s.z = q.z + dz / d * 2.4; s.vx *= 0.5; s.vz *= 0.5; p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } }
+    if (!(dt > 0) || !isFinite(dt)) return;
+    stepVehicle(s, sp, k, dt, world);
+    // never let a bad frame (NaN from a collision or a zero-length step) poison the car: that made it vanish and stop
+    // responding until reload. Fall back to the last good state.
+    const good = isFinite(s.x) && isFinite(s.z) && isFinite(s.y) && isFinite(s.h) && isFinite(s.vx) && isFinite(s.vz);
+    if (!good) { const g = (this as any).lastGood; if (g) Object.assign(s, g, { vx: 0, vz: 0, vy: 0, r: 0, steer: 0, speed: 0, air: false }); else { s.y = 0; s.vx = s.vz = 0; } }
+    else (this as any).lastGood = { x: s.x, z: s.z, y: s.y, h: s.h };
+    this.carY = s.y; // ROADS: other modules read carY
+    // pedestrians in the way freeze and get brushed past: they never pin the car (that used to make driving
+    // 'stop working' when someone stood next to it); a fast hit only slows the car a little
+    for (const p of this.peds as any[]) { if (!p.on) continue; const q = p.o.position, d = Math.hypot(s.x - q.x, s.z - q.z); if (d < 2.4) { if (s.speed > 4 && !p.bumped) { s.vx *= 0.85; s.vz *= 0.85; p.bumped = 1; } p.pause = Math.max(p.pause, 1.5); p.walk.weight = 0; p.idle.weight = 1; } else p.bumped = 0; }
     const fx = Math.cos(s.h), fz = Math.sin(s.h), vlat = -s.vx * fz + s.vz * fx;
     if (Math.abs(vlat) > 2.4 || (s.slip > 0.25 && s.speed > 0.5) || (s.hb > 0.6 && s.speed > 4)) this.skid(s.x, s.z, s.h);
     const car = this.car; if (!car) return;

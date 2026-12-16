@@ -10,7 +10,7 @@ import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadW
 import { initBuild, buildKey } from './build';
 import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
-import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
+import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen, phoneMode } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
 import { initHudTips } from './hudtips';
@@ -200,6 +200,7 @@ function afterAction () {
   if (W.scene && G.S.scene === 'office' && MODE === 'world') refreshScene();
 };
 function renderHUD() {
+  { const t = $('#tabDesk'), ph = phoneMode(); if (t && t.textContent !== (ph ? 'Phone' : 'Desk')) { t.textContent = ph ? 'Phone' : 'Desk'; t.title = ph ? 'Away from your desk you only have your phone' : ''; } }
   $('#hudCompany').textContent = G.S.player.company;
   $('#hudDate').textContent = dateLabel(G.S.day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   $('#hudClock').textContent = clockLabel(G.S.hour);
@@ -385,7 +386,10 @@ function gpsTo(id) {
   cityTarget(id); setMode('world');
   if (G.S.scene !== 'city') toast(`GPS set to ${p ? p.name : 'their office'}. Head outside and follow the gold arrow.`);
 }
-Object.assign(UI, { gpsTo, openGym, closeMinigame, openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => W.dialogOpen || !$('#event').hidden || MG.open, get keys() { return W.keys; } });
+Object.assign(UI, { gpsTo, openGym, closeMinigame, openWardrobe: () => openWardrobe(), showQuirk: () => showQuirk(), afterAction, setMode, confirmSleep, showDialog, openMinigame, toast, enterScene: (id, sp) => enterScene(id, sp), dialogOpen: () => { // self-heal: flags left set by a dialog or minigame that closed some other way must never freeze driving
+    if (W.dialogOpen && $('#dialog').hidden) W.dialogOpen = false;
+    if (MG.open && $('#mg') && $('#mg').hidden) MG.open = false;
+    return W.dialogOpen || !$('#event').hidden || MG.open; }, get keys() { return W.keys; } });
 let pendingRender = false, lastSoft = 0;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);

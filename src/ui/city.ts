@@ -401,7 +401,12 @@ function get3d() {
 }
 function sync3dIn() {
   const c3 = get3d(); if (!c3) return;
-  c3.st.x = C.car.x; c3.st.z = C.car.y; c3.st.h = C.car.a; c3.st.vx = c3.st.vz = 0; c3.camPos.set(0, 0, 0);
+  if (!isFinite(C.car.x) || !isFinite(C.car.y)) { const h = C.places.find(p => p.id === 'home') || C.places[0]; if (h) { C.car.x = h.ex; C.car.y = h.ey; } }
+  if (!isFinite(C.car.a)) C.car.a = 0;
+  const st = c3.st as any; st.x = C.car.x; st.z = C.car.y; st.h = C.car.a; st.vx = st.vz = 0; st.vy = 0; st.r = 0; st.air = false; st.steer = 0; c3.camPos.set(0, 0, 0);
+  // start on the road surface under the car (it may have been parked on the viaduct or in the tunnel)
+  { const sf = c3.net && c3.net.surfaceAt(st.x, st.z, isFinite(st.y) ? st.y + 0.6 : 0.6); st.y = sf ? sf.y : 0; c3.carY = st.y; }
+  if (c3.car) c3.car.visible = true;
   const key = C.car.model + C.car.color; if (c3.ready && c3.carKey !== key) { c3.carKey = key; c3.setPlayerCar(C.car.model, C.car.color); }
 }
 function update3d(dt, keys) {
