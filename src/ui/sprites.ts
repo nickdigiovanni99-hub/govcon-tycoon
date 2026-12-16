@@ -110,9 +110,21 @@ export function rbDonor(look, a = rbOf(look)) {
 }
 const notify = () => { const fns = [...waiters]; waiters.clear(); fns.forEach(f => f()); };
 const rbImgs = new Map();
+// strips are packed per person as assets/rb2/<dir>.json ({clip: data URL}; art/rb2pack.py) to keep the file count low
+const rbPacks = new Map<string, any>();
+function rbPack(dir) {
+  let pk = rbPacks.get(dir);
+  if (!pk) { pk = { data: null }; rbPacks.set(dir, pk); fetch(RB_ROOT + dir + '.json').then(r => r.ok ? r.json() : null).then(j => { pk.data = j || {}; notify(); }).catch(() => { pk.data = {}; }); }
+  return pk.data;
+}
 function rbImage(path) {
   let im = rbImgs.get(path);
-  if (!im) { im = new Image(); im.onload = notify; im.onerror = () => { im.failed = true; }; im.src = RB_ROOT + path; rbImgs.set(path, im); }
+  if (!im) {
+    const i = path.indexOf('/'), dir = path.slice(0, i), name = path.slice(i + 1).replace(/\.webp$/, ''), pk = rbPack(dir);
+    if (!pk) return null;
+    im = new Image(); im.onload = notify; im.onerror = () => { im.failed = true; };
+    im.src = pk[name] || (RB_ROOT + path); rbImgs.set(path, im);
+  }
   return im.complete && im.naturalWidth ? im : null;
 }
 function pixels(im, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return x.getImageData(0, 0, w, h); }
