@@ -5,6 +5,8 @@ import { UI } from './hooks';
 import { towerFor } from '../config/city';
 import { portrait } from './people';
 import { openMinigame, minigameCards } from './minigames';
+import { FOCUSABLE } from './keynav';
+import { syncPhone, phonePaneShown, phoneUnread, openPhone, phoneOverlay, closeOverlay } from './phone';
 const { G, money, moneyShort, valueLabel, dateLabel, clockLabel, agency, buyer, vehicle, rel, winChance, winBreakdown, canBid, eligibleSetAside, pastPerfCount, seatsUsed, office, levelOf, titleOf,
   coverage: contractCoverage, burn, monthlyBilling: monthlyRev, creditLimit, ttm, ACHIEVEMENTS, CPARS, FUNCTIONS, FN_IDS, WORKSTREAMS, OFFICES, LEVELS, SKILL_NAMES, BACKGROUNDS,
   AGENCIES, BUYERS, VEHICLES, CERTS, BALANCE, doAction, pursue, submitProp, dropProp, setPrice, hire, fire, setAssign, setMode, leaseOffice, acquire, isBlueBird, hasCert,
@@ -16,7 +18,7 @@ const ACT = BALANCE.actions;
 const cost = (k, extra) => `<small>${ACT[k].e} energy · ${ACT[k].h}h${extra ? ' · ' + extra : ''}</small>`;
 const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
 
-const APPS = [
+export const APPS = [
   { g: 'Company' },
   { id: 'dash', name: 'Dashboard', ic: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
   { id: 'fin', name: 'Finance', ic: 'M4 20V10m6 10V4m6 16v-7m4 7H2' },
@@ -46,7 +48,7 @@ const APPS = [
 ];
 export let APP = 'dash';
 // Away from your desk you only have your phone: a few apps, and nothing that needs the laptop.
-const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'ach', 'guide', 'log']);
+export const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'ach', 'guide', 'log']);
 const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 'sole', 'write', 'review', 'submit', 'price', 'chore', 'sellprop', 'lease', 'stReg', 'stCert',
   'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
 export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
@@ -55,24 +57,62 @@ let TEAM_F = 'all', TEAM_P = 0; let JUMP_FOCUS = ''; const TEAM_PAGE_SIZE = 40;
 export function setApp(a) { APP = a; }
 const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
+/** Badge count for a desk app, and whether it needs attention. */
+export function appBadge(id: string): { n: number; hot: boolean } {
+  const S = G.S; let n = 0, hot = false;
+  if (id === 'pipe') { n = S.opps.filter(o => o.tracked).length; hot = S.opps.some(o => o.tracked && o.stage === 'rfp'); }
+  if (id === 'props') { n = S.props.filter(p => !p.submitted).length; hot = n > 0; }
+  if (id === 'hire') { n = S.reqs.reduce((a, r) => a + r.applicants.length, 0); hot = n > 0; }
+  if (id === 'caps') { n = Math.max(0, A.capPoints()); hot = n > 0; }
+  if (id === 'partners') { n = A.openDecisions().length; hot = n > 0; }
+  if (id === 'contracts') { n = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length + A.openCEvents().length; hot = n > 0; }
+  if (id === 'team') { n = A.openIssues().length; hot = n > 0; }
+  return { n, hot };
+}
+/** The dock apps in order, as the number keys 1 to 9 open them. */
+export function dockOrder() { return APPS.filter(a => a.id && !(phoneMode() && !PHONE_APPS.has(a.id))).map(a => a.id); }
 export function renderDock() {
-  const S = G.S;
-  const rfps = S.opps.filter(o => o.tracked && o.stage === 'rfp').length;
-  const apps = S.reqs.reduce((a, r) => a + r.applicants.length, 0);
-  document.getElementById('dock').innerHTML = APPS.map(a => {
-    if (a.g) return `<div class="dockgrp">${a.g}</div>`;
-    if (phoneMode() && !PHONE_APPS.has(a.id)) return '';
-    let badge = '', hot = false;
-    if (a.id === 'pipe') { badge = S.opps.filter(o => o.tracked).length || ''; hot = rfps > 0; }
-    if (a.id === 'props') badge = S.props.filter(p => !p.submitted).length || '';
-    if (a.id === 'hire') { badge = apps || ''; hot = apps > 0; }
-    if (a.id === 'caps') { const n = A.capPoints(); badge = n > 0 ? n : ''; hot = n > 0; }
-    if (a.id === 'partners') { const n = A.openDecisions().length; badge = n || ''; hot = n > 0; }
-    if (a.id === 'contracts') { const bad = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length + A.openCEvents().length; badge = bad || ''; hot = bad > 0; }
-    if (a.id === 'team') { const n = A.openIssues().length; badge = n || ''; hot = n > 0; }
-    if (a.id === 'acq' && ttm() < BALANCE.acquisitions.unlockTtm) return `<button class="app locked" data-act="app" data-id="${a.id}" title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span></button>`;
-    return `<button class="app${APP === a.id ? ' on' : ''}" data-act="app" data-id="${a.id}">${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? 'hot' : ''}">${badge}</b>` : ''}</button>`;
-  }).join('').replace('', `<button class="app jumpbtn" data-act="jump" title="Quick jump (Ctrl+K or /)">${svgIc('M10 4a6 6 0 104.5 10l5 5 1.5-1.5-5-5A6 6 0 0010 4zm0 2a4 4 0 110 8 4 4 0 010-8z')}<span>Jump to…</span><kbd>/</kbd></button>`);
+  if (phoneMode()) return;
+  let k = 0;
+  const html = APPS.map(a => {
+    if (a.g) return `<div class="dockgrp" role="presentation">${a.g}</div>`;
+    const { n, hot } = appBadge(a.id), num = ++k <= 9 ? k : 0;
+    const badge = n || '', sel = APP === a.id;
+    const attrs = `role="tab" aria-selected="${sel}" aria-controls="pane" tabindex="${sel ? 0 : -1}" data-act="app" data-id="${a.id}"${num ? ` aria-keyshortcuts="${num}"` : ''}`;
+    const kb = num ? `<kbd class="dk" aria-hidden="true">${num}</kbd>` : '';
+    if (a.id === 'acq' && ttm() < BALANCE.acquisitions.unlockTtm) return `<button class="app locked" ${attrs} title="Unlocks at $2M trailing revenue">${svgIc(a.ic)}<span>${a.name}</span>${kb}</button>`;
+    return `<button class="app${sel ? ' on' : ''}" ${attrs}>${svgIc(a.ic)}<span>${a.name}</span>${badge ? `<b class="${hot ? 'hot' : ''}" aria-label="${badge} need attention">${badge}</b>` : ''}${kb}</button>`;
+  }).join('');
+  const pu = phoneUnread();
+  const tools = `<div class="docktools" role="presentation"><button class="app jumpbtn" data-act="jump" title="Quick jump (Ctrl+K or /)" aria-keyshortcuts="Control+K /">${svgIc('M10 4a6 6 0 104.5 10l5 5 1.5-1.5-5-5A6 6 0 0010 4zm0 2a4 4 0 110 8 4 4 0 010-8z')}<span>Jump to…</span><kbd>/</kbd></button>
+    <button class="app phonebtn${phoneOverlay() ? ' on' : ''}" data-act="phone" title="Your phone (H)" aria-keyshortcuts="H" aria-pressed="${phoneOverlay()}">${svgIc('M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm3 17h2')}<span>Phone</span>${pu ? `<b class="hot" aria-label="${pu} unread">${pu}</b>` : '<kbd>H</kbd>'}</button></div>`;
+  const dock = document.getElementById('dock');
+  const full = tools + `<div class="docktabs" role="tablist" aria-orientation="vertical" aria-label="Desk apps">${html}</div>`;
+  if (dock.dataset.h === full) return;
+  const f = document.activeElement as HTMLElement, had = f && dock.contains(f) ? (f.dataset.id || f.dataset.act) : '';
+  dock.innerHTML = full; dock.dataset.h = full;
+  if (had) { const n = [...dock.querySelectorAll('button')].find(b => (b.dataset.id || b.dataset.act) === had) as HTMLElement; if (n) n.focus({ preventScroll: true }); }
+}
+/** Arrow keys inside the dock (a vertical tab list with a roving tab stop). */
+export function dockKey(e: KeyboardEvent): boolean {
+  const dock = document.getElementById('dock'), t = e.target as HTMLElement;
+  if (!dock || !dock.contains(t)) return false;
+  const bs = [...dock.querySelectorAll('button')] as HTMLElement[], i = bs.indexOf(t);
+  let j = -1;
+  if (e.key === 'ArrowDown') j = Math.min(bs.length - 1, i + 1);
+  else if (e.key === 'ArrowUp') j = Math.max(0, i - 1);
+  else if (e.key === 'Home') j = 0;
+  else if (e.key === 'End') j = bs.length - 1;
+  else if (e.key === 'ArrowRight') { focusPane(); return true; }
+  else return false;
+  bs[j]?.focus(); return true;
+}
+export function focusDock() { const d = document.getElementById('dock'); const b = (d?.querySelector('[role=tab][tabindex="0"]') || d?.querySelector('button')) as HTMLElement; b?.focus(); }
+export function focusPane() {
+  const el = document.getElementById('pane'); if (!el) return;
+  const top = el.getBoundingClientRect().top, ok = (n: HTMLElement) => { const r = n.getBoundingClientRect(); return r.height > 0 && r.bottom > top; };
+  const c = ([...el.querySelectorAll('button:not([disabled]), [role=button]')].find(ok) || [...el.querySelectorAll(FOCUSABLE)].find(ok)) as HTMLElement;
+  c?.focus({ preventScroll: true });
 }
 let LAST_HTML = '', LAST_APP = '';
 // Big companies put thousands of <option>s on a page (every row has staff/contract pickers), and parsing them
@@ -110,22 +150,47 @@ function fillLazy(ev) {
   const inner = LAZY[+t.dataset.lz]; delete t.dataset.lz;
   if (inner !== undefined) { const v = t.value; t.innerHTML = inner; if ([...t.options].some(o => o.selected && o.hasAttribute('selected'))) return; t.value = v; }
 }
+// Keyboard: clickable rows and tiles that are not buttons still need a tab stop and Enter/Space.
+function keyable(root: HTMLElement) {
+  for (const n of root.querySelectorAll('[data-act]:not(button):not(select):not(input):not(a):not([tabindex])') as any) { n.tabIndex = 0; if (!n.getAttribute('role')) n.setAttribute('role', 'button'); }
+}
+// A redraw replaces the pane's DOM; put keyboard focus back on the same control afterwards.
+function paneFocusKey(el: HTMLElement) {
+  const f = document.activeElement as HTMLElement; if (!f || !el.contains(f) || f === el) return null;
+  const sel = f.id ? '#' + CSS.escape(f.id) : f.dataset.act ? `[data-act="${f.dataset.act}"]` : f.tagName.toLowerCase();
+  const all = [...el.querySelectorAll(sel)] as HTMLElement[];
+  const same = all.filter(n => n.dataset.id === f.dataset.id && n.textContent === f.textContent);
+  return { sel, id: f.dataset.id, text: f.textContent, i: Math.max(0, same.indexOf(f)), j: all.indexOf(f) };
+}
+function restorePaneFocus(el: HTMLElement, k) {
+  const all = [...el.querySelectorAll(k.sel)] as HTMLElement[];
+  const same = all.filter(n => n.dataset.id === k.id && n.textContent === k.text);
+  const n = same[k.i] || same[0] || all.find(n => n.dataset.id === k.id) || all[Math.min(k.j, all.length - 1)];
+  if (n) n.focus({ preventScroll: true });
+}
 export function renderDesk(soft = false) {
   const el = document.getElementById('pane');
   if (soft) {
     const f = document.activeElement;
-    if (f && el.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+    if (f && (el.contains(f) || document.getElementById('phone')?.contains(f)) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
   }
-  if (phoneMode() && !PHONE_APPS.has(APP)) APP = 'dash';
-  document.getElementById('s-game')?.toggleAttribute('data-phone', phoneMode());
+  const ph = phoneMode();
+  if (ph && !PHONE_APPS.has(APP)) APP = 'dash';
+  document.getElementById('s-game')?.toggleAttribute('data-phone', ph);
   renderDock();
+  syncPhone();
+  // On the phone, desk apps only draw when one is open inside the device.
+  if (ph && !phonePaneShown()) { LAST_HTML = ''; return; }
   const y = el.scrollTop;
   SEND_OPTS = null;
-  const html = (phoneMode() ? `<div class="phonebar"><b>Your phone</b><span>Calls, email and a few apps. Proposals, hiring paperwork and the books wait for your laptop.</span></div>` : '') + (VIEWS[APP] || VIEWS.dash)();
+  const html = (VIEWS[APP] || VIEWS.dash)();
   if (soft && html === LAST_HTML && APP === LAST_APP) return;
   LAST_HTML = html; LAST_APP = APP;
+  const fk = paneFocusKey(el);
   el.innerHTML = lazySelects(html);
   el.scrollTop = y;
+  keyable(el);
+  if (fk) { restorePaneFocus(el, fk); if (!el.contains(document.activeElement)) focusPane(); }
   if (JUMP_FOCUS) {
     const f = JUMP_FOCUS; JUMP_FOCUS = '';
     const hit = [...el.querySelectorAll('[data-id]')].find(n => (n as HTMLElement).dataset.id === f || (n as HTMLElement).dataset.id.split('|')[0] === f) as HTMLElement;
@@ -383,7 +448,7 @@ function pipelineBand() {
 // Two weeks ahead, laid out like a capture pipeline report: every dated milestone with the
 // opportunity's buyer, value, set-aside, stage and win probability.
 type Mile = { d: number; k: string; title: string; office?: string; value?: number; sa?: string; stage: string; pwin?: number | null; app: string; hot?: boolean };
-function comingUp() {
+export function comingUpEvents(): Mile[] {
   const S = G.S, until = S.day + 14, ev: Mile[] = [];
   const saOf = o => o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
   const tcv = o => o.tier === 'vehicle' ? 0 : o.value;
@@ -407,8 +472,12 @@ function comingUp() {
       else if ((c.monthsDone + 1) % 12 === 0) ev.push({ ...base, d: close, k: 'Option year exercise' });
     }
   }
-  if (ev.length <= 1) return '';
   ev.sort((a, b) => a.d - b.d || (b.value || 0) - (a.value || 0));
+  return ev;
+}
+function comingUp() {
+  const S = G.S, ev = comingUpEvents();
+  if (ev.length <= 1) return '';
   const when = d => d === S.day ? 'Today' : d === S.day + 1 ? 'Tomorrow' : dateLabel(d, { weekday: 'short', month: 'short', day: 'numeric' });
   const total = ev.reduce((a, e) => a + (e.stage !== 'Active contract' && e.stage !== 'Finance' ? e.value || 0 : 0), 0);
   const rows = ev.slice(0, 10).map(e => `<tr data-act="app" data-id="${e.app}" class="${e.hot ? 'hot' : ''}">
@@ -818,6 +887,7 @@ export function onDeskClick(ev) {
   switch (a) {
     case 'app': APP = id; document.getElementById('pane').scrollTop = 0; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; break;
     case 'jump': openJump(); return;
+    case 'phone': if (phoneOverlay()) closeOverlay(); else openPhone(); return;
     case 'gpsto': UI.gpsTo(id); return;
     case 'do': doAction(id); break;
     case 'research': doAction('research', id); break;

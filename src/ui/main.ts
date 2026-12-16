@@ -10,7 +10,9 @@ import { W, enterScene, refreshScene, interact, worldLoop, randomLookSeed, loadW
 import { initBuild, buildKey } from './build';
 import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
-import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen, phoneMode } from './desk';
+import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen, phoneMode, dockKey, dockOrder, focusDock, focusPane } from './desk';
+import { phoneKey, phoneAway, openPhone, phoneVisible, closeOverlay, focusPhone, PHONE_KEYS } from './phone';
+import { spatialMove, activate } from './keynav';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
 import { initHudTips } from './hudtips';
@@ -156,7 +158,7 @@ $('#founderForm').onsubmit = e => {
   if (EDIT_LOOK) { closeWardrobe(true); return; }
   const name = $('#fname').value.trim() || 'Alex Morgan', company = $('#company').value.trim() || 'Potomac Solutions';
   A.newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll('#certOpts input:checked')].map(i => i.value) });
-  A.save(); startGame(); showEvent('Day one', `It is ${dateLabel(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money(G.S.cash)}. Nobody in government knows ${company} exists yet.\n\nTime runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to switch between your desk and the world.`);
+  A.save(); startGame(); showEvent('Day one', `It is ${dateLabel(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money(G.S.cash)}. Nobody in government knows ${company} exists yet.\n\nTime runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to go out into the world and \` (the backquote key) to switch back and forth. Press ? for every keyboard shortcut.`);
 };
 
 // ---------- game shell ----------
@@ -191,9 +193,15 @@ function startGame() {
 function setMode (m) {
   MODE = m; $('#s-game').dataset.mode = m; G.deskMode = m === 'desk';
   $('#tabDesk').classList.toggle('on', m === 'desk'); $('#tabWorld').classList.toggle('on', m === 'world');
-  if (m === 'world') { if (!W.running) { W.running = true; W.last = 0; requestAnimationFrame(worldLoop); } $('#world').focus(); }
-  else { W.running = false; audioTick('desk', {}); renderDesk(); }
+  if (m === 'world') { phoneAway(); if (!W.running) { W.running = true; W.last = 0; requestAnimationFrame(worldLoop); } $('#world').focus(); }
+  else { W.running = false; audioTick('desk', {}); renderDesk(); deskFocus(); }
 };
+// Coming to the desk by keyboard: land on the phone's home screen or the current dock app.
+function deskFocus() {
+  const a = document.activeElement;
+  if (a && a !== document.body && a !== $('#world') && $('#s-game').contains(a) && !a.closest('.hud')) return;
+  if (phoneVisible()) focusPhone(); else focusDock();
+}
 function afterAction () {
   if (!G.S) return;
   renderHUD();
@@ -226,15 +234,16 @@ const TOAST_APPS: [RegExp, string, string][] = [
 ];
 function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
 const KEYS: [string, string][][] = [
-  [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['Tab', 'Switch between Desk and World'], ['P', 'Pause or resume time'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Close a pop-up'], ['?', 'Show this sheet']],
-  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G', 'GPS: pick a destination'], ['M', 'Full city map (click a place for GPS)'], ['N', 'Minimize or restore the minimap'], ['+ and -', 'Zoom the city']],
+  [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['`', 'Switch between Desk and World'], ['H', 'Take out your phone (home screen)'], ['P', 'Pause or resume time'], ['Shift+1 to Shift+4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Back, or close a pop-up'], ['?', 'Show this sheet']],
+  [['Tab or Shift+Tab', 'Move between controls'], ['Arrows', 'Move to the nearest app, card, row or button'], ['Enter or Space', 'Open or press'], ['1 to 9', 'Open dock app 1 to 9 (on the phone: Phone, Messages, Mail, Huddle, Calendar, Maps…)'], ['Esc', 'Back to the dock, or back to the home screen'], ['Page Up or Page Down', 'Phone: previous or next home screen page'], ['0 to 9', 'Phone keypad: dial']],
+  [['W A S D or arrows', 'Walk, or drive in the city'], ['Tab', 'Open your desk'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G', 'GPS: pick a destination'], ['M', 'Full city map (click a place for GPS)'], ['N', 'Minimize or restore the minimap'], ['+ and -', 'Zoom the city']],
 ];
 function toggleKeys() {
   let k = $('#keys');
   if (!k) { k = document.createElement('div'); k.id = 'keys'; k.hidden = true; document.body.appendChild(k); k.addEventListener('mousedown', ev => { if (ev.target === k) k.hidden = true; }); }
   if (!k.hidden) { k.hidden = true; return; }
   const col = (h, rows) => `<div><h3>${h}</h3><dl>${rows.map(([a, b]) => `<dt>${a.split(' or ').map(x => x.split(' to ').map(y => `<kbd>${y}</kbd>`).join(' to ')).join(' or ')}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
-  k.innerHTML = `<div class="kbox" role="dialog" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><div class="kcols">${col('Everywhere', KEYS[0])}${col('World', KEYS[1])}</div><p class="sub">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close.</p></div>`;
+  k.innerHTML = `<div class="kbox" role="dialog" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><div class="kcols">${col('Everywhere', KEYS[0])}${col('Desk and phone', KEYS[1])}${col('World', KEYS[2])}</div><p class="sub">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close.</p></div>`;
   k.hidden = false;
 }
 function toast (text, kind) {
@@ -306,7 +315,7 @@ $('#mGfx').value = gfxLevel(); $('#mGfx').onchange = (e) => setGfx(e.target.valu
 addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
 addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, true);
 $('#mSave').onclick = () => { { const ok = A.save(); toast(ok ? 'Game saved in this browser' : 'Could not save in this browser', ok ? '' : 'bad'); } $('#menu').hidden = true; };
-$('#mHelp').onclick = () => { $('#menu').hidden = true; showEvent('How to play', 'Every day you get energy and hours until midnight. Spend them at your desk (find bids, write proposals, deliver work) or out in the world (gym, coffee shop networking, industry days at the Federal Center).\n\nWin small work first to build past performance and reputation. Then hire people, assign them to contracts and workstreams, lease an office, and grow.\n\nKeys: Tab switches desk and world. WASD or arrows to walk, E or Space to interact. Sleep in your bed or with the moon button.'); };
+$('#mHelp').onclick = () => { $('#menu').hidden = true; showEvent('How to play', 'Every day you get energy and hours until midnight. Spend them at your desk (find bids, write proposals, deliver work) or out in the world (gym, coffee shop networking, industry days at the Federal Center).\n\nWin small work first to build past performance and reputation. Then hire people, assign them to contracts and workstreams, lease an office, and grow.\n\nKeys: Tab goes from the world to your desk, ` (backquote) switches back and forth, H takes out your phone, ? lists every shortcut. WASD or arrows to walk, E or Space to interact. Sleep in your bed or with the moon button.'); };
 $('#mQuit').onclick = () => { A.save(); location.reload(); };
 // save slots: from the menu you can save or load; from the title screen, load only
 function showSlots(canSave) {
@@ -330,22 +339,52 @@ $('#pane').addEventListener('change', onDeskChange);
 
 // keyboard
 const keyMap = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, w: 1, a: 1, s: 1, d: 1, W: 1, A: 1, S: 1, D: 1, ' ': 1, Shift: 1, q: 1, Q: 1, r: 1, R: 1 };
+const overlayOpen = () => MG.open || !$('#event').hidden || ($('#keys') && !$('#keys').hidden) || jumpOpen() || !$('#quirk').hidden || !$('#slots').hidden || ($('#mg') && !$('#mg').hidden);
+const plainKey = e => !e.ctrlKey && !e.metaKey && !e.altKey;
 addEventListener('keydown', e => {
   if ($('#s-game').hidden) return;
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !MG.open) { e.preventDefault(); if (jumpOpen()) closeJump(); else { if (MODE !== 'desk') setMode('desk'); openJump(); } return; }
+  // the phone (home screen, apps, keypad, Esc to go back) gets first say on the desk
+  if (MODE === 'desk' && !overlayOpen() && phoneKey(e)) { e.preventDefault(); return; }
   // a field typed in on the desk can keep focus after switching to the world (or after clicking back into the
   // window); hidden fields must never swallow driving keys
-  if (e.target.matches('input,select,textarea')) { if (MODE === 'world' && !e.target.closest('#dialog,#quirk,#event,#jump') ) { e.target.blur(); $('#world').focus(); } else return; }
+  if (e.target.matches('input,select,textarea')) { if (MODE === 'world' && !e.target.closest('#dialog,#quirk,#event,#jump') ) { e.target.blur(); $('#world').focus(); } else { if (e.key === 'Escape' && MODE === 'desk' && $('#pane').contains(e.target)) { e.target.blur(); focusDock(); } return; } }
   if (e.key === '/' && !MG.open && !W.dialogOpen && MODE === 'desk') { e.preventDefault(); openJump(); return; }
   if (e.key === '?') { e.preventDefault(); toggleKeys(); return; }
   if (e.key === 'Escape' && $('#keys') && !$('#keys').hidden) { $('#keys').hidden = true; return; }
   if (MG.open) { if (e.key === 'Escape') closeMinigame(); return; }
-  if (e.key === 'Tab') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode(MODE === 'desk' ? 'world' : 'desk'); return; }
-  if (e.key === 'p' || e.key === 'P') { setSpeed(SPEED ? 0 : 1); return; }
+  if (e.key === '`' && plainKey(e)) { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode(MODE === 'desk' ? 'world' : 'desk'); return; }
+  // Tab opens the desk from the world; on the desk it moves focus like any web page
+  if (e.key === 'Tab' && MODE === 'world') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode('desk'); return; }
+  if (e.key === 'Tab') return;
+  if ((e.key === 'p' || e.key === 'P') && plainKey(e)) { setSpeed(SPEED ? 0 : 1); return; }
+  if ((e.key === 'h' || e.key === 'H') && plainKey(e) && $('#event').hidden && !W.dialogOpen && !(MODE === 'world' && G.S.scene === 'city' && cityMapOpen())) { e.preventDefault(); if (MODE !== 'desk') setMode('desk'); openPhone(); return; }
+  // speed: 1 to 4 in the world, Shift+1 to 4 anywhere. On the desk the number keys open apps.
+  const dig = /^Digit([1-9])$/.exec(e.code || '');
+  if (dig && e.shiftKey && +dig[1] <= 4 && plainKey(e)) { setSpeed(+dig[1] - 1); return; }
+  if (MODE === 'desk' && dig && plainKey(e) && !e.shiftKey && $('#event').hidden) {
+    const id = dockOrder()[+dig[1] - 1]; if (id) { e.preventDefault(); deskOpen(id); focusDock(); } return;
+  }
   if (['1', '2', '3', '4'].includes(e.key)) { setSpeed(+e.key - 1); return; }
   if (MODE === 'world' && !W.dialogOpen && $('#event').hidden && buildKey(e)) { e.preventDefault(); return; }
   if (e.key === 'Escape' && MODE === 'world' && G.S.scene === 'city' && cityMapKey('Escape')) return;
-  if (e.key === 'Escape') { if (!$('#event').hidden) $('#event').hidden = true; else if (W.dialogOpen) closeDialog(); return; }
+  if (e.key === 'Escape') {
+    if (!$('#event').hidden) $('#event').hidden = true; else if (W.dialogOpen) closeDialog();
+    else if (MODE === 'desk' && $('#pane').contains(document.activeElement)) focusDock();
+    return;
+  }
+  if (MODE === 'desk') {
+    if (overlayOpen()) return;
+    if (activate(e)) { e.preventDefault(); return; }
+    if (e.key.startsWith('Arrow') && plainKey(e) && !e.shiftKey) {
+      if (dockKey(e)) { e.preventDefault(); return; }
+      const t = document.activeElement, ph = $('#phone .pscr');
+      if (ph && ph.contains(t)) { if (spatialMove(ph, t, e.key)) e.preventDefault(); return; }
+      if ($('#pane').contains(t) && t !== $('#pane')) { if (spatialMove($('#pane'), t, e.key)) e.preventDefault(); else if (e.key === 'ArrowLeft') { e.preventDefault(); focusDock(); } return; }
+      if (!t || t === document.body) { e.preventDefault(); deskFocus(); }
+    }
+    return;
+  }
   if (MODE !== 'world') return;
   if (keyMap[e.key]) { W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; e.preventDefault(); }
   if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || (e.key === ' ' && G.S.scene !== 'city')) && !W.dialogOpen && $('#event').hidden) { e.preventDefault(); interact(); }
