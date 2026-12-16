@@ -618,24 +618,13 @@ function onClick(ev: MouseEvent) {
     case 'key': if (v === 'del') P.dial = P.dial.slice(0, -1); else if (P.dial.length < 14) P.dial += v; renderPhone(true); return;
     case 'dial': { if (!P.dial) return; const n = P.dial; P.dial = ''; P.call = { id: 'num', name: n, st: 'ring', t0: performance.now(), msg: '' }; renderPhone(true); setTimeout(() => { if (P.call && P.call.id === 'num') { P.call.st = 'fail'; P.call.msg = 'The number you have dialed is not in service. Please check the number and try again.'; renderPhone(true); } }, 1500); return; }
     case 'thread': P.sub.thread = v; P.lastApp = ''; renderPhone(true); slide('in'); setTimeout(focusFirst, 10); return;
-    case 'reply': {
-      const [key, i] = v.split('|'), l = liveTexts().find(x => x.key === key), r = l?.replies?.[+i]; if (!r) return;
-      const err = r.run(); if (err) { A.toast(err, 'bad'); return; }
-      st.done[key] = 1; st.msgs.push({ t: l.t, k: key, from: 'me', text: r.label, d: G.S.day, h: G.S.hour });
-      UI.afterAction ? UI.afterAction() : renderDesk(); renderPhone(true); focusFirst(); return;
-    }
+    case 'reply': { const err = replyText(v); if (err === null) return; if (err) { A.toast(err, 'bad'); return; } UI.afterAction ? UI.afterAction() : renderDesk(); renderPhone(true); focusFirst(); return; }
     case 'mail': P.sub.mail = v; P.lastApp = ''; renderPhone(true); slide('in'); setTimeout(focusFirst, 10); return;
     case 'arch': st.arch[v] = G.S.day; P.sub.mail = ''; renderPhone(true); A.toast('Archived'); focusFirst(); return;
     case 'unread': delete st.read[v]; P.sub.mail = ''; renderPhone(true); focusFirst(); return;
     case 'box': P.sub.box = v; renderPhone(true); return;
     case 'chan': P.sub.chan = v; P.lastApp = ''; renderPhone(true); slide('in'); setTimeout(focusFirst, 10); return;
-    case 'kudos': {
-      const wk = Math.floor(G.S.day / 7); if (st.kudos[v] === wk) return;
-      const e = A.adminTask('Posting a shout-out', 1, 0.1); if (e) { A.toast(e, 'bad'); return; }
-      const m = members(v); for (const p of m) p.morale = Math.min(100, p.morale + 2);
-      st.kudos[v] = wk; A.log(`You gave #${CHANNELS.find(c => c.id === v).name} a shout-out in Huddle. Morale +2 for ${m.length}.`, 'good');
-      UI.afterAction ? UI.afterAction() : renderDesk(); renderPhone(true); return;
-    }
+    case 'kudos': { const e = giveKudos(v); if (e === null) return; if (e) { A.toast(e, 'bad'); return; } UI.afterAction ? UI.afterAction() : renderDesk(); renderPhone(true); return; }
     case 'calday': P.sub.calDay = +v; renderPhone(true); return;
     case 'gps': UI.gpsTo && UI.gpsTo(v); return;
   }
@@ -694,3 +683,21 @@ function gridMove(el: HTMLElement, cur: HTMLElement, key: string) {
 }
 /** Unread count for the laptop's Phone button. */
 export function phoneUnread() { if (!G.S) return 0; ingest(); return msgUnread() + mailUnread(); }
+
+/** Answer a text with one of its quick replies ("key|index"). Returns an error, '' when sent, or null if there is nothing to answer. */
+export function replyText(v: string): string | null {
+  const st = store(), [key, i] = v.split('|'), l = liveTexts().find(x => x.key === key), r = l?.replies?.[+i]; if (!r || st.done[key]) return null;
+  const err = r.run(); if (err) return err;
+  st.done[key] = 1; st.msgs.push({ t: l.t, k: key, from: 'me', text: r.label, d: G.S.day, h: G.S.hour });
+  return '';
+}
+/** A weekly shout-out to a Huddle channel: morale +2 for its members. */
+export function giveKudos(ch: string): string | null {
+  const st = store(), wk = Math.floor(G.S.day / 7); if (st.kudos[ch] === wk) return null;
+  const e = A.adminTask('Posting a shout-out', 1, 0.1); if (e) return e;
+  const m = members(ch); for (const p of m) p.morale = Math.min(100, p.morale + 2);
+  st.kudos[ch] = wk; A.log(`You gave #${CHANNELS.find(c => c.id === ch).name} a shout-out in Huddle. Morale +2 for ${m.length}.`, 'good');
+  return '';
+}
+// The laptop's Mail and Relay apps (os-apps.ts) read the same stores as the phone.
+export { mails, threads, store as phoneStore, liveTexts, huddle, CHANNELS, members, chanUnread, ingest, contacts, msgUnread, mailUnread, huddleUnread, when as phoneWhen, startCall };
