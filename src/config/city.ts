@@ -38,7 +38,7 @@ for (let j = 0; j < 9; j++) B.push({ i: 4, j, kind: 'water' });
 W(5, 0, ['pavilion', 'apartments_w'], { name: 'The Wharf' }); L(6, 0, ['retail', 'hotel', 'apartments', 'retail']); W(7, 0, ['brutalist', 'brutalist']); W(8, 0, ['civic_wide', 'brutalist']); L(9, 0, ['gov_tower', 'office_gray', 'apartments', 'retail']); L(10, 0, ['apartments', 'retail', 'office_brick', 'apartments']);
 L(11, 0, ['gov_tower', 'office_gray', 'retail', 'apartments']); L(12, 0, ['gov_tower', 'garage', 'office_stone', 'apartments']);
 L(5, 1, ['retail', 'hotel', 'apartments', 'rowhouses']); W(6, 1, ['brutalist', 'office_stone_w']); W(7, 1, ['civic', 'brutalist']); W(8, 1, ['brutalist', 'civic']); W(9, 1, ['civic_wide', 'office_gray_w']); L(10, 1, ['office_stone', 'retail', 'rowhouses', 'apartments']);
-L(11, 1, ['apartments', 'rowhouses', 'rowhouses', 'apartments']); L(12, 1, ['retail', 'office_brick', 'apartments', 'rowhouses']);
+L(11, 1, ['apartments', 'rowhouses', 'rowhouses', 'apartments']); L(12, 1, ['retail', 'office_brick', 'apartments', null]);
 PK(5, 2, 16, 'Potomac Links'); PK(6, 2, 12, 'West Potomac Park'); PK(7, 2, 14, 'The Mall'); PK(8, 2, 8, 'The Mall'); PK(9, 2, 8, 'The Mall'); PK(10, 2, 8, 'The Mall'); W(11, 2, ['civic', 'brutalist']); W(12, 2, ['brutalist', 'brutalist']);
 PK(5, 3, 12, 'Potomac Links'); B.push({ i: 6, j: 3, kind: 'park', trees: 6, name: 'The Monument' }); PK(7, 3, 6, 'The Mall'); PK(8, 3, 6, 'The Mall'); PK(9, 3, 6, 'The Mall'); PK(10, 3, 6, 'The Mall');
 W(5, 4, ['civic_wide', 'apartments_w'], { name: 'Foggy Bottom' }); W(6, 4, ['civic', 'office_stone_w']); W(7, 4, ['civic', 'civic_wide']); W(8, 4, ['civic_wide', 'civic']); W(9, 4, ['civic', 'brutalist']); W(10, 4, ['civic_wide', 'office_gray_w']);
@@ -51,7 +51,7 @@ export const BLOCKS = B;
 
 // ---------- places you can drive to ----------
 // at: block i, j and lot index (quadrant, or half when the block is wide); or mega id.
-export type PlaceKind = 'home' | 'gym' | 'club' | 'coffee' | 'office' | 'agency' | 'fedcenter' | 'tower' | 'restaurant' | 'venue' | 'golf' | 'local' | 'landmark' | 'hotel' | 'dealer';
+export type PlaceKind = 'home' | 'gym' | 'club' | 'coffee' | 'office' | 'agency' | 'fedcenter' | 'tower' | 'restaurant' | 'venue' | 'golf' | 'local' | 'landmark' | 'hotel' | 'dealer' | 'gas' | 'mechanic';
 export interface Place { id: string; name: string; kind: PlaceKind; at: [number, number, number] | string; blurb: string; agencies?: string[]; tenants?: string[]; scene?: string; spot?: string; cost?: string }
 /** The tower a contractor has its offices in (D.C.). */
 export function towerFor(co: string) { return PLACES.find(p => p.tenants && p.tenants.includes(co)); }
@@ -91,6 +91,11 @@ export const PLACES: Place[] = [
   { id: 'dealer', name: 'Beltway Motors', kind: 'dealer' as any, at: [2, 5, 0], blurb: 'New and used cars. Paid from your company account as a personal expense.' },
   { id: 'dc_realty', name: 'Capitol Hill Realty', kind: 'realty' as any, at: [2, 5, 1], blurb: 'Rowhouses, condos and small office buildings across the District and Arlington.' },
   { id: 'hotel', name: 'The Mayflower Grand', kind: 'hotel', at: [8, 5, 2], blurb: 'Hotel ballrooms host conferences. Networking nights Wednesday, 5 to 10 PM.' },
+  // [cars] fuel and the mechanic (3D buildings in src/ui/c3/sites.ts, on these empty lots)
+  { id: 'gas_crystal', name: 'Crystal City Fuel', kind: 'gas', at: [3, 1, 3], blurb: 'Gas, coffee and a car wash on the way to the airport.' },
+  { id: 'gas_rosslyn', name: 'Rosslyn Gas & Go', kind: 'gas', at: [3, 7, 2], blurb: 'Pumps open 24 hours. Next door to the auto shop.' },
+  { id: 'gas_hill', name: 'Capitol Hill Fuel', kind: 'gas', at: [12, 1, 3], blurb: 'The only gas station east of the Capitol.' },
+  { id: 'autoshop', name: 'Potomac Auto Care', kind: 'mechanic', at: [3, 7, 3], blurb: 'Oil changes, tyres, brakes, collision repair and performance upgrades. Honest prices, mostly.' },
 ];
 
 export const CAR_MODELS: Record<string, { name: string; price: number; top: number; accel: number }> = {

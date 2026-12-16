@@ -354,6 +354,7 @@ export class Buildings {
       const h = tall ? 40 + r() * 70 : 10 + r() * r() * 30;
       const fac = 'f:' + (tall ? glassy[Math.floor(r() * glassy.length)] : facs[Math.floor(r() * facs.length)]);
       const fl = tall ? 3.9 : 3.6, bay = tall ? 1.6 : 3;
+      if (this.dc && side === 2 && x < 420 && x > -40) continue; // [cars] the airport sits south of Arlington
       b.fbox(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2, -0.6, Math.round(h / fl) * fl - 0.6, [fac, fac, fac, fac], 'f:roof', { ...FAC0, bay, floor: fl, yBase: -0.6, uOff: Math.floor(r() * 8), vOff: Math.floor(r() * 8) }, new THREE.Color().setHSL(0.1, 0.05, 0.85 + r() * 0.15), roofTone(t));
     }
     b.chunk = prev;

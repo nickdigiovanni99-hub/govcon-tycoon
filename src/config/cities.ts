@@ -113,7 +113,7 @@ CITY_LIST.push({
   id: 'dc', name: 'Washington, D.C.', state: 'DC', label: 'Washington, D.C.', blurb: 'Home. Every agency headquarters, every prime, every networking night.',
   perks: 'Agency headquarters, the primes, the Pentagon.', flightH: 0, fare: 0, hotel: 0, condo: 0,
   grid: GRID, map: MAP, river: RIVER, megas: MEGAS, blocks: BLOCKS,
-  places: [...PLACES, { id: 'dc_airport', name: 'Reagan National Airport', kind: 'airport' as any, at: [0, 1, 1], blurb: 'Flights to every contracting hub.' }],
+  places: [...PLACES, { id: 'dc_airport', name: 'Reagan National Airport', kind: 'airport' as any, at: 'airport', blurb: 'Flights to every contracting hub. Off Airport Access Rd, south of Crystal City.' }],
 });
 
 add({ id: 'nyc', name: 'New York City', state: 'NY', label: 'New York', blurb: 'The biggest market in the country, finance and federal both.', perks: 'FEMA Region 2, VA New York Harbor, rooftop bars full of bankers.',

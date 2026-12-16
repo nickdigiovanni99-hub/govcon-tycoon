@@ -2,7 +2,7 @@
 // ramps, tunnel, roundabout and bridges of src/config/cityplan.ts. Everything that drives, walks or draws roads
 // asks this module where the surfaces are. World units are metres, +x east, +z north, y up.
 import type { CityMap } from '../city3d';
-import { planFor, type CityPlan, type RoadClass } from '../../config/cityplan';
+import { planFor, airportLayout, type CityPlan, type RoadClass } from '../../config/cityplan';
 
 export interface RoadArm { edge: RoadEdge; end: 'a' | 'b'; ux: number; uz: number }
 export interface RoadNode {
@@ -68,6 +68,8 @@ export interface RoadNet {
   circles: { x: number; z: number; r: number; island: number; node: RoadNode; name: string }[];
   /** x range of the river (the whole column is water, bridges cross it), or null. */
   riverX: [number, number] | null;
+  /** [cars] the airport south of the map (plan.airport): its layout, or null */
+  airport: ReturnType<typeof airportLayout> | null;
 }
 export interface SuperBlock {
   x0: number; z0: number; x1: number; z1: number;
@@ -78,6 +80,8 @@ export interface SuperBlock {
   cut?: ({ x: number; z: number; r: number } | null)[];
   /** No street furniture (fills under ramps, pocket plazas). */
   bare?: boolean;
+  /** [cars] an airport block (beyond the map edge) */
+  air?: boolean;
 }
 
 export const SIDEWALK = 4;          // sidewalk width inside each block edge (the kerb is the block edge)
@@ -205,6 +209,16 @@ export function buildRoadNet(map: CityMap): RoadNet {
       addEdge('tunnel' + tun.col, A.id, Bn.id, prof.map(([s, y]) => [tunX, y, s] as [number, number, number]), 'local', 'tunnel', tun.name, { width: 14, speed: 13, cover: [portalS - A.z, portalN - A.z] });
     }
   }
+  // [cars] the airport: an avenue south from the map edge, then the terminal drive west along the curb
+  const ap = plan.airport ? airportLayout(plan.airport, P, R) : null;
+  if (ap && plan.airport) {
+    const top = node.get(gid(plan.airport.col, 0));
+    if (top) {
+      const nN = addNode('apN', ap.accessX, ap.frontZ, 0), nW = addNode('apW', ap.endX, ap.frontZ, 0);
+      addEdge('ap0', nN.id, top.id, [[nN.x, 0, nN.z], [top.x, 0, top.z]], 'avenue', 'grade', plan.airport.road);
+      addEdge('ap1', nW.id, nN.id, [[nW.x, 0, nW.z], [nN.x, 0, nN.z]], 'avenue', 'grade', plan.airport.drive);
+    }
+  }
   // arms, kinds and controls
   for (const e of edges) {
     const A = node.get(e.a)!, Bn = node.get(e.b)!, p0 = e.pts[0], p1 = e.pts[1], q0 = e.pts[e.pts.length - 1], q1 = e.pts[e.pts.length - 2];
@@ -239,6 +253,7 @@ export function buildRoadNet(map: CityMap): RoadNet {
     const r = [x0, z0, x0 + B, z0 + B]; blocks.push({ x0, z0, x1: x0 + B, z1: z0 + B, kind: 'block', cut: corners(r) });
   }
   for (const r of megaR) blocks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], kind: 'mega' });
+  if (ap && node.get('apN')) for (const r of Object.values(ap.blocks)) blocks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], kind: 'block', air: true });
   if (mallRect) blocks.push({ x0: mallRect[0], z0: mallRect[1], x1: mallRect[2], z1: mallRect[3], kind: 'mall', notch: mallNotch || undefined });
   // road strips with no road left in them (removed stubs, under the ramps) become kerbed fills
   const stripRect = (i: number, j: number, dir: 'h' | 'v') => dir === 'h' ? [i * P + R, j * P, i * P + P, j * P + R] : [i * P, j * P + R, i * P + R, j * P + P];
@@ -308,6 +323,7 @@ export function buildRoadNet(map: CityMap): RoadNet {
     return noGround;
   };
   const junction = (x: number, z: number, outArr: Cand[], walking: boolean) => {
+    if (z < 0) for (const id of ['apN', 'apW']) { const q = node.get(id); if (q && Math.abs(x - q.x) <= R / 2 && Math.abs(z - q.z) <= R / 2) { outArr.push({ y: 0, e: null, blocked: false, walk: 'road' }); return; } } // [cars] airport corners
     const i = Math.round((x - R / 2) / P), j = Math.round((z - R / 2) / P), n = node.get(gid(i, j));
     if (!n || !n.box) return;
     const dx = x - n.x, dz = z - n.z;
@@ -318,7 +334,16 @@ export function buildRoadNet(map: CityMap): RoadNet {
     }
     if (Math.abs(dx) <= R / 2 && Math.abs(dz) <= R / 2 && n.arms.length) outArr.push({ y: 0, e: null, blocked: false, walk: 'road' });
   };
+  const apOn = !!(ap && node.get('apN'));
+  const inAirport = (x: number, z: number) => apOn && x >= ap!.land[0] && x <= ap!.land[2] && z >= ap!.land[1] && z < 0;
   const groundAt = (x: number, z: number): Ground | null => {
+    if (inAirport(x, z)) {
+      for (const r of Object.values(ap!.blocks)) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) {
+        const edgeD = Math.min(x - r[0], z - r[1], r[2] - x, r[3] - z);
+        return { kind: edgeD < SIDEWALK && !(z - r[1] < SIDEWALK && r[1] === ap!.fenceZ) ? 'sidewalk' : 'lot', y: KERB + (edgeD < SIDEWALK ? 0 : 0.02) };
+      }
+      return { kind: 'fill', y: KERB };
+    }
     if (x < 0 || z < 0 || x > W || z > H) return null;
     if (mallRect && inR(x, z, mallRect, 0.001) && !(mallNotch && inR(x, z, mallNotch))) return { kind: 'mall', y: KERB };
     if (rw && river) { const a = rw.side === 'east' ? river.x1 - rw.width : river.x0, b = rw.side === 'east' ? river.x1 : river.x0 + rw.width; if (x >= a && x <= b) return { kind: 'riverwalk', y: KERB }; }
@@ -347,7 +372,7 @@ export function buildRoadNet(map: CityMap): RoadNet {
     const c: Cand[] = []; const noGround = corridor(x, z, c, false); junction(x, z, c, false); return { c, noGround };
   };
   const surfaceAt = (x: number, z: number, yHint: number) => {
-    if (x < 0 || z < 0 || x > W || z > H) return null;
+    if ((x < 0 || z < 0 || x > W || z > H) && !inAirport(x, z)) return null;
     const { c, noGround } = roadUnder(x, z);
     if (!noGround && !c.some(q => Math.abs(q.y) < 0.05)) {
       const g = groundAt(x, z);
@@ -357,7 +382,7 @@ export function buildRoadNet(map: CityMap): RoadNet {
     const p = pick(c, yHint, 0.8); return p ? { y: p.y, edge: p.e } : null;
   };
   const walkableAt = (x: number, z: number, yHint: number) => {
-    if (x < 0 || z < 0 || x > W || z > H) return null;
+    if ((x < 0 || z < 0 || x > W || z > H) && !inAirport(x, z)) return null;
     const c: Cand[] = []; const noGround = corridor(x, z, c, true); junction(x, z, c, true);
     if (!noGround) { const g = groundAt(x, z); if (g) c.push({ y: g.y, e: null, blocked: false, walk: g.kind }); }
     const p = pick(c, yHint, 0.8); return p ? { y: p.y, kind: p.walk || 'road' } : null;
@@ -390,7 +415,7 @@ export function buildRoadNet(map: CityMap): RoadNet {
     const dx = (q[0] - p[0]) / L, dz = (q[2] - p[2]) / L;
     return { x: p[0] + (q[0] - p[0]) * t - dz * lat, y: p[1] + (q[1] - p[1]) * t, z: p[2] + (q[2] - p[2]) * t + dx * lat, dx, dz };
   };
-  return { nodes, edges, surfaceAt, walkableAt, signal, ceilingAt, plan, W, H, waterY, node, edge, at, groundAt, isWater, addObstacle, blocks, waterRects, mallRect, mallNotch, circles, riverX: river ? [river.x0, river.x1] : null };
+  return { nodes, edges, surfaceAt, walkableAt, signal, ceilingAt, plan, W, H, waterY, node, edge, at, groundAt, isWater, addObstacle, blocks, waterRects, mallRect, mallNotch, circles, riverX: river ? [river.x0, river.x1] : null, airport: apOn ? ap : null };
 }
 
 /** x positions of the freeway piers: three per block span, none in a cross street. */

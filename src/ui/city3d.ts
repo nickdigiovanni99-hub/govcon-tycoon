@@ -12,6 +12,8 @@ import { Traffic, type AICar } from './c3/traffic';          // ROADS
 import { Buildings } from './c3/buildings'; // [buildings module]
 import { Landmarks } from './c3/landmarks'; // [buildings module]
 import { newVehState, specFor, stepVehicle, VehState, DriveWorld } from './c3/vehicle';
+import { CarSys } from './c3/carsys';
+import { Sites } from './c3/sites'; // [cars] ownership sim link, damage looks, cameras, engine sound, dashboard
 import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
@@ -91,9 +93,11 @@ export class City3D {
     this.initPerf(); // [perf] presets, shadow pass hooks
     try { this.surf = new Surfaces(this); } catch (e) { console.warn('surfaces failed', e); } // [surfaces] weathering, decals, wet roads, steam
     this.sky = new Sky(this); this.wx3 = new Weather3D(this, this.sky); this.amb = new Ambience(this, this.wx3); // [atmos] sky, light by hour, weather, ambience
+    this.carSys = new CarSys(this); // [cars]
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
   surf: Surfaces | null = null; // [surfaces]
+  carSys!: CarSys; sites: Sites | null = null; // [cars]
   // ---------- static city ----------
   bld!: Buildings; lm!: Landmarks; // [buildings module] merged buildings, landmarks, parks and trees
   util: Utilities | null = null; clutter: Clutter | null = null; fauna: Fauna | null = null; // [streetlife]
@@ -151,6 +155,7 @@ export class City3D {
       this.colliders.push({ x0: x - 0.5, z0: z - 0.5, x1: x + 0.5, z1: z + 0.5 });
     });
     tr.castShadow = cr.castShadow = true; add(tr); add(cr);
+    try { this.sites = new Sites(this); } catch (e) { console.warn('car sites failed', e); } // [cars] gas stations, the auto shop, the airport (before street life: it skips their lots)
     // [streetlife] power poles and wires, street clutter and construction, animals (src/ui/c3/utilities.ts, clutter.ts, fauna.ts)
     try { this.util = new Utilities(this); this.clutter = new Clutter(this); this.fauna = new Fauna(this, this.util, this.clutter); } catch (e) { console.warn('street life failed', e); }
     // place markers
@@ -261,7 +266,8 @@ export class City3D {
       if (w.bridges.includes(j) && z >= z0 && z <= z1) { if (x > w.x0 && x < w.x1) { take(0, 1, z0 - (z - R)); take(0, -1, (z + R) - z1); } }
       else if (x < (w.x0 + w.x1) / 2) take(-1, 0, x + R - w.x0); else take(1, 0, w.x1 - (x - R));
     }
-    { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; take(1, 0, R + 1 - x); take(-1, 0, x + R - (W - 1)); take(0, 1, R + 1 - z); take(0, -1, z + R - (H - 1)); }
+    { const Gd = this.map.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch; const ap = this.net?.airport, inAp = ap && x > ap.land[0] && x < ap.land[2]; // [cars] the airport lies south of the map edge
+      take(1, 0, R + 1 - x); take(-1, 0, x + R - (W - 1)); take(0, 1, inAp ? R + 1 - z + ap.land[1] : R + 1 - z); take(0, -1, z + R - (H - 1)); }
     for (const a of this.ai) {
       const o = a.o as THREE.Object3D; if (!o || !o.visible || (a as any).ghost) continue;
       if (Math.abs(o.position.y - this.st.y) > 2.5) continue; // ROADS: cars on another level (viaduct, tunnel)
@@ -279,7 +285,8 @@ export class City3D {
     const world: DriveWorld = { contact: (x, z, R) => this.carContact(x, z, R) };
     if (net && net.surfaceAt) world.surface = (x, z, y) => { const r = net.surfaceAt(x, z, y); return r ? r.y : null; };
     if (!(dt > 0) || !isFinite(dt)) return;
-    stepVehicle(s, sp, k, dt, world);
+    this.carSys.input(k); // [cars] manual shifts, restarting the engine
+    stepVehicle(s, sp, k, dt, world, this.carSys.mods());
     // never let a bad frame (NaN from a collision or a zero-length step) poison the car: that made it vanish and stop
     // responding until reload. Fall back to the last good state.
     const good = isFinite(s.x) && isFinite(s.z) && isFinite(s.y) && isFinite(s.h) && isFinite(s.vx) && isFinite(s.vz);
@@ -297,6 +304,7 @@ export class City3D {
     if (body) { body.rotation.z = s.pitch; body.rotation.x = s.roll; body.position.y = u.body.userData.y0 + s.bob; }
     if (u.wheels) for (const w of u.wheels as THREE.Object3D[]) { w.rotation.y = w.userData.front ? -s.steer : 0; w.rotation.z = -(w.userData.front ? s.spinF : s.spinR); }
     if (u.tail) (u.tail as THREE.MeshStandardMaterial).emissiveIntensity = s.braking ? 1.7 : 0.35 + this.night() * 0.9;
+    this.carSys.after(dt, sp); // [cars] wear, damage, breakdowns, smoke, engine sound
   }
   night() { return this.sky ? this.sky.lightsOn : 0; } // [atmos] street lights on: c3/sky.ts
   // ---------- frame ----------
@@ -343,6 +351,7 @@ export class City3D {
     if (this.surf) this.surf.update(dt, hour); // [surfaces]
     this.util?.update(dt); this.clutter?.update(dt); this.fauna?.update(dt); // [streetlife]
     this.sky.update(dt); this.wx3.update(dt); this.amb.update(dt); // [atmos]
+    this.carSys.lamps(); this.sites?.update(dt); // [cars] smashed headlights stay dark; sites and planes
     if (!this.sky.render()) this.renderer.render(this.scene, this.cam); // [atmos] optional bloom on high quality
     for (const o of hidden) o.visible = true;
   }
@@ -393,7 +402,10 @@ export class City3D {
   }
   // ---------- chase camera: spring follow that swings into turns, eases back with speed, avoids buildings ----------
   camYaw = 0; camLook = new THREE.Vector3(); camClip = 1; camFov = 50;
-  followCam(dt: number) {
+  /** [cars] the driving cameras (chase near/far, hood, overhead) live in c3/carcam.ts; C cycles them */
+  followCam(dt: number) { this.carSys.cam.update(dt); }
+  /** the old high follow camera, now the 'overhead' mode */
+  overheadCam(dt: number) {
     const s = this.st, cam = this.cam, snap = this.camPos.lengthSq() === 0;
     const sp = Math.min(1, s.speed / 40), fwdV = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h);
     // heading the camera trails: the car's nose, swung toward the direction of travel when sliding forward

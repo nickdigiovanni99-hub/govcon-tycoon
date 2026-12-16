@@ -227,7 +227,7 @@ const TOAST_APPS: [RegExp, string, string][] = [
 function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
 const KEYS: [string, string][][] = [
   [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['Tab', 'Switch between Desk and World'], ['P', 'Pause or resume time'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Close a pop-up'], ['?', 'Show this sheet']],
-  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G', 'GPS: pick a destination'], ['M', 'Full city map (click a place for GPS)'], ['N', 'Minimize or restore the minimap'], ['+ and -', 'Zoom the city']],
+  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['C (driving)', 'Camera: chase, far chase, hood, overhead'], ['T (driving)', 'Gearbox: automatic or manual'], ['E / Q (manual gearbox)', 'Shift up / down'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G', 'GPS: pick a destination'], ['M', 'Full city map (click a place for GPS)'], ['N', 'Minimize or restore the minimap'], ['+ and -', 'Zoom the city']],
 ];
 function toggleKeys() {
   let k = $('#keys');

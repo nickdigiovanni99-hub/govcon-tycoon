@@ -29,6 +29,28 @@ export interface CityPlan {
   removed: [number, number, 'h' | 'v'][];
   colName(i: number): string;
   rowName(j: number, x: number): string;
+  /** The airport off the south edge of the map, reached down road column `col` (see airportLayout). */
+  airport?: { col: number; name: string; road: string; drive: string } | null;
+}
+
+/** Where the airport's pieces go (world metres; the map's south edge is z = 0, so it all sits at z < 0).
+ *  Landside: the access road south from road column `col`, a frontage road west along the terminal curb, kerbed
+ *  blocks for the terminal, a surface lot and the parking garage. Airside (behind the fence, cars can't go):
+ *  the apron with gates, a taxiway and an east-west runway along the river like the real National Airport. */
+export function airportLayout(a: { col: number }, P = 90, R = 18) {
+  const x = a.col * P + R / 2, front = -40, fence = -131, x0 = 30, xr = 376;
+  return {
+    accessX: x, frontZ: front, endX: x0 + 10, fenceZ: fence,
+    land: [x0, fence, xr, 0] as [number, number, number, number],
+    // kerbed blocks: [x0, z0, x1, z1]
+    blocks: { lot: [x0, front + 9, x - 9, 0], terminal: [x0, fence, x - 9, front - 9], garage: [x + 9, fence, xr, 0] } as Record<string, [number, number, number, number]>,
+    terminal: [70, -127, 250, -61] as [number, number, number, number],
+    garage: [298, -112, 368, -12] as [number, number, number, number],
+    curb: [160, front - 4.5] as [number, number],
+    apron: [-60, -250, 372, fence] as [number, number, number, number],
+    taxiZ: -282, runwayZ: -335, runwayW: 46, runway: [-1500, 360] as [number, number],
+    tower: [8, -178] as [number, number],
+  };
 }
 
 interface MapLike { grid: { cols: number; rows: number }; river?: { x0: number; x1: number; bridges: number[] } | null; megas: { id: string }[] }
@@ -52,6 +74,7 @@ export const DC_PLAN: CityPlan = {
   riverwalk: { side: 'east', width: 8, name: 'Potomac Riverwalk' },
   // the short stub of road row 2 west of the Pentagon dead-ends under the column 1 ramp: make it a pocket plaza
   removed: [[0, 2, 'h']],
+  airport: { col: 3, name: 'Reagan National Airport', road: 'Airport Access Rd', drive: 'Terminal Dr' },
   colName: i => DC_COLS[i] || `${i}th St`,
   rowName: (j, x) => (x < 378 ? DC_ROWS_W[j] : DC_ROWS_E[j]) || `Row ${j}`,
 };
