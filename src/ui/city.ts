@@ -9,6 +9,7 @@ import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { City3D } from './city3d';
 import { OnFoot } from './c3/onfoot';
 import { StreetEvents } from './c3/streetevents';
+import { drawMap, mapFrom3D, mapFromGrid, mapClick, mapHover, mapDragStart, mapDragEnd, mapWheel, bigMapOpen, toggleBigMap, toggleMinimap, currentRoute } from './minimap';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
 let BLOCKS, MEGAS, PLACES, GRID, MAP, RIVER, CUR = null;
 /** Switch the map to a city. Rebuilds roads, sprites and places, and drops cached ground tiles. */
@@ -434,9 +435,8 @@ function draw3d(ctx, cw, ch, dpr) {
   if (C.target) {
     const dist = Math.hypot(C.target.ex - car.x, C.target.ey - car.y);
     if (dist < 12) C.target = null;
-    else { ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 30); }
+    else { ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(currentRoute()?.len ?? dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 30); }
   }
-  drawMinimap(ctx, cw, ch);
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
   if (C.foot) { const f = c3.foot, run = f.speed > 2.4; ctx.beginPath(); ctx.roundRect(16, ch - 58, 132, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 15px "Public Sans", sans-serif'; ctx.fillText(run ? 'Running' : f.speed > 0.2 ? 'Walking' : 'On foot', 28, ch - 32); ctx.font = '600 11px "Public Sans", sans-serif'; ctx.fillStyle = '#c9d3df'; ctx.fillText(`Car ${Math.round(Math.hypot(C.car.x - car.x, C.car.y - car.y))} m away`, 28, ch - 19); return true; }
   ctx.beginPath(); ctx.roundRect(16, ch - 58, 112, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(Math.abs(car.v) * 2.237)}`, 28, ch - 29); ctx.font = '600 12px "Public Sans", sans-serif'; ctx.fillText('mph', 72, ch - 29);
@@ -447,7 +447,7 @@ function draw3d(ctx, cw, ch, dpr) {
 export function enterCity(spot) {
   const S = G.S;
   S.car ||= { model: 'sedan', color: '#2f4a6b' }; S.garage ||= [{ ...S.car }];
-  const city = useCity(S.city);
+  const city = useCity(S.city); toggleBigMap(false);
   const p = (C.places || []).find(q => q.spot === spot || q.id === spot);
   if (p) { S.cx = p.ex; S.cy = p.ey; S.ca = p.side === 'S' ? Math.PI / 2 * -1 + Math.PI : p.side === 'E' ? 0 : Math.PI; }
   if (S.cx == null) { const h = C.places.find(q => q.id === 'home') || C.places.find(q => q.kind === 'airport'); S.cx = h.ex; S.cy = h.ey; S.ca = 0; }
@@ -586,7 +586,7 @@ function openPlace(p) {
 export function updateCity(dt) {
   const S = G.S, car = C.car, k = UI.keys || {};
   if (C.loading) { car.v = 0; return; }
-  if (UI.dialogOpen()) { car.v *= 0.9; if (C3) { C3.st.vx *= 0.8; C3.st.vz *= 0.8; } return; }
+  if (UI.dialogOpen() || bigMapOpen()) { car.v *= 0.9; if (C3) { C3.st.vx *= 0.8; C3.st.vz *= 0.8; } return; }
   const m = CAR_MODELS[car.model] || CAR_MODELS.sedan;
   const up = k.ArrowUp || k.w || k.up, dn = k.ArrowDown || k.s || k.down, lf = k.ArrowLeft || k.a || k.left, rt = k.ArrowRight || k.d || k.right;
   if (C3 && use3d() && !C.no3d && C.foot && C3.foot) return walk(dt, k, m, { up: !!up, down: !!dn, left: !!lf, right: !!rt });
@@ -682,15 +682,15 @@ export function cityFoot() {
 export const cityOnFoot = () => !!C.foot;
 /** The key hint line under the city view. */
 export function cityKeysHint() {
-  return C.foot ? 'WASD walk · Shift run · drag or Q/R look around · E enter a place · F car · G GPS · ? all keys'
-    : 'W gas · S brake/reverse · A/D steer · Space handbrake · F get out and walk · E stop at a place · G GPS · ? all keys';
+  return C.foot ? 'WASD walk · Shift run · drag or Q/R look around · E enter a place · F car · G GPS · M map · ? all keys'
+    : 'W gas · S brake/reverse · A/D steer · Space handbrake · F get out and walk · E stop at a place · G GPS · M map · ? all keys';
 }
 // drag the city view to look around while walking
 let dragHooked = false;
 function hookDrag() {
   if (dragHooked) return; const cv = document.getElementById('world'); if (!cv) return; dragHooked = true;
   let last = null;
-  cv.addEventListener('pointerdown', e => { if (C.foot) last = [e.clientX, e.clientY]; });
+  cv.addEventListener('pointerdown', e => { if (C.foot && !bigMapOpen()) last = [e.clientX, e.clientY]; });
   addEventListener('pointerup', () => { last = null; });
   addEventListener('pointermove', e => { if (!last || !C.foot || !C3 || !C3.foot) return; C3.foot.orbit(e.clientX - last[0], e.clientY - last[1]); last = [e.clientX, e.clientY]; });
 }
@@ -854,35 +854,72 @@ export function drawCity(ctx, cw, ch, dpr) {
     else { const a = Math.atan2(dy, dx); ctx.save(); ctx.translate(cx + Math.cos(a) * 60, cy - 20 + Math.sin(a) * 60); ctx.rotate(a); ctx.fillStyle = '#c9a23a'; ctx.strokeStyle = '#13284a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
       ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 14, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 30); }
   }
-  drawMinimap(ctx, cw, ch);
   // speedometer
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
   ctx.beginPath(); ctx.roundRect(16, ch - 58, 112, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(Math.abs(car.v) * 2.237)}`, 28, ch - 29); ctx.font = '600 12px "Public Sans", sans-serif'; ctx.fillText('mph', 72, ch - 29);
 }
-// minimap: the whole map in the same projection, with places and the car
-function buildMinimap() {
-  const s = 0.15, W2 = (MAP.w + MAP.h) * KX * s + 8, H2 = (MAP.w + MAP.h) * KY * s + 8;
-  const c = document.createElement('canvas'); c.width = Math.ceil(W2); c.height = Math.ceil(H2);
-  const x = c.getContext('2d'); const o = [4, MAP.h * KY * s + 4];
-  const q = (wx, wy) => [o[0] + (wx + wy) * KX * s, o[1] + (wx - wy) * KY * s];
-  const rr = (r, f) => { x.beginPath(); [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].forEach(([a, b], i) => { const [u, v] = q(a, b); i ? x.lineTo(u, v) : x.moveTo(u, v); }); x.closePath(); x.fillStyle = f; x.fill(); };
-  rr([0, 0, MAP.w, MAP.h], '#5d7a48'); rr([RIVER.x0, 0, RIVER.x1, MAP.h], '#3d6f91'); for (const r of C.water) rr([Math.max(0, r[0]), Math.max(0, r[1]), Math.min(MAP.w, r[2]), Math.min(MAP.h, r[3])], '#3d6f91');
-  for (const b of BLOCKS) if (b.kind !== 'water') rr(lotRect(b, -1), b.kind === 'park' ? '#7aa55c' : b.kind === 'beach' ? '#e6d6a8' : '#b9b3a6');
-  for (const m of MEGAS) rr(megaRect(m), m.ground === 'lot' ? '#8a8f96' : '#7aa55c');
-  for (const e of C.edges) rr(e.y === e.y2 ? [e.x - 9, e.y - 9, e.x2 + 9, e.y + 9] : [e.x - 9, e.y - 9, e.x + 9, e.y2 + 9], '#3d4147');
-  C.mini = { c, q, s };
+// ---------- minimap and full map (src/ui/minimap.ts) ----------
+function buildMinimap() { C.mapData = null; C.mapPlaces = null; }
+/** The static map for what is on screen: the 3D city's road graph, or the 2D grid without WebGL. */
+function mapData() {
+  const is3d = !!(C3 && use3d() && !C.no3d && C3.net), id = G.S.city || 'dc', key = (is3d ? '3d:' : '2d:') + id;
+  const src = is3d ? C3 : C.edges;
+  if (C.mapData && C.mapData.key === key && C.mapSrc === src) return C.mapData;
+  const label = (CUR && (CUR.label || CUR.name)) || 'Washington, D.C.';
+  try {
+    C.mapData = is3d ? mapFrom3D(key, label, C3, { blocks: BLOCKS, megas: MEGAS, grid: GRID })
+      : mapFromGrid(key, label, { W: MAP.w, H: MAP.h, edges: C.edges, water: C.water, river: RIVER, blocks: BLOCKS, megas: MEGAS, solids: C.solids, grid: GRID });
+  } catch (e) { console.error('map build failed', e); C.mapData = null; }
+  C.mapSrc = src; return C.mapData;
 }
-function drawMinimap(ctx, cw, ch) {
-  const M = C.mini; if (!M) return;
-  const w = Math.min(260, cw * 0.3), sc = w / M.c.width, h = M.c.height * sc, x0 = cw - w - 14, y0 = ch - h - 14;
-  ctx.save(); ctx.fillStyle = 'rgba(19,40,74,0.85)'; ctx.beginPath(); ctx.roundRect(x0 - 6, y0 - 6, w + 12, h + 12, 10); ctx.fill();
-  ctx.drawImage(M.c, x0, y0, w, h);
-  for (const p of C.places) { const [u, v] = M.q(p.ex, p.ey); ctx.fillStyle = p === C.target ? '#ffd76a' : p.kind === 'agency' ? '#f2f1ec' : '#c9a23a'; ctx.fillRect(x0 + u * sc - 1.5, y0 + v * sc - 1.5, 3, 3); }
-  const [u, v] = M.q(C.car.x, C.car.y); ctx.fillStyle = '#ef7d72'; ctx.beginPath(); ctx.arc(x0 + u * sc, y0 + v * sc, 4, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-  if (C.foot) { const me = here(), [u2, v2] = M.q(me.x, me.y); ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(x0 + u2 * sc, y0 + v2 * sc, 3.2, 0, 7); ctx.fill(); ctx.strokeStyle = '#13284a'; ctx.lineWidth = 1.5; ctx.stroke(); }
-  ctx.restore();
-  C.miniRect = [x0, y0, w, h];
+function mapState() {
+  if (!C.mapPlaces || C.mapPlacesSrc !== C.places) { C.mapPlaces = C.places.map(p => ({ id: p.id, name: p.name, kind: p.kind, x: p.ex, z: p.ey })); C.mapPlacesSrc = C.places; }
+  const f = C.foot && C3 && C3.foot && C3.foot.active ? C3.foot : null, is3d = !!(C3 && use3d() && !C.no3d);
+  return {
+    x: f ? f.x : C.car.x, z: f ? f.z : C.car.y, y: f ? null : is3d ? C3.st.y ?? 0 : null,
+    h: f ? Math.PI / 2 - f.face : C.car.a, camH: f ? f.yaw : null, speed: f ? f.speed : C.car.v, foot: !!f,
+    parked: f && f.parked ? { x: f.parked.x, z: f.parked.z, h: f.parked.h } : null,
+    places: C.mapPlaces, target: C.target ? C.mapPlaces.find(p => p.id === C.target.id) || null : null,
+    ai: is3d ? C3.ai : C.ai.map(c => c.p).filter(Boolean).map(p => ({ x: p.x, z: p.y })),
+  };
 }
+/** Minimap, compass or full map: drawn last, over the weather and the day tint. */
+export function drawCityMap(ctx, cw, ch, dpr) {
+  if (C.loading || !C.places || !C.car) return;
+  const D = mapData(); if (!D) return;
+  hookMap();
+  if (bigMapOpen()) { const pr = document.getElementById('prompt'); if (pr) pr.hidden = true; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawMap(ctx, cw, ch, D, mapState(), Math.min(0.1, C.dt || 0.016));
+}
+let mapHooked = false;
+function hookMap() {
+  if (mapHooked) return; const cv = document.getElementById('world'); if (!cv) return; mapHooked = true;
+  const xy = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { if (bigMapOpen()) { const [x, y] = xy(e); mapDragStart(x, y); } });
+  addEventListener('pointerup', () => mapDragEnd());
+  cv.addEventListener('pointermove', e => { if (bigMapOpen()) { const [x, y] = xy(e); mapHover(x, y); cv.style.cursor = 'pointer'; } else cv.style.cursor = ''; });
+}
+/** A click on the world canvas: minimap buttons, or picking a GPS destination on the full map. True when handled. */
+export function cityMapClick(x, y) {
+  if (!C.mapData) return false;
+  const r = mapClick(x, y); if (!r.handled) return false;
+  if (r.place) {
+    if (C.target && C.target.id === r.place.id) { C.target = null; UI.toast && UI.toast('GPS cleared.'); }
+    else { cityTarget(r.place.id); UI.toast && UI.toast(`GPS set to ${r.place.name}.`); }
+    sfx('click');
+  }
+  return true;
+}
+export function cityMapWheel(x, y, dy) { return mapWheel(x, y, dy, C.mapData); }
+/** M: full-screen map. N: minimize or restore the minimap. */
+export function cityMapKey(k) {
+  if (k === 'm' || k === 'M') { toggleBigMap(); return true; }
+  if (k === 'n' || k === 'N') { if (bigMapOpen()) toggleBigMap(false); toggleMinimap(); return true; }
+  if (k === 'Escape' && bigMapOpen()) { toggleBigMap(false); return true; }
+  return false;
+}
+export const cityMapOpen = () => bigMapOpen();
 export function tickCity(dt) { C.t += dt; C.dt = dt; }
 /** Test hook: which places can't be reached by road from the first entrance. */
 export function unreachablePlaces() {

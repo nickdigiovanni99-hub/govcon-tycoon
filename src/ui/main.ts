@@ -12,7 +12,7 @@ import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen } from './desk';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
-import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot } from './city';
+import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
 import { initHudTips } from './hudtips';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
@@ -225,7 +225,7 @@ const TOAST_APPS: [RegExp, string, string][] = [
 function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
 const KEYS: [string, string][][] = [
   [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['Tab', 'Switch between Desk and World'], ['P', 'Pause or resume time'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Close a pop-up'], ['?', 'Show this sheet']],
-  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G or M', 'City map and GPS'], ['+ and -', 'Zoom the city']],
+  [['W A S D or arrows', 'Walk, or drive in the city'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['G', 'GPS: pick a destination'], ['M', 'Full city map (click a place for GPS)'], ['N', 'Minimize or restore the minimap'], ['+ and -', 'Zoom the city']],
 ];
 function toggleKeys() {
   let k = $('#keys');
@@ -340,12 +340,14 @@ addEventListener('keydown', e => {
   if (e.key === 'p' || e.key === 'P') { setSpeed(SPEED ? 0 : 1); return; }
   if (['1', '2', '3', '4'].includes(e.key)) { setSpeed(+e.key - 1); return; }
   if (MODE === 'world' && !W.dialogOpen && $('#event').hidden && buildKey(e)) { e.preventDefault(); return; }
+  if (e.key === 'Escape' && MODE === 'world' && G.S.scene === 'city' && cityMapKey('Escape')) return;
   if (e.key === 'Escape') { if (!$('#event').hidden) $('#event').hidden = true; else if (W.dialogOpen) closeDialog(); return; }
   if (MODE !== 'world') return;
   if (keyMap[e.key]) { W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; e.preventDefault(); }
   if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || (e.key === ' ' && G.S.scene !== 'city')) && !W.dialogOpen && $('#event').hidden) { e.preventDefault(); interact(); }
   if (G.S.scene === 'city' && !W.dialogOpen) {
-    if (e.key === 'g' || e.key === 'G' || e.key === 'm' || e.key === 'M') openGps();
+    if (e.key === 'g' || e.key === 'G') { if (cityMapOpen()) cityMapKey('Escape'); openGps(); }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && cityMapKey(e.key)) e.preventDefault();
     if ((e.key === 'f' || e.key === 'F') && $('#event').hidden && !e.ctrlKey && !e.metaKey) { e.preventDefault(); cityFoot(); }
     if (e.key === '+' || e.key === '=') cityZoom(1); if (e.key === '-' || e.key === '_') cityZoom(-1);
   }
@@ -362,11 +364,11 @@ document.querySelectorAll('#pad [data-k]').forEach(b => {
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 });
 $('#padAct').onclick = () => interact();
-$('#world').addEventListener('wheel', e => { if (G.S && G.S.scene === 'city') { e.preventDefault(); cityZoom(-e.deltaY); } }, { passive: false });
-$('#world').addEventListener('click', e => { if (!G.S || G.S.scene !== 'city' || !CITY.miniRect) return; const r = $('#world').getBoundingClientRect(), [x0, y0, w, h] = CITY.miniRect, x = e.clientX - r.left, y = e.clientY - r.top; if (x >= x0 && y >= y0 && x <= x0 + w && y <= y0 + h) openGps(); });
+$('#world').addEventListener('wheel', e => { if (G.S && G.S.scene === 'city') { e.preventDefault(); const r = $('#world').getBoundingClientRect(); if (!cityMapWheel(e.clientX - r.left, e.clientY - r.top, e.deltaY)) cityZoom(-e.deltaY); } }, { passive: false });
+$('#world').addEventListener('click', e => { if (!G.S || G.S.scene !== 'city') return; const r = $('#world').getBoundingClientRect(); cityMapClick(e.clientX - r.left, e.clientY - r.top); });
 function openGps() {
   const groups = { home: 'Home', gym: 'Gyms', club: 'Gyms', coffee: 'Food', restaurant: 'Food', office: 'Offices', tower: 'Contractor offices', agency: 'Federal agencies', fedcenter: 'Federal agencies', local: 'Local government', venue: 'Events', hotel: 'Events', golf: 'Sport', landmark: 'Sights', dealer: 'Cars' };
-  showDialog({ name: 'Where to?', role: 'GPS · press G any time', text: 'Pick a destination and follow the gold arrow. The minimap shows every place.', choices: CITY.places.map(p => ({ label: `${p.name} · ${groups[p.kind] || ''}`, fn: () => cityTarget(p.id) })) });
+  showDialog({ name: 'Where to?', role: 'GPS · press G any time', text: 'Pick a destination and follow the gold route on the minimap. Press M for the full city map, where you can click any place.', choices: CITY.places.map(p => ({ label: `${p.name} · ${groups[p.kind] || ''}`, fn: () => cityTarget(p.id) })) });
 }
 $('#prompt').onclick = () => interact();
 
