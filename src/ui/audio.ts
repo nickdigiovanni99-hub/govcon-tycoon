@@ -20,6 +20,9 @@ function ensure() {
   return A.ctx;
 }
 export function soundOn() { return A.on; }
+/** The shared audio graph for the 3D city ambience (src/ui/c3/ambience.ts): null while sound is off or locked. cityScale ducks the generic city bed. */
+export function audioBus() { return A.on && ensure() && A.ctx.state === 'running' ? { ctx: A.ctx, master: A.master, noise: A.noise } : null; }
+export function setCityBedScale(v) { A.cityScale = v; }
 export function setSound(on) {
   A.on = on; localStorage.setItem(KEY, on ? 'on' : 'off');
   if (!on && A.ctx) { A.master.gain.setTargetAtTime(0, A.ctx.currentTime, 0.05); }
@@ -142,7 +145,7 @@ export function audioTick(where, info) {
   const t = A.ctx.currentTime, hour = info.hour ?? 12;
   const inCity = where === 'city', inOffice = where === 'office' || where === 'agency' || where === 'coffee';
   // city: louder in the day, a quiet hush at night
-  const cityVol = inCity ? (hour >= 7 && hour < 20 ? 0.22 : 0.1) : (where === 'street' ? 0.16 : 0);
+  const cityVol = (inCity ? (hour >= 7 && hour < 20 ? 0.22 : 0.1) : (where === 'street' ? 0.16 : 0)) * (inCity ? A.cityScale ?? 1 : 1);
   if (cityVol || A.layers.city) setLevel(cityBed(), cityVol);
   if (inOffice || A.layers.office) setLevel(officeBed(), inOffice ? (info.people ? Math.min(0.34, 0.08 + info.people * 0.02) : 0.06) : 0);
   if (inCity && A.layers.city) {

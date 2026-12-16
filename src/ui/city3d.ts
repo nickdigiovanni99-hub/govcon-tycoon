@@ -15,6 +15,7 @@ import { newVehState, specFor, stepVehicle, VehState, DriveWorld } from './c3/ve
 import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
+import { Sky } from './c3/sky'; import { Weather3D } from './c3/weather3d'; import { Ambience } from './c3/ambience'; // [atmos]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -67,6 +68,7 @@ export class City3D {
   base = '';
   // [onfoot] the player on foot (src/ui/c3/onfoot.ts) and street events; city.ts creates them. While on foot, st is the parked car.
   foot: OnFoot | null = null; events: StreetEvents | null = null;
+  sky!: Sky; wx3!: Weather3D; amb!: Ambience; // [atmos]
   /** [onfoot] where the player is: the walker when on foot, otherwise the car */
   focus(): { x: number; z: number } { return this.foot && this.foot.active ? this.foot : this.st; }
   constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
@@ -82,6 +84,7 @@ export class City3D {
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
     this.build();
+    this.sky = new Sky(this); this.wx3 = new Weather3D(this, this.sky); this.amb = new Ambience(this, this.wx3); // [atmos] sky, light by hour, weather, ambience
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
   // ---------- static city ----------
@@ -285,23 +288,10 @@ export class City3D {
     if (u.wheels) for (const w of u.wheels as THREE.Object3D[]) { w.rotation.y = w.userData.front ? -s.steer : 0; w.rotation.z = -(w.userData.front ? s.spinF : s.spinR); }
     if (u.tail) (u.tail as THREE.MeshStandardMaterial).emissiveIntensity = s.braking ? 1.7 : 0.35 + this.night() * 0.9;
   }
-  night() { const h = this.lastHour < 0 ? 12 : this.lastHour; return Math.max(0, Math.min(1, h < 6 || h > 19.5 ? 1 : h > 17.5 ? (h - 17.5) / 2 : h < 7 ? (7 - h) : 0)); }
+  night() { return this.sky ? this.sky.lightsOn : 0; } // [atmos] street lights on: c3/sky.ts
   // ---------- frame ----------
-  wx = 0; // 0 clear .. 1 storm: greys the sky and dims the sun
-  setHour(h: number) {
-    const day = h >= 6.5 && h <= 18.5, t = (h - 6) / 13, el = Math.sin(Math.max(0.05, Math.min(0.95, t)) * Math.PI);
-    const night = h < 6 || h > 19.5 ? 1 : h > 17.5 ? (h - 17.5) / 2 : h < 7 ? (7 - h) : 0;
-    const dusk = Math.max(0, 1 - Math.abs(h - 18.3) / 1.4) + Math.max(0, 1 - Math.abs(h - 6.6) / 1.1);
-    this.sun.intensity = (2.8 * el * (1 - night) + 0.05) * (1 - this.wx * 0.75); this.sun.color.set(dusk > 0.2 ? '#ffb27a' : '#fff1dc');
-    this.hemi.intensity = 0.8 + 0.2 * (1 - night); this.hemi.color.set(night > 0.5 ? '#7d93d6' : '#dbe8ff');
-    const sky = new THREE.Color(night > 0.5 ? '#0e1730' : '#bcd3ea').lerp(new THREE.Color('#f0a070'), Math.min(0.6, dusk * 0.6));
-    if (this.wx > 0) sky.lerp(new THREE.Color(night > 0.5 ? '#1a2230' : '#8d97a3'), this.wx * 0.8);
-    this.scene.background = sky; (this.scene.fog as THREE.Fog).color.copy(sky);
-    this.renderer.toneMappingExposure = 1.05 + night * 0.1;
-    for (const m of this.winMats) m.emissiveIntensity = night * 1.4;
-    this.lampMat.emissiveIntensity = night * 3; this.poolMat.opacity = night * 0.75; if (this.head) this.head.intensity = night * 60;
-    (this as any).sunAz = (t - 0.5) * 2.2;
-  }
+  wx = 0; // 0 clear .. 1 storm (set by city.ts); the 3D weather reads the game's weather itself (c3/weather3d.ts)
+  setHour(h: number) { this.sky.setHour(h); } // [atmos] sun, moon, sky, fog, exposure and street lighting: c3/sky.ts
   frame(dt: number, keys: any, hour: number) { this.update(dt, keys); this.render(dt, hour); }
   update(dt: number, keys: any) { if (this.ready) { this.drive(dt, keys); this.stepAI(dt); } this.stepPeds(dt); }
   target: THREE.Mesh | null = null; lastHour = -9; lastWx = -1;
@@ -339,7 +329,8 @@ export class City3D {
     const az = (this as any).sunAz || 0; this.sun.position.set(s.x + Math.cos(az) * 120, 160, s.z + 90 + Math.sin(az) * 60); this.sun.target.position.set(s.x, 0, s.z);
     if (this.foot && this.foot.active) this.foot.camera(dt);   // [onfoot] walking camera replaces the chase camera
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
-    this.renderer.render(this.scene, this.cam);
+    this.sky.update(dt); this.wx3.update(dt); this.amb.update(dt); // [atmos]
+    if (!this.sky.render()) this.renderer.render(this.scene, this.cam); // [atmos] optional bloom on high quality
   }
   // ---------- chase camera: spring follow that swings into turns, eases back with speed, avoids buildings ----------
   camYaw = 0; camLook = new THREE.Vector3(); camClip = 1; camFov = 50;
@@ -433,6 +424,6 @@ export class City3D {
       p.mix.update(dt * (p.pause > 0 ? 1 : p.v / 1.3));
     });
   }
-  dispose() { this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
+  dispose() { this.amb?.dispose(); this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
   nearPlace(r = 9) { let best = null, bd = r; for (const p of this.places) { const d = Math.hypot(p.x - this.st.x, p.z - this.st.z); if (d < bd) { bd = d; best = p; } } return best; }
 }
