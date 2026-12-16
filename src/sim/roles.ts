@@ -288,7 +288,7 @@ export function dailyRoles() {
 const fmt1 = (v: number) => (Math.round(v * 10) / 10).toString();
 const rng2 = (a: number, b: number, d = 0) => { const f = (v: number) => d ? v.toFixed(d) : String(Math.round(v)); return f(a) === f(b) ? f(a) : `${f(a)} to ${f(b)}`; };
 /** Typical yearly contract value won per $100k of growth pay, from balance runs (careful bots, years 4 to 10). */
-export const GROWTH_YIELD: [number, number] = [1, 10];
+export const GROWTH_YIELD: [number, number] = [0.5, 3];
 export interface Brief { level: string; levelTag: string; role: RoleDef; auto: boolean; delegates: boolean; decides: string[]; does: string; lines: string[]; target: string }
 export function brief(fn: FnId, level: string, title?: string, e?: Person): Brief {
   const r = ROLE[roleIdFor(fn, level, title)] || ROLE['d.staff'];
