@@ -19,6 +19,7 @@ import { gfx, setGfx, onGfx, type GfxLevel, type GfxPreset } from './c3/gfx';   
 import { updateInstances, installShadowHooks, onShadowPass } from './c3/instancer'; // [perf] instanced props, culling, shadow pass hooks
 import { Surfaces } from './c3/weathering';                      // [surfaces]
 import { Sky } from './c3/sky'; import { Weather3D } from './c3/weather3d'; import { Ambience } from './c3/ambience'; // [atmos]
+import { Utilities } from './c3/utilities'; import { Clutter } from './c3/clutter'; import { Fauna } from './c3/fauna'; // [streetlife]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -95,6 +96,7 @@ export class City3D {
   surf: Surfaces | null = null; // [surfaces]
   // ---------- static city ----------
   bld!: Buildings; lm!: Landmarks; // [buildings module] merged buildings, landmarks, parks and trees
+  util: Utilities | null = null; clutter: Clutter | null = null; fauna: Fauna | null = null; // [streetlife]
   build() {
     this.bld = new Buildings(this); this.lm = new Landmarks(this.bld); // [buildings module]
     const M = this.map, Gd = M.grid, W = 18 + Gd.cols * Gd.pitch, H = 18 + Gd.rows * Gd.pitch;
@@ -149,6 +151,8 @@ export class City3D {
       this.colliders.push({ x0: x - 0.5, z0: z - 0.5, x1: x + 0.5, z1: z + 0.5 });
     });
     tr.castShadow = cr.castShadow = true; add(tr); add(cr);
+    // [streetlife] power poles and wires, street clutter and construction, animals (src/ui/c3/utilities.ts, clutter.ts, fauna.ts)
+    try { this.util = new Utilities(this); this.clutter = new Clutter(this); this.fauna = new Fauna(this, this.util, this.clutter); } catch (e) { console.warn('street life failed', e); }
     // place markers
     for (const p of M.places) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 40), new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
@@ -337,6 +341,7 @@ export class City3D {
     this.placeSun(); updateInstances(this.scene, this.cam, this.focus()); // [perf] tight shadow box, props and LODs near the player
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     if (this.surf) this.surf.update(dt, hour); // [surfaces]
+    this.util?.update(dt); this.clutter?.update(dt); this.fauna?.update(dt); // [streetlife]
     this.sky.update(dt); this.wx3.update(dt); this.amb.update(dt); // [atmos]
     if (!this.sky.render()) this.renderer.render(this.scene, this.cam); // [atmos] optional bloom on high quality
     for (const o of hidden) o.visible = true;
