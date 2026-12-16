@@ -19,7 +19,7 @@ export class CarCam {
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); look = new THREE.Vector3(); yaw = 0; roll = 0; fov = 55; clip = 1; snap = true;
   constructor(c3: City3D) {
     this.c3 = c3;
-    try { const m = localStorage.getItem(KEY) as CamMode; if (CAM_MODES.includes(m)) this.mode = m; } catch { /* private mode */ }
+    try { const m = localStorage.getItem(KEY) as CamMode; if (CAM_MODES.includes(m)) this.mode = m; const v = JSON.parse(localStorage.getItem(KEY + '-view') || 'null'); if (v) { this.zoom = v[0]; this.orbPitch = v[1]; } } catch { /* private mode */ }
   }
   /** C: next camera. Returns its name for a toast. */
   cycle() {
@@ -28,6 +28,15 @@ export class CarCam {
     return CAM_NAMES[this.mode];
   }
   ovh = false; hoodFor = ''; hoodY = 1.15;
+  // player look-around: drag to swing the chase camera around the car, scroll to zoom; it eases back behind you once you drive on
+  orbYaw = 0; orbPitch = 0.18; zoom = 1; lastLook = -1e9;
+  orbit(dx: number, dy: number) {
+    if (this.mode === 'hood' || this.mode === 'overhead') return;
+    this.orbYaw -= dx * 0.006; this.orbYaw = Math.atan2(Math.sin(this.orbYaw), Math.cos(this.orbYaw));
+    this.orbPitch = Math.max(-0.05, Math.min(0.85, this.orbPitch + dy * 0.004)); this.lastLook = performance.now(); this.saveView();
+  }
+  zoomBy(dy: number) { this.zoom = Math.max(0.6, Math.min(2.4, this.zoom * Math.exp(dy * 0.0012))); this.saveView(); }
+  saveView() { try { localStorage.setItem(KEY + '-view', JSON.stringify([this.zoom, this.orbPitch])); } catch { /* ignore */ } }
   reset() { this.snap = true; }
   /** Distance along the segment car -> (x, z) at which a building is hit, as a fraction 0..1 (1 = clear). */
   clearance(px: number, pz: number, dx: number, dz: number) {
@@ -76,8 +85,11 @@ export class CarCam {
     let want = s.h; if (fwdV > 3) { const vh = Math.atan2(s.vz, s.vx); let dv = vh - s.h; dv = Math.atan2(Math.sin(dv), Math.cos(dv)); want += dv * 0.55; }
     let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw = snap ? want : this.yaw + d * (1 - Math.exp(-dt * (3.2 + sp * 3)));
-    const dist = (far ? 8.2 : len / 2 + 3.1) + sp * (far ? 2.6 : 1.8), hgt = (far ? 2.7 : 1.45) + sp * (far ? 0.3 : 0.15);
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    // swing back behind the car 1.5 s after the last drag, once moving
+    if (performance.now() - this.lastLook > 1500 && Math.abs(fwdV) > 2) this.orbYaw *= Math.exp(-dt * 2.5);
+    const d0 = ((far ? 8.2 : len / 2 + 3.6) + sp * (far ? 2.6 : 1.8)) * this.zoom;
+    const dist = d0 * Math.cos(this.orbPitch), hgt = 1.1 + d0 * Math.sin(this.orbPitch) + sp * (far ? 0.3 : 0.15);
+    const oy = this.yaw + this.orbYaw, cy = Math.cos(oy), sy = Math.sin(oy);
     let dx = -cy * dist, dz = -sy * dist;
     // pull in when a building stands between the car and the camera
     const f = Math.max(0.25, this.clearance(s.x, s.z, dx, dz) - 0.06);
@@ -100,7 +112,7 @@ export class CarCam {
       const off = this.pos.distanceTo(target); if (off > 3) this.pos.lerp(target, 1 - 3 / off);
     }
     // look a little ahead and into the turn
-    const ahead = (far ? 4 : 5) + Math.min(9, Math.max(0, fwdV) * 0.22), turn = Math.max(-2.5, Math.min(2.5, s.r * 2.6));
+    const ahead = ((far ? 4 : 5) + Math.min(9, Math.max(0, fwdV) * 0.22)) * Math.max(0, Math.cos(this.orbYaw)), turn = Math.max(-2.5, Math.min(2.5, s.r * 2.6));
     const look = new THREE.Vector3(s.x + Math.cos(s.h) * ahead - Math.sin(s.h) * turn, s.y + (far ? 1.1 : 0.95), s.z + Math.sin(s.h) * ahead + Math.cos(s.h) * turn);
     if (snap) this.look.copy(look); else this.look.lerp(look, 1 - Math.exp(-dt * 9));
     cam.position.copy(this.pos);

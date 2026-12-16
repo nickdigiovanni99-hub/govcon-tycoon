@@ -747,16 +747,20 @@ export const cityOnFoot = () => !!C.foot;
 /** The key hint line under the city view. */
 export function cityKeysHint() {
   return C.foot ? 'WASD walk · Shift run · drag or Q/R look around · E enter a place · F car · G GPS · M map · ? all keys'
-    : 'W gas · S brake/reverse · A/D steer · Space handbrake · C camera · T auto/manual (Q/E shift) · F get out · E stop at a place · G GPS · M map · ? all keys';
+    : 'W gas · S brake/reverse · A/D steer · Space handbrake · C camera · drag to look, scroll to zoom · T auto/manual (Q/E shift) · F get out · E stop at a place · G GPS · M map · ? all keys';
 }
 // drag the city view to look around while walking
 let dragHooked = false;
 function hookDrag() {
   if (dragHooked) return; const cv = document.getElementById('world'); if (!cv) return; dragHooked = true;
   let last = null;
-  cv.addEventListener('pointerdown', e => { if (C.foot && !bigMapOpen()) last = [e.clientX, e.clientY]; });
+  cv.addEventListener('pointerdown', e => { if (!bigMapOpen()) last = [e.clientX, e.clientY]; });
   addEventListener('pointerup', () => { last = null; });
-  addEventListener('pointermove', e => { if (!last || !C.foot || !C3 || !C3.foot) return; C3.foot.orbit(e.clientX - last[0], e.clientY - last[1]); last = [e.clientX, e.clientY]; });
+  addEventListener('pointermove', e => {
+    if (!last || !C3) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; last = [e.clientX, e.clientY];
+    if (C.foot && C3.foot) C3.foot.orbit(dx, dy); else if (!C.foot && C3.carSys?.cam) C3.carSys.cam.orbit(dx, dy);
+  });
+  cv.addEventListener('wheel', e => { if (C.foot || bigMapOpen() || !C3?.carSys?.cam) return; e.preventDefault(); C3.carSys.cam.zoomBy(e.deltaY); }, { passive: false });
 }
 let lastBump = 0;
 function bump() { const t = performance.now(); if (t - lastBump < 1500) return; lastBump = t; sfx('bump'); UI.toast && UI.toast('Bump. Careful out there.', 'bad'); }
