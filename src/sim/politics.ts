@@ -41,6 +41,13 @@ export function politicsMorale(e: Person): [string, number][] {
   if (t.r.length) out.push([`Rivals at work (${t.r.length})`, -Math.min(9, t.r.length * 3)]);
   return out;
 }
+/** Push two coworkers' bond toward friendship (team socials and the like). */
+export function nudgeBond(a: string, b: string, amt: number) {
+  if (a === b) return;
+  let bd = bonds().find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  if (!bd) { bd = { a, b, v: 0 }; bonds().push(bd); }
+  bd.v = Math.max(-100, Math.min(100, bd.v + amt));
+}
 const nameOf = (id: string) => G.S.employees.find(x => x.id === id)?.name || 'someone';
 
 // Weekly: coworkers on the same assignment drift toward friendship or rivalry depending on their traits.

@@ -170,6 +170,13 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Delegation', 'Send staff to meetings, let the proposal team run reviews, and hire a corporate team so you are not doing every task yourself.'],
     ['Exit interviews', 'The Team app lists why people left. Fix the top reason first.'],
   ] },
+  office: { name: 'Your office and home', intro: 'Furniture is not just decor. Press B in your home or office to build, and what you place decides what you can do there.', steps: [
+    ['Desks and build-out', 'On-site staff need desks. Collaboration pieces raise output, focus pieces help deep work, and comfy things lift morale.'],
+    ['Host partners', 'With a leased office and somewhere to sit a guest, invite a prime executive over from Partners or from the furniture itself. It costs your time and energy but little cash. A conference table makes it a formal meeting (more teaming offers), a lounge or pool table relaxes everyone, a coffee bar or kitchen cuts catering, and a glass office gets them talking.'],
+    ['Time with your team', 'Walk up to someone in the office to hang out, grab coffee or have lunch. It lifts their morale and your rapport, counts as time for yourself, and lands much better with a lounge, a pool table, a coffee bar or a kitchen.'],
+    ['Team social', 'Once a week, gather everyone in the office at the lounge or the pool table. Morale for all, new friendships, and a little less burnout for you.'],
+    ['Home gym', 'A treadmill, rower, bench or dumbbells at home let you work out without driving to the gym, on the equipment you own, for a bit less fitness. A yoga mat adds a daily stretch.'],
+  ] },
   calendar: { name: 'The federal calendar', intro: 'The government buys on a fiscal year that starts October 1.', steps: [
     ['September surge', 'Offices you are warm with (relationship 15+) rush out small, quick awards to spend their budget. Watch for year-end tags.'],
     ['Continuing resolution', 'On October 1 Congress usually passes a CR, and about half of upcoming new starts slip two to six weeks.'],
@@ -184,6 +191,31 @@ function guideLive(t: string) {
   return [tr.filter(o => o.stage === 'forecast').length, tr.filter(o => o.stage === 'sources').length, tr.filter(o => o.stage === 'rfp').length, open.length, 0, sub.filter(p => (p as any).orals).length, sub.length, S.contracts.length];
 }
 
+// ---------- hosting, team life and the home gym ----------
+function hostBtn(co, r, seen) {
+  const why = A.hostBlock(co), R = A.hostReadiness(); if (!R.ok) return '';
+  return btn(`Host at office ${money(R.cost)}`, 'host', co, 'sm', !!why || seen || !!G.S.busy, `title="${esc(why || `${A.HOST.e} energy, ${A.HOST.h}h. They come to your office. Relationship about +${Math.round(R.gain)}.`)}"`);
+}
+function spaceList(R) {
+  return `<ul class="gaps">${R.have.map(k => `<li><b>${esc(R.sp[k])}</b>: ${esc(A.SPACE_INFO[k].does)}</li>`).join('')}${R.missing.map(k => `<li class="sub">${esc(A.SPACE_INFO[k].add)}</li>`).join('')}</ul>`;
+}
+function hostCard() {
+  const R = A.hostReadiness();
+  return `<section class="card"><h2>Host at your office</h2><p class="sub">${R.ok ? `Have an executive over: ${A.HOST.e} energy, ${A.HOST.h} hours, ${money(R.cost)} for ${R.sp.kitchen ? 'snacks' : 'catering'}, about +${Math.round(R.gain)} relationship before your BD skill. Cheaper than golf, but it is your afternoon. Once a week per partner, on weekdays.` : esc(R.why)}</p>${G.S.office === 'home' ? '' : spaceList(R)}</section>`;
+}
+function spacesCard() {
+  const S = G.S, R = A.hostReadiness(), here = S.employees.filter(A.inOfficeNow).length, ts = A.teamSocialBlock();
+  if (S.office === 'home') return `<section class="card"><h2>Having people over</h2><p class="sub">Lease an office to host partner executives, hang out with your staff and throw team socials. The furniture you place in build mode decides how well it lands.</p></section>`;
+  return `<section class="card"><h2>Having people over</h2><p class="sub">${R.ok ? 'Your office can host partners (Partners app, or walk up to the furniture).' : esc(R.why)} Walk up to someone in the office to hang out, grab coffee or have lunch. Dedicated spaces make all of it land better.</p>
+    ${spaceList(R)}
+    <p class="sub">${here} in the office right now. Team social: ${ts ? esc(ts) : 'ready, at the lounge or the pool table.'}</p></section>`;
+}
+function homeGymLine() {
+  const ex = A.homeGymExercises();
+  if (!ex.length) return '<p class="sub">No home gym yet. A treadmill, rower, bench or dumbbells from build mode let you work out at home without the drive.</p>';
+  const names = { tread: 'treadmill', row: 'rowing', squat: 'squats', bench: 'bench press', dead: 'deadlifts', curl: 'curls' };
+  return `<p class="sub">Home gym: ${ex.map(x => names[x]).join(', ')}. About ${Math.round(A.HOME_GYM_MULT * 100)}% of a full gym's fitness, no drive. ${btn('Work out at home', 'homegym', '', 'sm', !!A.workoutBlock() || !!G.S.busy || G.S.scene !== 'apartment', G.S.scene !== 'apartment' ? 'title="Go home first: your equipment is in your apartment."' : '')}</p>`;
+}
 const kpi = (label, val, note, cls) => `<div class="fig ${cls || ''}"><span>${label}</span><strong>${val}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
 const tag = (t, cls, attr = '') => `<i class="tag ${cls || ''}" ${attr}>${esc(t)}</i>`;
 // The delegate list is the same for every select on a page: build it once per render, best 30 people first.
@@ -669,6 +701,7 @@ const VIEWS = {
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
       ${officeHoursCard()}
       <section class="card dress"><h2>Dress code</h2><p class="sub">Sets what your staff wear at the office and in front of customers.</p><div class="dopts">${Object.entries(A.DRESS).map(([k, d]: [string, any]) => `<button class="btn ${A.dressCode() === k ? 'gold' : ''}" data-act="dress" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
+      ${spacesCard()}
       <section class="card"><h2>Build-out</h2><p class="sub">Upgrades for your current office. They stay behind if you move.${A.amenityList().length ? ` Upkeep now ${money(A.amenityList().reduce((a, x) => a + x.upkeep, 0))} a month.` : ''}</p>
         <div class="amens">${A.AMENITIES.map(a => { const why = A.amenityBlock(a), own = A.hasAmenity(a.id); return `<article class="amen ${own ? 'own' : ''}"><h3>${esc(a.name)}</h3><p class="sub">${esc(a.text)}</p><p class="price"><b>${money(a.cost)}</b> + ${money(a.upkeep)}/mo</p>${own ? '<span class="pill good">Installed</span>' : why && !why.startsWith('Costs') ? `<em class="why">${esc(why)}</em>` : btn('Build it', 'amen', a.id, 'sm', !!why)}</article>`; }).join('')}</div></section>
       <section class="card"><h2>Branch offices</h2>${A.branchList().length ? `<ul class="gaps">${A.branchList().map(b => `<li><b>${esc(A.cityOf(b.city).name)}</b>: ${b.seats} seats, ${money(b.rent)} a month, open since ${day(b.opened)}</li>`).join('')}</ul>` : '<p class="empty">No branches yet. Fly to another city and visit its commercial realty office to lease one. A branch adds seats, helps you win with local buyers, and saves hotel bills.</p>'}</section>`;
@@ -696,6 +729,7 @@ const VIEWS = {
         <p class="sub">Skills grow with practice and courses. Each one unlocks a perk at levels 3, 6 and 9: hover a perk to see what it does.</p>
         <p class="sub">Perk: ${bg.perk}.</p>
         <h2 class="mt">Fitness</h2><p class="sub">Max energy ${S.maxEnergy}. Fitness ${S.fitness.toFixed(1)}, workout streak ${S.streak || 0} day${S.streak === 1 ? '' : 's'}. ${nx ? `Reach fitness ${nx.at} for ${nx.energy} max energy.` : 'Peak conditioning.'} Streaks of 3 and 14 days count extra; two days off and fitness starts to slip.</p>
+        ${homeGymLine()}
         <div class="fitline" aria-hidden="true">${curve.slice(1).map(([f, e]) => `<i class="${S.fitness >= f ? 'on' : ''}" style="height:${20 + e / 6}%" title="Fitness ${f}: ${baseEnergy() + e} energy"></i>`).join('')}</div></div></section>
       <section class="card"><h2>Things you can do from your desk</h2>
         <div class="acts col">
@@ -703,7 +737,7 @@ const VIEWS = {
         ${btn('Post on LinkedIn ' + cost('linkedin'), 'do', 'linkedin')}
         ${btn('Do the bookkeeping ' + cost('books'), 'do', 'books')}
         ${Object.keys(SKILL_NAMES).map(k => btn(`Course: ${SKILL_NAMES[k]} ` + cost('course', '$300'), 'course', k)).join('')}
-        </div><p class="sub">Out in the world: the gym builds max energy, the coffee shop is for networking, the Federal Center hosts industry days on weekdays.</p></section></div>`;
+        </div><p class="sub">Out in the world: the gym builds max energy (or furnish a home gym in build mode), the coffee shop is for networking, the Federal Center hosts industry days on weekdays.</p></section></div>`;
   },
   ach() {
     const S = G.S, n = Object.keys(S.achievements).length;
@@ -716,13 +750,14 @@ const VIEWS = {
     return `<header class="ph"><div><h1>Partners</h1><p>The big primes win the large contracts and need small businesses on their teams. Their growth executives decide who gets the work share. Spend time with them: a call keeps you on their radar, a lunch or a round of golf builds real trust. Relationships cool off after three quiet weeks.</p></div></header>
       ${A.openDecisions().map(d => `<section class="card decision"><h2>${esc(d.title)}</h2><p>${esc(d.text)}</p><div class="dopts">${d.options.map((o, i) => `<button class="btn ${i ? '' : 'gold'}" data-act="decide" data-id="${d.id}|${i}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div><p class="sub">Answer by ${day(d.until)}.</p></section>`).join('')}
       <div class="tiers">${A.TIERS.map(t => `<div><b>${t.at}+ ${t.name}</b><span>${t.perk}</span></div>`).join('')}</div>
+      ${hostCard()}
       <div class="partners">${rows.map(({ p, r }) => {
         const t = A.tierOf(r), met = S.partners?.[p.co]?.met || 0, seen = S.partners?.[p.co]?.touch === S.day;
         const acts = Object.entries(O).filter(([k]) => ['call', 'lunch', 'golf', 'dinner'].includes(k)).map(([k, o]) => btn(`${o.label}${o.cost ? ' ' + money(o.cost) : ''}`, 'partner', p.co + '|' + k, k === 'call' ? 'sm ghost' : 'sm', r < o.min || seen || !!S.busy, `title="${o.why} ${o.e} energy, ${o.h}h.${r < o.min ? ' Needs relationship ' + o.min + '.' : ''}"`)).join('');
         return `<article class="partner"><canvas width="96" height="96" data-look="exec:${esc(p.co)}" class="av big"></canvas>
           <div class="pinfo"><h3>${esc(p.exec)}</h3><p class="sub">${esc(p.title)}, <b>${esc(p.co)}</b> · ${p.size}</p>${(() => { const t = towerFor(p.co); return t ? `<p class="sub">Office: ${esc(t.name)} <button class="btn sm ghost" data-act="gpsto" data-id="${t.id}">Drive there</button></p>` : ''; })()}<p class="sub">Focus: ${p.focus}${met >= 2 ? `. Loves ${p.likes === 'golf' ? 'golf' : p.likes === 'dinner' ? 'a long dinner' : 'a working lunch with real data'}.` : met ? '. Meet once more to learn what they enjoy.' : ''}</p>
           <div class="pbar"><i style="width:${r}%"></i></div><p class="sub"><b>${t.name}</b> · relationship ${Math.round(r)}${seen ? ' · seen today' : ''}</p>
-          <div class="acts">${acts}${['call', 'lunch', 'golf', 'dinner'].filter(k => r >= O[k].min).length ? sendSel('p:' + (r >= 10 ? 'lunch' : 'call'), p.co, seen) : ''}</div></div></article>`;
+          <div class="acts">${acts}${hostBtn(p.co, r, seen)}${['call', 'lunch', 'golf', 'dinner'].filter(k => r >= O[k].min).length ? sendSel('p:' + (r >= 10 ? 'lunch' : 'call'), p.co, seen) : ''}</div></div></article>`;
       }).join('')}</div>`;
   },
   rivals() {
@@ -778,6 +813,8 @@ export function onDeskClick(ev) {
     case 'meet': doAction('meet', id); break;
     case 'zoom': doAction('zoom', id); break;
     case 'partner': doAction('partner', id); break;
+    case 'host': doAction('host', id); break;
+    case 'homegym': UI.openGym && UI.openGym('home'); return;
     case 'decide': { const [i, c] = id.split('|'); const r = A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'rfi': doAction('rfi', id); break;
     case 'solution': doAction('solution', id); break;
@@ -926,7 +963,7 @@ function wellCard() {
   const tips = [];
   if (!d.lunch && S.hour < 15) tips.push('take a lunch break (11 AM to 3 PM)');
   if (!d.rec) tips.push('do something for yourself: coffee, the gym, golf, a night out');
-  if (S.lastWorkout !== S.day) tips.push('get to the gym');
+  if (S.lastWorkout !== S.day) tips.push(A.hasHomeGym() ? 'work out, at the gym or on your home gym' : 'get to the gym');
   if (S.hour > 21) tips.push('get to bed before 11 PM');
   return `<section class="card well"><h2>You: ${state}</h2><p class="sub">Burnout <b>${b}</b> of 100. Today: ${d.work.toFixed(1)} hours of work${d.lunch ? ', lunch taken' : ''}${d.rec ? ', some time for yourself' : ''}. Every task you do yourself costs energy and time${b > 20 ? `, and right now ${Math.round((A.burnoutCostMult() - 1) * 100)}% more energy than usual` : ''}. Long days, late nights, skipped lunches and no gym build burnout; hire people to take work off your plate.</p>
     <div class="bar"><i style="width:${b}%;background:${b >= 60 ? 'var(--red)' : b >= 30 ? '#d9a441' : 'var(--green)'}"></i></div>

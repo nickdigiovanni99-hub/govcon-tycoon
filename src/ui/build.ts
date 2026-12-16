@@ -47,7 +47,7 @@ export function toggleBuild(on = !BUILD.on) {
 const thumb = (s, r) => {
   const key = (W.cat[s + '_' + r] ? s + '_' + r : Object.keys(W.cat).find(k => k.startsWith(s + '_'))); const m = W.cat[key]; if (!m) return '';
   const sc = Math.min(54 / m.a[2], 54 / m.a[3]);
-  return `<span class="bthw"><i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${(1561 * sc).toFixed(1)}px"></i></span>`;
+  return `<span class="bthw"><i class="bth" style="width:${Math.round(m.a[2] * sc)}px;height:${Math.round(m.a[3] * sc)}px;background-position:-${(m.a[0] * sc).toFixed(1)}px -${(m.a[1] * sc).toFixed(1)}px;background-size:${(4096 * sc).toFixed(1)}px ${((catImg().naturalHeight || 1580) * sc).toFixed(1)}px"></i></span>`;
 };
 function statsLine() {
   const home = B.key === 'apartment';
@@ -61,6 +61,7 @@ function statsLine() {
     <span>Collaboration +${o.collabPct}% output for people in the office</span><span>Focus +${o.focusPct}%</span><span>Morale +${o.morale.toFixed(1)}</span>
     <span>Company cash ${money(G.S.cash)}</span></div>`;
 }
+const home = () => B.key === 'apartment';
 function effects(f) {
   const e = [];
   if (f.desks) e.push(`${f.desks} desk${f.desks > 1 ? 's' : ''}`);
@@ -68,6 +69,9 @@ function effects(f) {
   if (f.collab) e.push(`collab +${f.collab}`);
   if (f.focus) e.push(`focus +${f.focus}`);
   if (f.morale) e.push(`morale +${f.morale}`);
+  if (f.space && !home()) e.push({ meet: 'hosts formal meetings', lounge: 'guests, team socials', play: 'team socials', kitchen: 'feeds guests and staff', private: 'one-on-ones' }[f.space]);
+  if (f.gym) e.push('home workouts');
+  if (f.act === 'stretch') e.push('daily stretch');
   return e.join(', ');
 }
 export function renderPanel() {

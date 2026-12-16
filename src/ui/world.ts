@@ -113,6 +113,7 @@ const LOGIC = {
     const free = seats.filter(st => !taken.has(st.key) && !(st.key && A.seatHolder(st.key))); let fi = 0;
     const placed = present.slice(0, seats.length + 6).map(e => [e, mine.get(e.id) || free[fi++] || null]);
     const npcs = placed.map(([e, st]) => ({ emp: e.id, fn: e.fn, name: e.name, role: titleOf(e), office: true, seat: st, at: st || d.spots.spawn, sit: !!st, look: dressFor(e.look, e.id), talk: () => empDialog(e) }));
+    const guest = visitorNpc(d); if (guest) npcs.push(guest);
     return { acts: { mydesk: { label: 'Sit at your desk', fn: () => setMode('desk') }, mychair: { label: 'Sit at your desk', fn: () => setMode('desk') }, bar: { label: 'Grab a coffee ($6)', fn: () => doAction('coffee') } }, npcs };
   },
   street: () => {
@@ -146,14 +147,79 @@ function empDialog(e) {
   }[tr] || [];
   const say = Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
   const tk = G.S.day + ':' + e.id, joked = (W.joked ||= {})[tk];
-  const choices = [{ label: 'Check in', fn: () => doAction('talk', e.id) }];
+  const choices = [{ label: 'Check in', fn: () => doAction('talk', e.id) }, ...socialChoices(e)];
   if (!joked) choices.push({ label: 'Tell a dad joke', fn: () => {
     W.joked[tk] = 1; const J = ['Why did the contracting officer bring a ladder? To reach the ceiling price.', 'I would tell you a joke about the FAR, but it has 53 parts.', 'What do you call a proposal with no win themes? A Tuesday.', 'Why do program managers love trains? Critical path.'];
     const j = pick(J), hit = Math.random() < (tr === 'hothead' ? 0.35 : tr === 'teamPlayer' || tr === 'mentor' ? 0.85 : 0.6);
     e.morale = clamp(e.morale + (hit ? 2 : -1), 0, 100); if (hit) A.markFun('dadHits');
     UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: `You: "${j}"\n\n${hit ? pick(['They laughed. A real laugh, not a polite one. Morale +2.', 'They groaned, then laughed anyway. Morale +2.']) : pick(['They stared at you for a long time. Morale -1.', 'A single "ha." Morale -1.'])}` });
   } });
-  return { text: `"${say}"\n\n${A.TRAITS[tr]?.name || ''} · morale ${Math.round(e.morale)} (${mood}) · working on ${asg || 'nothing yet'}.`, choices };
+  const rap = A.rapport(e), seen = (G.S.social || {})[e.id] === G.S.day;
+  return { text: `"${say}"\n\n${A.TRAITS[tr]?.name || ''} · morale ${Math.round(e.morale)} (${mood}) · working on ${asg || 'nothing yet'}.${rap >= 5 ? ` You two get along: rapport ${Math.round(rap)}.` : ''}${seen ? ' You already spent time together today.' : ''}`, choices };
+}
+
+// ---------- having people over: partners at your office, time with your staff ----------
+export function execLook(co) { const pr = A.profileOf(co); let x = pr ? pr.seed : 1; return A.makeLook(() => (x = (x * 16807) % 2147483647) / 2147483647, { business: true }); }
+// A free spot next to a placed piece, facing it: tries each side just outside its footprint.
+function spotBeside(d, u) {
+  const ps = d.props.filter(p => p.u === u); if (!ps.length) return null;
+  const f = [Math.min(...ps.map(p => p.foot[0])), Math.min(...ps.map(p => p.foot[1])), Math.max(...ps.map(p => p.foot[2])), Math.max(...ps.map(p => p.foot[3]))];
+  const cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
+  const tries = [[cx, f[1] - 0.45], [f[2] + 0.45, cy], [cx, f[3] + 0.45], [f[0] - 0.45, cy], [f[2] + 0.45, f[1] - 0.45]];
+  const ok = (x, y) => x > 0.4 && y > 0.4 && x < d.w - 0.4 && y < d.d - 0.4 && !d.blocks.some(b => inRect(x, y, b, 0.2)) && !d.props.some(p => p.solid && propBlocks(p, x, y, 0.2));
+  const t = tries.find(([x, y]) => ok(x, y)); if (!t) return null;
+  return { x: t[0], y: t[1], face: dirOf(cx - t[0], cy - t[1]) };
+}
+// The prime executive you invited, standing by the table (or the lounge) while the visit lasts.
+function visitorNpc(d) {
+  const v = A.hostVisitNow(); if (!v || !d.layout) return null;
+  const p = A.profileOf(v.co); if (!p) return null;
+  const it = A.roomItems(d.layout).find(i => (A.FURN_BY_ID[i.f] || {}).space === v.where) || A.roomItems(d.layout).find(i => (A.FURN_BY_ID[i.f] || {}).space);
+  if (!it) return null;
+  // in a chair at the far side of the table, or on the sofa; otherwise standing next to the piece
+  const f = A.FURN_BY_ID[it.f], seat = f.space === 'meet' ? [-0.8, (f.id === 'conf_big' ? 1.3 : 1.1) / 2 + 0.25] : /sofa|lounge/.test(f.id) ? [-0.45, -0.05] : null;
+  let at = null, sit = false;
+  if (seat) { const [ox, oy] = rot(seat[0], seat[1], it.r), [fx, fy] = rot(0, -1, it.r); at = { x: it.x + ox, y: it.y + oy, face: dirOf(fx, fy) }; sit = true; }
+  else at = spotBeside(d, it.u);
+  if (!at) return null;
+  const first = p.exec.split(' ')[0];
+  return { name: p.exec, role: `${p.title}, ${v.co} (visiting)`, at, face: at.face, sit, look: execLook(v.co), guest: v.until,
+    talk: () => ({ text: pick([`"Nice place. Smaller than ours, but the coffee is better."`, `"So this is where the magic happens. I see a whiteboard. I respect a whiteboard."`, `"We have a recompete coming up where a team like yours would fit. Let us keep talking."`, `"I have twenty minutes before my next call. Show me what you have been winning."`]) + `\n\n${first} is here until ${A.clockLabel(v.until)}. Relationship ${Math.round(A.prel(v.co))}.` }) };
+}
+// Who could come by, what your office offers, and what is missing.
+function hostDialog() {
+  const R = A.hostReadiness(), cos = A.hostablePartners().slice(0, 5);
+  const have = R.have.map(k => A.SPACE_INFO[k].name.toLowerCase()), miss = R.missing.map(k => A.SPACE_INFO[k].add);
+  const best = Object.keys(G.S.partners || {}).sort((a, b) => A.prel(b) - A.prel(a))[0];
+  const text = !R.ok ? R.why : `Have a partner executive over: ${A.HOST.e} energy, ${A.HOST.h} hours, ${A.money(R.cost)} for ${R.sp.kitchen ? 'snacks' : 'catering'}. Relationship gain about +${Math.round(R.gain)} before your BD skill.\n\nYou have: ${have.join(', ') || 'nothing yet'}.${miss.length ? `\n${miss[0]}` : ''}${cos.length ? '' : `\n\nNobody can come right now. ${best ? A.hostBlock(best) : 'Meet some primes first: networking, mixers, the gym.'}`}`;
+  showDialog({ name: 'Host a partner', role: `${G.S.player.company} office`, text,
+    choices: R.ok ? cos.map(co => { const p = A.profileOf(co); return { label: `Invite ${p.exec} (${co}), relationship ${Math.round(A.prel(co))}`, fn: () => { if (!doAction('host', co)) refreshScene(); } }; }) : [] });
+}
+function teamSocialChoice() {
+  const why = A.teamSocialBlock(), n = G.S.employees.filter(A.inOfficeNow).length;
+  return { label: why ? 'Team social (not now)' : `Team social for ${n} (${A.TEAM_SOCIAL.e} energy, ${A.TEAM_SOCIAL.h}h, ${A.money(n * A.TEAM_SOCIAL.perHead)} pizza)`,
+    fn: () => { if (why) { toast(why, 'bad'); return; } if (!doAction('teamSocial')) { refreshScene(); showDialog({ name: 'Team social', role: G.S.player.company, text: A.socialNote() }); } } };
+}
+// Office pieces that make a gathering space get a menu: their own use, team social, hosting.
+function spaceAct(f, base) {
+  const sp = f.space, labels = { meet: 'Conference table', lounge: 'Lounge', play: f.name, kitchen: f.name };
+  if (!labels[sp]) return base;
+  const choices = [];
+  if (base) choices.push({ label: base.label, fn: base.fn });
+  if (sp === 'lounge' || sp === 'play') choices.push(teamSocialChoice());
+  choices.push({ label: 'Host a partner here', fn: () => hostDialog() });
+  const what = sp === 'meet' ? 'host a partner' : sp === 'kitchen' ? (base ? base.label.toLowerCase().replace(/ \(.*\)/, '') + ' or host' : 'host a partner') : 'team social or host';
+  return { label: `${labels[sp]}: ${what}`, fn: () => showDialog({ name: f.name, role: 'Your office', text: sp === 'meet' ? 'A real table for real meetings. Partners take you more seriously here, and teaming comes up more often.' : sp === 'kitchen' ? 'Guests get fed for less, and coffee or lunch with your staff lands better.' : 'Somewhere to gather. Team socials and hanging out land better here, and visiting partners loosen up.', choices }) };
+}
+function socialChoices(e) {
+  const out = [], h = G.S.hour, sp = A.officeSpaces();
+  const run = (kind) => () => { if (!doAction('socialize', e.id + '|' + kind)) showDialog({ name: e.name, role: titleOf(e), look: e.look, text: A.socialNote() }); };
+  if (!A.inOfficeNow(e) || (G.S.social || {})[e.id] === G.S.day) return out;
+  const S = A.SOCIAL;
+  out.push({ label: `${sp.play ? `Shoot some ${sp.play.toLowerCase().includes('ping') ? 'ping pong' : 'pool'}` : sp.lounge ? 'Hang out in the lounge' : 'Hang out'} (${S.chat.e} energy, 30 min)`, fn: run('chat') });
+  out.push({ label: `Grab coffee together (${sp.kitchen ? 'free' : A.money(S.coffee.cost)}, 30 min)`, fn: run('coffee') });
+  if (h >= 11 && h <= 14.5) out.push({ label: `${sp.kitchen ? 'Lunch in the kitchen' : 'Takeout lunch together'} (${A.money(sp.kitchen ? S.lunch.costOwn : S.lunch.cost)}, 1h)`, fn: run('lunch') });
+  return out;
 }
 
 // ---------- entering scenes ----------
@@ -207,6 +273,7 @@ function layoutScene(id, base) {
   const d = { ...base, img: key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
   return { d, mydeskU: mydesk && mydesk.u };
 }
+const GYM_NAMES = { tread: 'treadmill', row: 'rowing', squat: 'squats', bench: 'bench press', dead: 'deadlifts', curl: 'curls' };
 const ACT_LABEL = { sleep: 'Sleep until morning', laptop: 'Open your laptop', wardrobe: 'Change clothes', cook: 'Cook a meal ($7, counts as lunch)', tv: 'Watch TV (1h, eases burnout)', play: 'Play a game (1h, eases burnout)', nap: 'Take a power nap' };
 function layoutActs(id, d, mydeskU) {
   const acts = {}, home = id === 'apartment';
@@ -219,9 +286,16 @@ function layoutActs(id, d, mydeskU) {
       case 'mydesk': if (!home && p.u === mydeskU) a = { label: 'Sit at your desk', fn: () => setMode('desk') }; else if (home) a = { label: ACT_LABEL.laptop, fn: () => setMode('desk') }; break;
       case 'wardrobe': if (home) a = { label: ACT_LABEL.wardrobe, fn: () => (UI as any).openWardrobe() }; break;
       case 'coffee': a = home ? { label: 'Make an espresso ($1)', fn: () => doAction('coffee', 'home') } : { label: 'Grab a coffee (free)', fn: () => doAction('coffee', 'office') }; break;
+      case 'gym': if (home) a = { label: `Work out: ${(f.gym || []).map(x => GYM_NAMES[x]).join(', ')}`, fn: () => UI.openGym('home', (f.gym || []).length === 1 ? f.gym[0] : null) }; break;
+      case 'stretch': if (home) a = { label: 'Stretch (30 min, eases burnout)', fn: () => doAction('stretch') }; break;
       default: a = { label: ACT_LABEL[f.act], fn: () => f.act === 'cook' ? doAction('cook') : f.act === 'nap' ? doAction('nap') : doAction('unwind', f.act) };
     }
     if (a) acts[p.id] = a;
+  }
+  // gathering spaces in the office: one prompt per piece, with its menu
+  if (!home) for (const p of d.props) {
+    const f = A.FURN_BY_ID[p.f]; if (!f || !f.space || f.space === 'private') continue;
+    if (acts[p.id] || !d.props.some(q => q.u === p.u && acts[q.id])) acts[p.id] = spaceAct(f, acts[p.id]);
   }
   return acts;
 }
@@ -322,6 +396,7 @@ function updateWorld(dt) {
       return;
     }
   }
+  if (W.scene.id === 'office' && W.scene.npcs.some(n => n.guest && G.S.hour >= n.guest + 0.05)) { refreshScene(); if (!W.scene) return; }
   tickOfficeLife(W.scene, dt, G.S.hour);
   audioTick(W.scene.id, { hour: G.S.hour, people: W.scene.npcs.filter(n => n.office).length });
   for (const n of W.scene.npcs) {

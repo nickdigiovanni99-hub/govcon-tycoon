@@ -110,6 +110,23 @@ def lounge_set():
     o = SC.PROPS['sofa'](w=2.2, color='#3f6f6a')
     o.append(SC.group(SC.PROPS['coffee_table'](), 0, -1.0, 0))
     return o
+@prop_builder
+def rower():
+    # a rowing machine: long rail, sliding seat, flywheel housing at the front, footplates
+    o = [box('rail', (0.1, 2.0, 0.06), (0, 0.15, 0.2), DARKSTEEL(), 0.01), box('rfoot', (0.5, 0.08, 0.2), (0, 1.12, 0), BLACK(), 0.01),
+         box('rleg', (0.08, 0.08, 0.2), (0, 0.9, 0), DARKSTEEL(), 0.01), box('seat', (0.3, 0.32, 0.06), (0, 0.45, 0.27), FABRIC('#26292e'), 0.02)]
+    o.append(cyl('fly', 0.3, 0.16, (-0.08, -0.85, 0.36), mat('rowfly', '#2f5d8a', 0.35), rot=(0, R(90), 0)))
+    o.append(box('rbase', (0.55, 0.3, 0.16), (0, -0.85, 0), BLACK(), 0.01))
+    for sx in (-0.13, 0.13): o.append(box('plate', (0.12, 0.26, 0.03), (sx, -0.45, 0.28), BLACK(), 0.005, rot=(R(-50), 0, 0)))
+    o.append(box('mon', (0.22, 0.04, 0.16), (0, -0.7, 0.95), SCREEN(), 0.01, rot=(R(20), 0, 0)))
+    o.append(cyl('arm', 0.015, 0.45, (0, -0.72, 0.5), DARKSTEEL()))
+    o.append(cyl('handle', 0.018, 0.5, (-0.25, -0.55, 0.42), BLACK(), rot=(0, R(90), 0)))
+    return o
+@prop_builder
+def yoga_mat():
+    m = mat('yogam', '#3f8f86', 0.85)
+    return [box('ymat', (0.62, 1.6, 0.012), (0, 0.1, 0), m, 0.004), cyl('yroll', 0.07, 0.62, (-0.31, -0.76, 0.07), m, rot=(0, R(90), 0)),
+            cyl('ybot', 0.04, 0.24, (0.18, 0.6, 0.012), mat('ybott', '#d8dde2', 0.3))]
 
 # ---------- the catalog ----------
 # id: (builder, kwargs, rotations)
@@ -128,6 +145,8 @@ ITEMS = {
     'coffee_bar': ('coffee_bar', dict(w=2.4), FOUR), 'printer': ('printer', {}, FOUR), 'whiteboard': ('whiteboard', {}, FOUR), 'reception': ('reception', dict(w=2.4), FOUR),
     'glass_wall': ('glass_wall', dict(length=2.0), TWO), 'water_cooler': ('water_cooler', {}, ONE), 'vending': ('vending', {}, FOUR), 'phone_booth': ('phone_booth', {}, FOUR),
     'ping_pong': ('ping_pong', {}, TWO), 'lounge_set': ('lounge_set', {}, FOUR),
+    # home gym (treadmill and bench_press above are shared with the gym scene)
+    'dumbbell_rack': ('weight_rack', dict(w=1.2), FOUR), 'rower': ('rower', {}, FOUR), 'yoga_mat': ('yoga_mat', {}, TWO),
 }
 
 def catalog_scene(only=None):

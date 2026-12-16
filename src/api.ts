@@ -32,6 +32,7 @@ export * from './sim/office';
 export * from './sim/achievements';
 export * from './sim/delegate';
 export * from './sim/partners';
+export * from './sim/hosting';
 export * from './sim/travel';
 export * from './config/cities';
 export * from './sim/time';
