@@ -17,6 +17,7 @@ import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
 import { gfx, setGfx, onGfx, type GfxLevel, type GfxPreset } from './c3/gfx';            // [perf] quality presets
 import { updateInstances, installShadowHooks, onShadowPass } from './c3/instancer'; // [perf] instanced props, culling, shadow pass hooks
+import { Surfaces } from './c3/weathering';                      // [surfaces]
 
 export interface CityMap {
   grid: { cols: number; rows: number; pitch: number; road: number; block: number };
@@ -85,8 +86,10 @@ export class City3D {
     this.scene.add(s, s.target);
     this.build();
     this.initPerf(); // [perf] presets, shadow pass hooks
+    try { this.surf = new Surfaces(this); } catch (e) { console.warn('surfaces failed', e); } // [surfaces] weathering, decals, wet roads, steam
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
   }
+  surf: Surfaces | null = null; // [surfaces]
   // ---------- static city ----------
   bld!: Buildings; lm!: Landmarks; // [buildings module] merged buildings, landmarks, parks and trees
   build() {
@@ -343,6 +346,7 @@ export class City3D {
     if (this.foot && this.foot.active) this.foot.camera(dt);   // [onfoot] walking camera replaces the chase camera
     this.placeSun(); updateInstances(this.scene, this.cam, this.focus()); // [perf] tight shadow box, props and LODs near the player
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
+    if (this.surf) this.surf.update(dt, hour); // [surfaces]
     this.renderer.render(this.scene, this.cam);
     for (const o of hidden) o.visible = true;
   }
