@@ -510,6 +510,7 @@ export function comingUpEvents(): Mile[] {
       else if ((c.monthsDone + 1) % 12 === 0) ev.push({ ...base, d: close, k: 'Option year exercise' });
     }
   }
+  for (const w of A.annivSoon(14)) ev.push({ d: S.day + w.in, k: `Work anniversary · ${w.yrs} year${w.yrs > 1 ? 's' : ''}`, title: w.in ? w.e.name : `${w.e.name}: thank them this week`, stage: 'People', app: 'team', hot: w.in === 0 });
   for (const b of A.birthdaysSoon(14)) ev.push({ d: S.day + b.in, k: 'Birthday', title: b.p.rel === 'mom' || b.p.rel === 'dad' ? `${b.p.name}'s birthday` : `${b.p.name.split(' ')[0]}'s birthday`, stage: 'Personal', app: 'me', hot: b.in === 0 });
   ev.sort((a, b) => a.d - b.d || (b.value || 0) - (a.value || 0));
   return ev;

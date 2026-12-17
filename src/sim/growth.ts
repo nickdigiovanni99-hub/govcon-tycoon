@@ -199,3 +199,10 @@ export function dailyAnniv() {
     if (auto) { const v = annLift(d.yrs) * 0.6; e.annY = d.yrs; e.annD = S.day; e.morale = Math.min(100, e.morale + v); log(`${hrOrg().lead?.name || 'HR'} sent ${e.name} a card and a gift for ${d.yrs} year${d.yrs > 1 ? 's' : ''} with the company.`); }
     else if (d.left <= 1) { e.annY = d.yrs; e.annMiss = S.day; e.morale = Math.max(0, e.morale - 3); log(`${e.name}'s ${d.yrs}-year work anniversary came and went. Nobody said a word, and they noticed.`, 'bad'); } }
 }
+/** Work anniversaries in the next n days (for Coming up), plus any still open this week. */
+export function annivSoon(n = 14): { e: Person; yrs: number; in: number }[] {
+  const S = G.S, out: { e: Person; yrs: number; in: number }[] = annivDue().map(d => ({ e: d.e, yrs: d.yrs, in: 0 }));
+  for (const e of S.employees as any[]) { if (e.pre || e.cof || e.hiredDay == null) continue; const t = S.day - e.hiredDay, y = Math.floor(t / YEAR) + 1, at = y * YEAR - t;
+    if (at > 0 && at <= n) out.push({ e, yrs: y, in: at }); }
+  return out;
+}
