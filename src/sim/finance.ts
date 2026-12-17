@@ -1,6 +1,7 @@
 import { monthlyVendors } from './backoffice';
 import { fringeOf } from './benefits';
 import { payMult } from './comp';
+import { secCparsLines } from './staffmatrix';
 import { monthlyDelivery, isStopped } from './delivery';
 import { monthlyTurnover } from './intel';
 import { quarterClose } from './quarter';
@@ -41,6 +42,7 @@ export function cparsBreakdown(c: Contract) {
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
   { const kc = teamStat('k.comply') * C.contractsWeight; if (kc) b.add('Contracts and compliance team', Math.round(kc * 100) / 100); }
   for (const [l, v] of deliveryLines(c, k.staff)) b.add(l, v);
+  for (const [l, v] of secCparsLines(c)) b.add(l, v);
   { const mb = (c as any).mb; if (mb && mb[0] >= G.S.day) b.add('Recent reviews with the customer and team', mb[1]); }
   { const pm = appCparsLine(c, k.staff); if (pm) b.add(pm[0], pm[1]); }
   if (hasCap('qa')) b.add('Quality program', 0.2);
@@ -93,7 +95,7 @@ function processContracts(day: number) {
     log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, 'good');
     if (c.tier !== 'micro' && c.avgCpars >= 3 && !(c as any).favor) {
       const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
-      Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length }); S.opps.push(o);
+      Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length, req: (c as any).req ? { ...(c as any).req } : undefined }); S.opps.push(o);
     }
     (c as any).ended = true;
   }

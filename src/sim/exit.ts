@@ -4,6 +4,7 @@
 // a larger firm calls out of the blue now and then once you are big enough, or you hire a banker to run a sale
 // process (months, a retainer, a success fee, and several bids). Accepting a deal ends this company; legacy.ts
 // carries the founder, the money and the relationships into the next one.
+import { fclGranted } from './fcl';
 import { G, log, toast, money, changed } from './ctx';
 import { post } from '../core/ledger';
 import { ttm } from './derived';
@@ -27,7 +28,7 @@ function marginOf(months: any[]) {
 }
 export const backlogValue = () => G.S.contracts.filter(c => !c.terminated).reduce((a, c) => a + c.annual * Math.max(0, c.months - c.monthsDone) / 12, 0);
 /** A cleared facility: a security officer on staff and cleared people to protect. */
-export const hasFacilityClearance = () => { const E = G.S.employees; return E.some(e => e.fn === 'fso') && E.filter(e => e.clearance !== 'None').length >= 3; };
+export const hasFacilityClearance = () => fclGranted();
 
 const CRED_SHORT: Record<string, string> = { iso9001: 'ISO 9001', iso27001: 'ISO 27001', dcaa: 'DCAA accounting', cmmc2: 'CMMC Level 2', cmmi3: 'CMMI Level 3' };
 export function companyValue(): Valuation {

@@ -733,6 +733,7 @@ const VIEWS = {
     const chip = (k, label, n) => `<button class="${TEAM_F === k ? 'on' : ''}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
     const pager = pages > 1 ? `<div class="pager">${btn('Previous', 'teamp', String(TEAM_P - 1), 'sm ghost', TEAM_P === 0)}<span>Page ${TEAM_P + 1} of ${pages}</span>${btn('Next', 'teamp', String(TEAM_P + 1), 'sm ghost', TEAM_P >= pages - 1)}</div>` : '';
     return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.contracts.length && S.employees.length > 2 ? `<button class="btn" data-act="rebalance" title="Take people off contracts that have more staff than seats (billing stops at 100%) and put bench people into open seats.">Rebalance staff</button>` : ''} ${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
+      ${TEAM_F.startsWith('one:') && UI.personProfile ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>${UI.personProfile(TEAM_F.slice(4))}` : ''}
       ${reportCard(true)}
       ${(UI as any).hrCard?.('team') || ''}
       ${backOffice()}

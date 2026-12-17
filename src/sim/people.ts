@@ -26,6 +26,7 @@ import { appealMult, benefitValue } from './benefits';
 import { typeAccept } from './comp';
 /** Offer acceptance from the benefits package and the position's pay type (benefits.ts, comp.ts). */
 const hrAccept = (r: Req, a: Person) => Math.max(-0.2, Math.min(0.12, benefitValue({ mode: r.mode, fn: r.fn, level: r.level }) * 0.012)) + typeAccept(r);
+import { candClearance, clrFit, reqClrFor, canSit } from './clearance';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -44,7 +45,7 @@ export function genCandidate(): Person {
   const maxIdx = clamp(2 + Math.floor(S.rep / 11) + Math.floor(rq), 2, LEVELS.length - 1);
   const lvIdx = Math.min(maxIdx, Math.floor(Math.pow(rng.next(), 1.6) * (maxIdx + 1)));
   const L = levelOf(fitLevel(fn, LEVELS[lvIdx].id));
-  const clear = rng.chance(0.25 + rq * 0.05) ? (rng.chance(0.35) ? 'TS/SCI' : 'Secret') : 'None';
+  const clear = candClearance(() => rng.next(), rq); // cleared people are scarce (clearance.ts)
   const tl = titlesFor(fn, L.id);
   return withContacts({ id: rng.id(), name: randomName(), fn, level: L.id, title: tl.length ? rng.pick(tl) : undefined, skill: clamp(rng.int(L.skill[0], L.skill[1]) + (rq > 1 ? 1 : 0), 1, 10),
     salary: salaryFor(fn, L.id, clear), clearance: clear, look: randomLook(), morale: 70, mode: 'remote', assign: FUNCTIONS[fn].ws,
@@ -271,7 +272,7 @@ export function staffingGaps() {
     if (c.terminated) continue;
     // billing and CPARS use pooled coverage: a fully covered contract has no gap, whatever its seat mix
     if (coverage(c).cov >= 0.999) continue;
-    const staff = S.employees.filter(e => e.assign === 'c:' + c.id || (e as any).split === c.id), sh = (e: Person) => timeShare(e);
+    const staff = S.employees.filter(e => e.assign === 'c:' + c.id || (e as any).split === c.id), sh = (e: Person) => timeShare(e) * (clrFit(e, c) > 0 ? 1 : 0); // someone waiting on a clearance is not a hiring gap
     const used = new Set<string>();
     for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
     for (const l of c.lcats) {
@@ -333,7 +334,8 @@ export function attention() {
 /** Move bench people (main skill first, then second skill) onto a contract gap. Returns how many seats were filled. */
 function fillFromBench(c: Contract, fn: Person['fn'], short: number, who: string) {
   const S = G.S; let n = 0;
-  for (const pass of [0, 1]) for (const e of S.employees as Person[]) {
+  const order = (S.employees as Person[]).filter(e => e.assign === 'bench' && canSit(e, c)).sort((a, b) => clrFit(b, c) - clrFit(a, c)); // cleared people first on cleared work
+  for (const pass of [0, 1]) for (const e of order) {
     if (n >= short) return n;
     if (e.assign === 'bench' && (pass ? altOf(e) === fn : e.fn === fn)) { e.assign = 'c:' + c.id; staffChanged(); n++; log(`${who}: ${e.name} moved from the bench onto ${c.title}${pass ? ', using their second skill' : ''}.`); }
   }
@@ -391,7 +393,7 @@ export function founderHiring() {
     if (seat < 0.75 || g.c.months - g.c.monthsDone < 3) continue; // part-time or ending soon: the founder covers it
     if (S.reqs.some((r: any) => r.forC === g.c.id && r.fn === g.fn)) continue;
     if (S.reqs.length >= 4) break;
-    const clearance = agency(g.c.agency)?.defense && g.c.tier !== 'micro' ? 'Secret' : 'None';
+    const clearance = reqClrFor(g.c);
     const salary = Math.round(marketPay(g.fn, 'mid', clearance) * 1.05 / 1000) * 1000;
     if (headroom() < salary / 4) { if (!S._autoCashWarn || S.day - S._autoCashWarn > 30) { S._autoCashWarn = S.day; log('Autopilot held off hiring: not enough cash or credit to carry another salary.', 'bad'); } break; }
     S.reqs.push({ id: G.rng.id(), fn: g.fn, level: 'mid', clearance, mode: seatsUsed() < totalSeats() ? 'hybrid' : 'remote', salary, seats: short, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true, founder: true });
@@ -450,7 +452,7 @@ export function weeklyStaffing() {
     const open = S.reqs.filter((r: any) => r.forC === g.c.id && r.fn === g.fn).reduce((a: number, r: Req) => a + r.seats, 0);
     const need = short - open; if (need <= 0) continue;
     if (S.reqs.length >= reqCapacity()) { if (!S._capWarned || S.day - S._capWarned > 30) { S._capWarned = S.day; log('Your recruiters are at capacity. Hire another recruiter to open more requisitions.', 'bad'); } return; }
-    const clearance = agency(g.c.agency)?.defense && g.c.tier !== 'micro' ? 'Secret' : 'None';
+    const clearance = reqClrFor(g.c);
     const level = 'mid', salary = Math.round(marketPay(g.fn, level, clearance) * 1.03 / 1000) * 1000;
     const L = levelOf(level); if (S.rep < L.rep) continue;
     const r: any = { id: G.rng.id(), fn: g.fn, level, clearance, mode: seatsUsed() < totalSeats() ? 'hybrid' : 'remote', salary, seats: need, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true };

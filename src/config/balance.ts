@@ -52,10 +52,10 @@ export const BALANCE = {
   cpars: { base: 1, coverage: 3, understaffedFrom: 0.9, understaffed: 5, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.3, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },
   people: {
     fringe: 0.31, otherOverheadPerHead: 260, placementFee: 0.2, placementFeeWithRecruiter: 0.05,
-    clearancePremium: { None: 1, Secret: 1.1, 'TS/SCI': 1.25 } as Record<string, number>,
+    clearancePremium: { None: 1, Secret: 1.1, TS: 1.18, 'TS/SCI': 1.25 } as Record<string, number>,
     moraleBase: 68, moraleHr: 5, moraleBigOffice: 4, moraleNoOps: -12, moraleBench: -6, moraleWrongMode: -6, moraleDrift: 0.04,
     reqBaseRate: 0.35, reqSalaryExp: 4, reqRepDiv: 40, reqRecruiter: 1.4, reqRecruiterMax: 5, reqBoards: 1.8, reqAgency: 3, reqBoardsMonthly: 400, reqAgencyFee: 0.2, agencyBase: 6, agencyShare: 1, reqsPerRecruiter: 14, onboardFounder: 5, onboardRecruiter: 10, onboardHr: 7,
-    reqClearance: { None: 1, Secret: 0.35, 'TS/SCI': 0.15 } as Record<string, number>, applicantDays: 14, applicantsMax: 30, screenDays: 2, hubShare: 0.3,
+    reqClearance: { None: 1, Secret: 0.35, TS: 0.22, 'TS/SCI': 0.15 } as Record<string, number>, applicantDays: 14, applicantsMax: 30, screenDays: 2, hubShare: 0.3,
     reqLevel: { intern: 1.5, junior: 1.2, mid: 1, senior: 0.7, manager: 0.5, director: 0.35, vp: 0.27, svp: 0.2, c: 0.12 } as Record<string, number>,
     quitBelow: 30, quitChance: 0.03, severanceWeeks: 2, candidatesBase: 8, candidatesPerRecruiter: 3, candidatesMax: 16,
   },

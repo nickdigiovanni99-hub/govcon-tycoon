@@ -1,6 +1,7 @@
 import { politicsMorale, traitOf } from './politics';
 import { hrMorale, moraleWork } from './engagement';
 import { fringeRate } from './benefits';
+import { clrFit } from './clearance';
 import { execOutMult, execMorale } from './execs';
 import { appBoost, softwareMonthly } from './apps';
 import { rapportMorale } from './hosting';
@@ -133,7 +134,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
   const staff = (byC || staffIndex()).get(c.id) || [];
   const pods = hasAmenity('pods');
-  for (const e of staff) { if ((e as any).pre) continue; const mw = moraleWork(e), m = inOfficeMult(e), f = timeShare(e) * (0.5 + mw / 2) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))) * (1 + (m - 1) * 0.5); have += f; skill += Math.min(10, e.skill * m) * mw * f; w += f; }
+  for (const e of staff) { if ((e as any).pre) continue; const mw = moraleWork(e), m = inOfficeMult(e), f = clrFit(e, c) * timeShare(e) * (0.5 + mw / 2) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))) * (1 + (m - 1) * 0.5); have += f; skill += Math.min(10, e.skill * m) * mw * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {
