@@ -931,7 +931,7 @@ const VIEWS = {
     const tabs = Object.entries(GUIDE).map(([k, v]) => `<button class="tab ${k === GUIDE_T ? 'on' : ''}" data-act="guidetab" data-id="${k}">${v.name}</button>`).join('');
     const ordered = GUIDE_T === 'win';
     const steps = g.steps.map(([h, p], i) => `<li class="gstep">${ordered ? `<span class="gn">${i + 1}</span>` : ''}<div><h3>${h}${live[i] ? ` <i class="tag">${live[i]} now</i>` : ''}</h3><p>${p}</p></div></li>`).join('');
-    return `<header class="ph"><div><h1>Guide</h1><p>${g.intro}</p></div></header><div class="tabs">${tabs}</div><section class="card"><${ordered ? 'ol' : 'ul'} class="guide ${ordered ? 'seq' : ''}">${steps}</${ordered ? 'ol' : 'ul'}></section>`;
+    return `<header class="ph"><div><h1>Guide</h1><p>${g.intro}</p></div><div class="ph-act"><button class="btn" data-tut="restart" title="Walk through the basics again, with arrows">Restart the tutorial</button></div></header><div class="tabs">${tabs}</div><section class="card"><${ordered ? 'ol' : 'ul'} class="guide ${ordered ? 'seq' : ''}">${steps}</${ordered ? 'ol' : 'ul'}></section>`;
   },
   log() {
     const L = G.S.log, good = L.filter(l => l.kind === 'good'), bad = L.filter(l => l.kind === 'bad');

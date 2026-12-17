@@ -20,6 +20,7 @@ import { initHudTips } from './hudtips';
 import { osKey } from './os';
 import { gfxLevel, setGfx } from './c3/gfx';
 import { initStory, storyIntro, storyRefresh } from './story';
+import { initTutorial, offerTutorial } from './tutorial';
 import { initNewGame, openStart, showClosing } from './newgame';
 import './founders'; // Co-founders, Company value and Legacy apps
 import './os-it';
@@ -197,7 +198,7 @@ function openNextCompany() {
 function launchNew(fn) {
   // fn builds the new state (newGame or nextCompany); then the story opening plays for a first company only
   const first = !NEXT_CO; fn(); NEXT_CO = false; $('#fname').disabled = false;
-  A.startStory();
+  A.startStory(); if (first) offerTutorial(); // the tutorial's first card offers to show you around (src/ui/tutorial.ts)
   A.save(); startGame(); if (first) storyIntro(() => { storyRefresh(); }); else storyRefresh();
 }
 initNewGame({ showScreen, launchNew, openNextCompany, toast: (t, k) => toast(t, k), back: () => showScreen('s-look'), title: () => { titleRun = true; showScreen('s-title'); requestAnimationFrame(titleLoop); $('#btnContinue').hidden = !A.hasSave(); } });
@@ -353,7 +354,7 @@ function doSleep() {
 $('#btnSleep').onclick = () => { if (G.S.hour >= 24) { doSleep(); return; } setMode('world'); confirmSleep(); };
 $('#tabDesk').onclick = () => setMode('desk');
 $('#tabWorld').onclick = () => setMode('world');
-initHudTips(); initStory();
+initHudTips(); initStory(); initTutorial();
 $('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
 const soundLabel = () => { $('#mSound').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
 soundLabel();
