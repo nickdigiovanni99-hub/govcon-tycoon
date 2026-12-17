@@ -132,8 +132,8 @@ function manage(st: Strategy) {
   const PICK: Record<string, (d: any) => number> = { raise: () => 1, title: () => 1, budget: () => 1, clash: () => 2, family: () => 0, burnout: () => 0, complaint: () => 0, caught: () => 1, scandal: () => 0,
     offer: d => { const e = S.employees.find(x => x.id === d.eid); return e && A.isCOO(e) ? 0 : 1; } };
   for (const d of A.execDecisions().slice()) if (S.day - d.d >= 2) A.decideExec(d.id, (PICK[d.k] || (() => d.opts.length - 1))(d));
-  // the COO is the one mandatory executive: hire one when the story asks for it
-  if (!process.env.NOCOO && A.cooNeeded() && !A.hasCOO() && S.cash > burn) {
+  // the COO is the one mandatory executive: hire one when the story asks for it and there are three months of burn in the bank
+  if (!process.env.NOCOO && A.cooNeeded() && !A.hasCOO() && S.cash > burn * 3) {
     let r = S.reqs.find(x => (x as any).tag === 'coo');
     if (!r) { r = A.openReq({ fn: 'pm', level: 'c', clearance: 'None', mode: 'remote', salary: A.marketPay('pm', 'c', 'None'), title: 'Chief Operating Officer', posting: 'boards' })!; if (r) (r as any).tag = 'coo'; }
     const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
