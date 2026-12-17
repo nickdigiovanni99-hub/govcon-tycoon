@@ -604,7 +604,7 @@ function openPlace(p) {
     const known = BUYERS.filter(b => A.rel(b.id) >= 15).sort((a, b) => A.rel(b.id) - A.rel(a.id)).slice(0, 4);
     return dlg(`${p.blurb}${known.length ? '' : '\n\nNobody in government knows you well enough for lunch yet. Build relationships (15+) first.'}`,
       [...known.map(b => ({ label: `Take ${b.short} to lunch ($92.40)`, fn: () => doA('lunch', b.id) })),
-       ...A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 10).slice(0, 3).map(x => ({ label: `Lunch with ${x.exec}, ${x.co} ($138.60)`, fn: () => doA('partner', x.co + '|lunch') })), { label: 'Eat here ($18.75)', fn: () => doA('eat') }]);
+       ...A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 10).slice(0, 3).map(x => ({ label: `Lunch with ${x.exec}, ${x.co} ($138.60)`, fn: () => doA('partner', x.co + '|lunch') })), ...(h >= 17 ? A.myLife().ppl.filter(x => x.rel !== 'kid').sort((a, b) => (b.rel === 'partner' ? 1 : 0) - (a.rel === 'partner' ? 1 : 0) || a.bond - b.bond).slice(0, 3).map(x => x.rel === 'partner' ? { label: `Date night with ${x.name.split(' ')[0]} ($260)`, fn: () => doA('life', x.id + '|date|out') } : { label: `Dinner with ${x.rel === 'mom' || x.rel === 'dad' ? 'your ' + x.name.toLowerCase() : x.name.split(' ')[0]} ($140)`, fn: () => doA('life', x.id + '|dinner|out') }) : []), { label: 'Eat here ($18.75)', fn: () => doA('eat') }]);
   }
   if (p.kind === 'venue' || p.kind === 'hotel') {
     if (p.kind === 'hotel' && A.away()) return dlg(A.ownsIn(A.curCity()) ? 'You own a condo in town, so you sleep there instead.' : `${p.blurb}\n\nTonight costs ${A.money(A.cityOf(A.curCity()).hotel)}, charged when you sleep.`, [{ label: 'Go to your room and sleep', fn: () => UI.confirmSleep() }]);

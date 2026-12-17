@@ -85,7 +85,7 @@ export function lifeBlock(pid: string, act: string) {
   return a.when ? a.when() : '';
 }
 export function lifeAct(arg: string, spend: Spend): string {
-  const [pid, act] = String(arg).split('|'), why = lifeBlock(pid, act); if (why) return why;
+  const [pid, act, where] = String(arg).split('|'), why = lifeBlock(pid, act); if (why) return why;
   const S = S_(), L = myLife(), p = L.ppl.find(x => x.id === pid)!, a = LIFE_ACTS.find(x => x.id === act)!;
   const bday = isBday(p, S.day);
   if (a.cost && personal() + S.cash < a.cost) return `That costs ${a.cost.toLocaleString()} dollars you do not have.`;
@@ -93,7 +93,7 @@ export function lifeAct(arg: string, spend: Spend): string {
   if (a.cost) payPersonal(a.cost, `${a.label} with ${first(p)}`);
   if (act === 'call') (S.plifeCalls ||= {})[pid] = S.day; else p.seen = S.day;
   if (act === 'call') p.seen = Math.max(p.seen, S.day); if (act === 'gift') (S.plifeGifts ||= {})[pid] = S.day;
-  let gain = a.bond * (bday ? 1.6 : 1); if (p.bond < 30 && act !== 'call') gain *= 1.3;
+  let gain = a.bond * (bday ? 1.6 : 1) * (where === 'out' ? 1.25 : 1); // meeting them in town beats ordering in if (p.bond < 30 && act !== 'call') gain *= 1.3;
   bump(p, gain); relief(a.burn); if (act === 'trip') S.energy = S.maxEnergy;
   // a weekend away or a date can bring the partner along with the kids too
   if (act === 'trip' && p.rel === 'partner') for (const k of L.ppl.filter(x => x.rel === 'kid')) bump(k, 10);
