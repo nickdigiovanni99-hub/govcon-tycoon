@@ -425,9 +425,9 @@ function interactables() {
   for (const p of sc.d.props) {
     const a = sc.acts[p.id]; if (!a) continue;
     const f = p.foot, cx = clamp(G.S.px, f[0], f[2]), cy = clamp(G.S.py, f[1], f[3]);
-    out.push({ dist: Math.hypot(cx - G.S.px, cy - G.S.py), r: 0.75, label: a.label, fn: a.fn });
+    out.push({ dist: Math.hypot(cx - G.S.px, cy - G.S.py), r: 0.75, label: a.label, fn: a.fn, at: [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, 1.3] });
   }
-  sc.npcs.forEach(n => out.push({ dist: Math.hypot(n.x - G.S.px, n.y - G.S.py), r: n.r || 1.1, label: 'Talk to ' + n.name.split(' ')[0], fn: () => { const dd = n.talk(); showDialog({ name: n.name, role: n.role, text: dd.text, choices: dd.choices, look: n.look }); } }));
+  sc.npcs.forEach(n => out.push({ at: [n.x, n.y, n.sit ? 1.75 : 2.25], dist: Math.hypot(n.x - G.S.px, n.y - G.S.py), r: n.r || 1.1, label: 'Talk to ' + n.name.split(' ')[0], fn: () => { const dd = n.talk(); showDialog({ name: n.name, role: n.role, text: dd.text, choices: dd.choices, look: n.look }); } }));
   return out;
 }
 export function interact() { if (W.dialogOpen) return; if (G.S.scene === 'city') { cityInteract(); return; } if (W.near) W.near.fn(); }
@@ -664,6 +664,20 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
     ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, q[1] - 13, tw, 26, 5); ctx.fill(); ctx.stroke();
     noteExit(ctx, q[0] - tw / 2, q[1] - 13, tw, 26, e === d.exits[0]);
     ctx.fillStyle = '#ffd76a'; ctx.fillText(t, q[0], q[1] + 5);
+  }
+  // what E does right now, floating over the thing it acts on
+  if (W.near && W.near.at && !W.dialogOpen) {
+    const q = P3(W.near.at[0], W.near.at[1], W.near.at[2]);
+    if (q) {
+      const t = W.near.label; ctx.font = '650 13px "Public Sans", sans-serif'; ctx.textAlign = 'left';
+      const tw = ctx.measureText(t).width, w = tw + 44, x0 = q[0] - w / 2, y0 = q[1] - 30 + Math.sin(W.t * 4) * 2;
+      ctx.fillStyle = 'rgba(19,34,61,0.94)'; ctx.strokeStyle = 'rgba(240,190,80,0.85)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(x0, y0, w, 28, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f0be50'; ctx.beginPath(); ctx.roundRect(x0 + 5, y0 + 4, 20, 20, 5); ctx.fill();
+      ctx.fillStyle = '#13223d'; ctx.font = '800 12px "Public Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('E', x0 + 15, y0 + 18.5);
+      ctx.fillStyle = '#fff'; ctx.font = '650 13px "Public Sans", sans-serif'; ctx.textAlign = 'left'; ctx.fillText(t, x0 + 32, y0 + 18.5);
+      ctx.fillStyle = 'rgba(19,34,61,0.94)'; ctx.beginPath(); ctx.moveTo(q[0] - 6, y0 + 28); ctx.lineTo(q[0] + 6, y0 + 28); ctx.lineTo(q[0], y0 + 35); ctx.fill();
+    }
   }
   // what the staff are up to, and names for people close by
   for (const n of sc.npcs) { const q = P3(n.x, n.y, n.sit ? 1.45 : 1.95); if (q) drawActivity(ctx, n, q[0], q[1], W.t); }
