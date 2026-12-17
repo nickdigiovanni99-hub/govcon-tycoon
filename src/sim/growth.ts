@@ -136,6 +136,12 @@ function talentReport(ups: string[], ready: string[]) {
   sendMail({ t: 'note', f: 'e:' + h.lead.id, s: `Talent report: ${passed.length ? `${passed.length} passed over` : ready.length ? `${ready.length} ready to move up` : ups.length ? `${ups.length} grew this month` : 'all steady'}`, h: 9.2, b: b.join('\n\n') + `\n\n${h.lead.name}` });
 }
 
+/** The best person to promote into leading an oversized team: someone below manager whose promotion makes them a manager, highest skill first. */
+export function leadPick(g: Person[]): Person | null {
+  const ok = g.filter(e => !(e as any).cof && !promoBlock(e) && RANK[e.level] >= 2 && RANK[e.level] < 4 && spanCap({ ...e, level: 'manager' } as Person) > spanCap(e));
+  return ok.sort((a, b) => b.skill - a.skill || RANK[b.level] - RANK[a.level])[0] || null;
+}
+
 // ---------- talent summary for the Team app ----------
 export function talentSummary() {
   const S = G.S, ppl = S.employees.filter(e => !(e as any).pre && !(e as any).cof);
