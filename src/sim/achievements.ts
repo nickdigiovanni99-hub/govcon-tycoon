@@ -1,4 +1,5 @@
 import { checkGoals } from './goals';
+import { checkStory } from './story';
 import { G, log, toast } from './ctx';
 import type { GameState } from '../core/state';
 import { clamp } from '../core/modifiers';
@@ -32,7 +33,7 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
 export const fun = (s: any): Record<string, number> => (s.fun ||= {});
 export function markFun(k: string, n = 1) { const f = fun(G.S); f[k] = (f[k] || 0) + n; checkAchievements(); }
 export function checkAchievements() {
-  checkGoals();
+  checkGoals(); checkStory();
   const S = G.S;
   for (const a of ACHIEVEMENTS) if (!S.achievements[a.id] && a.test(S)) {
     S.achievements[a.id] = S.day; S.rep = clamp(S.rep + 1, 0, 100);

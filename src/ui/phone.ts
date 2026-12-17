@@ -168,6 +168,7 @@ function liveTexts(): Live[] {
     if (best && A.prel(best.co) > 10) out.push({ key: 'w:p', t: 'p:' + best.co, name: `${best.exec} (${best.co})`, text: 'Good catching up last time. Keep me posted on anything in our lane.' });
     out.push({ key: 'w:mom', t: 'mom', name: 'Mom', text: MOM_LINES[2] });
   }
+  if (S.story && (UI as any).storyTexts) out.push(...(UI as any).storyTexts());
   if ((S.wb?.burn || 0) >= 60) out.push({ key: 'burn:' + wk, t: 'friend', name: friendName(), text: 'You have gone quiet. Everything ok? Do not let the company eat you alive.' });
   return out;
 }
@@ -206,7 +207,7 @@ const MAIL_RULES: [RegExp, string, string, string][] = [
 ];
 let MAIL_KEY = '', MAIL_CACHE: Mail[] = [];
 function mails(): Mail[] {
-  const S = G.S as any, reps = S.reports || [], key = `${S.log.length}|${S.log[0]?.text}|${S.day}|${reps.length}|${S.opps.length}`;
+  const S = G.S as any, reps = S.reports || [], key = `${S.log.length}|${S.log[0]?.text}|${S.day}|${reps.length}|${S.opps.length}|${S.story ? S.story.log.length : 0}`;
   if (key === MAIL_KEY) return MAIL_CACHE;
   const out: Mail[] = [];
   for (const l of S.log) {
@@ -221,6 +222,7 @@ function mails(): Mail[] {
     body: `${A.buyer(o.office)?.name || ''} released the RFP for ${o.title}. Proposals are due ${dateLabel(o.due, { month: 'long', day: 'numeric' })} (${o.due - S.day} days). Value: ${o.tier === 'vehicle' ? 'vehicle' : moneyShort(o.value)}. Set-aside: ${o.setAside === 'F&O' ? 'full and open' : o.setAside}.` });
   for (const c of A.choresDue()) out.push({ id: 'c' + c.c.id + c.since, from: 'Back office', subj: `Waiting on you: ${c.c.name}`, d: c.since, tag: c.overdue > 3 ? 'bad' : '', app: 'team',
     body: `${c.c.name} is due${c.overdue > 0 ? ` and ${c.overdue} days overdue` : ''}. It takes about ${c.e} energy and ${c.h} hours at your laptop, or outsource it from the Team app.` });
+  if (S.story && (UI as any).storyMails) out.push(...(UI as any).storyMails());
   out.sort((a, b) => b.d - a.d);
   MAIL_KEY = key; MAIL_CACHE = out.slice(0, 160); return MAIL_CACHE;
 }

@@ -18,7 +18,7 @@ const doneSet = (): string[] => ((G.S as any).goalsDone ||= []);
 export const goalsLeft = () => GOALS.filter(g => !doneSet().includes(g.id));
 export const goalsDone = () => doneSet().length;
 export function checkGoals() {
-  const S = G.S; if (!S || S.day > 400) return;
+  const S = G.S; if (!S || S.day > 400 || (S as any).story) return; // a new game's story beats carry these goals and their rewards
   for (const g of goalsLeft()) if (g.done()) {
     doneSet().push(g.id);
     const r = g.reward, bits: string[] = [];

@@ -70,3 +70,4 @@ export { MEETINGS, MEETING, MEETING_GROUPS } from './config/meetings';
 export * from './sim/apps';
 export * from './sim/web';
 export * from './sim/network';
+export * from './sim/story';
