@@ -156,8 +156,10 @@ const QUIPS_FN = {
 export function pickQuip(n) { const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
 
 // Per-frame update for office staff.
-export function tickOfficeLife(sc, dt, hour, party = null) {
+export function tickOfficeLife(sc, dt, hour, party = null, meet = null) {
   if (!sc.grid) return;
+  if (meet && sc.meetId !== meet.id) startMeet(sc, meet);
+  if (!meet && sc.meetId) sc.meetId = null;
   const partyNow = !!party && hour >= party.from && hour < party.until;
   if (partyNow && !sc.partyOn) startParty(sc, party);
   if (!partyNow && sc.partyOn) sc.partyOn = false;
@@ -186,6 +188,9 @@ export function tickOfficeLife(sc, dt, hour, party = null) {
       if (dist <= sp) { n.x = p.x; n.y = p.y; n.pi++; if (n.pi >= n.path.length) arrive(sc, n); }
       else { n.x += dx / dist * sp; n.y += dy / dist * sp; n.dir = dirOf(dx, dy); }
       n.moving = n.state === 'walk';
+    } else if (n.state === 'meet') {
+      n.moving = false;
+      if (sc.meetId !== n.meetId) { n.state = 'lounge'; n.sit = false; n.timer = Math.random() * 3; n.act = 'chat'; }
     } else if (n.state === 'party') {
       n.moving = false;
       if (!sc.partyOn) { n.state = 'lounge'; n.timer = Math.random() * 4; n.act = 'chat'; }
@@ -202,7 +207,10 @@ export function tickOfficeLife(sc, dt, hour, party = null) {
 }
 function arrive(sc, n) {
   n.walking = false; n.moving = false; n.path = null;
-  if (n.next === 'party') {
+  if (n.next === 'meet') {
+    const q = n.mseat; n.x = q.x; n.y = q.y; n.state = 'meet'; n.sit = true; n.laim = [q.cx, q.cy]; n.dir = dirOf(q.cx - q.x, q.cy - q.y);
+    n.act = Math.random() < 0.5 ? 'chat' : 'think';
+  } else if (n.next === 'party') {
     n.state = 'party'; n.dir = dirOf(sc.partyAt.x - n.x, sc.partyAt.y - n.y); n.laim = [sc.partyAt.x, sc.partyAt.y];
     n.act = n.emp === sc.partyFor ? 'cake' : Math.random() < 0.5 ? 'cake' : 'chat';
   } else if (n.next === 'lounge') {
@@ -213,6 +221,23 @@ function arrive(sc, n) {
     n.state = 'seat'; n.sit = true; n.dir = n.seat.face || 'se'; n.timer = 30 + Math.random() * 60;
     n.act = pickActivity(Math.random()); n.actT = 6 + Math.random() * 10;
   }
+}
+
+// ---------- meetings ----------
+/** A scheduled in-house meeting: the people in it walk to the conference table and sit around it. */
+function startMeet(sc, meet) {
+  sc.meetId = meet.id;
+  const t = (sc.d.props || []).find(p => p.kind === 'conf_table' && p.foot); if (!t) return;
+  const f = t.foot, cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2, lx = f[2] - f[0], ly = f[3] - f[1], alongX = lx >= ly;
+  const len = Math.max(lx, ly) - 0.2, half = Math.min(lx, ly) / 2 + 0.3, n = Math.max(1, Math.floor(len / 0.8)), seats = [];
+  for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.8; for (const sgn of [-1, 1]) seats.push(alongX ? { x: cx + a, y: cy + sgn * half, cx, cy } : { x: cx + sgn * half, y: cy + a, cx, cy }); }
+  const ppl = sc.npcs.filter(n => n.office && meet.ids.has(n.emp)).slice(0, seats.length);
+  ppl.forEach((n, i) => {
+    releaseLounge(sc, n); n.mseat = seats[i]; n.meetId = meet.id;
+    const path = findPath(sc.grid, n.x, n.y, seats[i].x, seats[i].y);
+    if (path) { n.path = path; n.pi = 1; n.state = 'walk'; n.sit = false; n.next = 'meet'; n.walking = true; }
+    else { n.next = 'meet'; arrive(sc, n); }
+  });
 }
 
 // ---------- birthday gatherings ----------
