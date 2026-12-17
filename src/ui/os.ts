@@ -251,10 +251,10 @@ function drawLaunch() {
   const q = (OS.root.querySelector('#osq') as HTMLInputElement).value.trim().toLowerCase(), res = OS.root.querySelector('.os-lres') as HTMLElement;
   if (!q) {
     OS.hits = [];
-    res.innerHTML = GROUPS.map(g => `<section><h3>${g}</h3><div class="os-lgrid">${OSAPPS.filter(a => a.grp === g).map(a => { OS.hits.push({ go: () => osOpen(a.id) }); const i = OS.hits.length - 1; return `<button class="os-la ${i === OS.sel ? 'sel' : ''}" data-os="lhit" data-v="${i}">${tileHTML(a.id)}<b>${esc(a.name)}</b><small>${esc(a.what)}</small></button>`; }).join('')}</div></section>`).join('');
+    res.innerHTML = GROUPS.map(g => `<section><h3>${g}</h3><div class="os-lgrid">${OSAPPS.filter(a => a.grp === g && !(a.hide && a.hide())).map(a => { OS.hits.push({ go: () => osOpen(a.id) }); const i = OS.hits.length - 1; return `<button class="os-la ${i === OS.sel ? 'sel' : ''}" data-os="lhit" data-v="${i}">${tileHTML(a.id)}<b>${esc(a.name)}</b><small>${esc(a.what)}</small></button>`; }).join('')}</div></section>`).join('');
     return;
   }
-  const apps = OSAPPS.map(a => ({ k: 'App', label: a.name, sub: a.what, id: a.id, go: () => osOpen(a.id), s: Math.max(score(q, a.name) + 0.5, score(q, a.what) * 0.6) })).filter(x => x.s > 0.5);
+  const apps = OSAPPS.filter(a => !(a.hide && a.hide())).map(a => ({ k: 'App', label: a.name, sub: a.what, id: a.id, go: () => osOpen(a.id), s: Math.max(score(q, a.name) + 0.5, score(q, a.what) * 0.6) })).filter(x => x.s > 0.5);
   const more = jumpItems().filter(i => i.k !== 'App').map(i => ({ ...i, s: score(q, i.label) + score(q, i.sub) * 0.3 })).filter(x => x.s > 0);
   OS.hits = [...apps, ...more].sort((a, b) => b.s - a.s).slice(0, 14);
   OS.sel = Math.min(OS.sel, Math.max(0, OS.hits.length - 1));
@@ -342,7 +342,7 @@ function onClick(ev: MouseEvent) {
     case 'icon': OS.iconSel = v; icons(); return;
     case 'open': {
       if (!v) return; const i = v.indexOf(':');
-      if (i > 0) { const app = v.slice(0, i), rest = v.slice(i + 1); osOpen(app, { sub: app === 'podium' ? { deck: rest, slide: 0 } : app === 'grid' ? { sheet: rest } : app === 'quill' ? { doc: rest } : {} }); }
+      if (i > 0) { const app = v.slice(0, i), rest = v.slice(i + 1); osOpen(app, { sub: app === 'podium' ? { deck: rest, slide: 0 } : app === 'grid' ? { sheet: rest } : app === 'quill' ? { doc: rest } : APP_BY[app]?.link ? APP_BY[app].link(rest) : {} }); }
       else if (APP_BY[v] && !APP_BY[v].desk) osOpen(v); else osOpenDesk(v);
       if (o.closest('.os-panel')) closePanel(); return;
     }

@@ -8,6 +8,7 @@ import { UI } from './hooks';
 import { APPS as DESK_APPS, viewHTML, appBadge, comingUpEvents, btn, cost, leadSel, bdHTML, chanceCls, oppTags, quarterCard, deskState, officeHoursCard, scheduleCard } from './desk';
 import { mails, threads, phoneStore, liveTexts, huddle, CHANNELS, members, chanUnread, ingest, msgUnread, mailUnread, phoneWhen, replyText, giveKudos } from './phone';
 import { PLACES } from '../config/city';
+import { EXT_APPS, crmExtra } from './os-ext';
 const { G, money, moneyShort, dateLabel, clockLabel, buyer, agency, vehicle, winChance, rel, FUNCTIONS, CPARS, hasCert, pastPerfCount, ttm } = A as any;
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
@@ -62,7 +63,7 @@ export const OSAPPS: OSApp[] = [
   { id: 'mail', name: 'Dispatch', what: 'Mail', glyph: GL.mail, c: ['#3d86f0', '#1d55b8'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = mailUnread(); return { n, hot: n > 0 }; } },
   { id: 'relay', name: 'Relay', what: 'Texts and team chat', glyph: GL.relay, c: ['#2fbf7f', '#11855a'], w: 920, h: 640, grp: 'Work', badge: () => { const n = msgUnread(); return { n, hot: n > 0 }; } },
   { id: 'crm', name: 'Beacon', what: 'CRM: pipeline, accounts, partners', glyph: GL.crm, c: ['#e7b54a', '#b07d18'], w: 1120, h: 760, grp: 'Work', badge: sumBadge('pipe', 'partners'),
-    tabs: [['home', 'Overview', ''], ['pipe', 'Pipeline', 'pipe'], ['offices', 'Accounts', 'offices'], ['partners', 'Partners', 'partners'], ['rivals', 'Competitors', 'rivals'], ['sled', 'State and local', 'sled'], ['vehicles', 'Contract vehicles', 'vehicles']] },
+    tabs: [['home', 'Overview', ''], ['pipe', 'Pipeline', 'pipe'], ['offices', 'Accounts', 'offices'], ['partners', 'Partners', 'partners'], ['rivals', 'Competitors', 'rivals'], ['sled', 'State and local', 'sled'], ['vehicles', 'Contract vehicles', 'vehicles'], ['forecast', 'Forecast and alerts', ''], ['plans', 'Account plans', '']] },
   { id: 'quill', name: 'Quill', what: 'Word processor: proposals', glyph: GL.quill, c: ['#6475ef', '#3a46b8'], w: 1080, h: 760, grp: 'Office', badge: sumBadge('props') },
   { id: 'grid', name: 'Tabula', what: 'Spreadsheets: pricing and statements', glyph: GL.grid, c: ['#28b38a', '#0f7a5a'], w: 1000, h: 660, grp: 'Office' },
   { id: 'podium', name: 'Podium', what: 'Slides: orals and business reviews', glyph: GL.podium, c: ['#f08a5b', '#c4532b'], w: 1000, h: 680, grp: 'Office' },
@@ -86,9 +87,10 @@ export const OSAPPS: OSApp[] = [
   deskApp('log', 'Activity', 'Everything that happened', ['#6b7788', '#454f5e'], 'System', 820, 680),
   { id: 'settings', name: 'Settings', what: 'Appearance, desktop and schedule', glyph: GL.settings, c: ['#8a94a3', '#5b6470'], w: 860, h: 620, grp: 'System' },
 ];
+OSAPPS.push(...EXT_APPS); // Skiff browser, Depot store and installed tools (os-ext.ts)
 export const APP_BY: Record<string, OSApp> = {}; for (const a of OSAPPS) APP_BY[a.id] = a;
 export const PINNED = ['overview', 'mail', 'relay', 'crm', 'quill', 'grid', 'podium', 'books', 'bindery', 'roster', 'cal', 'contracts'];
-export const GROUPS = ['Work', 'Office', 'Company', 'You', 'System'];
+export const GROUPS = ['Work', 'Office', 'Company', 'Tools', 'You', 'System'];
 /** Where a desk app id lives on the OS: which app, which tab. */
 export function deskRoute(id: string, arg?: string): { app: string; tab?: string; sub?: any } {
   if (id === 'props') { const S = G.S, p = arg && S.props.find(x => x.id === arg || x.opp.id === arg); return { app: 'quill', sub: p ? { doc: p.id } : {} }; }
@@ -122,12 +124,13 @@ function deskParts(w): Parts {
   const items = a.tabs.map(([k, l, d]) => { const b = d && d !== 'fin' ? appBadge(d) : { n: 0, hot: false }; return [k, l, TAB_GLYPH[k] || '', cnt(b.n, b.hot)] as [string, string, string, string]; });
   const side = `<p class="oside-h">${esc(a.name)}</p>${sideList(items, t[0])}`;
   let main = '';
-  if (a.id === 'crm' && t[0] === 'home') main = crmHome();
+  if (a.id === 'crm' && t[0] === 'home') main = crmExtra.banner() + crmHome();
+  else if (a.id === 'crm' && crmExtra.tabs[t[0]]) main = crmExtra.tabs[t[0]]();
   else if (a.id === 'books' && t[0] === 'inv') main = invoices();
   else { if (t[2] === 'fin') deskState.fin = t[0]; main = viewHTML(t[2]); }
   return { side, main, sub: t[1] };
 }
-const TAB_GLYPH = { home: GL.overview, pipe: 'M3 5h18l-7 8v6l-4 2v-8z', offices: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6', partners: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z', rivals: 'M4 20l5-9 4 5 3-4 4 8z', sled: 'M4 21V10l8-6 8 6v11M2 21h20', vehicles: 'M4 6h16v12H4zM4 10h16M8 14h3',
+const TAB_GLYPH = { home: GL.overview, pipe: 'M3 5h18l-7 8v6l-4 2v-8z', offices: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6', partners: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z', rivals: 'M4 20l5-9 4 5 3-4 4 8z', sled: 'M4 21V10l8-6 8 6v11M2 21h20', forecast: 'M4 20V10m6 10V4m6 16v-7m4 7H2', plans: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3', vehicles: 'M4 6h16v12H4zM4 10h16M8 14h3',
   daily: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z', overview: GL.overview, pnl: 'M4 20V10m6 10V4m6 16v-7m4 7H2', contracts: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', ledger: 'M4 5h16M4 10h16M4 15h16M4 20h10', inv: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   team: GL.roster, org: 'M10 3h4v4h-4zM4 17h4v4H4zm12 0h4v4h-4zm-6 0h4v4h-4zM12 7v5M6 17v-3h12v3M12 12v5', hire: 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z' };
 
@@ -552,9 +555,11 @@ const CUSTOM: Record<string, [(w) => Parts, ((w, c, v, el) => boolean)?]> = {
   mail: [mailParts, mailCmd], relay: [relayParts, relayCmd], bindery: [binderyParts, binderyCmd], quill: [quillParts, quillCmd], grid: [gridParts, gridCmd],
   podium: [podiumParts, podiumCmd], cal: [calParts, calCmd], atlas: [atlasParts, atlasCmd], settings: [settingsParts, settingsCmd],
 };
-export function appRender(w): Parts { const c = CUSTOM[w.id]; return c ? c[0](w) : deskParts(w); }
+export function appRender(w): Parts { const a = APP_BY[w.id]; if (a.render) return a.render(w); const c = CUSTOM[w.id]; return c ? c[0](w) : deskParts(w); }
 export function appCmd(w, c: string, v: string, el: HTMLElement): boolean {
   if (c === 'tab' && APP_BY[w.id].tabs) { w.tab = v; w.scrollTop = true; return true; }
+  if (APP_BY[w.id].cmd) return !!APP_BY[w.id].cmd(w, c, v, el);
+  if (w.id === 'crm' && crmExtra.cmd(w, c, v, el)) return true;
   const x = CUSTOM[w.id]; return !!(x && x[1] && x[1](w, c, v, el));
 }
 /** Desktop shortcuts: Bindery folders and a few documents. */

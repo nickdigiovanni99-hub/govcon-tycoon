@@ -63,3 +63,4 @@ export * from './sim/sleep';
 export * from './sim/career';
 export * from './sim/apps';
 export * from './sim/web';
+export * from './sim/network';

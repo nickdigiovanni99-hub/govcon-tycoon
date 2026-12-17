@@ -26,6 +26,7 @@ import { dailyChores, weeklyReport, dailySeat } from './backoffice';
 import { dailyRoles } from './roles';
 import { dailyApps } from './apps';
 import { dailyWeb } from './web';
+import { dailyNet } from './network';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -36,7 +37,7 @@ function dailyTick() {
   dailyPartners();
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
-  dailySled(); dailyDelivery(); dailyRoles(); dailyApps(); dailyWeb();
+  dailySled(); dailyDelivery(); dailyRoles(); dailyApps(); dailyWeb(); dailyNet();
   dailyCareer();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();

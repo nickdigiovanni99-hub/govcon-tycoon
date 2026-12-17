@@ -9,6 +9,7 @@ import { SITES, SITE_BY, SITE_CATS, HOME_URL } from '../config/sites';
 import { PLACES, CAR_MODELS } from '../config/city';
 import { esc, ic, day, dayY, usd, short, pct, hrs, costLine, av, run, injectCss, tile } from './os-kit-web';
 import { WEB_CSS } from './os-web-css';
+import { rolodeck, netCmd } from './os-net';
 const { G, BALANCE, AGENCIES, BUYERS, PRIMES, STATES, CREDS, CERTS, HOMES, LOAN_TYPES, SKILL_NAMES, POSITIONS, DEPARTMENTS, FUNCTIONS, LEVEL_TAG, APPS } = A as any;
 const ACT = BALANCE.actions, TIERS = BALANCE.tiers;
 
@@ -22,7 +23,7 @@ export function parseUrl(url: string) {
   for (const kv of qs.split('&')) if (kv) { const j = kv.indexOf('='); try { q[decodeURIComponent(j < 0 ? kv : kv.slice(0, j))] = j < 0 ? '' : decodeURIComponent(kv.slice(j + 1).replace(/\+/g, ' ')); } catch {} }
   return { host, path, q };
 }
-const U = (host: string, path = '', q: Record<string, any> = {}) => { const qs = Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&'); return host + (path ? '/' + path : '') + (qs ? '?' + qs : ''); };
+export const U = (host: string, path = '', q: Record<string, any> = {}) => { const qs = Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&'); return host + (path ? '/' + path : '') + (qs ? '?' + qs : ''); };
 /** What the address bar does with whatever you typed: a known site opens, anything else is a search. */
 function resolve(text: string) {
   const t = text.trim(); if (!t) return HOME_URL;
@@ -44,23 +45,23 @@ function go(w, url: string, replace = false) {
 }
 
 // ---------- page building blocks ----------
-const L = (url: string, text: string, cls = '') => `<button class="wl ${cls}" data-os="go" data-v="${esc(url)}">${text}</button>`;
-const X = (cmd: string, arg: string, text: string, cls = '', dis = false, title = '') => `<button class="wbtn ${cls}" data-os="wx" data-v="${cmd}|${esc(arg)}" ${dis ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>${text}</button>`;
-const OPEN = (app: string, text: string, cls = 'ghost') => `<button class="wbtn ${cls}" data-os="open" data-v="${app}">${text}</button>`;
-const DO = (act: string, id: string, text: string, cls = '', dis = false, title = '') => `<button class="wbtn ${cls}" data-act="${act}" data-id="${esc(id)}" ${dis ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>${text}</button>`;
-const chip = (t: string, cls = '') => `<i class="ws-chip ${cls}">${esc(t)}</i>`;
-const empty = (title: string, text: string, act = '', glyph = 'M4 5h16v14H4zM4 9h16') => `<div class="ws-empty">${ic(glyph)}<b>${title}</b><p>${text}</p>${act ? `<div class="ws-acts">${act}</div>` : ''}</div>`;
-const note = (html: string, cls = '') => `<div class="ws-note ${cls}">${html}</div>`;
-const bar = (v: number, max = 100) => `<span class="ws-bar"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i></span>`;
-const kv = (rows: [string, string][]) => `<dl class="ws-kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
-const stat = (l: string, v: string, n = '') => `<div class="ws-stat"><span>${l}</span><b>${v}</b>${n ? `<small>${n}</small>` : ''}</div>`;
-const sel = (k: string, curV: string, opts: [string, string][], label: string) => `<label class="ws-sel"><span>${label}</span><select data-os-change="wf" data-k="${k}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (curV || '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-const search = (to: string, ph: string, val = '', id = 'wsq') => `<span class="ws-q"><input id="${id}" data-wb-enter="${esc(to)}" placeholder="${esc(ph)}" value="${esc(val)}" aria-label="${esc(ph)}" autocomplete="off" spellcheck="false"><button class="wbtn pri" data-os="wsearch">Search</button></span>`;
+export const L = (url: string, text: string, cls = '') => `<button class="wl ${cls}" data-os="go" data-v="${esc(url)}">${text}</button>`;
+export const X = (cmd: string, arg: string, text: string, cls = '', dis = false, title = '') => `<button class="wbtn ${cls}" data-os="wx" data-v="${cmd}|${esc(arg)}" ${dis ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>${text}</button>`;
+export const OPEN = (app: string, text: string, cls = 'ghost') => `<button class="wbtn ${cls}" data-os="open" data-v="${app}">${text}</button>`;
+export const DO = (act: string, id: string, text: string, cls = '', dis = false, title = '') => `<button class="wbtn ${cls}" data-act="${act}" data-id="${esc(id)}" ${dis ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>${text}</button>`;
+export const chip = (t: string, cls = '') => `<i class="ws-chip ${cls}">${esc(t)}</i>`;
+export const empty = (title: string, text: string, act = '', glyph = 'M4 5h16v14H4zM4 9h16') => `<div class="ws-empty">${ic(glyph)}<b>${title}</b><p>${text}</p>${act ? `<div class="ws-acts">${act}</div>` : ''}</div>`;
+export const note = (html: string, cls = '') => `<div class="ws-note ${cls}">${html}</div>`;
+export const bar = (v: number, max = 100) => `<span class="ws-bar"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i></span>`;
+export const kv = (rows: [string, string][]) => `<dl class="ws-kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+export const stat = (l: string, v: string, n = '') => `<div class="ws-stat"><span>${l}</span><b>${v}</b>${n ? `<small>${n}</small>` : ''}</div>`;
+export const sel = (k: string, curV: string, opts: [string, string][], label: string) => `<label class="ws-sel"><span>${label}</span><select data-os-change="wf" data-k="${k}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (curV || '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+export const search = (to: string, ph: string, val = '', id = 'wsq') => `<span class="ws-q"><input id="${id}" data-wb-enter="${esc(to)}" placeholder="${esc(ph)}" value="${esc(val)}" aria-label="${esc(ph)}" autocomplete="off" spellcheck="false"><button class="wbtn pri" data-os="wsearch">Search</button></span>`;
 const buyerOf = id => A.buyer(id), agencyOf = id => A.agency(id);
 const saName = o => o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
 const tierName = o => o.vehicle && o.tier === 'to' ? A.vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name;
 const STAGE = { forecast: 'Forecast', sources: 'Sources sought', rfp: 'Solicitation' };
-const busy = () => !!G.S.busy;
+export const busy = () => !!G.S.busy;
 
 // ---------- Lantern (home and search) ----------
 function searchAll(qr: string) {
@@ -257,29 +258,6 @@ function harbor(p: Page): Out {
     ${S.reqs.length ? `<table class="ws-tbl"><thead><tr><th>Posting</th><th class="num">Salary</th><th>Listing</th><th class="num">Applicants</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : empty('No open postings', 'Post a job and applicants start arriving within days. Pay under the market and they arrive slowly; pay over it and they come faster.', L('hireharbor.web/post', 'Post a job', 'wbtn pri'), 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z')}` };
 }
 
-// ---------- Rolodeck ----------
-function personCard(c, met = true) {
-  const why = met ? A.connectBlock(c.id) : '', m = met ? A.mutuals(c) : 0;
-  return `<section class="ws-card rd-card ${met ? '' : 'locked'}">${av(c.name, 'lg')}<div class="rd-who">${met ? L(U('rolodeck.web', 'p/' + c.id), `<b>${esc(c.name)}</b>`) : `<b>${esc(c.name)}</b>`}<small>${esc(c.title)}</small><small>${esc(c.org)}</small>${met ? `<span class="rd-rel">${bar(c.rel)}<em>Relationship ${Math.round(c.rel)} · ${m} mutual connection${m === 1 ? '' : 's'}</em></span>` : `<em class="ws-unk">${c.kind === 'exec' ? 'You have not met. Partner executives turn up at networking events and industry days.' : 'You have not met. Research the office or go to its industry day first.'}</em>`}</div>
-    ${met ? `<div class="rd-act">${X('connect', c.id, `Send a note ${costLine(A.CONNECT.e, A.CONNECT.h)}`, 'sm pri', !!why || busy(), why)}${why ? `<small class="ws-why">${esc(why)}</small>` : ''}</div>` : ''}</section>`;
-}
-function rolodeck(p: Page): Out {
-  const S = G.S, met = A.contactsMet();
-  if (p.path.startsWith('p/')) {
-    const id = p.path.slice(2), c = id.startsWith('x:') ? (A.profileOf(id.slice(2)) ? A.execContact(id.slice(2)) : null) : (BUYERS.some(b => b.id === id.slice(2)) ? A.officeContact(id.slice(2)) : null);
-    if (!c) return { title: 'Profile not found', body: empty('No such profile', 'They may have left the network.', L('rolodeck.web', 'Your network', 'wbtn')) };
-    const isMet = c.kind === 'exec' ? c.rel > 0 : c.rel >= A.MET_REL, key = c.kind === 'exec' ? c.co : buyerOf(c.office).short, pr = c.kind === 'exec' ? A.profileOf(c.co) : null;
-    const hist = S.log.filter(l => l.text.includes(key)).slice(0, 8);
-    return { title: `${c.name} - Rolodeck`, body: `<p class="ws-crumb">${L('rolodeck.web', 'Your network')} / ${esc(c.name)}</p>${personCard(c, isMet)}
-      <section class="ws-card"><h2>About</h2><p>${pr ? `${esc(pr.title)} at ${esc(c.org)} (${esc(pr.size)}). Works on ${esc(pr.focus.toLowerCase())}. Likes ${pr.likes === 'golf' ? 'a round of golf' : pr.likes === 'dinner' ? 'a long dinner' : 'a tight data call'} more than a sales pitch.` : `${esc(c.title)} at ${esc(c.org)}.`}</p><div class="ws-acts">${c.kind === 'exec' ? OPEN('partners', 'Open Partners in Beacon') : L(U('agencies.fed', 'a/' + buyerOf(c.office).agency), 'Their agency page', 'wbtn ghost')}</div></section>
-      <section class="ws-card"><h2>Your history</h2>${isMet && hist.length ? `<ul class="ws-feed">${hist.map(l => `<li><time>${day(l.day)}</time><span>${esc(l.text)}</span></li>`).join('')}</ul>` : '<p class="ws-sub">Nothing on record yet.</p>'}</section>` };
-  }
-  if (p.path === 'execs') return { title: 'Partner executives - Rolodeck', body: `<div class="ws-hero"><div><h1>Partner executives</h1><p class="ws-sub">The people at large primes who decide which small businesses get a seat on the team.</p></div></div><div class="rd-grid">${PRIMES.map(co => A.execContact(co)).sort((a, b) => b.rel - a.rel).map(c => personCard(c, c.rel > 0)).join('')}</div>` };
-  if (p.path === 'gov') { const gs = BUYERS.map(b => A.officeContact(b.id)).sort((a, b) => b.rel - a.rel); return { title: 'Customer contacts - Rolodeck', body: `<div class="ws-hero"><div><h1>Customer contacts</h1><p class="ws-sub">Your contact at each buying office. You have met ${gs.filter(c => c.rel >= A.MET_REL).length} of ${gs.length}.</p></div></div><div class="rd-grid">${gs.slice(0, 30).map(c => personCard(c, c.rel >= A.MET_REL)).join('')}</div>` }; }
-  return { title: 'Rolodeck', body: `<div class="ws-hero"><div><h1>Your network</h1><p class="ws-sub">${met.length} ${met.length === 1 ? 'person' : 'people'} you have met. A short note keeps a relationship warm: a small nudge, once every ${A.CONNECT.every} days per person, ${A.CONNECT.perDay} notes a day at most.</p></div></div>
-    ${met.length ? `<div class="rd-grid">${met.slice(0, 24).map(c => personCard(c)).join('')}</div>` : empty('Nobody in your network yet', 'People show up here once you have met them: partner executives from networking events, customer contacts once an office knows you (relationship 10 or more).', L('rolodeck.web/execs', 'Browse partner executives', 'wbtn') + L('agencies.fed', 'Find a buying office', 'wbtn ghost'), 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0')}` };
-}
-
 // ---------- Paygrade Almanac ----------
 function paygrade(p: Page): Out {
   const S = G.S;
@@ -443,12 +421,11 @@ function webCmd(w, c: string, v: string, el: HTMLElement) {
       const i = v.indexOf('|'), cmd = i < 0 ? v : v.slice(0, i), arg = i < 0 ? '' : v.slice(i + 1);
       if (cmd === 'renew') return run(A.renewReg());
       if (cmd === 'lookup') return run(A.awardLookup(arg));
-      if (cmd === 'connect') return run(A.connect(arg));
       if (cmd === 'lunch') return run(A.orderLunch(arg));
       if (cmd === 'gps') { UI.gpsTo && UI.gpsTo(arg); return true; }
       if (cmd === 'sponsor') { const r = S.reqs.find(x => x.id === arg); if (r) { r.posting = r.posting === 'boards' ? 'free' : 'boards'; A.log(r.posting === 'boards' ? `You sponsored the ${A.titleOf(r)} listing on HireHarbor: ${A.money(BALANCE.people.reqBoardsMonthly)} a month.` : `You stopped sponsoring the ${A.titleOf(r)} listing.`); } return run(''); }
       if (cmd === 'qpost') { const [fn, cid] = arg.split(','); const r = A.openReq({ fn, level: 'mid', clearance: 'None', mode: 'remote', salary: A.marketPay(fn, 'mid', 'None'), posting: 'boards' }); if (r) r.forC = cid; return run(''); }
-      return false;
+      return netCmd(w, cmd, arg, el, go);
     }
   }
   return false;

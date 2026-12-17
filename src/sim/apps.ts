@@ -124,19 +124,19 @@ const I = {
 
 const T = { vendor: 1, first: 2, shop: 3, rising: 4, contender: 5, emerging: 6, established: 7 };
 export const BEACON_FEATS: string[][] = [
-  ['Pipeline, accounts, partners and competitors', 'Two saved views'],
-  ['Weighted pipeline forecast', 'Stage aging alerts', 'Five saved views'],
-  ['Win-probability scoring on every pursuit', 'Contact relationship history', 'Meetings logged automatically', 'All saved views'],
-  ['Capture plan templates', 'Account plans for every buying office'],
+  ['Pipeline, accounts, partners and competitors'],
+  ['Weighted pipeline forecast by quarter', 'Stage aging alerts'],
+  ['Win probability on every pursuit', 'Contact history for every buying office'],
+  ['An account plan for every buying office'],
 ];
 export const APPS: AppDef[] = [
   // ---- growth and capture ----
   { id: 'beacon1', name: 'Beacon Team', maker: 'Beacon', cat: 'growth', family: 'crm', rank: 1, users: 'bd', you: true, perSeat: 45, need: { tier: T.first },
-    does: 'The first paid tier of your CRM. Your BD and capture staff log their work in one place: capture progress on tracked pursuits and customer relationship work both go 4% faster.', fx: { 'bd.capture': 0.04, 'bd.rel': 0.04 }, feats: BEACON_FEATS[1], glyph: I.beacon, c: ['#e7b54a', '#b07d18'] },
+    does: 'The first paid tier of your CRM, with a weighted forecast and stage aging alerts. Your BD and capture staff log their work in one place: capture progress on tracked pursuits and customer relationship work both go 4% faster.', fx: { 'bd.capture': 0.04, 'bd.rel': 0.04 }, feats: BEACON_FEATS[1], glyph: I.beacon, c: ['#e7b54a', '#b07d18'] },
   { id: 'beacon2', name: 'Beacon Pro', maker: 'Beacon', cat: 'growth', family: 'crm', rank: 2, users: 'bd', you: true, perSeat: 110, need: { tier: T.rising, staff: true },
-    does: 'Scores every pursuit, keeps a history for every customer contact and logs your team\'s meetings by itself. Capture and relationship work go 8% faster and the team finds 5% more leads.', fx: { 'bd.capture': 0.08, 'bd.rel': 0.08, 'bd.find': 0.05 }, feats: [...BEACON_FEATS[1], ...BEACON_FEATS[2]], glyph: I.beacon, c: ['#f0a23a', '#b86a10'] },
+    does: 'Scores every pursuit with a win probability and keeps a contact history for every buying office. Capture and relationship work go 8% faster and the team finds 5% more leads.', fx: { 'bd.capture': 0.08, 'bd.rel': 0.08, 'bd.find': 0.05 }, feats: [...BEACON_FEATS[1], ...BEACON_FEATS[2]], glyph: I.beacon, c: ['#f0a23a', '#b86a10'] },
   { id: 'beacon3', name: 'Beacon Enterprise', maker: 'Beacon', cat: 'growth', family: 'crm', rank: 3, users: 'bd', you: true, monthly: 1500, perSeat: 190, need: { tier: T.contender, heads: 40, staff: true }, full: 2.5,
-    does: 'Capture plan templates and an account plan for every buying office. Capture and relationship work go 12% faster and the team finds 8% more leads. Built for a growth team of three or more.', fx: { 'bd.capture': 0.12, 'bd.rel': 0.12, 'bd.find': 0.08 }, feats: [...BEACON_FEATS[1], ...BEACON_FEATS[2], ...BEACON_FEATS[3]], glyph: I.beacon, c: ['#e8853a', '#a4480f'] },
+    does: 'Adds an account plan for every buying office: the contact, what you know, what is coming and the next step. Capture and relationship work go 12% faster and the team finds 8% more leads. Built for a growth team of three or more.', fx: { 'bd.capture': 0.12, 'bd.rel': 0.12, 'bd.find': 0.08 }, feats: [...BEACON_FEATS[1], ...BEACON_FEATS[2], ...BEACON_FEATS[3]], glyph: I.beacon, c: ['#e8853a', '#a4480f'] },
   { id: 'intel1', name: 'GovScope Basic', maker: 'Scopeline Data', cat: 'growth', family: 'intel', rank: 1, users: 'bd', you: true, monthly: 400, need: { tier: T.vendor },
     does: 'A pipeline database of agency forecasts. It surfaces about one extra forecast lead a month and, every week or so, names the incumbent on one pursuit you track. Your BD team finds 8% more leads with it.', fx: { 'bd.find': 0.08 }, glyph: I.scope, c: ['#3d86f0', '#1d55b8'] },
   { id: 'intel2', name: 'GovScope Pro', maker: 'Scopeline Data', cat: 'growth', family: 'intel', rank: 2, users: 'bd', you: true, monthly: 1800, perSeat: 60, need: { tier: T.rising }, full: 2,
@@ -205,6 +205,8 @@ export const APPS: AppDef[] = [
     does: 'Corporate travel booking with negotiated fares. Airfare costs 15% less.', fx: { 'travel.cost': 0.15 }, glyph: I.plane, c: ['#43a9e8', '#1d6fb0'] },
   { id: 'shelfmark', name: 'Shelfmark', maker: 'Northpage', cat: 'ops', users: 'all', perSeat: 3, need: { heads: 8 },
     does: 'A searchable knowledge base. Documents file themselves, HR onboards 5% more hires a month and proposal writers find old material 3% faster.', fx: { 'docs.filing': 0.20, 'hr.onboard': 0.05, 'prop.speed': 0.03 }, glyph: I.shelf, c: ['#8b6ae6', '#5a3fb0'] },
+  { id: 'rolopro', name: 'Rolodeck Premium', maker: 'Rolodeck', cat: 'growth', users: 'you', you: true, monthly: 60, need: { tier: T.vendor },
+    does: 'The paid tier of the professional network. Send 30 connection requests and 12 messages a day instead of 10 and 4, see who viewed your profile, and people are a little more likely to accept and answer.', fx: {}, glyph: I.link, c: ['#1f4fa3', '#12306b'] },
   // ---- insight ----
   { id: 'clearview', name: 'Clearview BI', maker: 'Scopeline Data', cat: 'insight', users: 'finance', you: true, monthly: 800, need: { tier: T.rising },
     does: 'Business intelligence dashboards. Unlocks the Insights charts in Depot: revenue per head, software spend against revenue, win rate by agency and backlog. Per-person overhead drops 2% once finance uses it.', fx: { 'fin.indirect': 0.02 }, glyph: I.bars, c: ['#2b4f8a', '#13284a'] },
@@ -240,9 +242,6 @@ const active = (a: AppDef) => appOwned(a.id) && (!a.family || familyTop(a.family
 export function crmTier() { return familyTop('crm')?.rank || 0; }
 export const CRM_NAMES = ['Beacon Starter', 'Beacon Team', 'Beacon Pro', 'Beacon Enterprise'];
 export const crmApp = (tier: number) => APPS.find(a => a.family === 'crm' && a.rank === tier) || null;
-/** Saved views the tier allows. */
-export const crmViews = () => [2, 5, 8, 8][crmTier()];
-
 // ---------- who uses it ----------
 const WS = new Set(['bd', 'prop', 'recruit', 'hr', 'finance', 'contracts', 'ops']);
 const DESIGN = new Set(['p.design', 'm.design', 'p.prod']), PRICING = new Set(['c.ptw', 'k.price', 'p.price']);

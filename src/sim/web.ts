@@ -2,7 +2,7 @@
 // - Entity Registry: your federal registration runs for a year and has to be renewed. A contracts or office
 //   person renews it for you; otherwise it is on you, and a lapsed registration blocks new bids.
 // - AwardLedger: look up who holds the work behind a pursuit (the same fact a competition study or a meeting gives).
-// - Rolodeck: a connection request nudges a relationship a little, with a cooldown per person and a daily cap.
+// - Rolodeck (the professional network) lives in network.ts; the stable names of customer contacts are made here.
 // - Forkful: lunch at your desk, a little energy for cash, twice a day at most.
 // - The Beltway Ledger keeps back issues.
 import { G, log, toast, money, changed, dateLabel } from './ctx';
@@ -10,8 +10,8 @@ import { post } from '../core/ledger';
 import { BUYERS, PRIMES } from '../config/content';
 import { wsCount } from './derived';
 import { adminTask } from './actions';
-import { addRel, rel, field, buyer } from './opps';
-import { addPrel, prel, profileOf } from './partners';
+import { rel, field } from './opps';
+import { prel, profileOf } from './partners';
 import { payPersonal } from './money';
 import { weeklyNews } from './news';
 import { teamLog } from './leads';
@@ -65,32 +65,6 @@ export function officeContact(office: string): Contact {
 }
 export function execContact(co: string): Contact { const p = profileOf(co)!; return { id: 'x:' + co, kind: 'exec', name: p.exec, title: p.title, org: co, rel: prel(co), co }; }
 export const MET_REL = 10;
-/** People you have met: partner executives you have a relationship with and contacts at offices that know you. */
-export function contactsMet(): Contact[] {
-  const out: Contact[] = [];
-  for (const co of PRIMES as string[]) if (prel(co) > 0) out.push(execContact(co));
-  for (const b of BUYERS) if (rel(b.id) >= MET_REL) out.push(officeContact(b.id));
-  return out.sort((a, b) => b.rel - a.rel);
-}
-export const CONNECT = { e: 2, h: 0.25, every: 21, perDay: 3, gov: 1, exec: 1.5 };
-export function connectBlock(id: string): string {
-  const S = G.S, w = ws();
-  const last = w.conn[id]; if (last != null && S.day - last < CONNECT.every) return `You pinged them ${S.day - last} day${S.day - last === 1 ? '' : 's'} ago. Give it until ${dateLabel(last + CONNECT.every, { month: 'short', day: 'numeric' })}.`;
-  if (w.connDay === S.day && (w.connN || 0) >= CONNECT.perDay) return `${CONNECT.perDay} messages a day is plenty. More than that reads as spam.`;
-  return '';
-}
-/** People you both know: grows with your contacts and with the relationship. Stable per person. */
-export function mutuals(c: Contact) { return Math.max(0, Math.min(40, Math.round(c.rel / 6 + G.S.contacts / 5 + (h32(c.id) % 4) - 1))); }
-export function connect(id: string): string {
-  const S = G.S, w = ws(), why = connectBlock(id); if (why) return why;
-  const c = id.startsWith('x:') ? execContact(id.slice(2)) : officeContact(id.slice(2));
-  const e = adminTask('Writing a note on Rolodeck', CONNECT.e, CONNECT.h); if (e) return e;
-  w.conn[id] = S.day; if (w.connDay !== S.day) { w.connDay = S.day; w.connN = 0; } w.connN = (w.connN || 0) + 1;
-  if (c.kind === 'exec') addPrel(c.co!, CONNECT.exec); else addRel(c.office!, CONNECT.gov);
-  log(`You sent ${c.name} (${c.org}) a short note on Rolodeck. A small nudge to the relationship.`);
-  changed(); return '';
-}
-
 // ---------- lunch delivery ----------
 export const LUNCH: { id: string; name: string; note: string; cost: number; energy: number }[] = [
   { id: 'wrap', name: 'Turkey wrap and an apple', note: 'Sensible. Nobody will remember it, including you.', cost: 13.5, energy: 8 },
@@ -115,7 +89,7 @@ export function orderLunch(id: string): string {
 
 // ---------- news archive and bookmarks ----------
 export const newsArchive = () => ws().news as { week: number; day: number; lead: any; briefs: any[] }[];
-export const DEFAULT_MARKS = ['opportunities.fed', 'awards.fed', 'beltwayledger.web', 'hireharbor.web', 'rolodeck.web', 'tidalbasin.bank', 'forkful.web'];
+export const DEFAULT_MARKS = ['opportunities.fed', 'awards.fed', 'beltwayledger.web', 'hireharbor.web', 'rolodeck.web', 'depot.web', 'tidalbasin.bank', 'forkful.web'];
 export function bookmarks(): string[] { const w = ws(); return (w.marks ||= DEFAULT_MARKS.slice()); }
 export function toggleBookmark(url: string) { const m = bookmarks(), i = m.indexOf(url); if (i >= 0) m.splice(i, 1); else if (m.length < 12) m.push(url); }
 
