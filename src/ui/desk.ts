@@ -54,7 +54,7 @@ export let APP = 'dash';
 // Away from your desk you only have your phone: a few apps, and nothing that needs the laptop.
 export const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'homes', 'ach', 'guide', 'log']);
 const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 'sole', 'write', 'review', 'submit', 'price', 'chore', 'sellprop', 'lease', 'stReg', 'stCert',
-  'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'workpol', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
+  'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'workpol', 'deskstyle', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
 export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
 const PHONE_NO = 'That needs your laptop. Head to your desk at home or at the office.';
 let PIPE_ALL = false, PIPE_ST = '', TEAM_F = 'all', TEAM_P = 0, CTR_F = 'all', CTR_P = 0, LOG_F = 'all', LOG_P = 0, PIPE_STG = '';
@@ -307,6 +307,16 @@ function spaceList(R) {
 function hostCard() {
   const R = A.hostReadiness();
   return `<section class="card"><h2>Host at your office</h2><p class="sub">${R.ok ? `Have an executive over: ${A.HOST.e} energy, ${A.HOST.h} hours, ${money(R.cost)} for ${R.sp.kitchen ? 'snacks' : 'catering'}, about +${Math.round(R.gain)} relationship before your BD skill. Cheaper than golf, but it is your afternoon. Once a week per partner, on weekdays.` : esc(R.why)}</p>${G.S.office === 'home' ? '' : spaceList(R)}</section>`;
+}
+function deskStyleCard() {
+  if (G.S.office === 'home') return '';
+  const now = A.deskStyleNow(); if (!now) return '';
+  const opts = Object.entries(A.DESK_STYLES).map(([k, d]: [string, any]) => {
+    const q = A.deskStyleQuote(k); if (!q) return '';
+    const cost = q.now ? 'Your floor now' : q.cost > 0 ? money(q.cost) : q.cost < 0 ? `You get ${money(-q.cost)} back` : 'No cost';
+    return `<button class="btn ${q.now ? 'gold' : ''}" data-act="deskstyle" data-id="${k}"><b>${d.name}</b><small>${d.text}</small><small><b>${q.after} seats</b> (now ${q.before}) · ${cost}</small></button>`;
+  }).join('');
+  return `<section class="card dress"><h2>Desk style</h2><p class="sub">Refit every work desk on the floor in one go. Old desks sell back at half price, and desk assignments are cleared. Fine-tune anything after in Build mode.</p><div class="dopts">${opts}</div></section>`;
 }
 function spacesCard() {
   const S = G.S, R = A.hostReadiness(), here = S.employees.filter(A.inOfficeNow).length, ts = A.teamSocialBlock();
@@ -848,6 +858,7 @@ const VIEWS = {
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
       ${officeHoursCard()}
       <section class="card dress"><h2>Work policy</h2><p class="sub">How often hybrid staff come in. More office days lift output from your build-out; looser policies make people happier.</p><div class="dopts">${Object.entries(A.WORK).map(([k, d]: [string, any]) => `<button class="btn ${A.workPolicy() === k ? 'gold' : ''}" data-act="workpol" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
+      ${deskStyleCard()}
       <section class="card dress"><h2>Dress code</h2><p class="sub">Sets what your staff wear at the office and in front of customers.</p><div class="dopts">${Object.entries(A.DRESS).map(([k, d]: [string, any]) => `<button class="btn ${A.dressCode() === k ? 'gold' : ''}" data-act="dress" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
       ${spacesCard()}
       ${(roleCss(), tidyCardHTML())}
@@ -1044,6 +1055,7 @@ export function onDeskClick(ev) {
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
     case 'dress': A.setDressCode(id); break;
     case 'workpol': A.setWorkPolicy(id); break;
+    case 'deskstyle': { const r = A.setDeskStyle(id); if (r) A.toast(r, 'bad'); break; }
     case 'eotm': { const r = A.giveEotm(id); if (r) A.toast(r, 'bad'); break; }
     case 'anniv': { const r = A.recognizeAnniv(id); if (r) A.toast(r, 'bad'); break; }
     case 'promolead': { const r = A.promote(id); if (r) A.toast(r, 'bad'); break; }

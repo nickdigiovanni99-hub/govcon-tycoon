@@ -142,3 +142,71 @@ export function seatMorale(eid: string): [string, number] | null {
   const it = roomItems(roomKey('office')).find(i => i.u === k.split('#')[0]);
   return it && OFFICE_ROOMS.includes(it.f) ? ['Has their own office', it.f === 'exec_office' ? 5 : 4] : ['Has their own desk', 1];
 }
+
+// ---------- desk style: swap every work seat on the floor for one kind ----------
+// Sizes are the catalog footprints (local width along x, depth along y); `aisle` is the walkway in front, which
+// for open desks and low cubicles has to hold the chair too.
+export const DESK_STYLES: Record<string, { name: string; text: string; w: number; d: number; aisle: number }> = {
+  workstation: { name: 'Open desks', text: 'The most seats. Easy to collaborate, noisy to focus.', w: 1.4, d: 0.75, aisle: 1.75 },
+  cubicle: { name: 'Low-wall cubicles', text: 'A panel behind each desk. A little focus, still most of the seats.', w: 1.4, d: 0.83, aisle: 1.67 },
+  cube_modern: { name: 'Full cubicles', text: 'Three fabric walls, an L-shaped desk, a pedestal. Real focus, fewer seats.', w: 1.65, d: 1.63, aisle: 0.9 },
+  cube_quad: { name: 'Cube pods (4)', text: 'Four full cubes on a shared spine. Dense and quiet.', w: 3.3, d: 3.26, aisle: 0.9 },
+};
+const DESK_KINDS = new Set([...Object.keys(DESK_STYLES), 'cubicle_pod', 'standing_desk', 'bench_desks']);
+const sizeOf = (f: string) => DESK_STYLES[f] || (f === 'cubicle_pod' ? { w: 1.6, d: 3.0 } : f === 'bench_desks' ? { w: 2.8, d: 1.5 } : { w: 1.5, d: 0.75 });
+/** The work desks on an office floor and the block of floor they take up. */
+function deskBlock(key: string) {
+  const items = roomItems(key).filter(i => DESK_KINDS.has(i.f));
+  if (!items.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const votes: Record<number, number> = {};
+  for (const i of items) {
+    const s = sizeOf(i.f), side = i.r % 180 === 0, hw = (side ? s.w : s.d) / 2, hd = (side ? s.d : s.w) / 2;
+    x0 = Math.min(x0, i.x - hw); x1 = Math.max(x1, i.x + hw); y0 = Math.min(y0, i.y - hd); y1 = Math.max(y1, i.y + hd);
+    votes[i.r] = (votes[i.r] || 0) + 1;
+  }
+  const r = +Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+  return { items, x0, y0, x1, y1, r };
+}
+/** Where the desks of a style would go: a grid in the same block, every desk facing the same way as now. */
+function deskPlan(key: string, style: string) {
+  const B = deskBlock(key), st = DESK_STYLES[style]; if (!B || !st) return null;
+  const side = B.r % 180 === 0; // facing along y (0/180) or along x (90/270)
+  // u runs along the row (shared walls), v runs front to back (desk depth plus the aisle)
+  const [u0, u1, v0, v1] = side ? [B.x0, B.x1, B.y0, B.y1] : [B.y0, B.y1, B.x0, B.x1];
+  const pu = st.w, pv = st.d + st.aisle;
+  // the old rows had an aisle in front of the last row too; count it so the same block fits as many rows
+  const old = sizeOf(B.items[0].f) as any, span = v1 - v0 + (old.aisle ?? 1.7);
+  const nu = Math.max(1, Math.floor((u1 - u0 + 0.02) / pu)), nv = Math.max(1, Math.floor(span / pv));
+  const cu = (u0 + u1) / 2, out: { x: number; y: number }[] = [];
+  // rows sit at the back of each band, so the aisle ends up in front of each desk (on the chair side)
+  const back = B.r === 0 || B.r === 270 ? 1 : -1; // which way "behind the desk" points along v
+  for (let j = 0; j < nv; j++) {
+    const vc = back > 0 ? v1 - st.d / 2 - j * pv : v0 + st.d / 2 + j * pv;
+    for (let i = 0; i < nu; i++) { const uc = cu + (i - (nu - 1) / 2) * pu; out.push(side ? { x: uc, y: vc } : { x: vc, y: uc }); }
+  }
+  return { B, at: out, r: B.r };
+}
+/** What switching to a style would mean: seats before and after, and the net cost (new desks, old ones sold at half). */
+export function deskStyleQuote(style: string, key = roomKey('office')) {
+  const P = deskPlan(key, style); if (!P) return null;
+  const f = FURN_BY_ID[style], seatsOf = (fid: string) => (FURN_BY_ID[fid]?.seats || []).length;
+  const before = P.B.items.reduce((a, i) => a + seatsOf(i.f), 0), after = P.at.length * seatsOf(style);
+  const buy = P.at.length * f.price, sell = P.B.items.reduce((a, i) => a + Math.round((FURN_BY_ID[i.f]?.price || 0) * 0.5), 0);
+  const now = P.B.items.every(i => i.f === style);
+  return { before, after, cost: buy - sell, n: P.at.length, now };
+}
+/** The current style, when every work desk is one kind. */
+export function deskStyleNow(key = roomKey('office')) { const B = deskBlock(key); if (!B) return ''; const f = B.items[0].f; return B.items.every(i => i.f === f) ? f : 'mixed'; }
+export function setDeskStyle(style: string, key = roomKey('office')): string {
+  const S = G.S as any, P = deskPlan(key, style), q = deskStyleQuote(style, key), f = FURN_BY_ID[style];
+  if (!P || !q || !f) return 'There are no work desks on this floor to change.';
+  if (q.now) return '';
+  if (q.cost > 0 && S.cash < q.cost) return `Refitting the floor costs ${money(q.cost)}.`;
+  const gone = new Set(P.B.items.map(i => i.u)), A = asg();
+  for (const k of Object.keys(A)) if (gone.has(k.split('#')[0])) delete A[k];
+  rooms()[key].items = roomItems(key).filter(i => !gone.has(i.u)).concat(P.at.map(p => ({ u: G.rng.id(), f: style, x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, r: P.r })));
+  post(S, { d: S.day, a: 'facilities', pl: -q.cost, cash: -q.cost, m: `Office refit: ${DESK_STYLES[style].name.toLowerCase()}` });
+  log(`The office was refitted with ${DESK_STYLES[style].name.toLowerCase()}: ${q.after} seats (was ${q.before}) for ${money(q.cost)}.`);
+  toast(`Refitted with ${DESK_STYLES[style].name.toLowerCase()}`);
+  changed(); return '';
+}

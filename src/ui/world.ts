@@ -287,6 +287,14 @@ export function catKey(s, r) {
   return null;
 }
 const rot = (dx, dy, r) => { const a = r * Math.PI / 180, c = Math.round(Math.cos(a) * 1e6) / 1e6, n = Math.round(Math.sin(a) * 1e6) / 1e6; return [dx * c - dy * n, dx * n + dy * c]; };
+/** Which way someone sitting at seat st of placed item it faces: the way its chair faces, else toward the desk. */
+function seatFace(f, it, st) {
+  const parts = Array.isArray(f.parts) ? f.parts : [];
+  const ch = parts.find(p => /chair/.test(p.s || '') && Math.abs((p.dx || 0) - st.dx) < 0.06 && Math.abs((p.dy || 0) - st.dy) < 0.06);
+  if (ch) return rot(0, -1, it.r + (ch.dr || 0));
+  const [ox, oy] = rot(st.dx, st.dy, it.r);
+  return Math.hypot(ox, oy) > 0.35 ? [-ox / Math.hypot(ox, oy), -oy / Math.hypot(ox, oy)] : rot(0, 1, it.r);
+}
 /** The sprite parts of one placed item, in scene coordinates. */
 export function itemProps(d, it) {
   const f = A.FURN_BY_ID[it.f]; if (!f || !W.cat) return [];
@@ -326,8 +334,12 @@ function layoutScene(id, base) {
   for (const it of items) {
     const f = A.FURN_BY_ID[it.f]; if (!f) continue;
     const ps = itemProps(base, it); props.push(...ps);
-    if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), u: it.u }; continue; }
-    (f.seats || []).forEach((st, k) => { const [ox, oy] = rot(st.dx, st.dy, it.r); seats.push({ x: it.x + ox, y: it.y + oy, face: f.id === 'private_office' ? 'se' : WALK[f.id] ? dirOf(...rot(0, 1, it.r)) : dirOf(-ox, -oy), key: it.u + '#' + k }); });
+    if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), aim: [it.x, it.y], u: it.u }; continue; }
+    (f.seats || []).forEach((st, k) => {
+      const [ox, oy] = rot(st.dx, st.dy, it.r), x = it.x + ox, y = it.y + oy;
+      const [fx, fy] = f.id === 'private_office' ? [1, 0] : WALK[f.id] ? rot(0, 1, it.r) : seatFace(f, it, st);
+      seats.push({ x, y, face: dirOf(fx, fy), aim: [x + fx, y + fy], key: it.u + '#' + k });
+    });
   }
   const d = { ...base, img: base.bg ? base.img : key + '_empty', props, bare: undefined, keep: undefined, layout: key, spots: { ...base.spots, seats, ...(mydesk ? { mydesk } : {}) } };
   return { d, mydeskU: mydesk && mydesk.u };
@@ -369,12 +381,13 @@ function buildScene(id) {
   if (lay) logic.acts = layoutActs(id, d, mydeskU);
   const npcs = logic.npcs.map(n => {
     const at = n.at || d.spots[n.spot] || { x: d.w / 2, y: d.d / 2 };
-    let dir = n.face || at.face || 'se';
+    let dir = n.face || at.face || 'se', aim = null;
     if (n.sit && !n.face) { // sit facing the nearest table
       const t = (d.props || []).filter(p => /table/.test(p.kind || '')).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
-      if (t && Math.hypot(t.x - at.x, t.y - at.y) < 1.5) dir = dirOf(t.x - at.x, t.y - at.y);
+      if (t && Math.hypot(t.x - at.x, t.y - at.y) < 1.5) { dir = dirOf(t.x - at.x, t.y - at.y); aim = [t.x, t.y]; }
     }
-    return { ...n, x: at.x, y: at.y, dir, moving: false, t: Math.random() * 3 };
+    if (!aim && at.aim) aim = at.aim;
+    return { ...n, x: at.x, y: at.y, dir, aim, moving: false, t: Math.random() * 3 };
   });
   preload([G.S.player.look, ...npcs.map(n => n.look)]);
   preloadScene(d);
@@ -647,7 +660,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   if (iv.failed) { W.room3dFail = true; return false; }
   if (!iv.ready) return false; // the 2D room shows while the 3D one loads
   showRoom3d(true);
-  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
+  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.sit ? (n.seat && n.seat.aim) || n.aim : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
   W.basis3d = iv.basis(); W.cw = cw; W.ch = ch;
