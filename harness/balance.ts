@@ -144,6 +144,7 @@ function manage(st: Strategy) {
   for (const c of S.contracts) {
     const k = A.coverage(c, byC);
     if (k.cov >= 0.95) { S.reqs.filter(r => (r as any).tag === 'c:' + c.id).forEach(r => A.closeReq(r.id)); continue; }
+    if (S.employees.some(e => (e as any).pre && e.assign === 'c:' + c.id)) continue; // someone is hired and waiting on checks (src/sim/lifecycle.ts)
     const bench = S.employees.find(e => e.assign === 'bench' && c.lcats.some(l => l.fn === e.fn));
     if (bench) { A.setAssign(bench.id, 'c:' + c.id); continue; }
     if (S.cash < (st.greedy ? reserve : burn * 0.5)) continue; // a won contract pays for its own staff: careful players still staff it
