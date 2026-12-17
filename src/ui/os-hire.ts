@@ -75,7 +75,7 @@ function topNav() {
 function statStrip() {
   const S = G.S, o = A.office(), seats = A.totalSeats(), free = seats - A.seatsUsed(), load = A.hiringLoad(), bw = A.hiringBandwidth();
   const c = (label, v, cls = '') => `<span class="hx-stat ${cls}"><small>${label}</small><b>${v}</b></span>`;
-  return `<div class="hx-stats">${c('Employees', S.employees.length)}${c('Reputation', Math.floor(S.rep))}${c('Desks free', seats ? `${free} of ${seats}` : 'remote only')}${c('Onboarded, 30 days', `${load} of ${bw}`, load >= bw ? 'bad' : '')}${c('Open requisitions', S.reqs.length)}</div>`;
+  return `<div class="hx-stats">${c('Employees', S.employees.length)}${c('Reputation', Math.floor(S.rep))}${c('Desks free', seats ? `${free} of ${seats}` : 'remote only')}${c('New hires, 30 days', `${load} of ${bw}`, load >= bw ? 'bad' : '')}</div>`;
 }
 function cooBanner() {
   if (A.hasCOO()) return '';
@@ -154,8 +154,8 @@ function profileHTML(a, mine = false) {
 function applicantHTML(r, a) {
   const S = G.S, ac = Math.round(A.acceptChance(r, a) * 100), x = A.isExecLevel(a.level), v = x && A.profileView(a), hr = A.refChecker();
   const acts = [
-    x ? (v.intDone ? '' : btn(`Executive interview (${A.EXEC_INT.e} energy, ${A.EXEC_INT.h}h)`, 'int', a.id, 'sm', !!S.busy)) : (a.known ? '' : `<button class="btn sm" data-act="interview" data-id="${r.id}:${a.id}" ${S.busy ? 'disabled' : ''}>Interview (${BALANCE.actions.interview.e} energy)</button>`),
-    x && !v.refDone ? (v.refQueued ? '<span class="sub">References: in progress</span>' : hr ? btn(`References: ask ${esc(hr.name.split(' ')[0])}`, 'ref', a.id, 'sm') + btn(`Call them yourself (${A.EXEC_REF.e} energy)`, 'refme', a.id, 'sm ghost', !!S.busy) : btn(`Check references (${A.EXEC_REF.e} energy)`, 'refme', a.id, 'sm', !!S.busy)) : '',
+    x ? (v.intDone ? '' : btn(`Interview (${A.EXEC_INT.e} energy)`, 'int', a.id, 'sm', !!S.busy)) : (a.known ? '' : `<button class="btn sm" data-act="interview" data-id="${r.id}:${a.id}" ${S.busy ? 'disabled' : ''}>Interview (${BALANCE.actions.interview.e} energy)</button>`),
+    x && !v.refDone ? (v.refQueued ? '<span class="sub">References: in progress</span>' : hr ? btn(`${esc(hr.name.split(' ')[0])} checks references`, 'ref', a.id, 'sm', false, `title="Free. Takes about two days."`) + btn(`Call references (${A.EXEC_REF.e} energy)`, 'refme', a.id, 'sm ghost', !!S.busy) : btn(`Check references (${A.EXEC_REF.e} energy)`, 'refme', a.id, 'sm', !!S.busy)) : '',
     A.posType(r) === 'proposal' ? btn(a.commit ? 'Committed: undo' : 'Sign letter of commitment', 'commit', r.id + ':' + a.id, a.commit ? 'sm gold' : 'sm') : '',
     A.posType(r) === 'proposal' ? '' : `<button class="btn pri sm" data-act="offer" data-id="${r.id}:${a.id}">Offer (${ac}% yes)</button>`,
     `<button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${a.id}">Profile</button>`,
@@ -339,7 +339,7 @@ function css() {
 .hx-body.solo{grid-template-columns:minmax(0,1fr)}
 .hx-coo.sm{padding:8px 12px}.hx-coo.sm p{font-size:13px}
 .hx-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.hx-top h1{margin:0;font-size:22px}
-.hx-top .hx-stats{margin-left:auto}
+.hx-top .hx-stats{flex:1;justify-content:flex-end;gap:6px}
 .hx-seg small{display:none}@container (min-width:1100px){.hx-seg small{display:block}}
 .hx-coo h2{margin:0 0 4px;font-size:17px}.hx-coo p{margin:0;font-size:13.5px;line-height:1.45}
 .hx-coo.ok{border-color:var(--green);background:light-dark(#eefaf2,#12281b)}
@@ -353,7 +353,7 @@ function css() {
 .hx-ex.pip{border-color:var(--amber)}
 .hx-ex header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.hx-ex h3{margin:0;font-size:15.5px}.hx-ex .sub{margin:2px 0 0}
 .hx-imp{margin:6px 0 0;font-size:13px}
-.hx-ex .acts{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.hx-ex .acts,.hx-appl .acts{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
 .hx-tree{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
 .hx-node{display:flex;flex-direction:column;border:1px solid var(--os-bd,var(--line));border-radius:9px;padding:7px 10px;font-size:13px}.hx-node small{color:var(--mut)}.hx-node span{font-size:12px;color:var(--teal)}
 .hx-appl .hx-prof ul{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}

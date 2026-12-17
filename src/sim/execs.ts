@@ -250,7 +250,7 @@ export function fudgeWeek(W: any) {
 /** Inflate a record the way a padding executive would report it. Returns the inflated copy and what changed. */
 export function fudgeRec(r: Record<string, any>, k: number): { r: Record<string, any>; changed: { k: string; real: number; said: number }[] } {
   const out = { ...r }, ch: { k: string; real: number; said: number }[] = [];
-  for (const key of FUDGE_KEYS) { const v = r[key]; if (typeof v === 'number' && v > 0) { const s = key === 'cap' || key === 'pts' ? Math.round(v * k * 10) / 10 : Math.max(v + 1, Math.round(v * k)); out[key] = s; ch.push({ k: key, real: v, said: s }); } }
+  for (const key of FUDGE_KEYS) { const v0 = r[key]; if (typeof v0 === 'number' && v0 > 0) { const v = Math.round(v0 * 10) / 10; const s = key === 'cap' || key === 'pts' ? Math.round(v * k * 10) / 10 : Math.max(v + 1, Math.round(v * k)); out[key] = s; ch.push({ k: key, real: v, said: s }); } }
   return { r: out, changed: ch };
 }
 /** Evidence: what each padding executive said against what the system recorded, from the weeks on file. */
@@ -264,11 +264,15 @@ export function fudgeEvidence(eid: string) {
   }
   return out;
 }
+function pctRange(ev: { real: number; said: number }[]) {
+  const p = ev.filter(x => x.real > 0).map(x => Math.round((x.said / x.real - 1) * 100)); if (!p.length) return 'a wide margin';
+  const lo = Math.min(...p), hi = Math.max(...p); return lo === hi ? `${lo} percent` : `${lo} to ${hi} percent`;
+}
 function catchFudge(e: Person, by: string, how: string) {
   const t = xt(e)!, ev = fudgeEvidence(e.id); if (!ev.length) return false;
   t.caught = G.S.day; reveal(e, 'flag', 'i');
   const ex = ev.slice(-3).map(x => `${FUDGE_NAME[x.k]}: reported ${x.said}, the records show ${x.real}`).join('; ');
-  sendMail({ t: 'note', f: by, s: `${e.name}'s numbers do not match`, h: Math.min(17.5, G.S.hour + 1), b: `${how} ${e.name}'s weekly reports overstate their team's results. ${ex}. Across ${new Set(ev.map(x => x.d)).size} week${new Set(ev.map(x => x.d)).size === 1 ? '' : 's'} on file the padding runs 30 to 80 percent.\n\nThe padded lines are marked in their reports in Files, Weekly reports. Your call on what happens next: it is waiting in People, Leadership.` });
+  sendMail({ t: 'note', f: by, s: `${e.name}'s numbers do not match`, h: Math.min(17.5, G.S.hour + 1), b: `${how} ${e.name}'s weekly reports overstate their team's results. ${ex}. Across ${new Set(ev.map(x => x.d)).size} week${new Set(ev.map(x => x.d)).size === 1 ? '' : 's'} on file they overstated by ${pctRange(ev)}.\n\nThe padded lines are marked in their reports in Files, Weekly reports. Your call on what happens next: it is waiting in People, Leadership.` });
   log(`${how} ${e.name} (${titleOf(e)}) has been padding their weekly reports.`, 'bad');
   addHook(e, 'caught', 21);
   return true;
@@ -431,7 +435,7 @@ export function weeklyExecs() {
     const p = Math.min(0.5, 0.01 * weeks + 0.09 * Math.min(2.5, audit) + 0.01 * Math.min(3, hr));
     if (h01(e.id + 'catch' + S.day) < p) {
       const cfo = S.employees.filter(x => (roleOf(x).fx['x.audit'] || 0) > 0 && x !== e).sort((a, b) => LVI(b.level) - LVI(a.level))[0];
-      catchFudge(e, cfo ? 'e:' + cfo.id : 'x:Year-end review|Your outside accountant', cfo ? `${cfo.name} (${titleOf(cfo)}) reconciled the weekly reports against the books.` : 'Your outside accountant spot-checked the weekly reports.');
+      catchFudge(e, cfo ? 'e:' + cfo.id : 'x:Outside accountant|Spot check', cfo ? `${cfo.name} (${titleOf(cfo)}) reconciled the weekly reports against the books.` : 'Your outside accountant spot-checked the weekly reports.');
     }
   }
 }
