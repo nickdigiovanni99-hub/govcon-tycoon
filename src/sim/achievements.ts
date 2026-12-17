@@ -20,6 +20,7 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'grown',    name: 'Homegrown',         how: 'Have someone grow three skill steps on the job', test: s => s.employees.some(e => ((e as any).grew || 0) >= 3) },
   { id: 'mentors',  name: 'Teaching hospital', how: 'Run five mentoring pairs at once', test: s => s.employees.filter(e => (e as any).mentor).length >= 5 },
   { id: 'promos',   name: 'Talent factory',    how: 'Promote 10 people', test: s => ((s as any).promos || 0) >= 10 },
+  { id: 'eotm',     name: 'Wall of fame',      how: 'Name six employees of the month', test: s => ((s as any).eotmN || 0) >= 6 },
   // the silly ones
   { id: 'dull',     name: 'Never a dull day',  how: 'Handle 10 office moments', test: s => Object.keys(fun(s)).filter(k => k.startsWith('q:')).reduce((a, k) => a + fun(s)[k], 0) >= 10 },
   { id: 'hook',     name: 'The Golden Hook',   how: 'Hand out the phishing trophy', test: s => !!fun(s)['c:phish:1'] },

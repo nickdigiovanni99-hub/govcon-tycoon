@@ -148,6 +148,21 @@ export function leadPick(g: Person[]): Person | null {
   return ok.sort((a, b) => b.skill - a.skill || RANK[b.level] - RANK[a.level])[0] || null;
 }
 
+// ---------- employee of the month ----------
+/** Three nominees: people who grew lately, carry a contract, and have not won in the last six months. */
+export function eotmChoices(): Person[] {
+  const S = G.S as any, sc = (e: any) => (S.day - (e.cpUp ?? -999) < 60 ? 4 : 0) + e.skill * 0.6 + (e.assign.startsWith('c:') ? 1.5 : 0) + (e.cp || 0) * 0.15 + (e.mentor ? 0 : (e.mtees || 0) * 1.5);
+  return S.employees.filter((e: any) => !e.pre && !e.cof && S.day - (e.eotmD ?? -999) >= 180 && S.day - (e.hiredDay ?? 0) >= 30).sort((a: any, b: any) => sc(b) - sc(a)).slice(0, 3);
+}
+export const eotmReady = () => { const S = G.S as any; return S.employees.length >= 4 && S.day - (S.eotmD ?? -999) >= 28; };
+export function giveEotm(eid: string): string {
+  const S = G.S as any, e = S.employees.find((x: Person) => x.id === eid); if (!e) return 'Nobody by that name.';
+  if (!eotmReady()) return 'You already named one this month.';
+  e.morale = Math.min(100, e.morale + 8); for (const o of S.employees) if (o !== e) o.morale = Math.min(100, o.morale + 1);
+  e.eotmD = S.day; e.eotm = (e.eotm || 0) + 1; S.eotmD = S.day; S.eotmN = (S.eotmN || 0) + 1;
+  log(`${e.name} is employee of the month. Their morale is up 8, and everyone else's a little: people like seeing good work noticed.`, 'good'); return '';
+}
+
 // ---------- talent summary for the Team app ----------
 export function talentSummary() {
   const S = G.S, ppl = S.employees.filter(e => !(e as any).pre && !(e as any).cof);

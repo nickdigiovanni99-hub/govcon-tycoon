@@ -747,6 +747,7 @@ const VIEWS = {
       ${TEAM_F.startsWith('one:') && UI.personProfile ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>${UI.personProfile(TEAM_F.slice(4))}` : ''}
       ${reportCard(true)}
       ${(UI as any).hrCard?.('team') || ''}
+      ${(() => { if (!A.eotmReady()) return ''; const ch = A.eotmChoices(); if (!ch.length) return ''; return `<section class="card talent"><h2>Employee of the month</h2><p class="sub">Name one person each month. They get a big morale lift, and the whole team a small one.</p><ul>${ch.map(e => `<li><b>${esc(e.name)}</b> <small>${esc(titleOf(e))}, skill ${e.skill}${S.day - (e.cpUp ?? -999) < 60 ? ', just grew a step' : ''}${e.mtees ? `, mentoring ${e.mtees}` : ''}</small> ${btn('Name them', 'eotm', e.id, 'sm')}</li>`).join('')}</ul></section>`; })()}
       ${(() => { const t = A.talentSummary(); if (t.n < 3) return ''; return `<section class="card talent"><h2>Talent development</h2><p class="sub">People grow about ${t.pace} points a month on average (ten points is a skill step). ${t.grew ? `${t.grew} skill step${t.grew === 1 ? '' : 's'} earned so far, ${t.promos} promotion${t.promos === 1 ? '' : 's'}.` : 'Nobody has grown a step yet.'}</p><ul>${[t.pairs ? `<li><b>${t.pairs}</b> mentoring pair${t.pairs === 1 ? '' : 's'}</li>` : '', t.lone ? `<li><b>${t.lone}</b> junior${t.lone === 1 ? '' : 's'} could use a mentor (pick one in the table below)</li>` : '', t.ready ? `<li><b>${t.ready}</b> ready for promotion${t.passed ? `, <span style="color:#b0412e">${t.passed} feeling passed over</span>` : ''} (HR, Workflows)</li>` : ''].join('') || '<li>Nothing needs you here right now.</li>'}</ul></section>`; })()}
       ${backOffice()}
       ${(roleCss(), tidyCardHTML())}
@@ -1040,6 +1041,7 @@ export function onDeskClick(ev) {
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
     case 'dress': A.setDressCode(id); break;
     case 'workpol': A.setWorkPolicy(id); break;
+    case 'eotm': { const r = A.giveEotm(id); if (r) A.toast(r, 'bad'); break; }
     case 'promolead': { const r = A.promote(id); if (r) A.toast(r, 'bad'); break; }
     case 'ohours': { const [f, d] = id.split('|'); A.setOfficeHours(f, +d); break; }
     case 'sched': { const [f, d] = id.split('|'); A.setSched(f, +d); break; }
