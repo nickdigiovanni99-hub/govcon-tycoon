@@ -245,9 +245,9 @@ function itCmd(w, c, v) {
   switch (c) {
     case 'ittab': w.sub.tab = v; w.sub.fix = 0; w.scrollTop = true; return true;
     case 'itflt': w.sub.tab = 'queue'; w.sub.flt = v; return true;
-    case 'itwork': w.sub.fix = w.sub.fix === +v ? 0 : +v; return true;
+    case 'itwork': w.sub.fix = w.sub.fix === +v ? 0 : +v; w.sub.sf = 1; return true;
     case 'itfix': { const [id, k] = v.split('|').map(Number); w.sub.fix = 0; return run(A.workTicket(id, k)); }
-    case 'itnext': { const x = A.myTickets().sort((a, b) => a.p - b.p || a.d - b.d)[0]; if (!x) return true; w.sub.tab = 'queue'; w.sub.fix = x.i; return true; }
+    case 'itnext': { const x = A.myTickets().sort((a, b) => a.p - b.p || a.d - b.d)[0]; if (!x) return true; w.sub.tab = 'queue'; w.sub.flt = 'all'; w.sub.fix = x.i; w.sub.sf = 1; return true; }
     case 'itassign': return run(A.assignTicket(+v));
     case 'itbuy': return run(A.buyTool(v));
     case 'itcancel': return run(A.cancelTool(v));
@@ -261,7 +261,7 @@ function itCmd(w, c, v) {
   }
   return false;
 }
-registerApp({ id: 'itdesk', name: 'IT Help Desk', what: 'Tickets, incidents, security and IT operations', glyph: GLYPH, c: ['#3f7fb0', '#1d4c78'], w: 1120, h: 760, grp: 'Company', render: itParts, cmd: itCmd,
+registerApp({ id: 'itdesk', name: 'IT Help Desk', what: 'Tickets, incidents, security and IT operations', glyph: GLYPH, c: ['#3f7fb0', '#1d4c78'], w: 1120, h: 760, grp: 'Company', render: itParts, cmd: itCmd, mount: (w, main) => { if (w.sub.sf) { w.sub.sf = 0; main.querySelector('.itd-fix')?.scrollIntoView({ block: 'nearest' }); } },
   badge: () => { if (!G.S || !(G.S as any).it) return { n: 0, hot: false }; const n = A.myTickets().length + A.activeIncidents().filter(i => i.st && i.st !== 'done').length; return { n, hot: A.activeIncidents().some(i => i.st && i.st !== 'done') || A.myTickets().some(x => x.p <= 2) }; } });
 
 // urgent texts on the phone: a stuck employee, or an outage in progress (read by phone.ts liveTexts)

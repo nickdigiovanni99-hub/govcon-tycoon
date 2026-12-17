@@ -78,7 +78,7 @@ export interface ITState {
   inc: Incident[]; m: ITMonth; hist: ITMonth[]; stale: number; pen: number; dl: [number, number][];
   mail: number; dcsa: number; br: number; svc: number; ov: number;
 }
-const lc = (t: string) => t[0].toLowerCase() + t.slice(1);
+const lc = (t: string) => t[1] && t[1] !== t[1].toLowerCase() ? t : t[0].toLowerCase() + t.slice(1);
 const monthOf = (d: number) => Math.floor((d - 1) / B.time.monthDays);
 const newMonth = (m: number): ITMonth => ({ m, t: 0, ok: 0, ms: 0, y: 0, lh: 0, lb: 0, c: 0, i: 0 });
 export function itState(): ITState {
@@ -208,12 +208,12 @@ export function workTicket(id: number, pick = -1): string {
   const st = itState(), x = st.q.find(t => t.i === id); if (!x || (x.r != null && x.r <= now())) return 'That ticket is already closed.';
   const c = workCost(x), fx = pick >= 0 ? ticketFixes(x)[pick] : null, right = fx ? fx[1] : true, t0 = now();
   const h = Math.max(0.25, Math.round(c.h * (fx ? (right ? 0.7 : 1.4) : 1) * 4) / 4), e = Math.round(c.e * (right ? 1 : 1.5));
-  const err = adminTask(`IT ticket: ${TICKETS[x.k].name.toLowerCase()}`, e, h); if (err) return err;
+  const err = adminTask(`IT ticket: ${lc(TICKETS[x.k].name)}`, e, h); if (err) return err;
   closeTicket(x, t0 + h, 'you');
   st.m.y++;
   const D = TICKETS[x.k];
-  if (fx && !right) log(`You tried "${fx[0].toLowerCase()}" first. It did not work; the real fix took longer. ${ticketWho(x)}'s ${D.name.toLowerCase()} is sorted now.`);
-  else if (fx) log(`Fixed: ${ticketWho(x)}'s ${D.name.toLowerCase()} (${fx[0].toLowerCase()}).`, 'good');
+  if (fx && !right) log(`You tried "${lc(fx[0])}" first. It did not work; the real fix took longer. ${ticketWho(x)}'s ${lc(D.name)} is sorted now.`);
+  else if (fx) log(`Fixed: ${ticketWho(x)}'s ${lc(D.name)} (${lc(fx[0])}).`, 'good');
   changed(); return '';
 }
 /** Hand a ticket on: your ticket to the IT team, or bump a staff ticket to the front of their queue. */
@@ -358,7 +358,7 @@ const isWeekend = () => weekendDay(G.S.day);
 export function phish(force: boolean) {
   const rng = G.rng, n = heads(), tl = trainLevel();
   const hit = Math.max(3, Math.round(n * rng.range(0.3, 0.9))), clickRate = 0.12 * (1 - 0.6 * tl), clicked = Math.max(1, Math.round(hit * clickRate * rng.range(0.6, 1.4)));
-  const stop = 1 - (1 - (hasTool('mfa') ? 0.75 : 0)) * (1 - (hasTool('edr') ? 0.35 : 0)) * (1 - 0.3 * tl) * (1 - (hasTool('siem') ? 0.25 : 0));
+  const stop = 1 - 0.55 * (1 - (hasTool('mfa') ? 0.75 : 0)) * (1 - (hasTool('edr') ? 0.35 : 0)) * (1 - 0.3 * tl) * (1 - (hasTool('siem') ? 0.25 : 0));
   const comp = force || !rng.chance(stop);
   const i = incStart('phish', rng.range(9, 15), comp ? 6 : 1, comp ? 0.01 : 0.003, `A phishing email posing as a customer's document-signing request reached ${hit} inboxes and ${clicked} ${clicked === 1 ? 'person' : 'people'} clicked. ${comp ? 'One mailbox was taken over and used to send more phishing to customers.' : hasTool('mfa') ? 'Multi-factor sign-in stopped the stolen passwords. Nothing was lost.' : 'The links were blocked before anyone typed a password.'}`);
   if (comp) breach(i, 'phish', 0.6); else log(`Phishing attempt: ${clicked} of ${hit} people clicked, nothing was lost.${tl < 0.3 ? ' Security training would cut the clicks.' : ''}`);
@@ -377,7 +377,7 @@ function breach(i: Incident, k: string, sev: number) {
   i.st = 'contain'; i.dl = S.day + 2; i.sev = sev; i.out = []; st.br = S.day;
   const T = itTeam();
   log(`Security incident: ${INC_NAME[i.k]}. ${i.txt} Decide how to contain it in the IT Help Desk app${T.sec + T.t3 > 0.5 ? ' (your security staff will act in two days if you do not)' : ''}.`, 'bad');
-  incMail(`Security incident: ${INC_NAME[i.k].toLowerCase()}`, `${i.txt}\n\nWe need to contain it, then decide what to tell customers. Federal contracts (DFARS 7012) expect a report within 72 hours of discovery.\n\nThe options are in the IT Help Desk app, under Incidents.`);
+  incMail(`Security incident: ${lc(INC_NAME[i.k])}`, `${i.txt}\n\nWe need to contain it, then decide what to tell customers. Federal contracts (DFARS 7012) expect a report within 72 hours of discovery.\n\nThe options are in the IT Help Desk app, under Incidents.`);
 }
 export interface IncOpt { id: string; label: string; note: string }
 export function incidentOptions(i: Incident): IncOpt[] {
@@ -413,7 +413,7 @@ export function decideIncident(id: number, opt: string, by = ''): string {
     else if (opt === 'pay') { const c = ransomCost(); if (S.cash < c) return `The ransom is ${money(c)}.`; post(S, { d: S.day, a: 'overhead', pl: -c, cash: -c, m: 'Ransom payment' }); st.m.c += c; i.cost = (i.cost || 0) + c; i.e = r1(Math.min(i.e, now() + 20)); i.sev = Math.min(1, (i.sev || 1) + 0.1); i.out!.push('paid'); }
     else { const T = itTeam(); if (T.sec + T.t3 < 0.5) { i.e = r1(i.e + (i.e - now()) * 0.5 + 12); i.out!.push('scope-unclear'); } i.out!.push('self'); }
     i.st = 'notify'; i.dl = S.day + 2; i.by = by || 'you';
-    log(`${by ? by + ' contained' : 'You chose how to contain'} the ${INC_NAME[i.k].toLowerCase()}: ${opt === 'ir' ? 'an incident response firm is on site' : opt === 'pay' ? 'the ransom is paid and the decryption key is on its way' : 'the team is handling it in house'}. Next: what to tell customers.`);
+    log(`${by ? by + ' contained' : 'You chose how to contain'} the ${lc(INC_NAME[i.k])}: ${opt === 'ir' ? 'an incident response firm is on site' : opt === 'pay' ? 'the ransom is paid and the decryption key is on its way' : 'the team is handling it in house'}. Next: what to tell customers.`);
   } else if (i.st === 'notify') {
     const offs = custOffices(), def = defenseWork(), weak = postureScore() < 35;
     if (opt === 'tell') {
@@ -562,12 +562,13 @@ export function dailyIT() {
       addTicket(kind, rng.pick(S.employees).id, '', S.day * 24 + rng.range(8, 17.5), p);
     }
   }
+  if (hasITStaff()) for (const x of st.q) if (x.a === 'y') x.a = 's'; // new IT staff take over your queue
   schedule();
   // urgent founder tickets: a message from the person stuck
   const mine = st.q.filter(x => x.a === 'y' && x.p <= 2 && x.t >= S.day * 24);
   if (mine.length && st.mail !== S.day) {
     const x = mine[0], e = S.employees.find(p => p.id === x.e);
-    if (e) { st.mail = S.day; sendMail({ t: 'itk', f: 'e:' + e.id, s: `Urgent: ${TICKETS[x.k].name.toLowerCase()}`, b: `Sorry to bother you directly. ${ticketText(x).replace(/^\S+ /, 'I ')}${x.k === 'net' ? ', and the whole team is stuck' : ''}. There is nobody in IT, so it is in your queue in the IT Help Desk app.${mine.length > 1 ? ` ${mine.length - 1} more urgent ticket${mine.length > 2 ? 's are' : ' is'} waiting too.` : ''}`, h: Math.max(S.hour + 0.2, x.t - S.day * 24) }); }
+    if (e) { st.mail = S.day; sendMail({ t: 'itk', f: 'e:' + e.id, s: `Urgent: ${lc(TICKETS[x.k].name)}`, b: `Sorry to bother you directly. ${ticketText(x).replace(/^\S+ /, 'I ')}${x.k === 'net' ? ', and the whole team is stuck' : ''}. There is nobody in IT, so it is in your queue in the IT Help Desk app.${mine.length > 1 ? ` ${mine.length - 1} more urgent ticket${mine.length > 2 ? 's are' : ' is'} waiting too.` : ''}`, h: Math.max(S.hour + 0.2, x.t - S.day * 24) }); }
   }
   // incidents
   rollIncidents(); dailyDecisions();
@@ -577,7 +578,7 @@ export function dailyIT() {
   st.pen = Math.round(st.pen * 0.9 * 100) / 100;
   if (st.dcsa && st.dcsa < S.day) st.dcsa = 0;
   // IT as a service: customers notice a well-run shop
-  if (itMaturity() >= 2 && S.day % 7 === 3 && rng.chance(itMaturity() >= 3 ? 0.18 : 0.08)) itServiceOpp();
+  if (itMaturity() >= 2 && S.day % 7 === 3 && rng.chance(itMaturity() >= 3 ? 0.25 : 0.12)) itServiceOpp();
 }
 function monthlyIT() {
   const S = G.S, st = itState(); let c = 0;
@@ -588,11 +589,12 @@ function monthlyIT() {
 /** A help desk or managed services opportunity, drawn from the regular generator with an IT operations scope. */
 export function itServiceOpp(): Opp | null {
   const S = G.S, rng = G.rng; let o: Opp;
-  try { o = genOpp({ stage: 'sources', seen: 'forecast' }); } catch { return null; }
-  if (o.tier === 'micro' || o.tier === 'vehicle') return null;
-  const titles = [...SERVICES.itops.filter(t => /Help Desk|Network|Hosting/.test(t)), 'Managed IT Services', 'Service Desk Modernization', 'End-User Device Management'];
+  let tries = 0;
+  do { try { o = genOpp({ stage: 'sources', seen: 'forecast' }); } catch { return null; } } while (['micro', 'vehicle', 'sub'].includes(o.tier) && ++tries < 4);
+  if (['micro', 'vehicle', 'sub'].includes(o.tier)) return null;
+  const titles = [...SERVICES.itops.filter(t => /Help Desk|Network/.test(t)), 'Managed IT Services', 'Service Desk Modernization', 'End-User Device Management'];
   o.domain = 'itops'; o.naics = NAICS.itops; o.title = rng.pick(titles) + (o.tier === 'fo' ? ' (Enterprise)' : '');
-  for (const l of o.lcats) if (l.fn !== 'pm') l.fn = 'itops';
+  o.lcats[0].fn = 'itops'; // the main labor category follows the domain; a PM line on big jobs stays
   (o as any).itsvc = 1;
   S.opps.push(o); itState().svc++;
   log(`${buyer(o.office)?.short || 'An agency'} posted a sources sought for ${o.title}. Your own help desk is a reference.`, 'good');

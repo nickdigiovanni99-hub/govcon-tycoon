@@ -65,6 +65,7 @@ function playDay(st: Strategy) {
   for (const d of A.choresDue()) { if (S.employees.length >= 4 && !A.vendorOn(d.c.vendor)) A.setVendor(d.c.vendor, true); else A.doChore(d.c.id); }
   if ((G.S as any).autoStaff !== false) A.setAutoStaff(false); // the bot staffs contracts itself
   if (st.hires) manage(st);
+  itBot(st);
   A.sleep();
 }
 // Corporate teams hire a sensible mix of titles: the nth hire on a team takes the nth role in its mix (then it repeats).
@@ -96,6 +97,28 @@ function hireFor(fn: A.FnId, assign: string, maxSalary: number) {
   }
   const a = [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
   if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); const e = S.employees.find(x => x.id === a.id); if (e) e.assign = assign; }
+}
+// IT: a careful owner works the help desk queue, buys the basic security tools, and hires IT staff as the company grows.
+function itBot(st: Strategy) {
+  const S = G.S;
+  for (let i = 0; i < 4 && S.energy > 25; i++) { const x = A.myTickets().sort((a, b) => a.p - b.p || a.d - b.d)[0]; if (!x) break; if (A.workTicket(x.i, A.ticketFixes(x).findIndex(f => f[1]))) break; }
+  if (!st.corp) return;
+  const n = S.employees.length, burn = A.burn();
+  // IT staff on the Operations team: about one per 90 people, starting at 20
+  const want = n >= 20 ? Math.ceil(n / 90) : 0, have = S.employees.filter(e => e.fn === 'itops' && e.assign === 'ops').length;
+  let r = S.reqs.find(x => (x as any).tag === 'itops');
+  if (have >= want) { if (r) A.closeReq(r.id); }
+  else if (r || S.cash > burn * 1.5) {
+    if (!r) { const lv = have % 3 === 2 ? 'mid' : 'junior', pay = A.marketPay('itops', lv, 'None'); r = A.openReq({ fn: 'itops', level: lv, clearance: 'None', mode: 'remote', salary: Math.round(pay * 1.05), title: lv === 'mid' ? 'Systems Administrator' : 'Help Desk Technician', posting: 'boards' }) || undefined; if (r) (r as any).tag = 'itops'; }
+    const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
+    if (r && a) { a.wantsMode = 'any'; A.offer(r.id, a.id); const e = S.employees.find(x => x.id === a.id); if (e) A.setAssign(e.id, 'ops'); }
+  }
+  if ((S.day - 1) % 30 !== 7) return;
+  for (const i of A.activeIncidents()) if (i.st && i.st !== 'done') A.decideIncident(i.id, i.st === 'contain' ? 'self' : 'tell');
+  if (S.cash < burn * 2) return;
+  for (const [id, at] of [['mfa', 8], ['bak', 10], ['edr', 20], ['rmt', 40], ['isp2', 30]] as [string, number][]) if (n >= at && !A.hasTool(id)) A.buyTool(id);
+  for (const id of ['inv', 'patch', 'dr', 'chg']) if (!A.hasProc(id) && (id !== 'dr' || n >= 30)) A.adoptProc(id);
+  if (n >= 10 && S.day - A.itState().tr > 330) A.runTraining();
 }
 let CUR: Strategy;
 function manage(st: Strategy) {
