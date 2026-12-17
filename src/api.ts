@@ -82,4 +82,8 @@ export * from './sim/setup';
 export * from './sim/cofounders';
 export * from './sim/exit';
 export * from './sim/legacy';
+export * from './sim/programs';
+export * from './sim/deliverables';
+export * from './sim/devents';
+export * from './sim/divisions';
 export * from './sim/founding';

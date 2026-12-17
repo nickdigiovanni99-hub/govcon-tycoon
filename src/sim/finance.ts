@@ -26,6 +26,7 @@ import { terms, workValue, billable, dailyTerms, monthOwed, monthlyTerms } from 
 import { fin, LAB0 } from './rates';
 import { bookClose, invoiceRun, payday, locRate } from './books';
 import { dailyAudits } from './audits';
+import { programCparsLines } from './programs';
 /** Days sooner agencies pay when billing staff get clean invoices out fast. */
 const billDays = () => Math.round(Math.min(12, 4 * teamStat('f.billing')));
 
@@ -41,6 +42,7 @@ export function cparsBreakdown(c: Contract) {
   for (const [l, v] of deliveryLines(c, k.staff)) b.add(l, v);
   { const mb = (c as any).mb; if (mb && mb[0] >= G.S.day) b.add('Recent reviews with the customer and team', mb[1]); }
   { const pm = appCparsLine(c, k.staff); if (pm) b.add(pm[0], pm[1]); }
+  for (const [l, v] of programCparsLines(c)) b.add(l, v);
   if (hasCap('qa')) b.add('Quality program', 0.2);
   if (hasCap('excel')) b.add('Delivery excellence', 0.2);
   const S = G.S, n = S.employees.length;
