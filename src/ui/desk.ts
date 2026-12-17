@@ -74,6 +74,7 @@ export function appBadge(id: string): { n: number; hot: boolean } {
   if (id === 'partners') { n = A.openDecisions().length; hot = n > 0; }
   if (id === 'contracts') { n = S.contracts.filter(c => contractCoverage(c).cov < 0.9).length + A.openCEvents().length; hot = n > 0; }
   if (id === 'team') { n = A.openIssues().length; hot = n > 0; }
+  if (id === 'lead') { n = A.execDecisions().length; hot = n > 0; }
   return { n, hot };
 }
 /** The dock apps in order, as the number keys 1 to 9 open them. */
@@ -776,7 +777,9 @@ const VIEWS = {
         return `<article class="opp"><div><h3>${esc(c.name)}</h3><p class="sub">${esc(c.blurb)}</p><p class="sub">${money(c.cost)} for consultants and the audit · about ${Math.round(c.days / 30)} months · needs ${c.minHeads}+ employees${c.minTtm ? ` and ${moneyShort(c.minTtm)} yearly revenue` : ''}.</p>
           <div class="acts">${st ? (st.status === 'held' ? '<i class="tag good">Certified</i>' : `<i class="tag gold">Audit ${day(st.done)}</i>`) : why ? `<em class="why bad">${esc(why)}</em>` : btn('Start for ' + money(c.cost), 'cred', c.id, 'gold sm')}</div></div></article>`; }).join('')}</div>`;
   },
+  lead() { return (UI as any).leadView ? (UI as any).leadView() : ''; },
   hire() {
+    if ((UI as any).hireView) return (UI as any).hireView(); // the hiring menu (src/ui/os-hire.ts)
     const S = G.S, o = { ...office(), seats: A.totalSeats() }, free = o.seats - seatsUsed();
     const f = HIRE_FORM || (HIRE_FORM = { fn: (S.contracts.find(c => contractCoverage(c).cov < 1)?.lcats[0].fn) || 'swe', level: 'mid', clearance: 'None', mode: 'remote', posting: 'boards', salary: 0 });
     if (!f.title) f.title = A.defaultTitle(f.fn, f.level);
@@ -936,6 +939,7 @@ export function onDeskClick(ev) {
   if (phoneMode() && (LAPTOP_ACTS.has(a) || (a === 'app' && !PHONE_APPS.has(id)))) { A.toast(PHONE_NO, 'bad'); return; }
   const adm = ADMIN[a]; if (adm) { const r = A.adminTask(adm[2], adm[0], adm[1]); if (r) { A.toast(r, 'bad'); renderDesk(); return; } }
   if ((UI as any).propAct && (UI as any).propAct(a, id, b)) { afterAction(); return; } // proposal pages and crews (os-proposals.ts)
+  if ((UI as any).hireAct && (UI as any).hireAct(a, id, b)) { afterAction(); return; } // hiring menu and leadership (os-hire.ts)
   switch (a) {
     case 'app': APP = id; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; if (osOn()) { (UI as any).osOpenDesk(id); return; } paneTop(); break;
     case 'jump': openJump(); return;
@@ -1026,6 +1030,7 @@ export function onDeskClick(ev) {
 }
 export function onDeskChange(ev) {
   const s = ev.target; if (!s.dataset.act) return;
+  if ((UI as any).hireChange && (UI as any).hireChange(s)) { afterAction(); return; }
   if (s.dataset.act === 'assign') setAssign(s.dataset.id, s.value);
   if (s.dataset.act === 'mode') setMode(s.dataset.id, s.value);
   if (s.dataset.act === 'area' && s.value) { const e = G.S.employees.find(x => x.id === s.dataset.id); if (e) A.setAreas(e.id, [...((e as any).areas || []), s.value]); }
@@ -1226,5 +1231,5 @@ export function closeJump() { if (osOn()) (UI as any).osLauncher(false); const b
 export function jumpOpen() { if (osOn()) return !!(UI as any).osLauncherOpen(); const b = document.getElementById('jump'); return !!b && !b.hidden; }
 
 // Building blocks the OS apps (src/ui/os*.ts) reuse, so each action keeps one source of truth.
-export { btn, cost, leadSel, bdHTML, chanceCls, oppTags, sendSel, capPlan, quarterCard, reportCard, valOf, kpi, tag, esc as escHTML, STAGES, stageLine, careerCard, wellCard, todayStrip, newsCard, officeHoursCard, scheduleCard };
+export { staffPlan, btn, cost, leadSel, bdHTML, chanceCls, oppTags, sendSel, capPlan, quarterCard, reportCard, valOf, kpi, tag, esc as escHTML, STAGES, stageLine, careerCard, wellCard, todayStrip, newsCard, officeHoursCard, scheduleCard };
 export const deskState = { get fin() { return FIN; }, set fin(v) { FIN = v; }, get pipe() { return PIPE; }, set pipe(v) { PIPE = v; } };

@@ -12,7 +12,7 @@
 //   you hire one. Hiring the COO is a scripted moment.
 // - Level locks for senior hiring, position types (corporate, contract, proposal) and the talent bench from lost
 //   proposals also live here.
-import { G, log, money, toast, isWeekend, changed } from './ctx';
+import { G, log, money, toast, isWeekend, changed, modal } from './ctx';
 import { LEVELS } from '../config/balance';
 import { LEVEL_IDS, titlesFor, nextLevel } from '../config/positions';
 import { FUNCTIONS, type FnId } from '../config/content';
@@ -223,6 +223,8 @@ function cooDaily() {
     if (S.day - (st.nag || 0) >= 58) { st.nag = S.day; sendMail({ t: 'note', f: ADVISOR(), s: 'Still no COO', h: 9.4, b: `Your contracts are now ${st.slip.toFixed(2)} CPARS points worse every month than they would be with someone running delivery. It stops the day a COO starts. People, Hiring, Program delivery.` }); }
   }
 }
+/** Called when anyone joins: a new COO is the scripted moment, right away. */
+export function execHired(e: Person) { if (isCOO(e) && !cooState().done) onCOO(e); }
 /** The scripted moment: delivery moves under the new COO. */
 function onCOO(e: Person) {
   const S = G.S, st = cooState(); if (st.done) return;
@@ -231,7 +233,7 @@ function onCOO(e: Person) {
   const n = billable(), c = liveContracts();
   log(`${e.name} is your chief operating officer. Delivery now runs through them: ${n} people on ${c} contracts report up to ${first(e)}.`, 'big');
   sendMail({ t: 'note', f: 'e:' + e.id, s: 'First week as COO', h: Math.min(17, S.hour + 0.5), b: `Thanks for bringing me on. Here is how I will run it.\n\nEvery contract lead reports to me now, and so do contracts, finance, HR, recruiting and operations. I cover those teams at half strength until each has a leader of its own. I will move bench people into open seats myself and handle customer issues before they reach you.${lost ? `\n\nWe have been losing about ${lost.toFixed(2)} CPARS points a month on every contract. That stops now.` : ''}\n\nYou will hear from me in a weekly report that covers the whole delivery organization. Your time is better spent on customers and growth.\n\n${e.name}` });
-  if ((G.S as any).story) { const s = (G.S as any).story; s.seen.coo = 1; }
+  if (!G.instant) modal(`${e.name} is your COO`, `Delivery has a leader who is not you. Every contract lead now reports to ${first(e)}, and so do contracts, finance, HR, recruiting and operations until each has an executive of its own. The org chart has been reorganized around them.\n\nWhat changes: ${first(e)} oversees every contract (CPARS rise everywhere), moves bench staff into open seats, handles customer issues, and covers the back office at half strength.${lost ? ` The ${lost.toFixed(2)} CPARS a month you were losing without one stops today.` : ''} You will hear about delivery from ${first(e)}'s weekly report instead of from every program.\n\nYour job now: customers, growth and the people you hire next.`, true);
 }
 
 // ---------- weekly reports that do not add up ----------

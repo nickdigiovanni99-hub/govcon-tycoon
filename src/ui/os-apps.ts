@@ -9,6 +9,7 @@ import { APPS as DESK_APPS, viewHTML, appBadge, comingUpEvents, btn, cost, leadS
 import { mails, threads, phoneStore, liveTexts, huddle, CHANNELS, members, chanUnread, ingest, msgUnread, mailUnread, phoneWhen, replyText, giveKudos } from './phone';
 import { PLACES } from '../config/city';
 import * as PR from './os-proposals';
+import './os-hire'; // hiring menu and leadership tab
 import { mailParts as dispatchParts, mailCmd as dispatchCmd } from './os-mail';
 import { binderyParts as repoParts, binderyCmd as repoCmd, docQuillParts, docGridParts, docPodiumParts, docCmd, isRepo } from './os-docs';
 import { calParts as calendarParts, calCmd as calendarCmd } from './os-calendar';
@@ -75,8 +76,8 @@ export const OSAPPS: OSApp[] = [
   { id: 'books', name: 'Finance', what: 'Cash, statements, invoices and loans', glyph: GL.books, c: ['#1aa19a', '#0b6762'], w: 1040, h: 720, grp: 'Company',
     tabs: [['daily', 'Cash and loans', 'fin'], ['overview', 'Overview', 'fin'], ['pnl', 'Income statement', 'fin'], ['contracts', 'By contract', 'fin'], ['ledger', 'Transactions', 'fin'], ['inv', 'Invoices', '']] },
   { id: 'bindery', name: 'Files', what: 'Every document the company keeps', glyph: GL.bindery, c: ['#8b6ae6', '#5a3fb0'], w: 1040, h: 680, grp: 'Office' },
-  { id: 'roster', name: 'People', what: 'Team, org chart and hiring', glyph: GL.roster, c: ['#ec6a8f', '#b8365e'], w: 1120, h: 760, grp: 'Company', badge: sumBadge('hire', 'team'),
-    tabs: [['team', 'Team', 'team'], ['org', 'Org chart', 'org'], ['hire', 'Hiring', 'hire']] },
+  { id: 'roster', name: 'People', what: 'Team, org chart and hiring', glyph: GL.roster, c: ['#ec6a8f', '#b8365e'], w: 1120, h: 760, grp: 'Company', badge: sumBadge('hire', 'team', 'lead'),
+    tabs: [['team', 'Team', 'team'], ['org', 'Org chart', 'org'], ['lead', 'Leadership', 'lead'], ['hire', 'Hiring', 'hire']] },
   { id: 'cal', name: 'Calendar', what: 'Meetings, invitations and deadlines', glyph: GL.cal, c: ['#ffffff', '#e9edf3'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = A.meetings().filter(m => m.st === 'inv').length; return { n, hot: n > 0 }; } },
   deskApp('contracts', 'Contracts', 'Contract delivery and CPARS', ['#3c6fb4', '#234a85'], 'Company'),
   deskApp('caps', 'Capabilities', 'Company skill tree', ['#5a86c9', '#2f5a99'], 'Company', 940, 660),
@@ -137,7 +138,7 @@ function deskParts(w): Parts {
 }
 const TAB_GLYPH = { home: GL.overview, pipe: 'M3 5h18l-7 8v6l-4 2v-8z', offices: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6', partners: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z', rivals: 'M4 20l5-9 4 5 3-4 4 8z', sled: 'M4 21V10l8-6 8 6v11M2 21h20', forecast: 'M4 20V10m6 10V4m6 16v-7m4 7H2', plans: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3', vehicles: 'M4 6h16v12H4zM4 10h16M8 14h3',
   daily: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z', overview: GL.overview, pnl: 'M4 20V10m6 10V4m6 16v-7m4 7H2', contracts: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', ledger: 'M4 5h16M4 10h16M4 15h16M4 20h10', inv: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
-  team: GL.roster, org: 'M10 3h4v4h-4zM4 17h4v4H4zm12 0h4v4h-4zm-6 0h4v4h-4zM12 7v5M6 17v-3h12v3M12 12v5', hire: 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z' };
+  team: GL.roster, org: 'M10 3h4v4h-4zM4 17h4v4H4zm12 0h4v4h-4zm-6 0h4v4h-4zM12 7v5M6 17v-3h12v3M12 12v5', hire: 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z', lead: 'M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z' };
 
 function crmHome() {
   const S = G.S, tr = S.opps.filter(o => o.tracked), wv = tr.filter(o => o.tier !== 'vehicle').reduce((a, o) => a + o.value * winChance(o, S.props.find(p => p.opp.id === o.id) || null) / 100, 0);
