@@ -266,6 +266,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Span of control', 'The most senior person on each team leads it. A manager handles about ten people, a senior about six, anyone else about four. Bigger teams feel neglected and morale slips; a manager within span is a morale lift. Dashboard warns you when a team outgrows its lead, and the org chart offers to promote the best senior on that team into the lead.'],
     ['The lead\'s personality', 'People feel their lead. A Mentor lead lifts the whole team (+2 morale), a Team player helps a little, a Perfectionist wears on people (-1) but catches mistakes on a contract (+0.15 CPARS) and a Hothead drags everyone down (-2.5). Put your hotheads where they work alone, give their team a different lead, or coach them: three one-on-ones, a week apart, cool a hothead into a team player.'],
     ['Promotions', 'Someone whose skill passes the top of their level has outgrown it. Four months without a promotion and they feel passed over; eight and it gets worse, and that is what rivals use to poach them. Promote one at a time in HR, Workflows, or use Promote all. An HR team of three runs a monthly promotion cycle for you.'],
+    ['Work anniversaries', 'Each year someone stays, the Team page shows their anniversary for a week. Thank them for a morale lift that grows with years served. Miss the week and they take a small hit. HR with the recognition program sends cards for you.'],
     ['Exit interviews', 'The Team app lists why people left. Fix the top reason first.'],
   ] },
   office: { name: 'Your office and home', intro: 'Furniture is not just decor. Press B in your home or office to build, and what you place decides what you can do there.', steps: [
@@ -747,6 +748,7 @@ const VIEWS = {
       ${TEAM_F.startsWith('one:') && UI.personProfile ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>${UI.personProfile(TEAM_F.slice(4))}` : ''}
       ${reportCard(true)}
       ${(UI as any).hrCard?.('team') || ''}
+      ${(() => { const ds = A.annivDue(); if (!ds.length) return ''; return `<section class="card talent"><h2>Work anniversaries</h2><p class="sub">A word of thanks lands harder the longer someone has stayed. Let the week pass and they notice.</p><ul>${ds.map(d => `<li><b>${esc(d.e.name)}</b> <small>${d.yrs} year${d.yrs > 1 ? 's' : ''}, ${d.left <= 1 ? 'last day to say something' : d.left + ' days left'}</small> ${btn('Thank them', 'anniv', d.e.id, 'sm')}</li>`).join('')}</ul></section>`; })()}
       ${(() => { if (!A.eotmReady()) return ''; const ch = A.eotmChoices(); if (!ch.length) return ''; return `<section class="card talent"><h2>Employee of the month</h2><p class="sub">Name one person each month. They get a big morale lift, and the whole team a small one.</p><ul>${ch.map(e => `<li><b>${esc(e.name)}</b> <small>${esc(titleOf(e))}, skill ${e.skill}${S.day - (e.cpUp ?? -999) < 60 ? ', just grew a step' : ''}${e.mtees ? `, mentoring ${e.mtees}` : ''}</small> ${btn('Name them', 'eotm', e.id, 'sm')}</li>`).join('')}</ul></section>`; })()}
       ${(() => { const t = A.talentSummary(); if (t.n < 3) return ''; return `<section class="card talent"><h2>Talent development</h2><p class="sub">People grow about ${t.pace} points a month on average (ten points is a skill step). ${t.grew ? `${t.grew} skill step${t.grew === 1 ? '' : 's'} earned so far, ${t.promos} promotion${t.promos === 1 ? '' : 's'}.` : 'Nobody has grown a step yet.'}</p><ul>${[t.pairs ? `<li><b>${t.pairs}</b> mentoring pair${t.pairs === 1 ? '' : 's'}</li>` : '', t.lone ? `<li><b>${t.lone}</b> junior${t.lone === 1 ? '' : 's'} could use a mentor (pick one in the table below)</li>` : '', t.ready ? `<li><b>${t.ready}</b> ready for promotion${t.passed ? `, <span style="color:#b0412e">${t.passed} feeling passed over</span>` : ''} (HR, Workflows)</li>` : ''].join('') || '<li>Nothing needs you here right now.</li>'}</ul></section>`; })()}
       ${backOffice()}
@@ -1042,6 +1044,7 @@ export function onDeskClick(ev) {
     case 'dress': A.setDressCode(id); break;
     case 'workpol': A.setWorkPolicy(id); break;
     case 'eotm': { const r = A.giveEotm(id); if (r) A.toast(r, 'bad'); break; }
+    case 'anniv': { const r = A.recognizeAnniv(id); if (r) A.toast(r, 'bad'); break; }
     case 'promolead': { const r = A.promote(id); if (r) A.toast(r, 'bad'); break; }
     case 'ohours': { const [f, d] = id.split('|'); A.setOfficeHours(f, +d); break; }
     case 'sched': { const [f, d] = id.split('|'); A.setSched(f, +d); break; }

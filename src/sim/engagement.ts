@@ -13,6 +13,7 @@ import { life, hrTier, hrOrg, dailyLife } from './lifecycle';
 import { moraleTarget } from './derived';
 import { itState } from './itops';
 import { WORK as WORK_POL, setWorkPolicy, type WorkPolicy } from './culture';
+import { dailyAnniv } from './growth';
 
 // ---------- programs and policies ----------
 export const REC_LEVELS = [0, 25, 50, 100];
@@ -129,7 +130,7 @@ function stayRound() {
 }
 export function dailyHR() {
   const S = G.S; if (!S) return;
-  dailyLife();
+  dailyLife(); dailyAnniv();
   dailyParental();
   const P = life().prog, md = B.time.monthDays;
   if (P.stay && hrTier() >= 2 && S.day - (P.stayLast ?? -999) >= 90) stayRound();

@@ -172,3 +172,30 @@ export function talentSummary() {
   const lone = ppl.filter(e => ['intern', 'junior'].includes(e.level) && !(e as any).mentor && mentorChoices(e, 1).length).length;
   return { n: ppl.length, ready: ready.length, passed: passed.length, pairs, grew, pace: Math.round(pace * 10) / 10, promos: (S as any).promos || 0, lone };
 }
+
+// ---------- work anniversaries ----------
+// Each full year since someone's hire date, they notice whether anyone else did. You have a week to say
+// something (a big lift for long-timers). HR with the recognition program sends a card on its own.
+// Let the week pass in silence and it stings.
+const YEAR = 360, ANNIV_WIN = 7;
+function annYears(e: any) { return e.hiredDay != null && G.S.day > e.hiredDay ? Math.floor((G.S.day - e.hiredDay) / YEAR) : 0; }
+/** People whose work anniversary fell in the last week and nobody has marked yet. */
+export function annivDue(): { e: Person; yrs: number; left: number }[] {
+  const S = G.S, out: { e: Person; yrs: number; left: number }[] = [];
+  for (const e of S.employees as any[]) { if (e.pre || e.cof) continue; const y = annYears(e); if (y < 1 || (e.annY || 0) >= y) continue;
+    const since = (S.day - e.hiredDay) - y * YEAR; if (since < ANNIV_WIN) out.push({ e, yrs: y, left: ANNIV_WIN - since }); }
+  return out.sort((a, b) => b.yrs - a.yrs || a.left - b.left);
+}
+const annLift = (y: number) => Math.min(9, 3 + y * 1.5);
+export function recognizeAnniv(eid: string): string {
+  const S = G.S as any, d = annivDue().find(x => x.e.id === eid); if (!d) return 'No anniversary to mark.';
+  const e = d.e as any, v = annLift(d.yrs); e.annY = d.yrs; e.annD = S.day; e.morale = Math.min(100, e.morale + v); S.annivN = (S.annivN || 0) + 1;
+  log(`You thanked ${e.name} for ${d.yrs} year${d.yrs > 1 ? 's' : ''} with the company. Morale +${Math.round(v)}.`, 'good'); return '';
+}
+/** Daily: HR cards when the recognition program runs; a sting when a week passes with nothing. */
+export function dailyAnniv() {
+  const S = G.S as any; if (!S) return; const auto = !!life().prog.rec && hrTier() >= 2;
+  for (const d of annivDue()) { const e = d.e as any;
+    if (auto) { const v = annLift(d.yrs) * 0.6; e.annY = d.yrs; e.annD = S.day; e.morale = Math.min(100, e.morale + v); log(`${hrOrg().lead?.name || 'HR'} sent ${e.name} a card and a gift for ${d.yrs} year${d.yrs > 1 ? 's' : ''} with the company.`); }
+    else if (d.left <= 1) { e.annY = d.yrs; e.annMiss = S.day; e.morale = Math.max(0, e.morale - 3); log(`${e.name}'s ${d.yrs}-year work anniversary came and went. Nobody said a word, and they noticed.`, 'bad'); } }
+}
