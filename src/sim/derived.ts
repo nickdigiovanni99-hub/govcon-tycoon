@@ -16,6 +16,7 @@ import { FUNCTIONS, ADJACENT, type WsId, type FnId } from '../config/content';
 import type { Contract, Person } from '../core/state';
 import { Breakdown } from '../core/modifiers';
 import { teamStat, tidyMorale, tidyOutput, upkeepDiscount } from './roles';
+import { itMorale } from './itops';
 
 export const levelOf = (id: string) => LEVELS.find(l => l.id === id)!;
 export const office = () => OFFICES.find(o => o.id === G.S.office)!;
@@ -154,6 +155,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }
   if (hasAmenity('train')) b.add('Training classroom', 1);
   if (hasCap('career')) b.add('Career ladders', 3);
+  { const it = itMorale(); if (it) b.add(it[0], it[1]); }
   if (S.employees.length > 25 && ops < S.employees.length / 40) b.add('No operations support', P.moraleNoOps);
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);

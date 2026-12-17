@@ -32,6 +32,7 @@ import { dailyApps } from './apps';
 import { dailyWeb } from './web';
 import { dailyNet } from './network';
 import { dailyFounding } from './founding';
+import { dailyIT } from './itops';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -46,7 +47,7 @@ function dailyTick() {
   dailyCareer();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
-  dailyPeople(); dailyCreds(); dailyExecsAll();
+  dailyPeople(); dailyCreds(); dailyExecsAll(); dailyIT();
   dailyMeetings(); dailyReports(); pruneTalk();
   dailyAcq();
   dailyFounding(); // co-founders, exit offers, legacy (src/sim/founding.ts)

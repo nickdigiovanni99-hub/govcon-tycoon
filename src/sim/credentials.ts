@@ -6,6 +6,7 @@ import { AGENCIES } from '../config/content';
 import type { Opp } from '../core/state';
 import { ttm, wsCount } from './derived';
 import { appBoost } from './apps';
+import { itCredBlock, itBidLines } from './itops';
 
 export interface Cred { id: string; name: string; cost: number; days: number; minHeads: number; minTtm: number; needs?: string; blurb: string }
 export const CREDS: Cred[] = [
@@ -28,6 +29,7 @@ export function credBlocker(c: Cred): string {
   if (S.employees.length < c.minHeads) return `Needs ${c.minHeads} employees`;
   if (ttm() < c.minTtm) return `Needs ${moneyShort(c.minTtm)} in yearly revenue`;
   if (c.needs === 'finance' && wsCount('finance') <= 0) return 'Needs someone on the Finance team';
+  { const it = itCredBlock(c.id); if (it) return it; }
   if (S.cash < credCost(c)) return `Needs ${moneyShort(credCost(c))} cash`;
   return '';
 }
@@ -58,5 +60,6 @@ export function credEffects(o: Opp): [string, number][] {
   if (hasCred('dcaa') && o.value >= 10e6) out.push(['DCAA-compliant accounting system', 3]);
   if (def && o.value >= 1e6) { if (hasCred('cmmc2')) out.push(['CMMC Level 2', 2]); else if (G.S.day > 365) out.push(['No CMMC Level 2 on a defense bid', -6]); }
   if (hasCred('cmmi3') && ['swe', 'data', 'itops'].includes(o.domain)) out.push(['CMMI Maturity Level 3', 4]);
+  out.push(...itBidLines(o));
   return out;
 }

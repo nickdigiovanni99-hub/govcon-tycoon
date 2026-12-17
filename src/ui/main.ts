@@ -22,6 +22,7 @@ import { gfxLevel, setGfx } from './c3/gfx';
 import { initStory, storyIntro, storyRefresh } from './story';
 import { initNewGame, openStart, showClosing } from './newgame';
 import './founders'; // Co-founders, Company value and Legacy apps
+import './os-it';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
