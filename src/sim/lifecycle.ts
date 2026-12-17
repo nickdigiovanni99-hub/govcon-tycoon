@@ -19,10 +19,16 @@ import { marketMid } from './comp';
 import { isExecLevel, execOrg } from './execs';
 
 export interface Step { o?: number; done?: number; miss?: number }
-export interface OnCase { id: number; k: 'on'; eid: string; name: string; d0: number; bg: Step; clr?: Step; it?: number; wait?: number; start?: number; ori: Step; probEnd?: number; reloc?: number }
+export interface OnCase { id: number; k: 'on'; eid: string; name: string; d0: number; bg: Step & { f?: BgFind; hold?: number }; clr?: Step; it?: number; wait?: number; start?: number; ori: Step; probEnd?: number; reloc?: number }
 export interface OffCase { id: number; k: 'off'; eid: string; name: string; title: string; fn: Person['fn']; d0: number; why: string; kind: 'resign' | 'fire' | 'prob' | 'rescind'; ei: Step; eq: Step; acc: Step; priv: boolean; mgr?: string; hit?: number }
 export interface TrCase { id: number; k: 'tr'; eid: string; name: string; d0: number; from: string; to: string; due?: number; done?: number }
 export type Case = OnCase | OffCase | TrCase;
+/** What a background check can turn up. Most come back clean. */
+export type BgFind = 'minor' | 'resume' | 'clear';
+export const BG_FIND: Record<BgFind, { name: string; text: string }> = {
+  minor: { name: 'Old minor item', text: 'An old minor item that they disclosed on the form. Nothing that affects the job.' },
+  resume: { name: 'Resume does not match', text: 'The degree or the employment dates on the resume do not match what the references and the school report.' },
+  clear: { name: 'Clearance not active', text: 'The clearance on the resume has lapsed. It is not active in the government system, so they cannot work a cleared seat until it is reinstated.' } };
 export interface ProbDec { id: number; eid: string; name: string; d: number; until: number; rec: 'pass' | 'extend' | 'let go'; why: string }
 export interface LifeState { v: number; n: number; cases: Case[]; dec: ProbDec[]; prog: { stay?: boolean; rec?: number; career?: boolean; careerSince?: number; stayLast?: number; flags?: Record<string, number> }; pol: { remote?: 'flex' | 'remote' | 'office'; pto?: 'accrued' | 'unlimited'; coc?: number }; stats: { hires: number; starts: number; delays: number; missedOri: number; late: number; incidents: number; passed: number; cut: number; days: number } }
 export function life(): LifeState {
@@ -67,9 +73,24 @@ function orderChecks(c: OnCase, by: string) {
   const d = BG_DAYS[by] ?? 5; c.bg.o = day(); c.bg.done = day() + d;
   post(S, { d: S.day, a: 'recruiting', pl: -85, cash: -85, m: `Background check: ${c.name}` });
   if (c.clr) { const e = emp(c.eid); c.clr.o = day(); c.clr.done = day() + (hasFSO() ? 2 : e?.clearance === 'TS/SCI' ? 7 : 5); }
+  // the result is fixed by who the person is, so reloading does not change it
+  let h = 0; for (const ch of c.eid) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const r = h % 100;
+  c.bg.f = r < 3 ? 'resume' : r < 6 && c.clr ? 'clear' : r < 11 ? 'minor' : undefined;
+}
+/** Findings that need a decision before the person can start. */
+export const bgHolds = () => life().cases.filter((c): c is OnCase => c.k === 'on' && c.bg.f != null && c.bg.f !== 'minor' && c.bg.done != null && day() >= c.bg.done && !c.bg.hold && c.start == null);
+/** Decide on a finding: hire them anyway, or rescind the offer. */
+export function decideBg(caseId: number, pick: 'hire' | 'rescind', by = 'you'): string {
+  const L = life(), c = L.cases.find(x => x.id === caseId && x.k === 'on') as OnCase | undefined; if (!c || !c.bg.f) return 'Already decided.';
+  const e = emp(c.eid); if (!e) return '';
+  if (pick === 'rescind') { const S = G.S; S.employees = S.employees.filter(x => x.id !== e.id); staffChanged(); itLeave(e); lifeLeave(e, 'rescind', BG_FIND[c.bg.f].name); log(`${by === 'you' ? 'You' : by} rescinded ${e.name}'s offer after the background check (${BG_FIND[c.bg.f].name.toLowerCase()}).`, 'bad'); return ''; }
+  c.bg.hold = day();
+  if (c.bg.f === 'clear') { const was = e.clearance; e.clearance = 'None' as any; if (c.clr) c.clr.done = day(); staffChanged(); log(`${e.name} starts without a clearance (${was} lapsed). They can only work uncleared seats until it is reinstated.`, 'bad'); }
+  else { e.morale = Math.max(0, e.morale - 3); log(`${by === 'you' ? 'You' : by} cleared ${e.name} to start despite the resume mismatch. Their manager has been told.`); }
+  return '';
 }
 /** Planned start: the later of the checks, or unknown until someone orders them. */
-export function startEta(c: OnCase) { if (c.bg.done == null) return null; return Math.max(c.bg.done, c.clr?.done ?? 0); }
+export function startEta(c: OnCase) { if (c.bg.done == null || (c.bg.f && c.bg.f !== 'minor' && !c.bg.hold)) return null; return Math.max(c.bg.done, c.clr?.done ?? 0); }
 function startNow(c: OnCase, e: Person, noKit: boolean) {
   const S = G.S, L = life();
   delete (e as any).pre; c.start = day(); c.probEnd = day() + PROBATION; staffChanged(); L.stats.starts++;
@@ -195,6 +216,8 @@ export function dailyLife() {
     if (c.k === 'on') {
       const e = emp(c.eid); if (!e) { c.start ??= -1; continue; }
       if (c.bg.o == null && r) orderChecks(c, r);
+      if (c.bg.f && c.bg.done != null && t === c.bg.done) { const F = BG_FIND[c.bg.f]; if (c.bg.f === 'minor') log(`${e.name}'s background check came back with ${F.name.toLowerCase()}: ${F.text}`); else { log(`${e.name}'s background check found a problem: ${F.text} Decide in HR.`, 'bad'); toast(`Background check: ${e.name}`); } }
+      if (c.bg.f && c.bg.f !== 'minor' && !c.bg.hold && c.bg.done != null && c.start == null) { const w = t - c.bg.done; if (r === 'hr' && hrTier() >= 2 && w >= 2) decideBg(c.id, c.bg.f === 'resume' && e.skill < 6 ? 'rescind' : 'hire', 'HR'); else if (w >= 7) decideBg(c.id, 'hire', 'HR policy'); if (!emp(c.eid)) continue; }
       const eta = startEta(c);
       if (c.start == null && eta != null && t >= eta) {
         const kit = !itSetupOpen(e.id);

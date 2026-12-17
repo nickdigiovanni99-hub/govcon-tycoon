@@ -3,6 +3,7 @@
 // flow, morale and attrition (engagement.ts and people.ts read benefitValue).
 // Default package for old saves: about 31% fringe at a $115k average salary, the rate the game used before.
 import { G, log, money } from './ctx';
+import { staffChanged } from './derived';
 import type { Person } from '../core/state';
 
 export type HealthTier = 'none' | 'bronze' | 'silver' | 'gold' | 'plat';
@@ -166,3 +167,23 @@ export function appealMult(r: { mode: Person['mode']; fn: Person['fn']; level: s
   return Math.max(0.55, Math.min(1.6, 1 + v * 0.025)) * reloc;
 }
 export const benMoney = money;
+
+// ---------- parental leave as it happens ----------
+/** Days someone is out on parental leave, or 0. Leave takes them off their contract seat (derived.ts timeShare). */
+export const onLeave = (e: Person) => { const x = (e as any).plv; return x && x >= G.S.day ? x : 0; };
+/** A new baby: paid leave from the plan (or the six unpaid weeks the law allows when the plan offers none).
+ * A generous plan earns loyalty; none at all sends some people back to the job market. Deterministic per person and year. */
+export function dailyParental() {
+  const S = G.S, p = ben().plan, yr = Math.floor(S.day / 360); let moved = false;
+  for (const e of S.employees) {
+    const x = e as any; if (x.plv && x.plv === S.day - 1) { moved = true; log(`${e.name} is back from parental leave.`); }
+    if (x.pre || x.cof || onLeave(e)) continue;
+    let h = yr * 2654435761 >>> 0; for (const ch of e.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    if (h % 360 !== S.day % 360 || (h >>> 9) % 1000 >= PAR_BIRTHS * 1000) continue;
+    const weeks = p.par || 6; x.plv = S.day + weeks * 7; moved = true;
+    if (p.par >= 12) { e.morale = Math.min(100, e.morale + 8); log(`${e.name} is out on ${weeks} weeks of paid parental leave. They told the team the policy is why they will stay.`, 'good'); }
+    else if (p.par > 0) { e.morale = Math.min(100, e.morale + 3); log(`${e.name} is out on ${weeks} weeks of paid parental leave.`); }
+    else { e.morale = Math.max(0, e.morale - 15); log(`${e.name} had a baby and took six unpaid weeks, because the plan has no paid parental leave. They are not happy about it.`, 'bad'); }
+  }
+  if (moved) staffChanged();
+}

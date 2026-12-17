@@ -7,7 +7,7 @@ import { G, log, money } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { post } from '../core/ledger';
 import type { Person } from '../core/state';
-import { planValue, perkValue, vestKeep, ben, setUnlimited } from './benefits';
+import { planValue, perkValue, vestKeep, ben, setUnlimited, dailyParental } from './benefits';
 import { payMorale, payFlight, typeMorale, compa, monthlyComp } from './comp';
 import { life, hrTier, hrOrg, dailyLife } from './lifecycle';
 import { moraleTarget } from './derived';
@@ -132,6 +132,7 @@ function stayRound() {
 export function dailyHR() {
   const S = G.S; if (!S) return;
   dailyLife();
+  dailyParental();
   const P = life().prog, md = B.time.monthDays;
   if (P.stay && hrTier() >= 2 && S.day - (P.stayLast ?? -999) >= 90) stayRound();
   if ((S.day - 1) % md === 0) {
