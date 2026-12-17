@@ -150,7 +150,7 @@ function worldProfile(n: number): NetProfile {
   const skills: string[] = []; for (let i = 0; i < sl.length && skills.length < 4; i++) { const s = sl[(h + i * 3) % sl.length]; if (!skills.includes(s)) skills.push(s); }
   const name = `${FIRSTS[x.fi[n]]} ${LASTS[x.li[n]]}`, ab = ABOUT[fn] || ABOUT.pm;
   return { id: String(n), kind: 'world', name, title, org: E.name, orgKind: E.kind, headline: `${title} at ${E.kind === 'gov' ? buyer(E.office!).short : E.name}`, about: ab[(h >>> 9) % ab.length],
-    fn, fnName: fnLabel(fn), level: LEVEL_IDS[lvi], loc: NET_LOCS[x.loc[n]], years, clearance: CLR[x.clr[n]], jobs: history(h, fn, lvi, years, E.name, title), school: SCHOOLS[(h >>> 11) % SCHOOLS.length], degree: DEGREES[dk][(h >>> 15) % DEGREES[dk].length],
+    fn, fnName: fnLabel(fn), level: LEVEL_IDS[lvi], loc: NET_LOCS[x.loc[n]], years: years + Math.max(0, yearNow() - Y0()), clearance: CLR[x.clr[n]], jobs: history(h, fn, lvi, years, E.name, title), school: SCHOOLS[(h >>> 11) % SCHOOLS.length], degree: DEGREES[dk][(h >>> 15) % DEGREES[dk].length],
     certs: cl.filter((_, i) => (h >>> (18 + i)) & 1 || lvi > 4).slice(0, 2), skills, endorse: sg.endorse, recs: sg.recs, followers: 40 + lvi * lvi * 30 + (h >>> 6) % 180, office: E.office, co: E.kind === 'prime' ? E.name : undefined, open: !gov && (R(n, 22) % 5 === 0) };
 }
 function findPerson(id: string): { p: Person; where: 'staff' | 'applicant' } | null {
@@ -231,7 +231,7 @@ function net(): NetState {
 export const netState = () => net();
 function today() { const S = G.S, n = net(); if (n.day !== S.day) { n.day = S.day; n.reqN = 0; n.msgN = 0; } return n; }
 export const netPremium = () => appOwned('rolopro');
-export const NET = { reqDay: 10, reqDayPro: 30, msgDay: 4, msgDayPro: 12, reqE: 1, reqH: 0.1, msgE: 2, msgH: 0.25, postE: 3, postH: 0.5, maxThreads: 40, maxMsgs: 8, maxPosts: 30 };
+export const NET = { reqDay: 10, reqDayPro: 30, msgDay: 4, msgDayPro: 12, reqE: 1, reqH: 0.1, msgE: 2, msgH: 0.25, postE: 3, postH: 0.5, maxThreads: 40, maxMsgs: 8, maxPosts: 30, maxConn: 5000 };
 export const netLimits = () => { const n = today(), pro = netPremium(); return { req: (pro ? NET.reqDayPro : NET.reqDay) - (n.reqN || 0), reqMax: pro ? NET.reqDayPro : NET.reqDay, msg: (pro ? NET.msgDayPro : NET.msgDay) - (n.msgN || 0), msgMax: pro ? NET.msgDayPro : NET.msgDay }; };
 export const connCount = () => Object.keys(net().conn).length;
 export const isConn = (id: string) => net().conn[id] != null;
@@ -278,6 +278,7 @@ export function netConnect(id: string): string {
   const S = G.S, n = today(), p = netProfile(id); if (!p || id === 'me') return 'That profile is gone.';
   const st = connState(id); if (st === 'connected') return 'You are already connected.'; if (st === 'sent') return 'Your request is still pending.';
   if (st === 'incoming') return netAnswer(id, true);
+  if (connCount() >= NET.maxConn) return `Rolodeck stops at ${NET.maxConn.toLocaleString()} connections. Remove a few to add more.`;
   if (netLimits().req <= 0) return `You have sent ${netLimits().reqMax} requests today, the daily limit.${netPremium() ? '' : ' Rolodeck Premium raises it.'}`;
   const e = adminTask('Sending a connection request', NET.reqE, NET.reqH); if (e) return e;
   n.reqN = (n.reqN || 0) + 1;

@@ -1,14 +1,14 @@
-# r6-web progress (fake Internet, Rolodeck network, Depot store, Beacon tiers)
+# r6-web progress
 
-## Done (code written, type-checks, builds)
-- P1 Skiff browser (src/ui/os-web.ts, src/config/sites.ts, src/sim/web.ts): 19 sites, wired into GovOS via src/ui/os-ext.ts
-- P2 Rolodeck network: sim in src/sim/network.ts, UI in src/ui/os-net.ts
-- P3 Depot store + tool panels: src/sim/apps.ts, src/ui/os-depot.ts
-- P4 Beacon tiers: banner + Forecast/Account plans tabs (os-depot.ts crmExtra)
+Status: all four priorities built, wired and tested. Committed on r6-web.
 
-## In progress
-- Playwright testing of everything (tests in /tmp/web-test, port 8773), screenshots, polish
-- Balance runs (5y x3, 10y x3), save size on state8
+- P1 Skiff browser (src/ui/os-web.ts, src/config/sites.ts): 19 sites, tabs, back/forward, bookmarks, Lantern home and search.
+- P2 Rolodeck network (src/sim/network.ts, src/ui/os-net.ts): 24,000 generated profiles, deltas only in S.net.
+- P3 Depot app store (src/sim/apps.ts, src/ui/os-depot.ts): 36 products, billing under the 'software' ledger account, Tools group in the launcher.
+- P4 Beacon tiers: Starter (free), Team, Pro, Enterprise; Forecast and alerts, Account plans tabs.
 
-## Not started
-- (none)
+Tests (port 8773, /tmp/web-test): t1 sites sweep, t2 network flow, t3 store/Tally/Beacon, t4 site actions, t5 save size and speed, sweep.js OS sweep.
+Balance (careful, 3 seeds): yr5 $6.6M, yr10 $71M, yr10 margin 5.8%, 0/9 bankrupt.
+Save: S.net 42.5 KB after 60 days of maxed-out Premium use on state8; 3 to 4 KB in normal play.
+
+Unwired appBoost keys (owned by other agents): prop.speed, prop.write, prop.comply, prop.present, prop.price, docs.filing, meet.sched.
