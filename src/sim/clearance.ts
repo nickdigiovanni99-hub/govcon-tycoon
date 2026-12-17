@@ -20,7 +20,7 @@ import type { Contract, Opp, Person } from '../core/state';
 import { CLR_FROM_STR, CLR_NAME, CLR_TO_STR, clrRank, type ClrLvl, type Env } from '../config/lcats';
 import { teamStat } from './roles';
 import { appBoost } from './apps';
-import { staffChanged, coverage } from './derived';
+import { staffChanged } from './derived';
 
 // ---------- small helpers ----------
 export const hs32 = (s: string, k = 7) => { let h = (k * 2654435761) >>> 0; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 0x5bd1e995) >>> 0; h ^= h >>> 13; } h = Math.imul(h ^ (h >>> 15), 0x27d4eb2d) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
@@ -32,7 +32,7 @@ const PT_AG = new Set(['va', 'cms', 'irs', 'doj', 'state', 'nih', 'faa', 'gsa', 
 
 // ---------- timelines ----------
 /** Days: [interim from, interim to, final from, final to]. A game month is 30 days. */
-export const TIMELINE: Record<ClrLvl, [number, number, number, number]> = { none: [0, 0, 0, 0], pt: [5, 12, 60, 120], s: [14, 30, 120, 240], ts: [30, 70, 240, 420], sci: [45, 90, 300, 540] };
+export const TIMELINE: Record<ClrLvl, [number, number, number, number]> = { none: [0, 0, 0, 0], pt: [5, 12, 60, 120], s: [7, 21, 120, 240], ts: [30, 70, 240, 420], sci: [45, 90, 300, 540] };
 /** Periodic reinvestigation: every five years for TS and TS/SCI, ten for Secret, five for Public Trust. */
 const PR_DAYS: Record<ClrLvl, number> = { none: 0, pt: 1800, s: 3600, ts: 1800, sci: 1800 };
 export const LAPSE_DAYS = 720;
@@ -47,7 +47,7 @@ export function secOf(e: Person): Sec {
   const x = e as any; if (x.sec) return x.sec;
   const l = CLR_FROM_STR[e.clearance] || 'none';
   const S = G.S, d = S ? S.day : 1;
-  return (x.sec = (l === 'none' ? { l: 'none', hs: 'none' } : { l, hs: 'eligible', out: Math.max(1, (e.hiredDay ?? d)), pr: d + Math.floor(u01(e.id, 3) * PR_DAYS[l]), adj: e.hiredDay ?? d }) as Sec);
+  return (x.sec = (l === 'none' ? { l: 'none', hs: 'none' } : { l, hs: 'eligible', out: d, pr: d + Math.floor(u01(e.id, 3) * PR_DAYS[l]), adj: e.hiredDay ?? d }) as Sec);
 }
 /** The level someone can work at today: a final clearance that has not lapsed, or an interim. */
 export function effLevel(e: Person): ClrLvl {
@@ -121,14 +121,14 @@ export function workCity(office: string | undefined) { const b = BUYERS.find(x =
 
 /** How much of a seat this person can fill on this contract, by clearance alone: 1 if cleared, part of one while their investigation for it runs (unclassified tasks only), else 0. */
 export function clrFit(e: Person, c: Contract): number {
-  if ((globalThis as any).process?.env?.CLRX === 'nofit') return 1;
   const need = contractReq(c).clr; if (need === 'none') return 1;
   if (clrRank(effLevel(e)) >= clrRank(need)) return 1;
   const p = secOf(e).p; if (!p || clrRank(p.t) < clrRank(need)) return 0;
-  if ((globalThis as any).process?.env?.CLRX === 'pend1') return 1;
-  // waiting on an investigation: unclassified tasks only (Public Trust work mostly goes ahead on a favorable preliminary check)
-  return need === 'pt' ? 0.75 : clrRank(effLevel(e)) >= clrRank('s') ? 0.5 : 0.35;
+  // Public Trust work starts on a favorable fingerprint check; classified work waits for an interim (unclassified tasks only)
+  return need === 'pt' ? 1 : clrRank(effLevel(e)) >= clrRank('s') ? 0.6 : 0.5;
 }
+/** Can this person be put on this contract at all? Not while a denial is fresh and the contract needs more than they hold. */
+export function canSit(e: Person, c: Contract) { if (clrFit(e, c) > 0) return true; const s = secOf(e); return !(s.den && G.S.day - s.den < 365); }
 /** The highest clearance any of this person's contracts needs. */
 function needOf(e: Person): { l: ClrLvl; cid: string } {
   const S = G.S; let l: ClrLvl = 'none', cid = '';
@@ -138,7 +138,7 @@ function needOf(e: Person): { l: ClrLvl; cid: string } {
 }
 
 /** Requisition clearance string for a contract's seats (the recruiter posts at the contract's level). */
-export function reqClrFor(c: Contract) { const l = contractReq(c).clr; if ((globalThis as any).process?.env?.CLRX === 'sreq' && clrRank(l) > 1) return 'Secret'; return l === 'pt' ? 'None' : CLR_TO_STR[l]; }
+export function reqClrFor(c: Contract) { const l = contractReq(c).clr; return l === 'pt' ? 'None' : CLR_TO_STR[l]; }
 
 /** Cleared candidates are scarce, and they cost more (the clearance premium in salaryFor). rq: recruiters. */
 export function candClearance(r: () => number, rq: number) {
@@ -203,11 +203,6 @@ export function dailyClearances() {
         else if (S.day >= s.pr + 180) { s.hs = 'lapsed'; note(s, `${CLR_NAME[s.l]} suspended: periodic reinvestigation never filed`); lapsed.push(e.name); sync(e); }
       }
     }
-  }
-  if ((globalThis as any).process?.env?.CLRDBG && S.day % 90 === 0) {
-    const on = S.employees.filter(e => e.assign.startsWith('c:')); const by: Record<string, number> = {};
-    for (const e of on) { const c = S.contracts.find(k => 'c:' + k.id === e.assign); if (!c) continue; const f = clrFit(e, c); const k = f >= 1 ? 'ok' : (contractReq(c).clr + ':' + clrStatus(e) + ':' + f); by[k] = (by[k] || 0) + 1; }
-    console.log('day', S.day, 'emp', S.employees.length, JSON.stringify(by), 'ctr', S.contracts.map(c => contractReq(c).clr + Math.round(coverage(c).cov * 100)).join(' '));
   }
   if (opened) log(`${opened === 1 ? 'A contract sponsored a clearance investigation' : `Contracts sponsored ${opened} clearance investigations`} for staff placed on cleared work. Until an interim comes through they do unclassified tasks only.`);
   if (interims.length) log(`Interim clearances came through for ${list(interims)}. They can work cleared seats now.`, 'good');

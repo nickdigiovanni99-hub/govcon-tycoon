@@ -20,7 +20,7 @@ import { teamLog, personTally, leadLoads, leadPool, needsDirection } from './lea
 import { teamStat, decider, roleOf } from './roles';
 import { levelLock, execPayFactor, benchBoost, pullFromBench, isExecLevel, execHired } from './execs';
 import { itJoin, itLeave } from './itops';
-import { candClearance, clrFit, reqClrFor } from './clearance';
+import { candClearance, clrFit, reqClrFor, canSit } from './clearance';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -265,7 +265,7 @@ export function staffingGaps() {
     if (c.terminated) continue;
     // billing and CPARS use pooled coverage: a fully covered contract has no gap, whatever its seat mix
     if (coverage(c).cov >= 0.999) continue;
-    const staff = S.employees.filter(e => e.assign === 'c:' + c.id || (e as any).split === c.id), sh = (e: Person) => timeShare(e) * clrFit(e, c);
+    const staff = S.employees.filter(e => e.assign === 'c:' + c.id || (e as any).split === c.id), sh = (e: Person) => timeShare(e) * (clrFit(e, c) > 0 ? 1 : 0); // someone waiting on a clearance is not a hiring gap
     const used = new Set<string>();
     for (const l of c.lcats) for (const e of staff) if (e.fn === l.fn) used.add(e.id);
     for (const l of c.lcats) {
@@ -327,7 +327,7 @@ export function attention() {
 /** Move bench people (main skill first, then second skill) onto a contract gap. Returns how many seats were filled. */
 function fillFromBench(c: Contract, fn: Person['fn'], short: number, who: string) {
   const S = G.S; let n = 0;
-  const order = (S.employees as Person[]).filter(e => e.assign === 'bench').sort((a, b) => clrFit(b, c) - clrFit(a, c)); // cleared people first on cleared work
+  const order = (S.employees as Person[]).filter(e => e.assign === 'bench' && canSit(e, c)).sort((a, b) => clrFit(b, c) - clrFit(a, c)); // cleared people first on cleared work
   for (const pass of [0, 1]) for (const e of order) {
     if (n >= short) return n;
     if (e.assign === 'bench' && (pass ? altOf(e) === fn : e.fn === fn)) { e.assign = 'c:' + c.id; staffChanged(); n++; log(`${who}: ${e.name} moved from the bench onto ${c.title}${pass ? ', using their second skill' : ''}.`); }

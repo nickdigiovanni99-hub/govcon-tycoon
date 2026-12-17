@@ -118,7 +118,6 @@ export function seatMatch(c: Contract) {
 
 /** CPARS lines: people below their seat's labor category, and classified work at an office with no secure space. */
 export function secCparsLines(c: Contract): [string, number][] {
-  if ((globalThis as any).process?.env?.CLRX === 'nolcat') return [];
   const out: [string, number][] = [], m = seatMatch(c).filter(x => x.e), under = m.filter(x => x.fit && !x.fit.qual && x.e!.fn === x.seat.fn).length;
   if (m.length && under) out.push([`Staff below their labor category (${under} of ${m.length} seats)`, -Math.round(0.25 * under / m.length * 100) / 100]);
   const r = contractReq(c);

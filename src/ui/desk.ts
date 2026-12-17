@@ -732,6 +732,7 @@ const VIEWS = {
     const chip = (k, label, n) => `<button class="${TEAM_F === k ? 'on' : ''}" data-act="teamf" data-id="${k}"><b>${n}</b> ${label}</button>`;
     const pager = pages > 1 ? `<div class="pager">${btn('Previous', 'teamp', String(TEAM_P - 1), 'sm ghost', TEAM_P === 0)}<span>Page ${TEAM_P + 1} of ${pages}</span>${btn('Next', 'teamp', String(TEAM_P + 1), 'sm ghost', TEAM_P >= pages - 1)}</div>` : '';
     return `<header class="ph"><div><h1>Team</h1><p>${S.employees.length} employees · payroll ${money(S.employees.reduce((a, e) => a + e.salary, 0))} a year before fringe.${hasCert('HUBZone') ? ` · ${S.employees.filter(e => e.hub).length} of ${S.employees.length} live in a HUBZone (35% required)` : ''}</p></div><div class="ph-act">${S.contracts.length && S.employees.length > 2 ? `<button class="btn" data-act="rebalance" title="Take people off contracts that have more staff than seats (billing stops at 100%) and put bench people into open seats.">Rebalance staff</button>` : ''} ${S.employees.length ? btn('Bonus everyone $1,000', 'bonusall', 1000) : ''} ${btn('Open a requisition', 'app', 'hire', 'pri')}</div></header>
+      ${TEAM_F.startsWith('one:') && UI.personProfile ? `<p class="sub jumpnote">Showing one person. <button class="linkbtn" data-act="teamf" data-id="all">Show everyone</button></p>${UI.personProfile(TEAM_F.slice(4))}` : ''}
       ${reportCard(true)}
       ${backOffice()}
       ${(roleCss(), tidyCardHTML())}
@@ -748,7 +749,6 @@ const VIEWS = {
         <span class="c-asg"><select data-act="assign" data-id="${e.id}" aria-label="Assignment for ${esc(e.name)}">${opts(e)}</select>${areasHTML(e)}${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
           return others.length || e.split ? `<select class="xtrain" data-act="split" data-id="${e.id}" title="Split their time 50/50 with a second contract. Good for small jobs that need half a person."><option value="">${e.split ? 'Stop splitting' : 'Also half-time on…'}</option>${others.map(c => `<option value="${c.id}" ${e.split === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''; })() : ''}</span>
         <span class="c-act">${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm', false, `aria-label="Bonus ${esc(e.name)} $2,500"`)}${btn('Let go', 'fire', e.id, 'ghost sm danger', false, `aria-label="Let ${esc(e.name)} go"`)}</span></div>`; }).join('')}</div>${pager}` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
-      ${TEAM_F.startsWith('one:') && UI.personProfile ? UI.personProfile(TEAM_F.slice(4)) : ''}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
   },
   org() {

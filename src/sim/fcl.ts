@@ -178,7 +178,7 @@ function annualReview() {
 // ---------- bids ----------
 /** Why you can't bid this because of the facility clearance, or ''. */
 export function fclBlock(o: Opp): string {
-  if (o.tier === 'vehicle' || (globalThis as any).process?.env?.CLRX === 'nofcl') return '';
+  if (o.tier === 'vehicle') return '';
   const r = oppReq(o); if (!r.fcl) return '';
   ensureFcl();
   const f = fcl(), want: ClrLvl = r.clr === 'sci' ? 'ts' : r.clr;
@@ -190,7 +190,7 @@ export function fclBlock(o: Opp): string {
 }
 /** Win chance lines from clearances and the security program. */
 export function secWinLines(o: Opp): [string, number][] {
-  if (o.tier === 'vehicle' || (globalThis as any).process?.env?.CLRX === 'nofcl') return [];
+  if (o.tier === 'vehicle') return [];
   const r = oppReq(o), out: [string, number][] = []; if (clrRank(r.clr) < clrRank('s')) return out;
   const f = fcl(), S = G.S;
   if (r.fcl && f.st === 'process') out.push(['Your facility clearance is still in process', -6]);
