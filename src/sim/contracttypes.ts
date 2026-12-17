@@ -12,8 +12,8 @@ import { post, cents } from '../core/ledger';
 
 export type CType = 'ffp' | 'tm' | 'lh' | 'cpff';
 export const CTYPES: Record<CType, { name: string; short: string; billing: string; risk: string; margin: string }> = {
-  ffp: { name: 'Firm-fixed-price', short: 'FFP', billing: 'Bills the fixed price in equal monthly amounts once deliverables are accepted. A team at 90% or more of plan collects the full price.', risk: 'Cost overruns are yours. A lean, skilled team keeps the savings.', margin: 'Highest when efficient' },
-  tm: { name: 'Time and materials', short: 'T&M', billing: 'Bills delivered hours at fixed labor rates, up to the ceiling. Extra hours beyond plan bill too, until the ceiling is reached.', risk: 'Empty seats lose revenue. Work past the ceiling is not paid.', margin: 'Steady' },
+  ffp: { name: 'Firm-fixed-price', short: 'FFP', billing: 'Bills the fixed price in equal monthly amounts once deliverables are accepted. A team at 95% or more of plan collects the full price.', risk: 'Cost overruns are yours. A lean, skilled team keeps the savings.', margin: 'Highest when efficient' },
+  tm: { name: 'Time and materials', short: 'T&M', billing: 'Bills delivered hours at fixed labor rates, up to the ceiling. Up to 5% overtime past plan bills too, and burns the ceiling sooner.', risk: 'Empty seats lose revenue. Work past the ceiling is not paid.', margin: 'Steady' },
   lh: { name: 'Labor hour', short: 'LH', billing: 'Like T&M but labor only: delivered hours at fixed rates, up to the ceiling.', risk: 'Empty seats lose revenue. Work past the ceiling is not paid.', margin: 'Steady' },
   cpff: { name: 'Cost-plus-fixed-fee', short: 'CPFF', billing: 'Bills allowable cost (salary burdened at provisional indirect rates) plus a fixed fee. Rates are trued up to actual at year end.', risk: 'Low cost risk. Needs a DCAA-adequate accounting system; unallowable costs are never billed.', margin: 'Low and fixed' },
 };
@@ -92,9 +92,10 @@ export const ceilingOf = (c: Contract) => cents(c.annual * c.months / 12 + terms
 export const isFrozen = (c: Contract) => (terms(c).freeze || 0) > G.S.day;
 
 // ---------- billing ----------
-/** FFP: deliverables are accepted in full when the team is at 90% of plan or better. */
-const EXP = (globalThis as any).process?.env?.FX || '';
-const accept = (cov: number) => EXP.includes('a') ? cov : Math.min(1, cov / 0.9);
+/** FFP: deliverables are accepted in full when the team is at 95% of plan or better. */
+const accept = (cov: number) => Math.min(1, cov / 0.95);
+/** T&M can bill a little overtime past plan (it burns the ceiling sooner); labor-hour bills plan at most. */
+const OVER = { tm: 1.05, lh: 1 } as Record<string, number>;
 let _burden: () => number = () => 1.95;
 /** rates.ts supplies the provisional burden multiplier (fringe, overhead and G&A on a dollar of direct salary). */
 export function setBurdenSource(f: () => number) { _burden = f; }
@@ -103,7 +104,7 @@ export function setBurdenSource(f: () => number) { _burden = f; }
 export function workValue(c: Contract, k: { have: number; req: number; cov: number; staff: Person[] }, perDay: number) {
   const T = terms(c), base = c.annual * perDay;
   if (T.t === 'ffp') return base * accept(k.cov);
-  if (T.t === 'tm' || T.t === 'lh') return base * Math.min(EXP.includes('t') ? 1 : T.t === 'tm' ? 1.1 : 1.05, k.req ? k.have / k.req : 0);
+  if (T.t === 'tm' || T.t === 'lh') return base * Math.min(OVER[T.t], k.req ? k.have / k.req : 0);
   // CPFF: actual salary of the people on it, burdened at provisional rates, plus the fee
   let dl = 0; for (const e of k.staff) dl += e.salary * perDay * ((e as any).split ? 0.5 : 1);
   const self = c.selfDays ? base * Math.min(1, c.selfDays / 20 / Math.max(0.1, k.req)) : 0;
@@ -158,7 +159,7 @@ export function monthOwed(c: Contract, k: { have: number; req: number; cov: numb
   const T = terms(c), m = c.annual / 12 * (1 - stopShare);
   if (T.t === 'cpff') return 0;
   if (T.t === 'ffp') return m * accept(k.cov);
-  return m * Math.min(EXP.includes('t') ? 1 : T.t === 'tm' ? 1.1 : 1.05, k.req ? k.have / k.req : 0);
+  return m * Math.min(OVER[T.t], k.req ? k.have / k.req : 0);
 }
 
 /** Month end, after the CPARS score: SLA incentive or penalty, and FFP rework when performance slips. Posts adjustments. */

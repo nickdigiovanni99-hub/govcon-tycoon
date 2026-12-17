@@ -36,7 +36,7 @@ const CSS = `
 .fx-chart{display:block;width:100%;height:auto}.fx-chart text{font-size:10.5px;fill:var(--os-mut)}.fx-chart .g{stroke:var(--os-bd)}.fx-chart rect.r{fill:var(--teal)}.fx-chart rect.c{fill:color-mix(in srgb,var(--os-mut) 45%,transparent)}.fx-chart rect.f{fill:color-mix(in srgb,var(--teal) 45%,transparent)}.fx-chart path.l{fill:none;stroke:var(--blue);stroke-width:2}.fx-chart circle{fill:var(--blue);stroke:var(--os-wb);stroke-width:2}
 .fx-leg{display:flex;gap:14px;font-size:12px;color:var(--os-mut);margin-top:4px}.fx-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .fx-sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 18px;margin:4px 0 12px}.fx-sl label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600}.fx-sl input{width:100%;accent-color:var(--os-acc)}.fx-sl output{font-weight:700;color:var(--ink)}
-.fx-heat td.h{font-weight:650}.fx-rate{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.fx-heat td.h{font-weight:650}.fx-tight td,.fx-tight th{padding:5px 5px}.fx-rate{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .fx-mtr{height:8px;border-radius:4px;background:light-dark(#edf0f4,#0f1828);overflow:hidden;min-width:70px}.fx-mtr i{display:block;height:100%;background:var(--teal);border-radius:4px}.fx-mtr.w i{background:var(--amber)}.fx-mtr.b i{background:var(--red)}
 .fx-team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}.fx-team div{border:1px solid var(--os-bd);border-radius:10px;padding:10px 12px;font-size:12.5px}.fx-team b{display:block;font-size:13.5px}.fx-team .ok{color:var(--green);font-weight:650}.fx-team small{color:var(--os-mut);display:block;margin-top:3px}
 .fx-chk{border:1px solid var(--os-bd);border-left:4px solid var(--amber);border-radius:10px;padding:12px 14px;margin-bottom:12px}.fx-chk h3{margin:0 0 4px;font-size:14.5px}.fx-chk p{margin:0 0 10px;font-size:13px;color:var(--os-mut)}.fx-opts{display:flex;flex-wrap:wrap;gap:8px}.fx-opts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;max-width:260px}.fx-opts small{font-weight:400;color:var(--os-mut);font-size:11.5px;white-space:normal}
@@ -111,6 +111,7 @@ function isTable(ps) {
     ${row('Unallowable costs included (interest, founder expenses)', I.map(x => x.unallow), 'chk')}</tbody></table>`;
 }
 function bsTable(ps) {
+  { const has = ps.filter(p => A.balanceSheet(p)); if (has.length) ps = has; }
   const B = ps.map(A.balanceSheet); if (!B.some(Boolean)) return `<p class="sub">The balance sheet starts with the next month close. Earlier months were closed before these books existed.</p>`;
   const g = k => B.map(b => b ? b[k] : null), sum = f => B.map(b => b ? f(b) : null);
   const A_ = b => b.cash + b.ar + b.unb + b.pre + b.gw, L = b => b.loc + b.ap + b.accr + b.loans;
@@ -120,6 +121,7 @@ function bsTable(ps) {
     ${row('Total liabilities and equity', sum(b => L(b) + b.eq), 'tot')}${row('Check: assets less liabilities and equity', g('diff'), 'chk', v => Math.abs(v) < 1 ? 'Balances' : usd(v))}</tbody></table>`;
 }
 function cfTable(ps) {
+  { const has = ps.filter(p => A.cashFlow(p)); if (has.length) ps = has; }
   const C = ps.map(A.cashFlow); if (!C.some(Boolean)) return `<p class="sub">A cash flow statement needs a balance sheet on both ends of the period. It starts after two month closes with these books.</p>`;
   const g = f => C.map(c => c ? f(c) : null);
   return `<table class="fx-st">${hdr(ps)}<tbody><tr class="sec"><td colspan="${ps.length + 1}">Operating activities</td></tr>${row('Net income', g(c => c.op.ni), 'ind')}${row('Change in billed receivables', g(c => c.op.ar), 'ind')}${row('Change in unbilled receivables', g(c => c.op.unb), 'ind')}${row('Change in prepaid expenses', g(c => c.op.pre), 'ind')}${row('Change in accounts payable', g(c => c.op.ap), 'ind')}${row('Change in accrued payroll', g(c => c.op.accr), 'ind')}${row('Cash from operations', g(c => c.cfo), 'sub')}
@@ -177,11 +179,11 @@ function pricing(w) {
   const clr = o.reqClear ? 'Secret' : 'None', fte = o.lcats.reduce((a, l) => a + l.n, 0) || 1, hours = 1880;
   const rv = A.rivalByName(o.rival), rb = A.rivalBurden(rv ? rv.rev : 2e7), chs = p ? A.priceChances(p) : null;
   const P3 = ['aggressive', 'balanced', 'premium'];
-  out += `<div class="fx-bar">${sel}<span class="osp"></span>${ctTag(t)} <small>${esc(CT(t).billing)}</small></div>`;
-  out += `<section class="ocard fx-scroll"><h2>Cost build-up per hour</h2><table class="fx-st"><thead><tr><th>Labor category</th><th>FTE</th><th>Salary</th><th>Base hourly</th><th>Fringe</th><th>Overhead</th><th>G&amp;A</th><th>Loaded cost</th><th>Fee 8%</th><th>Bill rate</th><th>Market rate</th><th>Competitor</th></tr></thead><tbody>${o.lcats.map(l => {
+  out += `<div class="fx-bar">${sel}<span class="osp"></span></div>`;
+  out += `<section class="ocard fx-scroll"><h2>Cost build-up per hour</h2><p class="sub">${ctTag(t)} ${esc(CT(t).name)}. ${esc(CT(t).billing)}</p><table class="fx-st fx-tight"><thead><tr><th>Labor category</th><th>Salary</th><th>Hourly</th><th>Fringe</th><th>Overhead</th><th>G&amp;A</th><th>Loaded</th><th>Bill rate</th><th>Market</th><th>Competitor</th></tr></thead><tbody>${o.lcats.map(l => {
     const sal = A.marketPay(l.fn, 'mid', clr), b = A.lcatBuild(sal, t === 'cpff' ? A.cpffFee(p?.price || 'balanced') : 0.08, pr), mkt = o.value / fte / hours * (sal / (o.lcats.reduce((a, x) => a + x.n * A.marketPay(x.fn, 'mid', clr), 0) / fte)), comp = sal / 2080 * rb * 1.08;
-    return `<tr><td>${esc(FUNCTIONS[l.fn].name)}${o.reqClear ? ' (cleared)' : ''}</td><td>${l.n}</td><td>${usd(sal)}</td><td>${b.hourly.toFixed(2)}</td><td>${b.fringe.toFixed(2)}</td><td>${b.oh.toFixed(2)}</td><td>${b.ga.toFixed(2)}</td><td>${b.cost.toFixed(2)}</td><td>${b.fee.toFixed(2)}</td><td><b>${b.rate.toFixed(2)}</b></td><td>${mkt.toFixed(2)}</td><td class="${comp < b.rate ? 'neg' : ''}">${comp.toFixed(2)}</td></tr>`; }).join('')}</tbody></table>
-    <p class="sub">Market rate is the government estimate spread over the hours. Competitor is ${rv ? esc(rv.name) : 'a typical mid-size rival'} at a ${rb.toFixed(2)}x burden and 8% fee; red means they can bid that category below your rate.</p></section>`;
+    return `<tr><td>${esc(FUNCTIONS[l.fn].name)}${o.reqClear ? ' (cleared)' : ''}<small style="display:block;color:var(--os-mut);font-size:11.5px">${l.n} FTE</small></td><td>${usd(sal)}</td><td>${b.hourly.toFixed(2)}</td><td>${b.fringe.toFixed(2)}</td><td>${b.oh.toFixed(2)}</td><td>${b.ga.toFixed(2)}</td><td>${b.cost.toFixed(2)}</td><td ${tip('Loaded cost plus ' + (t === 'cpff' ? 'the fixed fee' : 'an 8% fee'))}><b>${b.rate.toFixed(2)}</b></td><td>${mkt.toFixed(2)}</td><td class="${comp < b.rate ? 'neg' : ''}">${comp.toFixed(2)}</td></tr>`; }).join('')}</tbody></table>
+    <p class="sub">Dollars per hour. Bill rate is loaded cost plus ${t === 'cpff' ? 'the fixed fee' : 'an 8% fee'}. Market rate is the government estimate spread over the hours. Competitor is ${rv ? esc(rv.name) : 'a typical mid-size rival'} at a ${rb.toFixed(2)}x burden and 8% fee; red means they can bid that category below your rate.</p></section>`;
   const cost = o.lcats.reduce((a, l) => a + l.n * A.lcatBuild(A.marketPay(l.fn, 'mid', clr), 0, pr).cost * hours, 0);
   out += `<section class="ocard fx-scroll"><h2>Price, margin and win chance</h2><table class="fx-st"><thead><tr><th></th>${P3.map(x => `<th>${x[0].toUpperCase() + x.slice(1)}</th>`).join('')}</tr></thead><tbody>
     ${row('Price a year', P3.map(x => o.value * A.BALANCE.pricing[x]))}${row('Loaded cost a year', P3.map(() => cost), 'ind')}

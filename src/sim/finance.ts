@@ -139,8 +139,10 @@ export function dailyFinance(day: number) {
   // payroll and benefits accrue daily and are paid on the 15th and the last day of the month
   const F2 = fin(), lab = F2.lab, LK: Record<string, string> = { directLabor: 'dl', overhead: 'ovh', ga: 'ga', bp: 'bp', bd: 'bd', bench: 'bench' };
   for (const g of Object.values(pay)) {
+    g.sal = cents(g.sal); g.fr = cents(g.fr);
     post(S, { d: day, a: g.a, pl: -g.sal, cash: 0, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
     post(S, { d: day, a: 'fringe', pl: -g.fr, cash: 0, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
+    if (!g.sal && !g.fr) continue;
     F2.accr[g.a] = cents((F2.accr[g.a] || 0) + g.sal); F2.accr.fringe = cents((F2.accr.fringe || 0) + g.fr);
     lab[LK[g.a] || 'ga'] += g.sal;
   }

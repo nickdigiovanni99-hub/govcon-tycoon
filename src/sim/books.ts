@@ -15,8 +15,8 @@ import { creditLimit, burn, coverage, ttm } from './derived';
 import { winChance } from './opps';
 import { monthlyAudits } from './audits';
 
-/** Payroll for the 1st to 15th goes out on the 20th; for the 16th to 30th, on the 5th of next month. */
-export const isPayday = (day: number) => day % 30 === 5 || day % 30 === 20;
+/** Payroll is paid in arrears: the 1st to 15th on the 16th, the 16th to 30th on the 1st of next month. */
+export const isPayday = (day: number) => day % 30 === 1 || day % 30 === 16;
 /** Invoice runs: the 3rd (last half of the month, and fixed-price milestones) and the 18th (first half). */
 export const isInvoiceDay = (day: number) => day % 30 === 3 || day % 30 === 18;
 

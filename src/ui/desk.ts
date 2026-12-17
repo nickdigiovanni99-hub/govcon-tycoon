@@ -353,7 +353,7 @@ const ACC = A.ACCOUNT_NAMES;
 function finView() {
   const S = G.S, months = S.months, last = months[months.length - 1];
   const tabs = [['daily', 'Daily cash'], ['overview', 'Overview'], ['pnl', 'Income statement'], ['contracts', 'By contract'], ['ledger', 'Transactions']];
-  const head = `<header class="ph"><div><h1>Finance</h1><p>Every cent is a tagged transaction. Contract work accrues daily, goes out on the invoice runs (the 3rd and 18th), and agencies pay about 30 days after the work. Payroll is paid on the 5th and 20th; rent and insurance post on the 1st.</p></div></header>
+  const head = `<header class="ph"><div><h1>Finance</h1><p>Every cent is a tagged transaction. Contract work accrues daily, goes out on the invoice runs (the 3rd and 18th), and agencies pay about 30 days after the work. Payroll is paid in arrears on the 1st and 16th; rent and insurance post on the 1st.</p></div></header>
     <div class="seg fin-tabs">${tabs.map(([k, n]) => `<button class="${FIN === k ? 'on' : ''}" data-act="fin" data-id="${k}">${n}</button>`).join('')}</div>`;
   if (FIN === 'daily') {
     const today = S.ledger.filter(t => t.d === S.day && t.cash);
@@ -364,7 +364,7 @@ function finView() {
     return head + `<section class="figs">
       ${kpi('Cash right now', usd(S.cash), S.cash < 0 ? 'Drawing on the credit line' : 'In the bank', S.cash < 0 ? 'neg' : '')}
       ${kpi('In today', usd(tin), today.length + ' transactions so far')}
-      ${kpi('Out today', usd(tout), 'Payroll goes out on the 5th and 20th')}
+      ${kpi('Out today', usd(tout), 'Payroll goes out on the 1st and 16th')}
       ${kpi('Invoices outstanding', usd(S.ar), usd(dueSoon) + ' due in the next 7 days')}
     </section>
     ${(() => { const q = A.factorQuote(); return q.face >= 1000 ? `<section class="card factor"><div><h2>Need cash before the government pays?</h2><p class="sub">Sell your ${q.n} unpaid invoice${q.n > 1 ? 's' : ''} (${usd(q.face)}) to a factoring company and get ${usd(q.face - q.fee)} today. The fee is ${usd(q.fee)}, ${(q.fee / q.face * 100).toFixed(1)}% of face value. Cheaper than missing payroll, more expensive than your credit line.</p></div>${btn('Factor invoices for ' + usd(q.face - q.fee), 'factor', '', 'gold')}</section>` : ''; })()}
