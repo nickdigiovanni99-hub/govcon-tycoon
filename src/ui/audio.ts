@@ -159,9 +159,6 @@ export function audioTick(where, info) {
     const want = Math.min(4, Math.ceil(info.people / 4));
     while (L.typists.length < want) L.typists.push({ pan: Math.random() * 1.4 - 0.7, vol: 0.18 + Math.random() * 0.25, next: t + Math.random() * 3, left: 0, cps: 5 + Math.random() * 4 });
     L.typists.length = Math.min(L.typists.length, want);
-    // the coffee shop's espresso machine steams milk every so often
-    if (where === 'coffee') { if (!L.steam) L.steam = t + 8 + Math.random() * 15;
-      else if (t > L.steam) { L.steam = t + 25 + Math.random() * 35; const n = noiseSrc(), f = filt('highpass', 2500), g = gain(0); n.connect(f); f.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.3); g.gain.setValueAtTime(0.035, t + 2.4); g.gain.linearRampToValueAtTime(0, t + 3); n.stop(t + 3.1); } }
     // now and then a desk phone rings somewhere across the room (a soft two-tone trill, twice), then someone picks up
     if (where === 'office' && info.people >= 4) { if (!L.ring) L.ring = t + 20 + Math.random() * 40;
       else if (t > L.ring) { L.ring = t + 35 + Math.random() * 70; for (let r = 0; r < 2; r++) for (let i = 0; i < 10; i++) tone(i % 2 ? 1180 : 940, t + r * 1.6 + i * 0.05, 0.06, 'sine', 0.012); } }
@@ -173,6 +170,13 @@ export function audioTick(where, info) {
       p.next = t + (1 / p.cps) * (0.55 + Math.random() * 0.9);
     }
   }
+  // small room sounds: the coffee shop's espresso machine steams milk, gym weights clank back onto the rack
+  if (where === 'coffee' || where === 'gym') { const L = (A.layers.amb ||= {});
+    if (L.where !== where) { L.where = where; L.next = t + 4 + Math.random() * 10; }
+    else if (t > L.next) {
+      if (where === 'coffee') { L.next = t + 25 + Math.random() * 35; const n = noiseSrc(), f = filt('highpass', 2500), g = gain(0); n.connect(f); f.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.3); g.gain.setValueAtTime(0.035, t + 2.4); g.gain.linearRampToValueAtTime(0, t + 3); n.stop(t + 3.1); }
+      else { L.next = t + 6 + Math.random() * 14; const p0 = 0.7 + Math.random() * 0.6; tone(180 * p0, t, 0.25, 'square', 0.02); tone(410 * p0, t, 0.18, 'triangle', 0.03); tone(1270 * p0, t + 0.005, 0.12, 'sine', 0.015); const n = noiseSrc(), f = filt('bandpass', 1800, 2), g = gain(0); n.connect(f); f.connect(g); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); n.stop(t + 0.2); }
+    } }
   if (info.rain || A.layers.rain) setLevel(rainBed(), inCity && info.rain ? 0.12 + info.rain * 0.22 : 0, 0.8);
   // the engine follows the car's speed; the handbrake squeals
   if (inCity && info.car) {
