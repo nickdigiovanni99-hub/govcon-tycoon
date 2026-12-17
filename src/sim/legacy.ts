@@ -49,6 +49,8 @@ export function recordExit(sum: any) {
   for (const id of Object.keys(net)) if (!id.startsWith('p:')) keepNet[id] = net[id];
   const prel: Record<string, number> = {}; for (const [co, p] of Object.entries<any>(S.partners || {})) if (p.rel > 0) prel[co] = p.rel;
   L.carry = { rel: { ...S.relations }, prel, net: keepNet, rep: S.rep, personal: S.personal || 0, skills: { ...S.player.skills }, xp: { ...S.player.xp }, clearance: S.player.clearance, look: S.player.look, name: S.player.name, bg: S.player.bg, proceeds: sum.proceedsClose ?? sum.proceeds, ownedYears: sum.years, epoch: (S.epoch || 0) + Math.round(Math.ceil(S.day / 365) * 365.25 / 7) * 7 };
+  // your family and friends come with you: same people, same bonds (sim/life.ts)
+  if (S.plife) (L.carry as any).plife = { at: S.day, life: JSON.parse(JSON.stringify(S.plife)) };
   // the people you would hire again
   const keep = (S.employees as Person[]).filter(e => !(e as any).cof && ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level) && e.skill >= 6).sort((a, b) => b.skill - a.skill).slice(0, 6);
   L.alumni = [...(L.alumni || []), ...keep.map(e => ({ name: e.name, look: e.look, fn: e.fn, level: e.level, title: e.title, skill: e.skill, clearance: e.clearance, was: e.title || e.fn, company: sum.company }))].slice(-12);
@@ -73,6 +75,14 @@ export function applyLegacy(S: GameState, L: Legacy) {
   Object.assign(netState().conn, c.net);
   if (L.nonCompete) s.legacy.nonCompete = { ...L.nonCompete, until: S.day + L.nonCompete.years * 360 };
   if (L.earn && L.earn.paid < L.earn.total) s.legacy.earn = { ...L.earn, next: S.day + 90 };
+  const pl = (c as any).plife;
+  if (pl?.life) { // day numbers restart with the new company: shift every date by the same amount
+    const sh = S.day - pl.at, f = (d?: number) => d == null ? d : d + sh, life = pl.life;
+    for (const p of life.ppl || []) { p.seen = f(p.seen); if (p.born != null) p.born = f(p.born); }
+    life.since = f(life.since); life.wedding = f(life.wedding); life.baby = f(life.baby); life.newborn = undefined;
+    if (life.crush) life.crush.day = f(life.crush.day); for (const m of life.miles || []) m.d = f(m.d);
+    s.plife = life;
+  }
   s.legacy.alumniSeen = {};
   log(`Your new company starts with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
 }
