@@ -46,7 +46,7 @@ export const BALANCE = {
     soleSourceMinRel: 60, soleSourceMax: 4500000, eightAYears: 9, startQualityPerCapture: 0.2, sourcesDaysBeforeRfp: 40,
     forecastLead: [60, 150] as [number, number], samSourcesShare: 0.25,
   },
-  proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
+  proposal: { sessionPower: 10, staffPower: 2, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
   pricing: { aggressive: 0.97, balanced: 1, premium: 1.04 },
   delivery: { billPerFte: 235000, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, altFunctionCredit: 0.85, crossTrainCost: 6000, crossTrainDays: 45, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
   cpars: { base: 1, coverage: 3, understaffedFrom: 0.9, understaffed: 5, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.15, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },

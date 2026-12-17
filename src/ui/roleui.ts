@@ -106,7 +106,7 @@ function groupAdds(ms, p) {
   const fx = ms[0].role.fx, out = [], sorted = ms.slice().sort((a, b) => b.share - a.share);
   const w = sorted.reduce((a, m, i) => a + m.share * (fx['p.write'] || 0) * (DIM_W[i] ?? 0.4), 0);
   const qd = sorted.reduce((a, m, i) => a + Math.min(1, 0.4 + m.share) * (DIM[i] ?? 0.1), 0);
-  if (fx['p.write']) out.push(`writes ${(w * A.BALANCE.proposal.sessionPower / p.opp.effort * 100).toFixed(1)}%/day`);
+  if (fx['p.write']) out.push(`writes ${(w * A.BALANCE.proposal.sessionPower * A.BALANCE.proposal.staffPower / p.opp.effort * 100).toFixed(1)}%/day`);
   if (fx['p.qual']) out.push(`+${(fx['p.qual'] * qd).toFixed(1)} quality`);
   if (fx['p.tech']) out.push('technical volume');
   if (fx['p.edit']) out.push('editing');

@@ -211,7 +211,7 @@ export function bidLimit() { const r = bidRules(), cap = Math.max(1, totalSlots(
 /** Days the team would need to write this one if the person with the most room took it. */
 export function daysToWrite(o: Opp) {
   const e = nextLead('prop'); if (!e) return Infinity;
-  const per = leadOutput(e, 'prop', (leadLoads('prop').get(e.id)?.length || 0) + 1) * B.proposal.sessionPower / o.effort * 100 * (hasAmenity('war') ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1) * (1 + 0.1 * libFor(o).bonus / B.proposal.libraryMax);
+  const per = leadOutput(e, 'prop', (leadLoads('prop').get(e.id)?.length || 0) + 1) * B.proposal.sessionPower * B.proposal.staffPower / o.effort * 100 * (hasAmenity('war') ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1) * (1 + 0.1 * libFor(o).bonus / B.proposal.libraryMax);
   return per > 0 ? Math.ceil(100 / per) : Infinity;
 }
 /** The price the bid rules would pick: the price to win if capture found it, else what the evaluation method rewards. */

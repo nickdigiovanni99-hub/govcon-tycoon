@@ -224,7 +224,7 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   let mult = (1 + 0.2 * Math.min(1.5, stats['p.sched'] || 0)) * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
   if (p.progress >= 70) mult *= 1 + 0.4 * Math.min(1, stats['p.present'] || 0);
   const late = p.opp.due - S.day <= 5 && p.progress < 85 && (stats['p.comply'] || 0) >= 0.45; if (late) mult *= 1.25; // the proposal manager calls a crunch
-  const perDay = (stats['p.write'] || 0) * P.sessionPower / p.opp.effort * 100 * mult;
+  const perDay = (stats['p.write'] || 0) * P.sessionPower * P.staffPower / p.opp.effort * 100 * mult;
   // quality: team skill, then what each role adds, then a bonus for every distinct role covered
   const w = members.reduce((a, m) => a + m.share * (m.lead ? 2 : 1), 0) || 1;
   let skill = members.reduce((a, m) => a + m.e.skill * m.share * (m.lead ? 2 : 1), 0) / w;
@@ -359,7 +359,7 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
   const lo = e ? personOutput(e) * 0.75 : o0 * 0.75, hi = e ? personOutput(e) * 1.3 : o1 * 1.3;
   const fx = r.fx, lines: string[] = [];
   const pay = Math.round((L.min + L.max) / 2 * FN_PAY_MULT[fn] / 1000) * 1000;
-  if (fx['p.write']) lines.push(`Writing: about ${rng2(fx['p.write'] * lo * 7.1, fx['p.write'] * hi * 7.1)} points of progress a day on a typical set-aside proposal (100 is done)`);
+  if (fx['p.write']) { const k = B.proposal.sessionPower * B.proposal.staffPower / 140 * 5; lines.push(`Writing: about ${rng2(fx['p.write'] * lo * k, fx['p.write'] * hi * k, 1)} pages a day on a typical five-page set-aside proposal`); }
   if (fx['p.qual']) lines.push(`Quality: +${fmt1(fx['p.qual'])} on each proposal they work`);
   if (fx['p.tech']) lines.push(`Technical volume: +${rng2(fx['p.tech'] * 0.4, fx['p.tech'] * 1.3, 1)} quality (most on technical buys)`);
   if (fx['p.edit']) lines.push(`Editing: quality swings ${fx['p.edit'] >= 1 ? 'plus or minus 2' : 'plus or minus 3'} a page instead of 5, and one page you wrote gets cleaned up each day`);
