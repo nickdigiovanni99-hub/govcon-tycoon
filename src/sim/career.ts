@@ -1,5 +1,7 @@
 // Career progression: a company tier ladder with a big moment at every promotion, Career XP for everything
 // you get done, and three fresh weekly challenges every Monday with a streak for clearing all of them.
+import { promoBlock } from './lifecycle';
+import { mentorChoices } from './growth';
 import { G, log, toast, money, modal } from './ctx';
 import { ttm, pastPerfCount } from './derived';
 import { post } from '../core/ledger';
@@ -118,10 +120,12 @@ const DEFS: Def[] = [
   { id: 'hire', key: 's:hires', text: n => `Hire ${n} ${n > 1 ? 'people' : 'person'}`, n: () => G.S.employees.length >= 10 ? 3 : 1, xp: 90, ok: () => G.S.contracts.length > 0 },
   { id: 'review', key: 'c:review', text: () => 'Run a color team review', n: () => 1, xp: 70, ok: () => G.S.props.some(p => !p.submitted) },
   { id: 'talk', key: 'c:talk', text: n => `Check in with ${n} of your people`, n: () => 2 + G.rng.int(0, 2), xp: 50, ok: () => G.S.employees.length > 1 },
+  { id: 'promo', key: 'x:promos', text: n => n > 1 ? `Promote ${n} people who have outgrown their roles` : 'Promote someone who has outgrown their role', n: () => Math.min(2, G.S.employees.filter((e: any) => e.ready != null && !e.cof && !promoBlock(e)).length), xp: 100, ok: () => G.S.employees.some((e: any) => e.ready != null && !e.cof && !promoBlock(e)) },
+  { id: 'mentor', key: 'x:pairsMade', text: () => 'Pair a junior or intern with a mentor (Team, skill column)', n: () => 1, xp: 80, ok: () => G.S.employees.some((e: any) => ['intern', 'junior'].includes(e.level) && !e.mentor && mentorChoices(e, 1).length) },
   { id: 'learn', key: 'c:learn', text: () => 'Take a course', n: () => 1, xp: 60 },
   { id: 'tool', key: 's:tools', text: () => ((G.S.stats as any).tools ? 'Install another software tool from Depot' : 'Install your first software tool from Depot'), n: () => 1, xp: 70, ok: () => APPS.some(a => !appOwned(a.id) && !appBlock(a) && appUsage(a.id).adoption >= 0.5 && appMonthly(a) * 12 + (a.price || 0) < ttm() * 0.01 + 1500) },
 ];
-function value(key: string) { const [t, k] = key.split(':'); return t === 's' ? ((G.S.stats as any)[k] || 0) : (car().cnt[k] || 0); }
+function value(key: string) { const [t, k] = key.split(':'); return t === 's' ? ((G.S.stats as any)[k] || 0) : t === 'x' ? ((G.S as any)[k] || 0) : (car().cnt[k] || 0); }
 export function challenges(): Challenge[] { return car().wk?.list || []; }
 export function challengeProgress(c: Challenge) { return Math.min(c.goal, value(c.key) - c.base); }
 export function weeklyChallenges() {

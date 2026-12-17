@@ -60,7 +60,7 @@ export function setMentor(eid: string, mid: string): string {
   if (!mid) { if (x.mentor) { const m = mentorOf(e); delete x.mentor; recount(); log(`${e.name} no longer has a set mentor${m ? ` (${m.name} has their time back)` : ''}.`); } return ''; }
   const m = G.S.employees.find(o => o.id === mid); if (!m) return 'That mentor is not on the team.';
   if (!mentorChoices(e, 999).includes(m)) return `${m.name} cannot take ${e.name.split(' ')[0]} on: they need the same skill, a clearly higher level, and fewer than ${MAX_MENTEES} mentees.`;
-  x.mentor = m.id; recount();
+  x.mentor = m.id; recount(); (G.S as any).pairsMade = ((G.S as any).pairsMade || 0) + 1;
   log(`${m.name} is now mentoring ${e.name}. Expect faster growth, a happier junior, and a slightly busier ${m.name.split(' ')[0]}.`, 'good');
   return '';
 }
