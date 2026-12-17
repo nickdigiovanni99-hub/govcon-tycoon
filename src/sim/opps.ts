@@ -57,7 +57,7 @@ export function genOpp(opts: OppOpts | string = {}): Opp {
   if (tier === 'fo' && S.rep > 60) value *= 3;
   const months = rng.int(T.months[0], T.months[1]);
   let setAside = ({ micro: 'Micro', sub: 'Sub', sb: 'SB', fo: 'F&O' } as Record<string, string>)[tier] || rng.pick(['8(a)', 'SDVOSB', 'WOSB', 'HUBZone', 'SDVOSB', 'WOSB', '8(a)']);
-  if (setAside === 'WOSB' && rng.chance(0.3)) setAside = 'EDWOSB'; // some WOSB program set-asides are for economically disadvantaged owners only
+  if (setAside === 'WOSB' && rng.chance(0.25)) setAside = 'EDWOSB'; // some WOSB program set-asides are for economically disadvantaged owners only
   if (tier === 'to') setAside = veh!.cert || (rng.chance(0.5) ? 'SB' : 'F&O');
   if (agId === 'sled' && !['micro', 'sub'].includes(tier)) setAside = tier === 'fo' ? 'F&O' : 'SB'; // state and local: small and local business preferences, no federal certs
   const title = tier === 'micro' ? rng.pick(MICRO_TASKS) : rng.pick(SERVICES[domain]) + (tier === 'fo' ? ' (Enterprise)' : '');

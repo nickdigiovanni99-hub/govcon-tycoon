@@ -44,14 +44,14 @@ export const CREDS: Cred[] = [
   // quality and process
   C({ id: 'iso9001', name: 'ISO 9001 quality management', short: 'ISO 9001', group: 'quality', cost: 25000, days: 90, minHeads: 5, minTtm: 0, upkeep: 8000, cycle: 3, owner: ['pm', 'ba', 'admin'], fte: 0.4, keepFte: 0.1, blurb: '+2 win chance on every prime bid. Some large enterprise bids require it.' }),
   C({ id: 'cmmi2', name: 'CMMI Maturity Level 2', short: 'CMMI 2', group: 'process', family: 'cmmi', level: 2, cost: 55000, days: 150, minHeads: 15, minTtm: 2e6, upkeep: 6000, cycle: 3, owner: ['pm', 'swe', 'ba'], fte: 0.6, keepFte: 0.15, blurb: '+2 win chance on software, data and IT bids. Managed projects: plans, tracking and reviews on every contract.' }),
-  C({ id: 'cmmi3', name: 'CMMI Maturity Level 3', short: 'CMMI 3', group: 'process', family: 'cmmi', level: 3, cost: 120000, days: 180, minHeads: 25, minTtm: 5e6, upkeep: 12000, cycle: 3, owner: ['pm', 'swe', 'ba'], fte: 1, keepFte: 0.25, blurb: '+4 win chance on software, data and IT bids. Required on many software bids of $10M a year or more.' }),
+  C({ id: 'cmmi3', name: 'CMMI Maturity Level 3', short: 'CMMI 3', group: 'process', family: 'cmmi', level: 3, cost: 120000, days: 180, minHeads: 25, minTtm: 5e6, upkeep: 12000, cycle: 3, owner: ['pm', 'swe', 'ba'], fte: 1, keepFte: 0.25, blurb: '+4 win chance on software, data and IT bids. Required on many software bids of $20M a year or more.' }),
   C({ id: 'cmmi5', name: 'CMMI Maturity Level 5', short: 'CMMI 5', group: 'process', family: 'cmmi', level: 5, cost: 350000, days: 360, minHeads: 150, minTtm: 50e6, upkeep: 40000, cycle: 3, prereq: ['cmmi3'], owner: ['pm', 'data', 'swe'], fte: 2.5, keepFte: 0.6, blurb: '+7 win chance on software and data bids of $10M a year or more. Required on the largest software programs. Statistical process control on every project.' }),
   C({ id: 'iso20000', name: 'ISO 20000 IT service management', short: 'ISO 20000', group: 'cloud', cost: 45000, days: 120, minHeads: 20, minTtm: 2e6, upkeep: 9000, cycle: 3, prereq: ['iso9001'], owner: ['itops', 'pm'], fte: 0.5, keepFte: 0.12, blurb: '+3 win chance on IT operations bids. Required on some large help desk and managed services work.' }),
   C({ id: 'itil', name: 'ITIL service practice', short: 'ITIL practice', group: 'cloud', cost: 12000, days: 60, minHeads: 8, minTtm: 0, upkeep: 3000, cycle: 3, self: true, owner: ['itops'], fte: 0.3, keepFte: 0.05, blurb: 'Your IT people trained and working to ITIL. +2 win chance on IT operations bids. Needs two people in IT operations and Managed IT maturity.' }),
   // security
   C({ id: 'nist171', name: 'NIST SP 800-171 self-assessment', short: 'NIST 800-171', group: 'security', cost: 4000, days: 30, minHeads: 3, minTtm: 0, upkeep: 2000, cycle: 3, self: true, owner: ['cyber', 'itops'], fte: 0.2, keepFte: 0.05, blurb: 'Score your 110 controls and post the result for defense customers. A score of 88 or more is +1 on defense bids; a negative score is -2. Needed before CMMC Level 2.' }),
   C({ id: 'cmmc1', name: 'CMMC Level 1', short: 'CMMC 1', group: 'security', family: 'cmmc', level: 1, cost: 5000, days: 30, minHeads: 2, minTtm: 0, upkeep: 1500, cycle: 1, self: true, owner: ['itops', 'cyber'], fte: 0.15, keepFte: 0.03, blurb: 'Annual self-assessment of 15 basic safeguards for federal contract information. Without it, defense bids lose 2 points from your second year on.' }),
-  C({ id: 'cmmc2', name: 'CMMC Level 2', short: 'CMMC 2', group: 'security', family: 'cmmc', level: 2, cost: 90000, days: 150, minHeads: 10, minTtm: 2e6, upkeep: 15000, cycle: 3, prereq: ['nist171'], owner: ['cyber', 'itops'], fte: 0.8, keepFte: 0.2, blurb: 'Third-party assessment of all 110 controls for controlled unclassified information. Required on many defense bids over $2M; without it, other defense bids over $1M lose 6 points. With it, +2.' }),
+  C({ id: 'cmmc2', name: 'CMMC Level 2', short: 'CMMC 2', group: 'security', family: 'cmmc', level: 2, cost: 90000, days: 150, minHeads: 10, minTtm: 2e6, upkeep: 15000, cycle: 3, prereq: ['nist171'], owner: ['cyber', 'itops'], fte: 0.8, keepFte: 0.2, blurb: 'Third-party assessment of all 110 controls for controlled unclassified information. Required on many defense bids over $5M; without it, other defense bids over $1M lose 6 points. With it, +2.' }),
   C({ id: 'cmmc3', name: 'CMMC Level 3', short: 'CMMC 3', group: 'security', family: 'cmmc', level: 3, cost: 220000, days: 210, minHeads: 50, minTtm: 15e6, upkeep: 35000, cycle: 3, prereq: ['cmmc2'], owner: ['cyber', 'itops'], fte: 1.5, keepFte: 0.4, blurb: 'Government-led assessment against advanced threats. Required on the biggest defense cyber programs; +3 on defense cyber bids of $10M a year or more.' }),
   C({ id: 'iso27001', name: 'ISO 27001 information security', short: 'ISO 27001', group: 'security', cost: 60000, days: 120, minHeads: 10, minTtm: 1e6, upkeep: 12000, cycle: 3, owner: ['cyber', 'itops'], fte: 0.6, keepFte: 0.15, blurb: '+4 win chance on cybersecurity bids, +1 on everything else. Required on some large cyber bids.' }),
   C({ id: 'soc2t1', name: 'SOC 2 Type I', short: 'SOC 2 Type I', group: 'cloud', family: 'soc2', level: 1, cost: 35000, days: 90, minHeads: 8, minTtm: 1e6, upkeep: 0, cycle: 1, owner: ['cyber', 'itops'], fte: 0.4, keepFte: 0, blurb: 'An auditor confirms your controls are designed right, on one date. +1 on software, data and IT bids. The first step to Type II.' }),
@@ -106,9 +106,9 @@ export function crewCover(c: Cred) { const need = activeFte(c); if (need <= 0) r
 
 // ---------- price and time ----------
 /** Compliance tooling shortens the road; a DCAA-ready ERP makes the accounting system cheaper; no staff on it means consultants do more of the work. */
-export const credDays = (c: Cred) => Math.round(c.days * (1 - appBoost('cred.speed')) * (1 + 0.3 * (1 - crewCover(c))));
+export const credDays = (c: Cred) => Math.round(c.days * (1 - appBoost('cred.speed')) * (1 + 0.2 * (1 - crewCover(c))));
 export function credCost(c: Cred) {
-  const h = held()[c.id], base = c.cost * (c.id === 'dcaa' ? 1 - appBoost('cred.dcaa') : 1) * (1 + 0.25 * (1 - crewCover(c)));
+  const h = held()[c.id], base = c.cost * (c.id === 'dcaa' ? 1 - appBoost('cred.dcaa') : 1) * (1 + 0.15 * (1 - crewCover(c)));
   const again = h && (h.status === 'failed') ? 0.35 : h && h.status === 'lapsed' ? 0.7 : 1; // a re-audit after a failure costs a fraction
   return Math.round(base * again / 100) * 100;
 }
@@ -172,7 +172,7 @@ export function credReadiness(c: Cred): { score: number; parts: [string, number]
   return { score, parts };
 }
 /** Chance the audit passes at this readiness. Surveillance audits are a little easier than the first one. */
-export function passOdds(score: number, surveil = false) { const x = (score - (surveil ? 40 : 50)) / 10; return Math.max(0.05, Math.min(0.97, 1 / (1 + Math.exp(-x)))); }
+export function passOdds(score: number, surveil = false) { const x = (score - (surveil ? 35 : 45)) / 10; return Math.max(0.05, Math.min(0.97, 1 / (1 + Math.exp(-x)))); }
 export const credOdds = (c: Cred) => c.self ? 1 : passOdds(credReadiness(c).score, hasCred(c.id));
 
 // ---------- can you start it? ----------
@@ -229,7 +229,7 @@ export function fixFindings(id: string): string {
 // ---------- the daily clock: audits, surveillance, renewals, lapses ----------
 function audit(c: Cred, h: Hold, kind: 'initial' | 'surveil' | 'renew') {
   const S = G.S, r = credReadiness(c), odds = c.self ? 1 : passOdds(r.score, kind !== 'initial'), pass = c.self || G.rng.next() < odds;
-  const weak = r.parts.filter(p => p[1] <= 2).map(p => p[0].toLowerCase())[0];
+  const weak = r.parts.slice().sort((a, b) => a[1] - b[1]).map(p => p[0].toLowerCase())[0];
   h.last = { d: S.day, k: kind, pass, odds: Math.round(odds * 100), note: pass ? '' : weak };
   return pass;
 }
@@ -287,12 +287,12 @@ export function credNeeds(o: Opp): string[] {
   const out: string[] = [];
   if (!['micro', 'sub', 'vehicle'].includes(o.tier)) {
     const def = AGENCIES.find(a => a.id === o.agency)?.defense, h = (k: number) => hashOf(o.id, k), from = o.rfpDay || 0;
-    if (def && CUI.includes(o.domain) && o.value >= 2e6 && from > 540 && h(1) < 0.5) out.push(o.domain === 'cyber' && o.value >= 25e6 && h(2) < 0.4 ? 'cmmc3' : 'cmmc2');
-    if ((o.domain === 'swe' || o.domain === 'data') && o.value >= 10e6 && h(3) < (o.value >= 60e6 ? 0.6 : 0.3)) out.push(o.value >= 60e6 && h(4) < 0.35 ? 'cmmi5' : 'cmmi3');
-    if (o.domain === 'cyber' && o.value >= 5e6 && h(5) < 0.2) out.push('iso27001');
-    if (o.domain === 'itops' && o.value >= 5e6 && h(6) < 0.25) out.push('iso20000');
-    if ((o.domain === 'itops' || o.domain === 'swe') && o.value >= 3e6 && h(7) < 0.08 && o.agency !== 'sled') out.push('fedramp');
-    if (o.tier === 'fo' && o.value >= 20e6 && h(8) < 0.2) out.push('iso9001');
+    if (def && CUI.includes(o.domain) && o.value >= 5e6 && from > 720 && h(1) < 0.35) out.push(o.domain === 'cyber' && o.value >= 25e6 && h(2) < 0.4 ? 'cmmc3' : 'cmmc2');
+    if ((o.domain === 'swe' || o.domain === 'data') && o.value >= 20e6 && h(3) < (o.value >= 60e6 ? 0.5 : 0.25)) out.push(o.value >= 60e6 && h(4) < 0.35 ? 'cmmi5' : 'cmmi3');
+    if (o.domain === 'cyber' && o.value >= 10e6 && h(5) < 0.2) out.push('iso27001');
+    if (o.domain === 'itops' && o.value >= 10e6 && h(6) < 0.2) out.push('iso20000');
+    if ((o.domain === 'itops' || o.domain === 'swe') && o.value >= 10e6 && h(7) < 0.06 && o.agency !== 'sled') out.push('fedramp');
+    if (o.tier === 'fo' && o.value >= 30e6 && h(8) < 0.2) out.push('iso9001');
   }
   return (x.nc = out);
 }
