@@ -135,10 +135,10 @@ export function showClosing() {
       <li><span>Non-compete${x.agencies.length ? ` at ${esc(x.agencies.map(a => A.AGENCIES.find(z => z.id === a)?.name || a).join(', '))}` : ''}</span><b>${x.nonCompete} years</b></li></ul></section>
       <section><h3>Who gets what</h3><ul>${x.payouts.map(p => `<li class="${p.kind}"><span>${esc(p.who)} · ${pct(p.share)}</span><b>${money(p.amt)}</b></li>`).join('')}
         <li class="tot"><span>Paid to owners, after fees</span><b>${money(x.gross)}</b></li></ul>
-        <p class="xc-note">Your share becomes the starting capital of your next company. ${x.retain.length ? `${esc(x.retain.join(', '))} stay${x.retain.length === 1 ? 's' : ''} on with ${esc(x.buyer)} under the retention terms.` : `Your staff go to ${esc(x.buyer)} with the contracts.`}</p></section></div>
+        <p class="xc-note">Your share of the cash at close becomes the starting capital of your next company.${x.earnMine ? ` Your ${money(x.earnMine)} of the earnout arrives in four quarterly payments to your personal account.` : ''} ${x.retain.length ? `${esc(x.retain.join(', '))} stay${x.retain.length === 1 ? 's' : ''} on with ${esc(x.buyer)} under the retention terms.` : `Your staff go to ${esc(x.buyer)} with the contracts.`}</p></section></div>
     ${rec ? `<section class="xc-lessons"><h3>What you take with you</h3><ul>${rec.lesson.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : ''}
     <p class="xc-carry">Contacts, reputation and fame carry over. Contracts, staff, certifications and clearances stay with ${esc(x.buyer)}. Fame now ${L?.fame || 0}: ${esc(A.fameLevel(L?.fame || 0))}.</p>
-    <div class="xc-acts"><button class="btn gold big" id="xcNext">Start your next company with ${moneyShort(x.proceeds)}</button><button class="btn ghost" id="xcTitle">Back to the title screen</button></div></div>`;
+    <div class="xc-acts"><button class="btn gold big" id="xcNext">Start your next company with ${moneyShort(x.proceedsClose ?? x.proceeds)}</button><button class="btn ghost" id="xcTitle">Back to the title screen</button></div></div>`;
   el.hidden = false; sfx('win'); setTimeout(() => confetti(el.querySelector('.xc-box'), 120), 200);
   el.querySelector('#xcNext').onclick = () => {
     if (!confirm(`Start your next company? ${S.player.company} is closed and its save is replaced by the new company. Its summary stays in your Legacy record.`)) return;

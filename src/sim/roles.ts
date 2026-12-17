@@ -19,7 +19,7 @@ import { hasCap } from './capabilities';
 import { addPrel, prel } from './partners';
 import { evalOf } from './opps';
 import type { Person, Proposal, Opp, Contract } from '../core/state';
-import { statMult } from './apps';
+import { statMult, appBoost } from './apps';
 import { cooSlip, committed } from './execs';
 
 const LVI = (l: string) => LEVEL_IDS.indexOf(l as 'mid');
@@ -221,6 +221,8 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   // the proposal executive coaches every proposal, crew or not; marketing designers lend polish
   stats['p.mentor'] = Math.max(stats['p.mentor'] || 0, Math.min(2, teamStat('p.mentor', shown)));
   if (build().roles.has('m.design')) stats['p.present'] = (stats['p.present'] || 0) + 0.3;
+  // proposal software (src/sim/apps.ts): only sharpens the work of people actually on the crew
+  if (members.length) for (const [s, k] of [['p.write', 'prop.write'], ['p.comply', 'prop.comply'], ['p.present', 'prop.present'], ['p.price', 'prop.price']] as const) if (stats[s]) stats[s] *= 1 + appBoost(k);
   const seats = SEATS.filter(s => (stats[s.stat] || 0) >= s.min * 0.6).map(s => s.id);
   const missing = members.length ? SEATS.filter(s => !seats.includes(s.id)).map(s => s.missing) : [];
   // progress per day
@@ -228,6 +230,7 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   let mult = (1 + 0.2 * Math.min(1.5, stats['p.sched'] || 0)) * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
   if (p.progress >= 70) mult *= 1 + 0.4 * Math.min(1, stats['p.present'] || 0);
   const late = p.opp.due - S.day <= 5 && p.progress < 85 && (stats['p.comply'] || 0) >= 0.45; if (late) mult *= 1.25; // the proposal manager calls a crunch
+  if (members.length) mult *= 1 + appBoost('prop.speed');
   { const ai = teamStat('x.ai', shown); if (ai > 0) mult *= 1 + Math.min(0.2, 0.05 * ai); } // AI drafting tools from your AI executive
   const perDay = (stats['p.write'] || 0) * P.sessionPower * P.staffPower / p.opp.effort * 100 * mult;
   // quality: team skill, then what each role adds, then a bonus for every distinct role covered

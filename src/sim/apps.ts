@@ -213,7 +213,7 @@ export const APPS: AppDef[] = [
 ];
 export const APP_BY_ID: Record<string, AppDef> = Object.fromEntries(APPS.map(a => [a.id, a]));
 /** Keys nothing reads yet. Remove a key here once it is wired, so the store stops marking it and bots start buying for it. */
-export const UNWIRED = new Set(['prop.speed', 'prop.write', 'prop.comply', 'prop.present', 'prop.price', 'docs.filing', 'meet.sched']);
+export const UNWIRED = new Set<string>([]);
 /** The most any one key can add, however many tools you stack. */
 export const BOOST_CAP: Record<string, number> = { 'prop.write': 0.05, 'prop.speed': 0.10, 'prop.comply': 0.12, 'prop.present': 0.12, 'prop.price': 0.10, 'bd.capture': 0.12, 'bd.rel': 0.12, 'bd.find': 0.15, 'bd.intel': 0.15,
   'fin.chores': 0.5, 'hr.chores': 0.3, 'ops.chores': 0.25, 'ops.ea': 0.10, 'fin.indirect': 0.15, 'ga.cost': 0.20, 'rec.fee': 0.15, 'hr.quit': 0.15, 'fin.billing': 0.22, 'fin.dcaa': 0.25, 'hr.morale': 0.10, 'hr.onboard': 0.12, 'del.cpars': 0.12, 'del.remote': 0.04, 'cred.speed': 0.20, 'travel.cost': 0.15, 'docs.filing': 0.3 };

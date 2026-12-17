@@ -5,6 +5,7 @@
 // - Self-directed team leads hold their own team meetings every week; those need nothing from you.
 // Every effect is modest and ramps back up over a cooldown, attendees lose working time the next day, and a
 // person who sits in too many meetings loses morale instead of gaining it.
+import { appBoost } from './apps';
 import { G, log, toast, money, dateLabel, clockLabel, isWeekend, changed } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { WORKSTREAMS, type SkillId, SKILL_NAMES } from '../config/content';
@@ -218,7 +219,7 @@ export function joinMeeting(id: string): string {
   if (!joinable(m)) return m.d === S.day && S.hour < m.h ? `It starts at ${clockLabel(m.h)}.` : 'That meeting is over.';
   const blk = meetingBlock(m); if (blk) { m.st = 'dec'; m.out = `Cancelled: ${blk}`; changed(); return m.out; }
   const cost = meetingCost(m); if (cost > S.cash) return `It costs ${money(cost)}. Not enough cash.`;
-  const fresh = freshness(m), err = adminTask(T.name, T.e, T.h); if (err) return err;
+  const fresh = freshness(m), err = adminTask(T.name, Math.round(T.e * (1 - appBoost('meet.sched'))), T.h); if (err) return err;
   const out = apply(m, T, fresh, true);
   if (fresh < 0.99) out.unshift(fresh <= 0.05 ? 'Too soon after the last one: it changed almost nothing.' : `Held again before the ${T.cd}-day cooldown was up: ${Math.round(fresh * 100)}% of the usual effect.`);
   m.st = 'done'; m.out = out.join(' ') || 'Nothing changed.';

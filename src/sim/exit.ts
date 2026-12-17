@@ -141,10 +141,12 @@ export function acceptOffer(id: string): string {
   const earnPaid = Math.round(o.earnout * Math.max(0, Math.min(1, (cover * v.ttm / Math.max(1, o.earnTarget) - 0.8) / 0.2)) / 1000) * 1000;
   const atClose = o.price - o.earnout, gross = atClose + earnPaid - fee;
   const table = capTable(), payouts = table.map(r => ({ who: r.who, kind: r.kind, share: r.share, amt: Math.round(gross * r.share) }));
-  const mine = payouts.find(p => p.kind === 'you')?.amt || 0;
+  const mine = payouts.find(p => p.kind === 'you')?.amt || 0, myShare = table.find(r => r.kind === 'you')?.share || 0;
+  // the earnout is not cash at close: your share of it arrives in four quarterly payments after you start again
+  const earnMine = Math.round(earnPaid * myShare), closeMine = Math.max(0, mine - earnMine);
   const months = S.months as any[], peak = months.reduce((a: number, m: any, i: number) => Math.max(a, months.slice(Math.max(0, i - 11), i + 1).reduce((s: number, q: any) => s + (q.pl.revenue || 0), 0)), 0);
   const sum = { company: S.player.company, buyer: o.buyer, kind: o.kind, day: S.day, years: Math.round(S.day / 36) / 10, price: o.price, cashAtClose: atClose, earnout: o.earnout, earnPaid, earnTarget: o.earnTarget, fee,
-    retention: o.retention, retain: o.retain, nonCompete: o.nonCompete, agencies: o.agencies, gross, payouts, proceeds: mine, peakRev: Math.round(Math.max(peak, v.ttm)), ttm: Math.round(v.ttm),
+    retention: o.retention, retain: o.retain, nonCompete: o.nonCompete, agencies: o.agencies, gross, payouts, proceeds: mine, proceedsClose: closeMine, earnMine, peakRev: Math.round(Math.max(peak, v.ttm)), ttm: Math.round(v.ttm),
     wins: S.stats.wins, bids: S.stats.bids, heads: S.employees.length, hires: S.stats.hires, contracts: S.contracts.length + S.pastPerf.length, value: v.value, mult: Math.round(v.mult * 100) / 100,
     cofs: cofs().map(e => e.name), rep: Math.round(S.rep), drivers: v.drivers.map(d => ({ name: d.name, eff: d.eff, detail: d.detail })) };
   S.sold = sum; S.gameOver = true; x.offers = []; x.banker = undefined;

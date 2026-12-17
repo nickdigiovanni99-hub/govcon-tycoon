@@ -7,6 +7,7 @@
 //   program status, hiring funnel). Each is a snapshot of numbers taken from game state at send time.
 // - Customers and partners send attachments (kudos, CPARS notices, signed mods, teaming agreements) that wait to
 //   be filed, unless an office administrator files them for you.
+import { appBoost } from './apps';
 import { G, money, moneyShort, dateLabel, isWeekend, gameDate } from './ctx';
 import { BALANCE as B, LEVELS } from '../config/balance';
 import { FUNCTIONS, WORKSTREAMS, FIRST, LAST, type WsId } from '../config/content';
@@ -391,6 +392,12 @@ export function fileAttachment(mailId: string, folder?: string, by?: string): st
   m.doc = id; delete m.att; if (by) m.by = by;
   return id;
 }
+/** Filing software (DraftDeck, Shelfmark, SignSeal) files attachments for you a day or two after they arrive. */
+function autoFile() {
+  const f = appBoost('docs.filing'); if (f <= 0) return;
+  const wait = Math.max(1, Math.round(3 - f * 10)); // 2 days with one small tool, next day with a stack
+  for (const m of simMails()) if (m.att && G.S.day - m.d >= wait) fileAttachment(m.id);
+}
 /** Messages that still carry an attachment nobody has filed. */
 export const unfiled = () => simMails().filter(m => m.att);
 function pruneMail() {
@@ -535,6 +542,7 @@ export function dailyReports() {
   if (!isWeekend(S.day)) recordDay();
   if (S.day % 7 === 5 && S.employees.length) closeWeek();
   deliverables();
+  autoFile();
   if (S.day % 3 === 0) pruneMail();
 }
 

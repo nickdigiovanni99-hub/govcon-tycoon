@@ -15,6 +15,7 @@ export interface Legacy {
   gen: number; fame: number; age: number; companies: LegacyRec[]; alumni: Alumnus[];
   carry?: { rel: Record<string, number>; prel: Record<string, number>; net: Record<string, number>; rep: number; personal: number; skills: any; xp: any; clearance: string; look: any; name: string; bg: string; proceeds: number; ownedYears: number; epoch: number };
   nonCompete?: { buyer: string; agencies: string[]; until: number; years: number };
+  earn?: { buyer: string; total: number; paid: number; n: number; next: number };
 }
 const yearOf = (day: number) => gameDate(day).getFullYear();
 export const legacy = (): Legacy | undefined => (G.S as any)?.legacy;
@@ -47,11 +48,12 @@ export function recordExit(sum: any) {
   const net = S.net?.conn || {}, keepNet: Record<string, number> = {};
   for (const id of Object.keys(net)) if (!id.startsWith('p:')) keepNet[id] = net[id];
   const prel: Record<string, number> = {}; for (const [co, p] of Object.entries<any>(S.partners || {})) if (p.rel > 0) prel[co] = p.rel;
-  L.carry = { rel: { ...S.relations }, prel, net: keepNet, rep: S.rep, personal: S.personal || 0, skills: { ...S.player.skills }, xp: { ...S.player.xp }, clearance: S.player.clearance, look: S.player.look, name: S.player.name, bg: S.player.bg, proceeds: sum.proceeds, ownedYears: sum.years, epoch: (S.epoch || 0) + Math.round(Math.ceil(S.day / 365) * 365.25 / 7) * 7 };
+  L.carry = { rel: { ...S.relations }, prel, net: keepNet, rep: S.rep, personal: S.personal || 0, skills: { ...S.player.skills }, xp: { ...S.player.xp }, clearance: S.player.clearance, look: S.player.look, name: S.player.name, bg: S.player.bg, proceeds: sum.proceedsClose ?? sum.proceeds, ownedYears: sum.years, epoch: (S.epoch || 0) + Math.round(Math.ceil(S.day / 365) * 365.25 / 7) * 7 };
   // the people you would hire again
   const keep = (S.employees as Person[]).filter(e => !(e as any).cof && ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level) && e.skill >= 6).sort((a, b) => b.skill - a.skill).slice(0, 6);
   L.alumni = [...(L.alumni || []), ...keep.map(e => ({ name: e.name, look: e.look, fn: e.fn, level: e.level, title: e.title, skill: e.skill, clearance: e.clearance, was: e.title || e.fn, company: sum.company }))].slice(-12);
   L.nonCompete = { buyer: sum.buyer, agencies: sum.agencies || [], until: 0, years: sum.nonCompete || 3 };
+  L.earn = sum.earnMine > 0 ? { buyer: sum.buyer, total: sum.earnMine, paid: 0, n: 0, next: 0 } : undefined;
 }
 
 /** The new company: apply what carries over. Call right after newGame() for the next company. */
@@ -70,6 +72,7 @@ export function applyLegacy(S: GameState, L: Legacy) {
   S.rep = Math.max(0, Math.round(S.rep + (c.rep - 20) * 0.3 + L.fame / 5));
   Object.assign(netState().conn, c.net);
   if (L.nonCompete) s.legacy.nonCompete = { ...L.nonCompete, until: S.day + L.nonCompete.years * 360 };
+  if (L.earn && L.earn.paid < L.earn.total) s.legacy.earn = { ...L.earn, next: S.day + 90 };
   s.legacy.alumniSeen = {};
   log(`Your new company starts with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
 }
@@ -81,6 +84,13 @@ export function nonCompeteBlock(agency: string, prime?: string | null): string {
 }
 export function dailyLegacy() {
   const S: any = G.S, L: any = legacy(); if (!L) return;
+  // earnout installments from the last sale land in your personal account each quarter
+  const ea = L.earn; if (ea && ea.n < 4 && S.day >= ea.next) {
+    const amt = ea.n === 3 ? ea.total - ea.paid : Math.round(ea.total / 4); ea.paid += amt; ea.n++; ea.next = S.day + 90;
+    S.personal = Math.round(((S.personal || 0) + amt) * 100) / 100; (S.plog ||= []).push({ d: S.day, amt, m: `Earnout from ${ea.buyer}` }); if (S.plog.length > 200) S.plog.shift();
+    log(`${ea.buyer} paid earnout installment ${ea.n} of 4: ${money(amt)} to your personal account.`, 'good'); toast(`Earnout payment: ${money(amt)}`);
+    if (ea.n >= 4) L.earn = undefined;
+  }
   const nc = L.nonCompete; if (nc?.until && S.day === nc.until) { log(`Your non-compete with ${nc.buyer} ended. Every agency is open to you again.`, 'good'); toast('Non-compete over'); }
   // people from your last company look you up
   if (S.day > 30 && L.alumni?.length && dayRoll('alum', 1 / 75)) {
