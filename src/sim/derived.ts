@@ -82,7 +82,7 @@ export function inOfficeMult(e: Person) {
   return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1));
 }
 export function wsShare(e: Person, ws: WsId) {
-  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) * hoursOutputMult() : 0;
+  let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) * hoursOutputMult() * ((e as any).mtD === G.S.day ? Math.max(0.4, 1 - ((e as any).mtH || 0) / 8) : 1) * ((e as any).pu >= G.S.day ? 1.05 : 1) : 0;
   if (isCOO(e) && !e.assign.startsWith('c:') && OPS_WS.includes(ws) && e.assign !== ws) v += personOutput(e) * 0.5;
   return v;
 }

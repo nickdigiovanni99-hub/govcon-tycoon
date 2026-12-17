@@ -158,7 +158,7 @@ function priceChips(p) {
   return `<div class="prw-chips">${['aggressive', 'balanced', 'premium'].map(chip).join('')}${custom ? `<button class="prw-chip on" data-os="open" data-v="grid:p:${p.id}"><b>Custom</b><span>${moneyShort(m.price)} a year</span><small>${(m.factor * 100).toFixed(1)}% of the estimate · reads as ${m.band}</small></button>` : ''}</div>`;
 }
 function libRow(it, m?) {
-  const f = A.freshness(it), tags = [it.a ? agency(it.a)?.name || it.a : '', it.dm ? DOMAIN[it.dm] || it.dm : '', it.sz && it.k === 'bp' ? A.SIZE_NAME[it.sz] : ''].filter(Boolean);
+  const f = A.libFreshness(it), tags = [it.a ? agency(it.a)?.name || it.a : '', it.dm ? DOMAIN[it.dm] || it.dm : '', it.sz && it.k === 'bp' ? A.SIZE_NAME[it.sz] : ''].filter(Boolean);
   return `<div class="prw-lib"><span class="prw-lk ${it.k}">${ic(it.k === 'bp' ? GL.doc : CHART)}</span><span class="prw-ln"><b>${esc(it.n)}</b><small>${it.val ? esc(it.val) + ' · ' : ''}${esc(tags.join(' · ') || (it.k === 'mx' ? 'Whole company' : 'General purpose'))}${it.src ? ' · from ' + esc(it.src) : ''}${it.by ? ' · by ' + esc(it.by) : ''}</small></span>
     ${m ? `<i class="otag ${m.rel >= 0.8 ? 'good' : ''}">${esc(cap(m.why))}</i>` : `<i class="otag ${f >= 0.99 ? 'good' : f > 0.6 ? 'mid' : ''}">${f >= 0.99 ? 'Fresh' : f > 0.6 ? 'Aging' : 'Stale'}</i>`}
     <span class="prw-str" title="Strength ${it.s} of 100${f < 0.99 ? `, counted at ${Math.round(f * 100)}% for age` : ''}"><span class="obar"><i style="width:${it.s}%"></i></span>${it.s}</span></div>`;
@@ -338,7 +338,7 @@ export function hubParts(w, side: string) {
       : '';
     body = `<p class="sub ph-what">Every proposal you have sent, newest first. Select one for its result and debrief.${decided ? ` ${won} won of ${decided} decided.` : ''}</p><div class="ph-list">${log.length ? `<div class="ph-row ph-hdr"><span>Proposal</span><span class="num">Price</span><span class="num">Quality</span><span class="num">Win chance</span><span class="num">Result</span></div>` + log.map(r => row(r) + (sel === r ? det : '')).join('') : `<div class="ph-empty">${ic(GL.doc)}<p><b>Nothing submitted yet.</b> When you submit a proposal it moves here from Active proposals, and its result and debrief show up on the award date.</p></div>`}</div>`;
   } else if (tab === 'bp' || tab === 'mx') {
-    const items = (tab === 'bp' ? bp : mx).slice().sort((a, b) => b.s * A.freshness(b) - a.s * A.freshness(a)), cap20 = A.BALANCE.proposal.libraryMax;
+    const items = (tab === 'bp' ? bp : mx).slice().sort((a, b) => b.s * A.libFreshness(b) - a.s * A.libFreshness(a)), cap20 = A.BALANCE.proposal.libraryMax;
     const libs = A.librarians();
     const what = tab === 'bp'
       ? `Reusable sections. Each proposal you submit with quality 40 or better files one or two of its best sections here; a win makes them stronger and adds a past performance write-up. ${libs.length ? `${esc(libs.slice(0, 3).map(e => e.name.split(' ')[0]).join(', '))}${libs.length > 3 ? ` and ${libs.length - 3} more` : ''} also file sections on their own.` : 'Proposal coordinators, editors and production managers also file sections on their own.'}`

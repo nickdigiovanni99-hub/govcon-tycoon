@@ -190,7 +190,7 @@ function gen(i: number, s: number, src: string, w: number): LibItem { const t = 
 /** The summed item value that gives a library level (the inverse of the level curve). */
 const sigmaFor = (level: number) => -LIB_K * Math.log(1 - Math.min(B.proposal.libraryMax - 0.6, Math.max(0, level)) / B.proposal.libraryMax);
 const sigmaOf = (L: Lib) => L.items.reduce((a, it) => a + worth(it) * 0.7, 0);
-const worth = (it: LibItem) => it.s / 100 * freshness(it) * (it.w || 1);
+const worth = (it: LibItem) => it.s / 100 * libFreshness(it) * (it.w || 1);
 /** The library, created on first use. An older save's library number becomes that many general-purpose sections. */
 export function lib(): Lib {
   const S = G.S as any; let L: Lib = S.lib;
@@ -211,7 +211,7 @@ export function lib(): Lib {
   return L;
 }
 /** Freshness: full for a year, then fading to 40% by year three. Reusing or re-earning an item resets it. */
-export function freshness(it: LibItem) { const age = G.S.day - it.d; return age <= 360 ? 1 : Math.max(0.4, 1 - (age - 360) / 720 * 0.6); }
+export function libFreshness(it: LibItem) { const age = G.S.day - it.d; return age <= 360 ? 1 : Math.max(0.4, 1 - (age - 360) / 720 * 0.6); }
 /** How well an item fits a bid: general items 0.7; tagged items 0.4 plus agency, service area and size matches. */
 export function relevance(it: LibItem, o: Opp) {
   if (!it.a && !it.dm && !it.sz) return 0.7;
@@ -227,7 +227,7 @@ export function libFor(o: Opp) {
   if (!libCache || libCache.k !== k) libCache = { k, m: new Map() };
   const key = o.id + '|' + o.agency + '|' + o.domain; let r = libCache.m.get(key); if (r) return r;
   const matches: LibMatch[] = L.items.map(it => {
-    const fresh = freshness(it), rel = relevance(it, o);
+    const fresh = libFreshness(it), rel = relevance(it, o);
     const why = [it.a && it.a === o.agency ? 'same agency' : '', it.dm && it.dm === o.domain ? 'same service area' : '', it.sz && it.sz === sizeClass(o.value) ? 'same size' : ''].filter(Boolean).join(', ') || (!it.a && !it.dm ? 'general purpose' : 'other work');
     return { it, v: worth(it) * rel, fresh, rel, why };
   }).sort((a, b) => b.v - a.v);

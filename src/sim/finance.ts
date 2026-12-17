@@ -33,6 +33,7 @@ export function cparsBreakdown(c: Contract) {
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
   { const kc = teamStat('k.comply') * C.contractsWeight; if (kc) b.add('Contracts and compliance team', Math.round(kc * 100) / 100); }
   for (const [l, v] of deliveryLines(c, k.staff)) b.add(l, v);
+  { const mb = (c as any).mb; if (mb && mb[0] >= G.S.day) b.add('Recent reviews with the customer and team', mb[1]); }
   if (hasCap('qa')) b.add('Quality program', 0.2);
   if (hasCap('excel')) b.add('Delivery excellence', 0.2);
   const S = G.S, n = S.employees.length;

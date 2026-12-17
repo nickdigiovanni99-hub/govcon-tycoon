@@ -16,7 +16,7 @@ import type { Person } from '../core/state';
 // ---------- weekly tallies ----------
 type Tally = Record<string, Record<string, number>>;
 function wk(): Tally { const S = G.S as any; return (S.wk ||= {}); }
-export function tally(team: string, key: string, n = 1) { const t = wk(); (t[team] ||= {})[key] = (t[team][key] || 0) + n; }
+export function tally(team: string, key: string, n = 1) { const t = wk(); (t[team] ||= {})[key] = (t[team][key] || 0) + n; const u = ((G.S as any).wtt ||= {}); (u[team] ||= {})[key] = (u[team][key] || 0) + n; }
 
 // ---------- chores ----------
 export interface ChoreDef { id: string; name: string; every: number; team: WsId; vendor: string; e: (n: number) => number; h: (n: number) => number; need: (n: number) => boolean; perCap: number; late: string }

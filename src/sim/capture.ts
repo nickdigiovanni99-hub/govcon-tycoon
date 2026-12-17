@@ -84,7 +84,7 @@ export function dailyCapture() {
     for (const o of tracked) {
       const e = leadPerson(o, 'cap');
       const out = (e ? leadOutput(e, 'cap', loads.get(e.id)?.length || 1) * capF(e) : 0) + sup / tracked.length;
-      const g = Math.min(100, o.capture + C.bdDailyCapture * out * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g);
+      const g = Math.min(100, o.capture + C.bdDailyCapture * out * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g); if (e) personTally(e.id, 'cap', g);
       if (!e) continue;
       // the lead does the visible steps on their own: answer the sources sought, meet the program office
       if (o.stage === 'sources' && !o.rfiDone && rng.chance(0.2)) {

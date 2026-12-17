@@ -243,7 +243,7 @@ const SEC_CH = { 'Capture and BD': 'capture', 'Proposals': 'proposals', 'Recruit
 const members = (ch) => { const c = CHANNELS.find(x => x.id === ch); const S = G.S; if (!c || !c.ws) return S.employees; return S.employees.filter(e => c.ws === 'c:' ? String(e.assign).startsWith('c:') : e.assign === c.ws || (e.areas || []).includes(c.ws)); };
 let HUD_KEY = '', HUD_CACHE: Record<string, any[]> = {};
 function huddle() {
-  const S = G.S as any, reps = S.reports || [], key = `${S.log.length}|${S.log[0]?.text}|${S.day}|${Math.floor(S.hour)}|${reps.length}|${S.employees.length}`;
+  const S = G.S as any, reps = S.reports || [], key = `${S.log.length}|${S.log[0]?.text}|${S.day}|${Math.floor(S.hour)}|${reps.length}|${S.employees.length}|${S.talk?.n || 0}`;
   if (key === HUD_KEY) return HUD_CACHE;
   const out: Record<string, any[]> = {}; for (const c of CHANNELS) out[c.id] = [];
   const lead = (ch) => { const m = members(ch); return m.length ? m.slice().sort((a, b) => b.skill - a.skill)[0].name : 'Ops bot'; };
@@ -261,6 +261,7 @@ function huddle() {
     if (!ch) continue;
     out[ch].push({ id: 'l' + hashS(l.day + l.text), who: ch === 'general' ? 'HR bot' : lead(ch), text: l.text, d: l.day, bot: ch === 'general' });
   }
+  for (const p of (S.phone?.cposts || [])) if (out[p.ch]) out[p.ch].push(p); // what you and your people said in the channel (src/sim/talk.ts)
   chatter(out, lead);
   for (const k in out) out[k].sort((a, b) => a.d - b.d || (a.h || 0) - (b.h || 0));
   HUD_KEY = key; HUD_CACHE = out; return out;
