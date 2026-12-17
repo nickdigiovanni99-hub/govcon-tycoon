@@ -129,7 +129,7 @@ export class Interior3D {
   sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fill: THREE.PointLight;
   room = new THREE.Group(); key = ''; sig = ''; ready = false; failed = false;
   bodies = new Map<string, Body>(); w = 8; d = 6;
-  yawOff = 0; zoom = 1; tgt = new THREE.Vector3(); doors: THREE.Mesh[] = []; glows: THREE.MeshStandardMaterial[] = []; glass: THREE.MeshStandardMaterial[] = [];
+  pools = new THREE.Group(); yawOff = 0; zoom = 1; tgt = new THREE.Vector3(); doors: THREE.Mesh[] = []; glows: THREE.MeshStandardMaterial[] = []; glass: THREE.MeshStandardMaterial[] = [];
   canvas: HTMLCanvasElement;
   panelPx = 0; offPx = -1; cat: THREE.Group | null = null; ghost = new THREE.Group(); ghostSig = ''; hideU: string | null = null; ray = new THREE.Raycaster();
   constructor(canvas: HTMLCanvasElement) {
@@ -144,6 +144,7 @@ export class Interior3D {
     const s = this.sun = new THREE.DirectionalLight('#fff0d8', 2.4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     s.shadow.bias = -0.0005; s.shadow.normalBias = 0.03; this.scene.add(s, s.target);
     this.fill = new THREE.PointLight('#ffe2b8', 0, 14, 1.6); this.scene.add(this.fill);
+    this.scene.add(this.pools);
     this.scene.add(this.room, this.ghost);
   }
   /** Rebuild the room when the scene, its layout or its props change. */
@@ -180,6 +181,12 @@ export class Interior3D {
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = 60; sc.updateProjectionMatrix();
       s.position.set(d.w / 2 - 9, 14, -d.d / 2 - 7); s.target.position.set(d.w / 2, 0, -d.d / 2);
       this.fill.position.set(d.w / 2, 2.4, -d.d / 2); this.fill.distance = Math.max(d.w, d.d) * 1.6;
+      // ceiling lights: soft pools on the floor under a grid of fixtures, lit after dark
+      this.pools.clear();
+      const nx = Math.max(1, Math.round(d.w / 3.2)), ny = Math.max(1, Math.round(d.d / 3.2));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const m = new THREE.Mesh(POOL_GEO, POOL_MAT); m.position.set((i + 0.5) * d.w / nx, 0.015, -(j + 0.5) * d.d / ny); m.rotation.x = -Math.PI / 2; m.scale.setScalar(Math.max(d.w / nx, d.d / ny) * 1.5 / 3.4); m.renderOrder = 1; this.pools.add(m);
+      }
       this.ready = true;
     } catch (e) { console.warn('3D room unavailable', key, e); this.failed = true; }
   }
@@ -232,7 +239,7 @@ export class Interior3D {
     // light by the hour: daylight through the windows, warm lamps after dark
     const day = hour >= 7 && hour <= 18 ? 1 : hour > 18 && hour < 20 ? 1 - (hour - 18) / 2 : hour > 5 && hour < 7 ? (hour - 5) / 2 : 0;
     this.sun.intensity = 0.12 + 2.3 * day; this.sun.color.set(day > 0.5 ? '#fff0d8' : day > 0.05 ? '#ffb877' : '#8fa6d0');
-    this.hemi.intensity = 0.28 + 0.87 * day; this.hemi.color.set(day > 0.3 ? '#f4f1ea' : '#a9b4c8'); this.fill.intensity = (1 - day) * 16;
+    this.hemi.intensity = 0.5 + 0.65 * day; this.hemi.color.set(day > 0.3 ? '#f4f1ea' : '#e8dcc8'); this.fill.intensity = (1 - day) * 16; POOL_MAT.opacity = (1 - day) * 0.26;
     (this.scene as any).environmentIntensity = 0.15 + 0.3 * day;
     for (const m of this.glass) { m.color.copy(m.userData.day).lerp(NIGHT_GLASS, 1 - day); m.opacity = 0.28 + (1 - day) * 0.6; }
     for (const m of this.glows) m.emissiveIntensity = (m.userData.glow || 1) * (0.6 + (1 - day) * 1.6);
@@ -297,6 +304,13 @@ export class Interior3D {
 
 const SIT_BACK = 0.2;
 const GHOST_OK = new THREE.MeshStandardMaterial({ color: '#46be78', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#1d5a35', emissiveIntensity: 0.4 });
+function poolTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,236,200,1)'); r.addColorStop(0.45, 'rgba(255,226,180,0.45)'); r.addColorStop(1, 'rgba(255,220,170,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const POOL_GEO = new THREE.PlaneGeometry(3.4, 3.4);
+const POOL_MAT = new THREE.MeshBasicMaterial({ map: poolTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 const GHOST_BAD = new THREE.MeshStandardMaterial({ color: '#dc463c', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#5a1d1d', emissiveIntensity: 0.4 });
 const NIGHT_GLASS = new THREE.Color('#0d1626');
 let IV: Interior3D | null = null;
