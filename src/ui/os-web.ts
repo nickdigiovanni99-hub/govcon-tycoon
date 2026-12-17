@@ -140,7 +140,7 @@ function gateway(p: Page): Out {
 
 // ---------- Entity Registry ----------
 function registry(p: Page): Out {
-  const S = G.S, hx = (n: number, len: number) => { let h = (S.seed * 2654435761 + n * 97) >>> 0, out = ''; const al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; for (let i = 0; i < len; i++) { out += al[h % al.length]; h = (Math.imul(h, 1103515245) + 12345) >>> 0; } return out; };
+  const S = G.S, hx = (n: number, len: number) => { let h = (A.worldSeed() * 2654435761 + n * 97) >>> 0, out = ''; const al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; for (let i = 0; i < len; i++) { out += al[h % al.length]; h = (Math.imul(h, 1103515245) + 12345) >>> 0; } return out; };
   if (!S.registered) return { title: 'Entity Registry', body: `<div class="ws-hero"><div><h1>Register your company</h1><p class="ws-sub">A registration gives ${esc(S.player.company)} its unique entity ID and CAGE code. You need both to bid as a prime contractor.</p></div></div>
     ${empty('No registration on file', 'Registering takes about three hours of forms: ownership, banking, representations and certifications. Subcontracts and micro-purchases do not need it, everything else does.', DO('do', 'register', `Start the registration ${costLine(ACT.register.e, ACT.register.h)}`, 'pri', busy()), 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3')}
     <section class="ws-card"><h2>What you will need</h2><ul class="ws-ul"><li>Legal business name and address</li><li>Ownership and size information</li><li>A bank account for payments</li><li>About three quiet hours</li></ul></section>` };
@@ -334,7 +334,7 @@ function brightpath(p: Page): Out {
 const HANDLES = ['cleared_and_tired', 'LPTA_survivor', 'section_m_enjoyer', 'badge_flipper', 'ffp_or_bust', 'recompete_ghost', 'pwin_is_a_feeling', 'tote_bag_baron', 'orals_coach_42', 'incumbent_tears', 'cage_code_kid', 'wrap_rate_wizard', 'page_limit_pat', 'gs13_step_never'];
 function threads() {
   const S = G.S, co = S.player.company, wk = Math.floor((S.day - 1) / 7), out: { t: string; you: boolean; hot: number; posts: string[] }[] = [];
-  const pick = (k: number) => HANDLES[(wk * 5 + k * 3 + S.seed) % HANDLES.length >>> 0] || HANDLES[k % HANDLES.length];
+  const pick = (k: number) => HANDLES[(wk * 5 + k * 3 + A.worldSeed()) % HANDLES.length >>> 0] || HANDLES[k % HANDLES.length];
   const win = S.log.find(l => /^You won\b|won the/.test(l.text) && S.day - l.day <= 21), loss = S.log.find(l => /\blost\b.*\bto\b|not selected/i.test(l.text) && S.day - l.day <= 21);
   const n = S.employees.length, rep = Math.round(S.rep), top = [...A.rivals()].sort((a, b) => b.str - a.str)[0];
   if (win) out.push({ t: `Did ${co} really just win that?`, you: true, hot: 48 + rep, posts: [`Saw the award notice. ${co}. Anyone know them?`, rep >= 50 ? 'They have been everywhere this year. Good past performance, people stay.' : n < 10 ? `It is like ${n + 1} people and a founder who does not sleep.` : 'New-ish shop. Their proposals are clean, I will give them that.', 'Protest incoming in 3, 2, 1.', 'Nobody is protesting. The incumbent phoned it in and you all know it.'] });

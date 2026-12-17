@@ -36,7 +36,9 @@ export const NET_SIZE = 24000;
 // ---------- hashing: everything about a generated person comes from these ----------
 function mix(a: number, b: number) { let h = (a ^ Math.imul((b + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0; h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d) >>> 0; h ^= h >>> 12; h = Math.imul(h, 0x297a2d39) >>> 0; h ^= h >>> 15; return h >>> 0; }
 const hstr = (s: string, k = 7) => { let h = k >>> 0; for (let i = 0; i < s.length; i++) h = mix(h, s.charCodeAt(i)); return h; };
-const seed = () => ((G.S as any).seed | 0) >>> 0;
+/** The world's own seed, fixed the first time the network is touched. (S.seed is the running state of the game's random numbers and changes with every save.) */
+export const worldSeed = () => { const S = G.S as any, n = (S.net ||= {}); if (n.ws == null) n.ws = (S.seed | 0) >>> 0; return n.ws as number; };
+const seed = worldSeed;
 /** The k-th random number of person n: an integer, stable for the life of the save. */
 const R = (n: number, k: number) => mix(mix(seed(), n), k);
 const U = (n: number, k: number) => R(n, k) / 4294967296;
@@ -118,7 +120,7 @@ function worldSkill(n: number) { const x = index(), L = LEVELS[x.lv[n]] || LEVEL
 /** Endorsements and recommendations: skill plus noise. Two people with the same count can be two points apart. */
 function signal(skill: number, lvi: number, h: number) { const noise = (h % 5) - 2, n2 = ((h >>> 4) % 3) - 1; return { endorse: Math.max(0, Math.round((skill + noise) * 6 + lvi * 5 + (h >>> 8) % 7)), recs: Math.max(0, Math.round((skill + n2 * 2) / 3 + (lvi > 4 ? 1 : 0) - 1)) }; }
 function history(h: number, fn: string, lvi: number, years: number, curOrg: string, curTitle: string, since?: number): Job[] {
-  const y = yearNow(), jobs: Job[] = [], nPast = Math.min(3, Math.max(0, Math.floor(lvi / 2) + (h % 2)));
+  const y = 2025, jobs: Job[] = [], nPast = Math.min(3, Math.max(0, Math.floor(lvi / 2) + (h % 2)));
   let end = since ?? y - (1 + (h >>> 3) % Math.max(1, Math.min(6, years || 1)));
   if (end > y) end = y;
   jobs.push({ title: curTitle, org: curOrg, from: end, to: null });
@@ -220,7 +222,8 @@ interface NetState {
 }
 function net(): NetState {
   const S = G.S as any;
-  const n: NetState = (S.net ||= { conn: {}, out: {}, inc: [], msgs: {}, pend: [], posts: [], pull: {}, meet: {}, notes: [], unread: 0, seq: 1, v: 0 });
+  const n: NetState = (S.net ||= {});
+  if (!n.conn) Object.assign(n, { conn: {}, out: {}, inc: [], msgs: {}, pend: [], posts: [], pull: {}, meet: {}, notes: [], unread: 0, seq: 1, v: 0 });
   if (S.web?.conn && !n.v) { for (const id of Object.keys(S.web.conn)) n.conn[id] ??= S.web.conn[id]; } // notes sent on the first version of the site count as connections
   n.v ||= 1; return n;
 }
@@ -370,6 +373,7 @@ function makePost(k: NetPost['k'], text: string, ref: string | undefined, power:
   if (k === 'hire') { const e = S.employees.find(x => x.id === ref); if (e) { e.morale = Math.min(100, e.morale + 3 * m); fx.push(`${e.name.split(' ')[0]}'s morale +${(3 * m).toFixed(1)}`); } }
   if (k === 'job') { const b = Math.min(1.5, 0.4 + total * 0.04) * m; for (const r of S.reqs) if (!ref || r.id === ref) r.acc += b; if (S.reqs.length) fx.push(`about ${b.toFixed(1)} more applicant${b >= 1.5 ? 's' : ''} per open requisition`); }
   if (k === 'share' || k === 'win') { let c = 0; for (const id of likes) { if (c >= 3) break; const p = id.startsWith('g:') ? netProfile(id) : worldId(id) >= 0 ? worldProfile(+id) : null; if (p?.office) { addRel(p.office, 0.4 * m); c++; } else if (p?.co) { addPrel(p.co, 0.4 * m); c++; } } if (c) fx.push(`a small nudge with ${c} customer or partner contact${c === 1 ? '' : 's'}`); }
+  if (k === 'share') { const r = Math.min(0.15, total * 0.006) * m; addRep(r); fx.push(`reputation +${r.toFixed(2)}`); }
   if (k === 'share') for (const [id] of com) { const e = S.employees.find(x => 'p:' + x.id === id); if (e) e.morale = Math.min(100, e.morale + 0.5); }
   const p: NetPost = { id: n.seq++, d: S.day, h: Math.round(S.hour * 10) / 10, k, t: text.slice(0, 280), ref, likes, n: total, com, by, fx: fx.join(', ') };
   n.posts.unshift(p); if (n.posts.length > NET.maxPosts) n.posts.length = NET.maxPosts;
@@ -409,10 +413,10 @@ export function netFeed(): NetFeedItem[] {
   const wk = weeklyNews(), arts = [wk.lead, ...wk.briefs].filter(Boolean) as { head: string; body: string }[], mon = S.day - ((S.day - 1) % 7);
   arts.slice(0, 2).forEach((a, i) => out.push({ key: 'a' + wk.week + i, d: mon + 0.3 - i * 0.01, who: '', whoName: 'The Beltway Ledger', whoLine: 'Trade paper · this week', text: `${a.head}. ${a.body}`, kind: 'news', n: 40 + hstr(a.head) % 300, art: i, link: 'beltwayledger.web' }));
   // new hires and anniversaries
-  for (const e of S.employees) if ((e.hiredDay || -99) > S.day - 10 && isConn('p:' + e.id)) out.push({ key: 'h' + e.id, d: (e.hiredDay || 0) + 0.5, who: 'p:' + e.id, whoName: e.name, whoLine: `${titleOf(e)} at ${S.player.company}`, text: `I am happy to share that I am starting a new position as ${titleOf(e)} at ${S.player.company}.`, kind: 'job', n: 15 + hstr(e.id) % 60 });
+  for (const e of S.employees) if ((e.hiredDay || -99) > S.day - 10 && isConn('p:' + e.id)) out.push({ key: 'h' + e.id, d: (e.hiredDay || 0) + 0.5, who: 'p:' + e.id, whoName: e.name, whoLine: `${titleOf(e)} at ${S.player.company}`, text: `I am happy to share that I am starting a new position as ${titleOf(e)} at ${S.player.company}.`, kind: 'move', n: 15 + hstr(e.id) % 60 });
   const conns = Object.keys(n.conn).filter(id => worldId(id) >= 0);
   for (let i = 0; i < Math.min(5, conns.length); i++) { const dd = S.day - i * 2, id = conns[mix(mix(seed(), dd), 77) % conns.length], w = +id, p = worldProfile(w), list = WORLD_POSTS[p.fn] || WORLD_POSTS.pm, ann = mix(w, dd) % 4 === 0;
-    out.push({ key: 'c' + id + dd, d: dd + 0.2 + (mix(w, 3) % 50) / 100, who: id, whoName: p.name, whoLine: p.headline, text: ann ? `Celebrating ${Math.max(1, yearNow() - p.jobs[0].from)} year${yearNow() - p.jobs[0].from > 1 ? 's' : ''} at ${p.org}. Grateful for the team.` : list[mix(w, dd) % list.length], kind: ann ? 'job' : 'chat', n: 5 + mix(w, dd + 1) % 70 }); }
+    out.push({ key: 'c' + id + dd, d: dd + 0.2 + (mix(w, 3) % 50) / 100, who: id, whoName: p.name, whoLine: p.headline, text: ann ? `Celebrating ${Math.max(1, yearNow() - p.jobs[0].from)} year${yearNow() - p.jobs[0].from > 1 ? 's' : ''} at ${p.org}. Grateful for the team.` : list[mix(w, dd) % list.length], kind: ann ? 'move' : 'chat', n: 5 + mix(w, dd + 1) % 70 }); }
   // the wider industry
   for (let i = 0; i < 5; i++) { const dd = S.day - i, w = mix(mix(seed(), dd), 91 + i) % NET_SIZE, p = worldProfile(w), list = WORLD_POSTS[p.fn] || WORLD_POSTS.pm; void x;
     out.push({ key: 'w' + w + dd, d: dd + 0.1 + (mix(w, 5) % 60) / 100, who: String(w), whoName: p.name, whoLine: p.headline, text: list[mix(w, dd) % list.length], kind: 'chat', n: 3 + mix(w, dd + 2) % 140 }); }

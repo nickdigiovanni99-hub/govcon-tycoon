@@ -20,7 +20,7 @@ function connBtn(id: string, sm = true) {
   if (st === 'self') return '';
   if (st === 'connected') return chip('Connected', 'good');
   if (st === 'sent') return `<span class="rk-pend">${ic(ICN.clock)}Request sent</span>`;
-  if (st === 'incoming') return `${X('nacc', id, 'Accept', (sm ? 'sm ' : '') + 'pri')}${X('nign', id, 'Ignore', (sm ? 'sm ' : '') + 'ghost')}`;
+  if (st === 'incoming') return `<span class="rk-two">${X('nacc', id, 'Accept', (sm ? 'sm ' : '') + 'pri')}${X('nign', id, 'Ignore', (sm ? 'sm ' : '') + 'ghost')}</span>`;
   return X('nconn', id, `${ic(ICN.plus)}Connect`, (sm ? 'sm ' : '') + 'pri', lim.req <= 0 || busy(), lim.req <= 0 ? 'Daily request limit reached' : `${Math.round(A.acceptOdds(id) * 100)}% likely to accept`);
 }
 function personRow(id: string, extra = '') {
@@ -41,7 +41,7 @@ function rail(cur: string) {
 const page = (cur: string, title: string, mid: string, right = '') => ({ title: title + ' - Rolodeck', wide: true, body: `<div class="rk ${right ? '' : 'two'}">${rail(cur)}<div class="rk-mid">${mid}</div>${right ? `<aside class="rk-right">${right}</aside>` : ''}</div>` });
 
 // ---------- feed ----------
-const KIND_TAG = { win: 'Award', hire: 'New hire', job: 'Hiring', thought: '', share: 'Shared article', rival: 'Award', news: 'News', chat: '' };
+const KIND_TAG = { win: 'Award', hire: 'New hire', job: 'Hiring', thought: '', share: 'Shared article', rival: 'Award', news: 'News', chat: '', move: 'Career' };
 function likers(p) {
   const sh = A.postShown(p), names = sh.likes.map(id => A.netProfile(id)).filter(Boolean);
   if (!sh.n) return '<p class="rk-nolike">No reactions yet. They come in over a day or two.</p>';
@@ -100,7 +100,7 @@ function profile(p0) {
   const S = G.S, id = decodeURIComponent(p0.path.slice(2)), p = A.netProfile(id);
   if (!p) return page('', 'Profile not found', empty('This profile is not available', 'They may have left the network, or the link is wrong.', L(U(H, 'search'), 'Find people', 'wbtn pri')));
   const me = p.kind === 'me', m = me ? 0 : A.netMutuals(p.id), posts = A.profilePosts(p), st = A.connState(p.id), mine = me ? A.netPosts().slice(0, 3) : [];
-  const edit = me && p0.q.edit ? `<section class="ws-card rk-edit"><h2>Edit your profile</h2><label><span>Headline</span><input class="rk-in rk-head" maxlength="120" value="${esc(A.netState().head || '')}" placeholder="${esc(`Founder and CEO at ${S.player.company}`)}"></label><label><span>About</span><textarea class="rk-ta rk-about" rows="3" maxlength="400" placeholder="Leave blank and Rolodeck writes it from your company record.">${esc(A.netState().about || '')}</textarea></label><div class="ws-acts">${X('nsave', '', 'Save', 'pri')}${L(U(H, 'me'), 'Cancel', 'wbtn ghost')}</div><p class="ws-sub">Your experience and numbers update by themselves as the company grows.</p></section>` : '';
+  const edit = me && p0.q.edit ? `<section class="ws-card rk-edit"><h2>Edit your profile</h2><label><span>Headline</span><input class="rk-in rk-hl" maxlength="120" value="${esc(A.netState().head || '')}" placeholder="${esc(`Founder and CEO at ${S.player.company}`)}"></label><label><span>About</span><textarea class="rk-ta rk-about" rows="3" maxlength="400" placeholder="Leave blank and Rolodeck writes it from your company record.">${esc(A.netState().about || '')}</textarea></label><div class="ws-acts">${X('nsave', '', 'Save', 'pri')}${L(U(H, 'me'), 'Cancel', 'wbtn ghost')}</div><p class="ws-sub">Your experience and numbers update by themselves as the company grows.</p></section>` : '';
   const head = `<section class="ws-card rk-head"><i class="rk-ban" style="--h:${hue(p.name)}"></i><div class="rk-hin">${av(p.name, 'xxl')}<div class="rk-hwho"><h1>${esc(p.name)}</h1><p>${esc(p.headline)}</p><small>${ic(ICN.pin)}${esc(p.loc)} · ${p.followers.toLocaleString('en-US')} followers${m ? ` · ${m} mutual connection${m === 1 ? '' : 's'}` : ''}</small>
       <div class="rk-tags">${chip(ORG_TAG[p.orgKind] || 'Industry')}${p.clearance !== 'None' ? chip(p.clearance + ' clearance') : ''}${p.open && !me ? chip('Open to work', 'good') : ''}${me ? chip(A.careerTier().name) : chip(p.fnName)}</div></div>
       <div class="rk-hact">${me ? L(U(H, 'me', { edit: 1 }), 'Edit profile', 'wbtn') : connBtn(p.id, false)}${!me && st === 'connected' ? X('nrem', p.id, 'Remove', 'ghost sm') : ''}${!me && st === 'sent' ? X('nwd', p.id, 'Withdraw', 'ghost sm') : ''}</div></div></section>`;
@@ -181,7 +181,7 @@ export function netCmd(w, cmd: string, arg: string, el: HTMLElement, go) {
     case 'nmeet': return run(A.netHoldMeeting(arg));
     case 'nmsg': { const i = arg.lastIndexOf('|'), r = A.netMessage(arg.slice(0, i), arg.slice(i + 1)); if (!r) A.toast('Message sent. Replies show up under Messages.'); return run(r); }
     case 'npost': { const [k, ref0] = arg.split('|'), ref = ref0 != null ? ref0 : (box?.querySelector('.rk-ref') as HTMLSelectElement)?.value, text = (box?.querySelector('.rk-ta') as HTMLTextAreaElement)?.value || ''; const r = A.netPost(k, ref, ref0 != null ? '' : text); if (!r) go(w, U(H, '')); return run(r); }
-    case 'nsave': { A.netSetProfile((box?.querySelector('.rk-head') as HTMLInputElement)?.value || '', (box?.querySelector('.rk-about') as HTMLTextAreaElement)?.value || ''); go(w, U(H, 'me')); return run(''); }
+    case 'nsave': { A.netSetProfile((box?.querySelector(".rk-hl") as HTMLInputElement)?.value || '', (box?.querySelector('.rk-about') as HTMLTextAreaElement)?.value || ''); go(w, U(H, 'me')); return run(''); }
   }
   return false;
 }
