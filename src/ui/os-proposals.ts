@@ -34,7 +34,7 @@ export function propAct(a: string, id: string, b?: HTMLElement): boolean {
   css();
   switch (a) {
     case 'write': openPageTyping(id); return true;
-    case 'qdraft': A.doAction('writeProp', id); return true;
+    case 'qdraft': { const r = A.doAction('writeProp', id); if (r) A.toast(r, 'bad'); return true; }
     case 'crewadd': { const [pid, eid] = id.split('|'); const r = A.pinCrew(pid, eid); if (r) A.toast(r, 'bad'); A.changed(); return true; }
     case 'crewrm': { const [pid, eid] = id.split('|'); const r = A.unpinCrew(pid, eid); if (r) A.toast(r, 'bad'); A.changed(); return true; }
   }
@@ -82,9 +82,9 @@ export function quillParts(w) {
 }
 function startHere() {
   const S = G.S, rfps = S.opps.filter(o => o.stage === 'rfp' && !A.canBid(o)).sort((a, b) => A.winChance(b, null) - A.winChance(a, null)).slice(0, 4);
-  return `<div class="pw"><div class="pw-in"><section class="pw-card pw-empty">${ic(GL.quill)}<h2>No proposal in writing</h2>
+  return `<div class="prw"><div class="prw-in"><section class="prw-card prw-empty">${ic(GL.quill)}<h2>No proposal in writing</h2>
     <p>A proposal starts from an RFP. ${rfps.length ? 'These are open right now. Start one and it opens here.' : 'Nothing is open for bids right now. Scan SAM or work your pursuits in Beacon until an RFP drops.'}</p>
-    ${rfps.map(o => `<div class="pw-rfp"><span><b>${esc(o.title)}</b><small>${esc(buyer(o.office)?.short || '')} · ${valOf(o)} · due ${day(o.due)} · ${A.winChance(o, null)}% win chance today</small></span><button class="btn pri sm" data-act="pursue" data-id="${o.id}">Start the proposal</button></div>`).join('')}
+    ${rfps.map(o => `<div class="prw-rfp"><span><b>${esc(o.title)}</b><small>${esc(buyer(o.office)?.short || '')} · ${valOf(o)} · due ${day(o.due)} · ${A.winChance(o, null)}% win chance today</small></span><button class="btn pri sm" data-act="pursue" data-id="${o.id}">Start the proposal</button></div>`).join('')}
     <div class="acts"><button class="obtn" data-os="open" data-v="pipe">${ic(GL.crm)}Open the pipeline in Beacon</button></div></section></div></div>`;
 }
 /** The one screen for a proposal: due date, pages and the next action, crew, reviews, price, library, win chance, submit. */
@@ -93,56 +93,56 @@ function workspace(w, p) {
   const t = A.propTeam(p, true), c = A.pageCost(p), partial = A.pagePartial(p), why = left > 0 ? A.pageBlock(p) : '';
   const small = o.tier === 'micro' || o.tier === 'vehicle';
   // 1. header
-  const head = `<header class="pw-head"><div class="pw-t"><small>${esc(buyer(o.office)?.name || '')} · ${esc(A.BALANCE.tiers[o.tier]?.name || '')} · ${valOf(o)}</small><h1>${esc(o.title)}</h1></div>
-    <div class="pw-due ${d <= 3 ? 'bad' : d <= 7 ? 'mid' : ''}"><b>${Math.max(0, d)}</b><span>${d === 1 ? 'day left' : 'days left'}</span><small>Due ${dateLabel(o.due, { weekday: 'short', month: 'short', day: 'numeric' })}</small></div>
-    <div class="pw-ch ${chanceCls(ch)}"><b>${ch}%</b><span>win chance</span><small>Quality ${p.quality} of 100</small></div></header>`;
+  const head = `<header class="prw-head"><div class="prw-t"><small>${esc(buyer(o.office)?.name || '')} · ${esc(A.BALANCE.tiers[o.tier]?.name || '')} · ${valOf(o)}</small><h1>${esc(o.title)}</h1></div>
+    <div class="prw-due ${d <= 3 ? 'bad' : d <= 7 ? 'mid' : ''}"><b>${Math.max(0, d)}</b><span>${d === 1 ? 'day left' : 'days left'}</span><small>Due ${dateLabel(o.due, { weekday: 'short', month: 'short', day: 'numeric' })}</small></div>
+    <div class="prw-ch ${chanceCls(ch)}"><b>${ch}%</b><span>win chance</span><small>Quality ${p.quality} of 100</small></div></header>`;
   // 2. pages
   const tiles = Array.from({ length: n }, (_, i) => {
     const g = pg[i];
-    if (g) return `<div class="pw-pg done ${qCls(g.q)}" title="${esc(pageTitle(g, i))}"><i>${i + 1}</i><b>${g.q}</b><span>${g.by === 'you' ? 'You' : g.k === 'old' ? 'Earlier' : esc(String(g.n).split(' ')[0])}</span>${g.ed ? `<em title="Edited by ${esc(g.ed)}">${ic(GL.check)}Edited</em>` : g.k === 'quick' ? '<em class="q">Quick draft</em>' : g.k === 'typed' ? `<em class="q">${g.acc}% clean</em>` : ''}</div>`;
-    if (i === done) return `<div class="pw-pg next" style="--f:${Math.round(partial * 100)}%"><i>${i + 1}</i><b>${partial > 0.02 ? Math.round(partial * 100) + '%' : 'Next'}</b><span>${partial > 0.02 ? 'In progress' : 'Not written'}</span></div>`;
-    return `<div class="pw-pg todo"><i>${i + 1}</i></div>`;
+    if (g) return `<div class="prw-pg done ${qCls(g.q)}" title="${esc(pageTitle(g, i))}"><i>${i + 1}</i><b>${g.q}</b><span>${g.by === 'you' ? 'You' : g.k === 'old' ? 'Earlier' : esc(String(g.n).split(' ')[0])}</span>${g.ed ? `<em title="Edited by ${esc(g.ed)}">${ic(GL.check)}Edited</em>` : g.k === 'quick' ? '<em class="q">Quick draft</em>' : g.k === 'typed' ? `<em class="q">${g.acc}% clean</em>` : ''}</div>`;
+    if (i === done) return `<div class="prw-pg next" style="--f:${Math.round(partial * 100)}%"><i>${i + 1}</i><b>${partial > 0.02 ? Math.round(partial * 100) + '%' : 'Next'}</b><span>${partial > 0.02 ? 'In progress' : 'Not written'}</span></div>`;
+    return `<div class="prw-pg todo"><i>${i + 1}</i></div>`;
   }).join('');
   const eta = t.perDay > 0 ? Math.ceil((100 - p.progress) / t.perDay) : Infinity;
   const crewLine = left <= 0 ? '' : t.perDay > 0 ? `Your crew writes about ${(t.perDay / 100 * n).toFixed(1)} page${t.perDay / 100 * n >= 1.05 || t.perDay / 100 * n < 0.95 ? 's' : ''} a day${eta <= d ? `, so it will be done in about ${plural(eta, 'day')} without you` : `. At that pace it needs ${plural(eta, 'day')} and you have ${Math.max(0, d)}: write pages yourself or add people`}.` : 'Nobody on your staff is writing this one. Each page is yours to write, or add someone to the crew below.';
   const next = left > 0
-    ? `<div class="pw-next"><button class="pw-big" data-act="write" data-id="${p.id}" ${why ? 'disabled' : ''}>${ic(GL.quill)}<span><b>Type page ${done + 1} of ${n}</b><small>${c.e} energy · ${c.h} h · fewer typos, better page</small></span></button>
-        <button class="pw-alt" data-act="qdraft" data-id="${p.id}" ${why ? 'disabled' : ''}><b>Draft this page quickly</b><small>No typing · quality ${Math.round(A.pageQuality(p).raw())}</small></button></div>
-       <p class="pw-hint ${why ? 'warn' : ''}">${why ? esc(why) + ' ' : ''}${esc(crewLine)}</p>`
-    : `<div class="pw-next"><button class="pw-big gold" data-act="submit" data-id="${p.id}">${ic(GL.check)}<span><b>Submit the proposal</b><small>Every page is written · ${ch}% win chance</small></span></button></div>
-       <p class="pw-hint">${reviewHint(p) || 'Check the price below, then submit. It also goes out on its own on the due date.'}</p>`;
-  const secPages = card(1, 'Pages', `${done} of ${n} written`, `<div class="pw-pages">${tiles}</div>${next}`);
+    ? `<div class="prw-next"><button class="prw-big" data-act="write" data-id="${p.id}" ${why ? 'disabled' : ''}>${ic(GL.quill)}<span><b>Type page ${done + 1} of ${n}</b><small>${c.e} energy · ${c.h} h · fewer typos, better page</small></span></button>
+        <button class="prw-alt" data-act="qdraft" data-id="${p.id}" ${why ? 'disabled' : ''}><b>Draft this page quickly</b><small>No typing · quality ${Math.round(A.pageQuality(p).raw())}</small></button></div>
+       <p class="prw-hint ${why ? 'warn' : ''}">${why ? esc(why) + ' ' : ''}${esc(crewLine)}</p>`
+    : `<div class="prw-next"><button class="prw-big gold" data-act="submit" data-id="${p.id}">${ic(GL.check)}<span><b>Submit the proposal</b><small>Every page is written · ${ch}% win chance</small></span></button></div>
+       <p class="prw-hint">${reviewHint(p) || 'Check the price below, then submit. It also goes out on its own on the due date.'}</p>`;
+  const secPages = card(1, 'Pages', `${done} of ${n} written`, `<div class="prw-pages">${tiles}</div>${next}`);
   // 3. crew
   const secCrew = card(2, 'Crew', t.members.length ? `${t.members.length === 1 ? '1 person' : t.members.length + ' people'} on it` : 'Just you', crewHTML(w, p, t));
   // 4. reviews
-  const rvBtn = (k, r) => { const isDone = (p.reviews || []).includes(k), ready = A.reviewReady(p, k); return `<button class="pw-rv rv-${k} ${isDone ? 'done' : ''}" data-act="review" data-id="${p.id}|${k}" ${isDone || !ready || busy ? 'disabled' : ''} title="${esc(r.blurb)}"><b>${isDone ? ic(GL.check) : ''}${r.name}</b><small>${isDone ? `Done · +${r.win} win chance` : !ready ? `Opens at ${Math.ceil(r.at / 100 * n)} of ${n} pages` : `${A.BALANCE.actions.review.e} energy · ${A.BALANCE.actions.review.h} h · +${r.win} win chance`}</small></button>`; };
+  const rvBtn = (k, r) => { const isDone = (p.reviews || []).includes(k), ready = A.reviewReady(p, k); return `<button class="prw-rv rv-${k} ${isDone ? 'done' : ''}" data-act="review" data-id="${p.id}|${k}" ${isDone || !ready || busy ? 'disabled' : ''} title="${esc(r.blurb)}"><b>${isDone ? ic(GL.check) : ''}${r.name}</b><small>${isDone ? `Done · +${r.win} win chance` : !ready ? `Opens at ${Math.ceil(r.at / 100 * n)} of ${n} pages` : `${A.BALANCE.actions.review.e} energy · ${A.BALANCE.actions.review.h} h · +${r.win} win chance`}</small></button>`; };
   const qaDone = !!p.qa;
-  const secRev = small ? '' : card(3, 'Reviews', `${(p.reviews || []).length} of 3 done`, `<div class="pw-rvs"><button class="pw-rv rv-qa ${qaDone ? 'done' : ''}" data-act="qa" data-id="${p.id}" ${!A.qaReady(p) || busy ? 'disabled' : ''} title="Ask the contracting officer questions about the RFP"><b>${qaDone ? ic(GL.check) : ''}RFP questions</b><small>${qaDone ? 'Asked · +1 win chance' : A.qaReady(p) ? `${A.BALANCE.actions.qa.e} energy · ${A.BALANCE.actions.qa.h} h · shows how it is scored` : 'Questions period closed'}</small></button>${Object.entries(A.REVIEWS).map(([k, r]) => rvBtn(k, r)).join('')}</div>
-    <p class="pw-hint ${A.complianceRisk(p) ? 'warn' : ''}">${A.complianceRisk(p) ? `No pink team yet: about ${Math.round(A.complianceRisk(p) * 100)}% of big bids without one are rejected as non-compliant before scoring. ` : ''}${(t.stats['p.comply'] || 0) >= 0.45 ? 'Your crew runs each review on its own when the pages are ready.' : 'You run these yourself. A proposal manager or coordinator on the crew runs them for you.'}</p>`);
+  const secRev = small ? '' : card(3, 'Reviews', `${(p.reviews || []).length} of 3 done`, `<div class="prw-rvs"><button class="prw-rv rv-qa ${qaDone ? 'done' : ''}" data-act="qa" data-id="${p.id}" ${!A.qaReady(p) || busy ? 'disabled' : ''} title="Ask the contracting officer questions about the RFP"><b>${qaDone ? ic(GL.check) : ''}RFP questions</b><small>${qaDone ? 'Asked · +1 win chance' : A.qaReady(p) ? `${A.BALANCE.actions.qa.e} energy · ${A.BALANCE.actions.qa.h} h · shows how it is scored` : 'Questions period closed'}</small></button>${Object.entries(A.REVIEWS).map(([k, r]) => rvBtn(k, r)).join('')}</div>
+    <p class="prw-hint ${A.complianceRisk(p) ? 'warn' : ''}">${A.complianceRisk(p) ? `No pink team yet: about ${Math.round(A.complianceRisk(p) * 100)}% of big bids without one are rejected as non-compliant before scoring. ` : ''}${(t.stats['p.comply'] || 0) >= 0.45 ? 'Your crew runs each review on its own when the pages are ready.' : 'You run these yourself. A proposal manager or coordinator on the crew runs them for you.'}</p>`);
   // 5. price
-  const secPrice = o.tier === 'vehicle' ? '' : card(small ? 3 : 4, 'Price', priceLabel(p), priceChips(p) + `<div class="pw-row"><p class="pw-hint">${priceHint(p)}</p>${o.tier === 'micro' ? '' : `<button class="obtn" data-os="open" data-v="grid:p:${p.id}">${ic(GL.grid)}Open price sheet</button>`}</div>`);
+  const secPrice = o.tier === 'vehicle' ? '' : card(small ? 3 : 4, 'Price', priceLabel(p), priceChips(p) + `<div class="prw-row"><p class="prw-hint">${priceHint(p)}</p>${o.tier === 'micro' ? '' : `<button class="obtn" data-os="open" data-v="grid:p:${p.id}">${ic(GL.grid)}Open price sheet</button>`}</div>`);
   // 6. library
   const lf = A.libFor(o), cap20 = A.BALANCE.proposal.libraryMax, top = lf.matches.filter(m => m.v >= 0.2).slice(0, w.sub.libAll ? 12 : 4);
   let k = (small ? 3 : 4) + (o.tier === 'vehicle' ? 0 : 1);
   const secLib = card(k++, 'Library matches', lf.bonus >= 0.5 ? `+${lf.bonus.toFixed(0)} quality` : 'Nothing yet', lf.matches.length ? `
-    <div class="pw-libsum"><span class="obar"><i style="width:${Math.min(100, lf.bonus / cap20 * 100)}%"></i></span><p><b>+${lf.bonus.toFixed(1)} quality</b> on this bid from ${plural(lf.matches.length, 'library item')} (the most a library can add is ${cap20}). That is about +${(lf.bonus * A.BALANCE.win.qualityWeight).toFixed(1)} win chance, and your pages take ${Math.round((1 - 1 / (1 + 0.3 * lf.bonus / cap20)) * 100)}% less time.</p></div>
+    <div class="prw-libsum"><span class="obar"><i style="width:${Math.min(100, lf.bonus / cap20 * 100)}%"></i></span><p><b>+${lf.bonus.toFixed(1)} quality</b> on this bid from ${plural(lf.matches.length, 'library item')} (the most a library can add is ${cap20}). That is about +${(lf.bonus * A.BALANCE.win.qualityWeight).toFixed(1)} win chance, and your pages take ${Math.round((1 - 1 / (1 + 0.3 * lf.bonus / cap20)) * 100)}% less time.</p></div>
     ${top.map(m => libRow(m.it, m)).join('')}
-    <div class="pw-row"><p class="pw-hint">Items from the same agency, service area and size count the most. Fresh items count in full; they fade after a year unless you reuse them.</p>${lf.matches.length > 4 ? `<button class="obtn" data-os="pwtog" data-v="libAll">${w.sub.libAll ? 'Show fewer' : `Show more`}</button>` : ''}<button class="obtn" data-os="hub" data-v="bp">${ic(LIB)}Open the library</button></div>`
-    : `<p class="pw-hint">Your library is empty. Every proposal you submit with quality 40 or better files its best sections as boilerplate, and good months on contracts become metrics you can cite. Both raise the quality of later bids.</p>`);
+    <div class="prw-row"><p class="prw-hint">Items from the same agency, service area and size count the most. Fresh items count in full; they fade after a year unless you reuse them.</p>${lf.matches.length > 4 ? `<button class="obtn" data-os="pwtog" data-v="libAll">${w.sub.libAll ? 'Show fewer' : `Show more`}</button>` : ''}<button class="obtn" data-os="hub" data-v="bp">${ic(LIB)}Open the library</button></div>`
+    : `<p class="prw-hint">Your library is empty. Every proposal you submit with quality 40 or better files its best sections as boilerplate, and good months on contracts become metrics you can cite. Both raise the quality of later bids.</p>`);
   // 7. win chance
   const bd = A.winBreakdown(o, p), parts = bd.parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
   const fmt = v => (v > 0 ? '+' : '') + (Math.abs(v) < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v));
   const shown = w.sub.wcAll ? bd.parts : parts.slice(0, 6);
   const pgAvg = pg.length ? pg.reduce((a, g) => a + g.q, 0) / pg.length : 0;
-  const secWin = card(k++, 'Win chance', `${ch}%`, `<p class="pw-hint">Quality ${p.quality} = ${pg.length ? `pages averaging ${Math.round(pgAvg)}` : 'a starting point from capture work'}${pg.length && lf.bonus >= 0.5 ? ` plus ${lf.bonus.toFixed(0)} from the library` : ''}. ${w.sub.wcAll ? 'Every factor, in order:' : 'The six factors that move this bid the most:'}</p>
-    <div class="pw-bd">${shown.map(x => `<div class="${x.value < 0 ? 'neg' : ''}"><span>${esc(x.label)}</span><b>${x.kind === 'mul' ? '×' + x.value.toFixed(2) : fmt(x.value)}</b></div>`).join('')}<div class="tot"><span>Win chance (kept between 1 and 90)</span><b>${ch}%</b></div></div>
-    ${bd.parts.length > 6 ? `<div class="pw-row"><span></span><button class="obtn" data-os="pwtog" data-v="wcAll">${w.sub.wcAll ? 'Show the top six' : `Show all ${bd.parts.length} factors`}</button></div>` : ''}`);
+  const secWin = card(k++, 'Win chance', `${ch}%`, `<p class="prw-hint">Quality ${p.quality} = ${pg.length ? `pages averaging ${Math.round(pgAvg)}` : 'a starting point from capture work'}${pg.length && lf.bonus >= 0.5 ? ` plus ${lf.bonus.toFixed(0)} from the library` : ''}. ${w.sub.wcAll ? 'Every factor, in order:' : 'The six factors that move this bid the most:'}</p>
+    <div class="prw-bd">${shown.map(x => `<div class="${x.value < 0 ? 'neg' : ''}"><span>${esc(x.label)}</span><b>${x.kind === 'mul' ? '×' + x.value.toFixed(2) : fmt(x.value)}</b></div>`).join('')}<div class="tot"><span>Win chance (kept between 1 and 90)</span><b>${ch}%</b></div></div>
+    ${bd.parts.length > 6 ? `<div class="prw-row"><span></span><button class="obtn" data-os="pwtog" data-v="wcAll">${w.sub.wcAll ? 'Show the top six' : `Show all ${bd.parts.length} factors`}</button></div>` : ''}`);
   // 8. submit
-  const secSub = `<section class="pw-card pw-submit"><div><h2>Submit</h2><p class="pw-hint">${left > 0 ? `${plural(left, 'page')} still to write. ${d < 0 ? '' : `If it is not finished by ${day(o.due)}, the bid is lost.`}` : `Ready. Decision expected around ${day(p.awardDay)}. It goes to Submitted proposals in Bindery, and its best sections go to your library.`}</p></div>
+  const secSub = `<section class="prw-card prw-submit"><div><h2>Submit</h2><p class="prw-hint">${left > 0 ? `${plural(left, 'page')} still to write. ${d < 0 ? '' : `If it is not finished by ${day(o.due)}, the bid is lost.`}` : `Ready. Decision expected around ${day(p.awardDay)}. It goes to Submitted proposals in Bindery, and its best sections go to your library.`}</p></div>
     <div class="acts"><button class="btn ghost sm" data-act="drop" data-id="${p.id}">Drop this bid</button><button class="btn gold" data-act="submit" data-id="${p.id}" ${left > 0 || p.progress < 100 ? 'disabled' : ''}>Submit the proposal</button></div></section>`;
-  return `<div class="pw" data-keep="pw"><div class="pw-in">${head}${secPages}${secCrew}${secRev}${secPrice}${secLib}${secWin}${secSub}</div></div>`;
+  return `<div class="prw" data-keep="pw"><div class="prw-in">${head}${secPages}${secCrew}${secRev}${secPrice}${secLib}${secWin}${secSub}</div></div>`;
 }
-const card = (n: number, title: string, right: string, body: string) => `<section class="pw-card"><h2><i>${n}</i>${title}<span>${right}</span></h2>${body}</section>`;
+const card = (n: number, title: string, right: string, body: string) => `<section class="prw-card"><h2><i>${n}</i>${title}<span>${right}</span></h2>${body}</section>`;
 function reviewHint(p) {
   const r = Object.entries(A.REVIEWS).find(([k]) => A.reviewReady(p, k));
   return r ? `${r[1].name} review is open below and adds ${r[1].win} win chance. Run it first if you have the time.` : '';
@@ -154,23 +154,23 @@ function priceHint(p) {
 }
 function priceChips(p) {
   const o = p.opp, ptw = A.priceToWin(o), chs = A.priceChances(p), custom = !!p.px, m = A.priceSheetOf(p), dis = p.submitted ? 'disabled' : '';
-  const chip = x => { const q = A.priceBuild(o, x); return `<button class="pw-chip ${!custom && p.price === x ? 'on' : ''}" data-act="price" data-id="${p.id}" data-v="${x}" ${dis}><b>${cap(x)}${ptw === x ? '<i>Price to win</i>' : ''}</b><span>${o.months < 12 ? moneyShort(q.bid * o.months / 12) + ' total' : moneyShort(q.bid) + ' a year'}</span><small>${chs[x]}% win chance${o.tier === 'micro' ? '' : ` · ${Math.round(q.fee * 100)}% margin`}</small></button>`; };
-  return `<div class="pw-chips">${['aggressive', 'balanced', 'premium'].map(chip).join('')}${custom ? `<button class="pw-chip on" data-os="open" data-v="grid:p:${p.id}"><b>Custom</b><span>${moneyShort(m.price)} a year</span><small>${(m.factor * 100).toFixed(1)}% of the estimate · reads as ${m.band}</small></button>` : ''}</div>`;
+  const chip = x => { const q = A.priceBuild(o, x); return `<button class="prw-chip ${!custom && p.price === x ? 'on' : ''}" data-act="price" data-id="${p.id}" data-v="${x}" ${dis}><b>${cap(x)}${ptw === x ? '<i>Price to win</i>' : ''}</b><span>${o.months < 12 ? moneyShort(q.bid * o.months / 12) + ' total' : moneyShort(q.bid) + ' a year'}</span><small>${chs[x]}% win chance${o.tier === 'micro' ? '' : ` · ${Math.round(q.fee * 100)}% margin`}</small></button>`; };
+  return `<div class="prw-chips">${['aggressive', 'balanced', 'premium'].map(chip).join('')}${custom ? `<button class="prw-chip on" data-os="open" data-v="grid:p:${p.id}"><b>Custom</b><span>${moneyShort(m.price)} a year</span><small>${(m.factor * 100).toFixed(1)}% of the estimate · reads as ${m.band}</small></button>` : ''}</div>`;
 }
 function libRow(it, m?) {
   const f = A.freshness(it), tags = [it.a ? agency(it.a)?.name || it.a : '', it.dm ? DOMAIN[it.dm] || it.dm : '', it.sz && it.k === 'bp' ? A.SIZE_NAME[it.sz] : ''].filter(Boolean);
-  return `<div class="pw-lib"><span class="pw-lk ${it.k}">${ic(it.k === 'bp' ? GL.doc : CHART)}</span><span class="pw-ln"><b>${esc(it.n)}</b><small>${it.val ? esc(it.val) + ' · ' : ''}${esc(tags.join(' · ') || (it.k === 'mx' ? 'Whole company' : 'General purpose'))}${it.src ? ' · from ' + esc(it.src) : ''}${it.by ? ' · by ' + esc(it.by) : ''}</small></span>
+  return `<div class="prw-lib"><span class="prw-lk ${it.k}">${ic(it.k === 'bp' ? GL.doc : CHART)}</span><span class="prw-ln"><b>${esc(it.n)}</b><small>${it.val ? esc(it.val) + ' · ' : ''}${esc(tags.join(' · ') || (it.k === 'mx' ? 'Whole company' : 'General purpose'))}${it.src ? ' · from ' + esc(it.src) : ''}${it.by ? ' · by ' + esc(it.by) : ''}</small></span>
     ${m ? `<i class="otag ${m.rel >= 0.8 ? 'good' : ''}">${esc(cap(m.why))}</i>` : `<i class="otag ${f >= 0.99 ? 'good' : f > 0.6 ? 'mid' : ''}">${f >= 0.99 ? 'Fresh' : f > 0.6 ? 'Aging' : 'Stale'}</i>`}
-    <span class="pw-str" title="Strength ${it.s} of 100${f < 0.99 ? `, counted at ${Math.round(f * 100)}% for age` : ''}"><span class="obar"><i style="width:${it.s}%"></i></span>${it.s}</span></div>`;
+    <span class="prw-str" title="Strength ${it.s} of 100${f < 0.99 ? `, counted at ${Math.round(f * 100)}% for age` : ''}"><span class="obar"><i style="width:${it.s}%"></i></span>${it.s}</span></div>`;
 }
 function crewHTML(w, p, t) {
   const S = G.S, lead = A.leadOf(p, 'prop').who, n = A.pageCount(p);
   const row = m => {
     const pinned = A.crewPinned(p, m.e.id), dir = !A.selfDirected(m.e) && pinned;
     const tag = m.lead ? '<i class="otag good">Lead</i>' : m.helper ? '<i class="otag mid">Helping part time</i>' : pinned ? '<i class="otag">Added by you</i>' : '<i class="otag">Assigned by the team</i>';
-    return `<div class="pw-cm">${av(m.e.name)}<span class="pw-cn"><b>${esc(m.e.name)}</b><small>${esc(A.titleOf(m.e))} · ${esc(m.role.name)}${dir ? ' · you direct them on this one' : ''}</small></span><span class="pw-ca">${esc(cap(addsOf(m.role)) || 'Support')}</span>${tag}${m.lead ? '<span class="pw-x"></span>' : `<button class="pw-x" data-act="crewrm" data-id="${p.id}|${m.e.id}" title="Take ${esc(m.e.name)} off this proposal" aria-label="Take ${esc(m.e.name)} off this proposal">${ic(XIC)}</button>`}</div>`;
+    return `<div class="prw-cm">${av(m.e.name)}<span class="prw-cn"><b>${esc(m.e.name)}</b><small>${esc(A.titleOf(m.e))} · ${esc(m.role.name)}${dir ? ' · you direct them on this one' : ''}</small></span><span class="prw-ca">${esc(cap(addsOf(m.role)) || 'Support')}</span>${tag}${m.lead ? '<span class="prw-x"></span>' : `<button class="prw-x" data-act="crewrm" data-id="${p.id}|${m.e.id}" title="Take ${esc(m.e.name)} off this proposal" aria-label="Take ${esc(m.e.name)} off this proposal">${ic(XIC)}</button>`}</div>`;
   };
-  const you = lead === 'you' || !t.members.length ? `<div class="pw-cm">${av(S.player.name)}<span class="pw-cn"><b>You</b><small>Founder${lead === 'you' ? ' · leading this one' : ''}</small></span><span class="pw-ca">Writes pages by typing or quick draft</span><i class="otag good">${lead === 'you' ? 'Lead' : 'Writer'}</i><span class="pw-x"></span></div>` : '';
+  const you = lead === 'you' || !t.members.length ? `<div class="prw-cm">${av(S.player.name)}<span class="prw-cn"><b>You</b><small>Founder${lead === 'you' ? ' · leading this one' : ''}</small></span><span class="prw-ca">Writes pages by typing or quick draft</span><i class="otag good">${lead === 'you' ? 'Lead' : 'Writer'}</i><span class="prw-x"></span></div>` : '';
   const editor = t.members.filter(m => (m.role.fx['p.edit'] || 0) > 0).sort((a, b) => b.e.skill - a.e.skill)[0], hasEd = (t.stats['p.edit'] || 0) >= 0.45 && editor;
   const mgr = t.members.find(m => (m.role.fx['p.comply'] || 0) >= 0.45);
   const lines = [
@@ -178,10 +178,11 @@ function crewHTML(w, p, t) {
     hasEd ? `${esc(editor.e.name)} edits one page you wrote each day, lifting it most of the way to quality ${A.editorLevel(editor.e)}.` : t.members.length ? 'No editor: pages you write keep the quality you typed them at.' : '',
     mgr ? `${esc(mgr.e.name)} keeps the compliance matrix and runs the pink team, so the bid is not thrown out on a technicality.` : t.members.length && A.complianceRisk(p) ? 'Nobody on the crew checks compliance.' : '',
   ].filter(Boolean);
-  const seats = t.members.length ? `<div class="pw-seats">${A.SEATS.map(s => `<span class="${t.seats.includes(s.id) ? 'on' : ''}" title="${esc(t.seats.includes(s.id) ? 'Covered' : s.missing)}">${t.seats.includes(s.id) ? ic(GL.check) : ''}${esc(s.name)}</span>`).join('')}</div>` : '';
-  return `<div class="pw-lead">${leadSel('prop', p)}</div>${you}${t.members.map(row).join('')}${seats}
-    ${lines.length ? `<p class="pw-hint">${lines.join(' ')}</p>` : `<p class="pw-hint">No staff on this one yet. Proposal staff join on their own when they have room. You can also ask anyone in the company to help: results depend on their job, level and skill.</p>`}
-    ${w.sub.crewAdd ? crewPicker(w, p, t) : `<div class="pw-row"><span></span><button class="obtn" data-os="pwtog" data-v="crewAdd">${ic(PLUS)}Add someone</button></div>`}`;
+  const seats = t.members.length ? `<div class="prw-seats">${A.SEATS.map(s => `<span class="${t.seats.includes(s.id) ? 'on' : ''}" title="${esc(t.seats.includes(s.id) ? 'Covered' : s.missing)}">${t.seats.includes(s.id) ? ic(GL.check) : ''}${esc(s.name)}</span>`).join('')}</div>` : '';
+  const all = w.sub.crewAll || t.members.length <= 7, rows = all ? t.members : t.members.slice(0, 6);
+  return `<div class="prw-lead">${leadSel('prop', p)}</div>${you}${rows.map(row).join('')}${t.members.length > 7 ? `<div class="prw-row"><span></span><button class="obtn" data-os="pwtog" data-v="crewAll">${all ? 'Show fewer' : `Show all ${t.members.length} people`}</button></div>` : ''}${seats}
+    ${lines.length ? `<p class="prw-hint">${lines.join(' ')}</p>` : `<p class="prw-hint">No staff on this one yet. Proposal staff join on their own when they have room. You can also ask anyone in the company to help: results depend on their job, level and skill.</p>`}
+    ${w.sub.crewAdd ? crewPicker(w, p, t) : `<div class="prw-row"><span></span><button class="obtn" data-os="pwtog" data-v="crewAdd">${ic(PLUS)}Add someone</button></div>`}`;
 }
 const FIT_TAG = { team: ['Proposal team', 'good'], strong: ['Strong fit', 'good'], some: ['Some fit', 'mid'], low: ['Not their job', ''] };
 function crewPicker(w, p, t) {
@@ -193,11 +194,11 @@ function crewPicker(w, p, t) {
   const total = cands.length; cands = cands.slice(0, 8);
   const row = ({ e, fit }) => {
     const role = fit === 'team' ? A.roleOf(e) : A.helperRole(e, p.opp), where = e.assign.startsWith('c:') ? 'on a contract' : e.assign === 'bench' ? 'on the bench' : fit === 'team' ? 'proposal team' : 'corporate staff';
-    return `<div class="pw-cm cand">${av(e.name)}<span class="pw-cn"><b>${esc(e.name)}</b><small>${esc(A.titleOf(e))} · skill ${e.skill} · ${where}${!A.selfDirected(e) ? ' · needs direction' : ''}</small></span><span class="pw-ca">${esc(cap(addsOf(role)) || 'Support')}${fit === 'team' ? '' : ' (part time)'}</span><i class="otag ${FIT_TAG[fit][1]}">${FIT_TAG[fit][0]}</i><button class="btn sm pri" data-act="crewadd" data-id="${p.id}|${e.id}">Add</button></div>`;
+    return `<div class="prw-cm cand">${av(e.name)}<span class="prw-cn"><b>${esc(e.name)}</b><small>${esc(A.titleOf(e))} · skill ${e.skill} · ${where}${!A.selfDirected(e) ? ' · needs direction' : ''}</small></span><span class="prw-ca">${esc(cap(addsOf(role)) || 'Support')}${fit === 'team' ? '' : ' (part time)'}</span><i class="otag ${FIT_TAG[fit][1]}">${FIT_TAG[fit][0]}</i><button class="btn sm pri" data-act="crewadd" data-id="${p.id}|${e.id}">Add</button></div>`;
   };
-  return `<div class="pw-pick"><div class="pw-row"><label class="pw-search">${ic(GL.search)}<input data-os-input="crewq" value="${esc(w.sub.crewq || '')}" placeholder="Search ${S.employees.length} people by name or title" aria-label="Search people to add" autocomplete="off" spellcheck="false"></label><button class="obtn" data-os="pwtog" data-v="crewAdd">Done</button></div>
-    ${cands.length ? cands.map(row).join('') : `<p class="pw-hint">${S.employees.length ? 'Nobody matches.' : 'You have no employees yet. Hire a proposal writer in Roster, or anyone at all: they can still help here.'}</p>`}
-    <p class="pw-hint">${total > cands.length ? `Showing the best 8 of ${total}. ` : ''}Proposal staff do the most. People from other teams help part time alongside their own job: someone who does this kind of work strengthens the technical volume, capture and marketing people sharpen the story, finance helps the cost volume, contracts checks compliance. Up to three outside helpers per proposal.</p></div>`;
+  return `<div class="prw-pick"><div class="prw-row"><label class="prw-search">${ic(GL.search)}<input data-os-input="crewq" value="${esc(w.sub.crewq || '')}" placeholder="Search ${S.employees.length} people by name or title" aria-label="Search people to add" autocomplete="off" spellcheck="false"></label><button class="obtn" data-os="pwtog" data-v="crewAdd">Done</button></div>
+    ${cands.length ? cands.map(row).join('') : `<p class="prw-hint">${S.employees.length ? 'Nobody matches.' : 'You have no employees yet. Hire a proposal writer in Roster, or anyone at all: they can still help here.'}</p>`}
+    <p class="prw-hint">${total > cands.length ? `Showing the best 8 of ${total}. ` : ''}Proposal staff do the most. People from other teams help part time alongside their own job: someone who does this kind of work strengthens the technical volume, capture and marketing people sharpen the story, finance helps the cost volume, contracts checks compliance. Up to three outside helpers per proposal.</p></div>`;
 }
 /** The draft as a document: one block per page with who wrote it, its quality and whether it was edited. */
 function docView(p) {
@@ -313,7 +314,7 @@ export function hubParts(w, side: string) {
   const counts = { act: open.length, sub: log.length, bp: bp.length, mx: mx.length, les: les.length };
   let tab = w.sub.ptab; if (!HUB_TABS.some(t => t[0] === tab)) tab = 'act'; w.sub.ptab = tab;
   const tabs = `<div class="ph-tabs" role="tablist">${HUB_TABS.map(([k, n]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-os="ptab" data-v="${k}">${n}${counts[k] ? `<b>${counts[k]}</b>` : ''}</button>`).join('')}</div>`;
-  const head = `<div class="bn-path">${ic(GL.folder)}<span>Company files</span>${ic(GL.right)}<b>Proposals</b></div>${tabs}`;
+  const head = `<div class="ph-top"><div class="bn-path">${ic(GL.folder)}<span>Company files</span>${ic(GL.right)}<b>Proposals</b></div>${tabs}</div>`;
   let body = '';
   if (tab === 'act') {
     const rfps = S.opps.filter(o => o.stage === 'rfp' && !A.canBid(o)).sort((a, b) => A.winChance(b, null) - A.winChance(a, null)).slice(0, 3);
@@ -323,11 +324,11 @@ export function hubParts(w, side: string) {
       return `<button class="ph-card" data-os="openprop" data-v="${p.id}"><span class="ph-ring">${ring(p.progress)}</span><span class="ph-n"><b>${esc(o.title)}</b><small>${esc(buyer(o.office)?.short || '')} · ${valOf(o)} · ${p.px ? 'custom' : p.price} price</small><small class="ph-crew">${lead === 'you' || !t.members.length ? av(S.player.name) : ''}${t.members.slice(0, 5).map(m => av(m.e.name)).join('')}${t.members.length > 5 ? `<i>+${t.members.length - 5}</i>` : ''}<em>${nextTxt}</em></small></span>
         <span class="ph-k"><b>${done} of ${n}</b><small>pages</small></span><span class="ph-k"><b>${p.quality}</b><small>quality</small></span><span class="ph-k ${chanceCls(ch)}"><b>${ch}%</b><small>win chance</small></span><span class="ph-k ${d <= 3 ? 'bad' : ''}"><b>${Math.max(0, d)}</b><small>${d === 1 ? 'day left' : 'days left'}</small></span></button>`;
     }).join('') : `<div class="ph-empty">${ic(GL.quill)}<p><b>No proposals in writing.</b> A proposal starts from an RFP: ${rfps.length ? 'start one of these, or open the pipeline for more.' : 'nothing is open for bids right now. Work your pursuits in Beacon until an RFP drops.'}</p></div>`)
-      + (rfps.length && open.length < 3 ? `<h3 class="ph-h">RFPs you can bid right now</h3>${rfps.map(o => `<div class="pw-rfp"><span><b>${esc(o.title)}</b><small>${esc(buyer(o.office)?.short || '')} · ${valOf(o)} · due ${day(o.due)} · ${A.winChance(o, null)}% win chance today</small></span><button class="btn pri sm" data-act="pursue" data-id="${o.id}">Start the proposal</button></div>`).join('')}` : '')
-      + `<div class="acts ph-acts"><button class="obtn" data-os="open" data-v="pipe">${ic(GL.crm)}Open the pipeline in Beacon</button></div>`;
+      + (rfps.length && open.length < 3 ? `<h3 class="ph-h">RFPs you can bid right now</h3>${rfps.map(o => `<div class="prw-rfp"><span><b>${esc(o.title)}</b><small>${esc(buyer(o.office)?.short || '')} · ${valOf(o)} · due ${day(o.due)} · ${A.winChance(o, null)}% win chance today</small></span><button class="btn pri sm" data-act="pursue" data-id="${o.id}">Start the proposal</button></div>`).join('')}` : '')
+      + `<div class="acts phx-acts"><button class="obtn" data-os="open" data-v="pipe">${ic(GL.crm)}Open the pipeline in Beacon</button></div>`;
   } else if (tab === 'sub') {
     const sel = log.find(r => r.id === w.sub.prow) || null;
-    const row = r => `<button class="ph-row ${sel === r ? 'on' : ''}" data-os="prow" data-v="${r.id}"><span class="ph-n"><b>${esc(r.title)}</b><small>${esc(buyer(r.office)?.short || agency(r.agency)?.name || '')} · submitted ${day(r.day)}</small></span><span class="num">${r.tier === 'vehicle' ? 'Vehicle' : moneyShort(r.value)}<small>${esc(r.price)}</small></span><span class="num">${r.quality}</span><span class="num">${r.chance}%</span><i class="otag ${RES[r.result][1]}">${r.result === 'pending' ? 'Decision ' + day(r.awardDay) : RES[r.result][0]}</i></button>`;
+    const row = r => `<button class="ph-row ${sel === r ? 'on' : ''}" data-os="prow" data-v="${r.id}"><span class="ph-n"><b>${esc(r.title)}</b><small>${esc(buyer(r.office)?.short || agency(r.agency)?.name || '')} · ${r.day < 0 ? 'submitted before records were kept' : 'submitted ' + day(r.day)}</small></span><span class="num">${r.tier === 'vehicle' ? 'Vehicle' : moneyShort(r.value)}<small>${esc(r.price)}</small></span><span class="num">${r.quality}</span><span class="num">${r.chance}%</span><i class="otag ${RES[r.result][1]}">${r.result === 'pending' ? 'Decision ' + day(r.awardDay) : RES[r.result][0]}</i></button>`;
     const won = log.filter(r => r.result === 'won').length, decided = log.filter(r => r.result !== 'pending').length;
     const det = sel ? `<div class="ph-det"><h2>${esc(sel.title)}</h2><i class="otag ${RES[sel.result][1]}">${RES[sel.result][0]}${sel.result === 'pending' ? ', decision around ' + day(sel.awardDay) : sel.resultDay ? ' on ' + day(sel.resultDay) : ''}</i>
         <dl class="odl"><dt>Customer</dt><dd>${esc(buyer(sel.office)?.name || '')}</dd><dt>Price</dt><dd>${sel.tier === 'vehicle' ? 'Vehicle rate card' : `${moneyShort(sel.value)} a year, ${esc(sel.price)} (${(sel.factor * 100).toFixed(1)}% of the estimate)`}</dd><dt>Quality</dt><dd>${sel.quality} of 100${sel.lib ? `, ${Math.round(sel.lib)} of it from the library` : ''}</dd><dt>Win chance</dt><dd>${sel.chance}% when evaluated</dd><dt>Length</dt><dd>${plural(sel.pages, 'page')}</dd>${sel.rival ? `<dt>Went to</dt><dd>${esc(sel.rival)}</dd>` : ''}</dl>
@@ -340,7 +341,7 @@ export function hubParts(w, side: string) {
     const items = (tab === 'bp' ? bp : mx).slice().sort((a, b) => b.s * A.freshness(b) - a.s * A.freshness(a)), cap20 = A.BALANCE.proposal.libraryMax;
     const libs = A.librarians();
     const what = tab === 'bp'
-      ? `Reusable sections. Each proposal you submit with quality 40 or better files one to three of its best sections here; a win makes them stronger and adds a past performance write-up. ${libs.length ? `${esc(libs.slice(0, 3).map(e => e.name.split(' ')[0]).join(', '))}${libs.length > 3 ? ` and ${libs.length - 3} more` : ''} also file sections on their own.` : 'Proposal coordinators, editors and production managers also file sections on their own.'}`
+      ? `Reusable sections. Each proposal you submit with quality 40 or better files one or two of its best sections here; a win makes them stronger and adds a past performance write-up. ${libs.length ? `${esc(libs.slice(0, 3).map(e => e.name.split(' ')[0]).join(', '))}${libs.length > 3 ? ` and ${libs.length - 3} more` : ''} also file sections on their own.` : 'Proposal coordinators, editors and production managers also file sections on their own.'}`
       : 'Proof points from delivery: CPARS ratings, seats staffed, retention, kudos and growth. They are harvested once a month from your contracts and your books.';
     const groups = new Map<string, any[]>(); for (const it of items) { let g = groups.get(it.t); if (!g) groups.set(it.t, g = []); g.push(it); }
     const names = tab === 'bp' ? A.BOILERPLATE : A.METRICS;
@@ -350,10 +351,10 @@ export function hubParts(w, side: string) {
   } else {
     const intel = Object.entries(S.intel || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     body = `<p class="sub ph-what">What each decision taught you. Debriefs from losses raise your win chance on later bids at the same agency.</p>
-      ${intel.length ? `<h3 class="ph-h">By agency</h3>${intel.map(([a, v]) => `<div class="pw-lib"><span class="pw-lk mx">${ic(GL.check)}</span><span class="pw-ln"><b>${esc(agency(a)?.name || a)}</b><small>Lessons from past debriefs</small></span><i class="otag good">+${Math.min(A.BALANCE.win.intelMax, v)} win chance</i><span></span></div>`).join('')}` : ''}
+      ${intel.length ? `<h3 class="ph-h">By agency</h3>${intel.map(([a, v]) => `<div class="prw-lib"><span class="prw-lk mx">${ic(GL.check)}</span><span class="prw-ln"><b>${esc(agency(a)?.name || a)}</b><small>Lessons from past debriefs</small></span><i class="otag good">+${Math.min(A.BALANCE.win.intelMax, v)} win chance</i><span></span></div>`).join('')}` : ''}
       ${les.length ? `<h3 class="ph-h">By proposal</h3>${les.map(r => `<div class="ph-les ${r.result}"><b>${esc(r.title)}<i class="otag ${RES[r.result][1]}">${RES[r.result][0]}</i></b><p>${esc(r.lesson)}</p></div>`).join('')}` : `<div class="ph-empty">${ic(GL.doc)}<p><b>No lessons yet.</b> They appear after your first award decision, win or lose.</p></div>`}`;
   }
-  return { side, main: `<div class="bn ph"><div class="bn-list ph-main" data-keep="list">${head}${body}</div></div>`, cls: 'fill', sub: 'Proposals · ' + HUB_TABS.find(t => t[0] === tab)[1] };
+  return { side, main: `<div class="bn phub"><div class="bn-list ph-main" data-keep="list">${head}${body}</div></div>`, cls: 'fill', sub: 'Proposals · ' + HUB_TABS.find(t => t[0] === tab)[1] };
 }
 export function hubCmd(w, c, v) {
   if (c === 'ptab') { w.sub.ptab = v; w.sub.prow = ''; w.scrollTop = true; return true; }
@@ -369,67 +370,67 @@ function css() {
   const s = document.createElement('style'); s.id = 'prop-css'; s.textContent = CSS; document.head.appendChild(s);
 }
 const CSS = `
-.pw{height:100%;overflow:auto;background:light-dark(#eef1f5,#0b1220);scrollbar-width:thin;container-type:inline-size}
-.pw-in{max-width:880px;margin:0 auto;padding:16px 18px 40px;display:flex;flex-direction:column;gap:12px}
-.pw-head{display:flex;align-items:stretch;gap:12px}
-.pw-t{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}.pw-t small{font-size:12px;color:var(--os-mut);font-weight:600}.pw-t h1{font:700 23px/1.2 var(--serif);margin:3px 0 0;color:var(--ink)}
-.pw-due,.pw-ch{flex:none;min-width:112px;background:var(--os-wb);border:1px solid var(--os-bd);border-radius:12px;padding:8px 14px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline}
-.pw-due b,.pw-ch b{font:700 28px/1 var(--serif);font-variant-numeric:tabular-nums}.pw-due span,.pw-ch span{font-size:12.5px;font-weight:600}.pw-due small,.pw-ch small{grid-column:1/-1;font-size:11.5px;color:var(--os-mut);margin-top:3px;white-space:nowrap}
-.pw-due.mid b{color:var(--amber)}.pw-due.bad{border-color:var(--red)}.pw-due.bad b{color:var(--red)}.pw-ch.good b{color:var(--green)}.pw-ch.mid b{color:var(--amber)}.pw-ch.bad b{color:var(--red)}
-.pw-card{background:var(--os-wb);border:1px solid var(--os-bd);border-radius:12px;padding:12px 16px 14px}
-.pw-card>h2{display:flex;align-items:center;gap:9px;font:700 15px "Public Sans",sans-serif;margin:0 0 10px;color:var(--ink)}
-.pw-card>h2 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--os-acc);color:#fff;font-size:12px;display:grid;place-items:center;flex:none}
-.pw-card>h2 span{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--os-mut)}
-.pw-pages{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.pw-pg{width:74px;height:92px;border-radius:5px;background:#fffefb;color:#1c2330;border:1px solid #d9dee6;box-shadow:0 1px 2px rgba(0,0,0,.08);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}
-.pw-pg i{position:absolute;left:6px;top:4px;font:600 10.5px "Public Sans",sans-serif;font-style:normal;color:#8a93a1}
-.pw-pg b{font:700 22px/1 var(--serif)}.pw-pg span{font-size:11px;color:#5b6676;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pw-pg em{font-style:normal;font-size:9.5px;font-weight:700;color:#1f7a50;display:flex;align-items:center;gap:2px;margin-top:2px}.pw-pg em svg{width:9px;height:9px;stroke-width:3}.pw-pg em.q{color:#8a93a1;font-weight:600}
-.pw-pg.done.good{border-bottom:4px solid #2f9e6b}.pw-pg.done.mid{border-bottom:4px solid #c9a23a}.pw-pg.done.bad{border-bottom:4px solid #d9534f}
-.pw-pg.next{border:2px solid var(--os-acc);background:linear-gradient(to top,color-mix(in srgb,var(--os-acc) 16%,#fffefb) var(--f,0%),#fffefb var(--f,0%))}.pw-pg.next b{font:700 15px "Public Sans",sans-serif;color:var(--os-acc)}
-.pw-pg.todo{background:none;border:1.5px dashed var(--os-bd);box-shadow:none}.pw-pg.todo i{color:var(--os-mut)}
-.pw-next{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
-.pw-big{flex:1 1 300px;display:flex;align-items:center;gap:12px;border:0;border-radius:11px;background:var(--os-acc);color:#fff;padding:12px 18px;cursor:pointer;text-align:left;min-height:58px}
-.pw-big svg{width:24px;height:24px;flex:none}.pw-big span{display:flex;flex-direction:column}.pw-big b{font-size:16.5px;font-weight:700}.pw-big small{font-size:12.5px;opacity:.85}
-.pw-big.gold{background:var(--gold);color:#1d1503}.pw-big:hover:not(:disabled){filter:brightness(1.08)}.pw-big:disabled,.pw-alt:disabled{opacity:.45;cursor:default}
-.pw-alt{flex:0 1 230px;display:flex;flex-direction:column;justify-content:center;border:1px solid var(--os-bd);border-radius:11px;background:none;padding:8px 16px;cursor:pointer;text-align:left;color:var(--ink)}
-.pw-alt b{font-size:13.5px}.pw-alt small{font-size:12px;color:var(--os-mut)}.pw-alt:hover:not(:disabled){background:var(--os-hov)}
-.pw-hint{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--os-mut)}.pw-hint.warn{color:var(--amber);font-weight:600}.pw-hint b{color:var(--ink)}
-.pw-row{display:flex;align-items:center;gap:10px;margin-top:8px}.pw-row>.pw-hint,.pw-row>span:first-child{flex:1;margin:0}
-.pw-lead{margin-bottom:6px;font-size:13px}.pw-lead .leadsel label{display:flex;align-items:center;gap:8px}.pw-lead .leadsel span{font-weight:600;color:var(--os-mut);font-size:12.5px;white-space:nowrap}.pw-lead select{max-width:340px;min-width:0;flex:1}.pw-lead small{display:block;margin-top:3px;color:var(--os-mut);font-size:12px}
-.pw-cm{display:grid;grid-template-columns:30px minmax(0,1.3fr) minmax(0,1fr) auto 28px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
-.pw-cm.cand{grid-template-columns:30px minmax(0,1.3fr) minmax(0,1fr) auto 56px}
-.pw-cn{display:flex;flex-direction:column;min-width:0}.pw-cn b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pw-cn small{font-size:12px;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pw-ca{font-size:12.5px;color:var(--os-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pw-x{width:28px;height:28px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--os-mut)}button.pw-x{cursor:pointer}button.pw-x:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}.pw-x svg{width:14px;height:14px}
-.pw-seats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pw-seats span{font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 8px;border:1px dashed var(--os-bd);color:var(--os-mut);display:flex;align-items:center;gap:4px}.pw-seats span.on{border-style:solid;color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent)}.pw-seats svg{width:11px;height:11px;stroke-width:2.6}
-.pw-pick{margin-top:10px;padding:10px 12px;border-radius:10px;background:light-dark(#f3f5f8,#101a2b);border:1px solid var(--os-bd)}.pw-pick .pw-row{margin-top:0;margin-bottom:6px}
-.pw-search{flex:1;display:flex;align-items:center;gap:8px;background:var(--os-wb);border:1px solid var(--os-bd);border-radius:8px;padding:0 10px;height:32px}.pw-search svg{width:15px;height:15px;color:var(--os-mut);flex:none}.pw-search input{flex:1;border:0;background:none;outline:0;font-size:13px;color:var(--ink);min-width:0}
-.pw-rvs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.pw-rv{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--os-bd);border-left:4px solid #6b7280;border-radius:9px;background:none;padding:8px 10px;cursor:pointer;color:var(--ink);min-width:0}
-.pw-rv b{font-size:13px;display:flex;align-items:center;gap:5px}.pw-rv b svg{width:12px;height:12px;color:var(--green);stroke-width:2.6}.pw-rv small{font-size:11.5px;color:var(--os-mut);white-space:normal;line-height:1.35}
-.pw-rv.rv-qa{border-left-color:var(--os-acc)}.pw-rv.rv-pink{border-left-color:#d77fa1}.pw-rv.rv-red{border-left-color:var(--red)}.pw-rv.rv-gold{border-left-color:var(--gold)}
-.pw-rv:hover:not(:disabled){background:var(--os-hov)}.pw-rv:disabled{cursor:default;opacity:.6}.pw-rv.done{opacity:1}.pw-rv.done small{color:var(--green);font-weight:600}
-.pw-chips{display:flex;gap:8px;flex-wrap:wrap}
-.pw-chip{flex:1 1 150px;display:flex;flex-direction:column;gap:1px;text-align:left;border:1.5px solid var(--os-bd);border-radius:10px;background:none;padding:8px 12px;cursor:pointer;color:var(--ink);min-width:0}
-.pw-chip b{font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pw-chip b i{font-style:normal;font-size:10.5px;font-weight:700;background:var(--gold);color:#1d1503;border-radius:5px;padding:0 6px}
-.pw-chip span{font:700 17px var(--serif)}.pw-chip small{font-size:11.5px;color:var(--os-mut)}
-.pw-chip.on{border-color:var(--os-acc);background:color-mix(in srgb,var(--os-acc) 9%,transparent);box-shadow:inset 0 0 0 1px var(--os-acc)}.pw-chip:hover:not(:disabled):not(.on){background:var(--os-hov)}.pw-chip:disabled{cursor:default}
-.pw-libsum{display:flex;gap:12px;align-items:center;margin-bottom:6px}.pw-libsum .obar{width:120px;height:8px;flex:none;margin:0}.pw-libsum p{margin:0;font-size:13px;line-height:1.45}
-.pw-lib{display:grid;grid-template-columns:26px minmax(0,1fr) auto 74px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
-.pw-lk{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,#6475ef 16%,transparent);color:#6475ef}.pw-lk.mx{background:color-mix(in srgb,#1aa19a 16%,transparent);color:#11807a}.pw-lk svg{width:14px;height:14px}
-.pw-ln{display:flex;flex-direction:column;min-width:0}.pw-ln b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pw-ln small{font-size:12px;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pw-str{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:flex-end}.pw-str .obar{width:40px;margin-right:6px}
-.pw-bd{font-size:13px;margin-top:8px}.pw-bd div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}.pw-bd b{font-variant-numeric:tabular-nums;color:var(--green)}.pw-bd .neg b{color:var(--red)}.pw-bd .tot{font-weight:800;border-top:2px solid var(--ink)}.pw-bd .tot b{color:var(--ink)}
-.pw-submit{display:flex;align-items:center;gap:14px;border-color:color-mix(in srgb,var(--gold) 55%,var(--os-bd))}.pw-submit>div:first-child{flex:1}.pw-submit h2{margin:0;font-size:15px}.pw-submit .pw-hint{margin-top:2px}.pw-submit .acts{display:flex;gap:8px;flex:none;margin:0}
-.pw-empty{text-align:center;padding:28px 24px}.pw-empty>svg{width:40px;height:40px;opacity:.4;stroke-width:1.3}.pw-empty h2{display:block;font:700 20px var(--serif);margin:6px 0}.pw-empty p{color:var(--os-mut);margin:0 auto 12px;max-width:52ch;font-size:13.5px}.pw-empty .acts{justify-content:center;display:flex;margin-top:12px}
-.pw-rfp{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}.pw-rfp>span{flex:1;min-width:0;display:flex;flex-direction:column}.pw-rfp b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pw-rfp small{font-size:12px;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@container (max-width:640px){.pw-rvs{grid-template-columns:repeat(2,minmax(0,1fr))}.pw-head{flex-wrap:wrap}.pw-t{flex-basis:100%}.pw-cm,.pw-cm.cand{grid-template-columns:30px minmax(0,1fr) auto auto}.pw-ca{display:none}.pw-submit{flex-wrap:wrap}}
+.prw{height:100%;overflow:auto;background:light-dark(#eef1f5,#0b1220);scrollbar-width:thin;container-type:inline-size}
+.prw-in{max-width:880px;margin:0 auto;padding:16px 18px 40px;display:flex;flex-direction:column;gap:12px}
+.prw-head{display:flex;align-items:stretch;gap:12px}
+.prw-t{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}.prw-t small{font-size:12px;color:var(--os-mut);font-weight:600}.prw-t h1{font:700 23px/1.2 var(--serif);margin:3px 0 0;color:var(--ink)}
+.prw-due,.prw-ch{flex:none;min-width:112px;background:var(--os-wb);border:1px solid var(--os-bd);border-radius:12px;padding:8px 14px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline}
+.prw-due b,.prw-ch b{font:700 28px/1 var(--serif);font-variant-numeric:tabular-nums}.prw-due span,.prw-ch span{font-size:12.5px;font-weight:600}.prw-due small,.prw-ch small{grid-column:1/-1;font-size:11.5px;color:var(--os-mut);margin-top:3px;white-space:nowrap}
+.prw-due.mid b{color:var(--amber)}.prw-due.bad{border-color:var(--red)}.prw-due.bad b{color:var(--red)}.prw-ch.good b{color:var(--green)}.prw-ch.mid b{color:var(--amber)}.prw-ch.bad b{color:var(--red)}
+.prw-card{background:var(--os-wb);border:1px solid var(--os-bd);border-radius:12px;padding:12px 16px 14px}
+.prw-card>h2{display:flex;align-items:center;gap:9px;font:700 15px "Public Sans",sans-serif;margin:0 0 10px;color:var(--ink)}
+.prw-card>h2 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--os-acc);color:#fff;font-size:12px;display:grid;place-items:center;flex:none}
+.prw-card>h2 span{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--os-mut)}
+.prw-pages{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.prw-pg{width:70px;height:92px;border-radius:5px;background:#fffefb;color:#1c2330;border:1px solid #d9dee6;box-shadow:0 1px 2px rgba(0,0,0,.08);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}
+.prw-pg i{position:absolute;left:6px;top:4px;font:600 10.5px "Public Sans",sans-serif;font-style:normal;color:#8a93a1}
+.prw-pg b{font:700 22px/1 var(--serif)}.prw-pg span{font-size:11px;color:#5b6676;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prw-pg em{font-style:normal;font-size:9.5px;font-weight:700;color:#1f7a50;display:flex;align-items:center;gap:2px;margin-top:2px}.prw-pg em svg{width:9px;height:9px;stroke-width:3}.prw-pg em.q{color:#8a93a1;font-weight:600}
+.prw-pg.done.good{border-bottom:4px solid #2f9e6b}.prw-pg.done.mid{border-bottom:4px solid #c9a23a}.prw-pg.done.bad{border-bottom:4px solid #d9534f}
+.prw-pg.next{border:2px solid var(--os-acc);background:linear-gradient(to top,color-mix(in srgb,var(--os-acc) 16%,#fffefb) var(--f,0%),#fffefb var(--f,0%))}.prw-pg.next b{font:700 15px "Public Sans",sans-serif;color:var(--os-acc)}
+.prw-pg.todo{background:none;border:1.5px dashed var(--os-bd);box-shadow:none}.prw-pg.todo i{color:var(--os-mut)}
+.prw-next{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.prw-big{flex:1 1 300px;display:flex;align-items:center;gap:12px;border:0;border-radius:11px;background:var(--os-acc);color:#fff;padding:12px 18px;cursor:pointer;text-align:left;min-height:58px}
+.prw-big svg{width:24px;height:24px;flex:none}.prw-big span{display:flex;flex-direction:column}.prw-big b{font-size:16.5px;font-weight:700}.prw-big small{font-size:12.5px;opacity:.85}
+.prw-big.gold{background:var(--gold);color:#1d1503}.prw-big:hover:not(:disabled){filter:brightness(1.08)}.prw-big:disabled,.prw-alt:disabled{opacity:.45;cursor:default}
+.prw-alt{flex:0 1 230px;display:flex;flex-direction:column;justify-content:center;border:1px solid var(--os-bd);border-radius:11px;background:none;padding:8px 16px;cursor:pointer;text-align:left;color:var(--ink)}
+.prw-alt b{font-size:13.5px}.prw-alt small{font-size:12px;color:var(--os-mut)}.prw-alt:hover:not(:disabled){background:var(--os-hov)}
+.prw-hint{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--os-mut)}.prw-hint.warn{color:var(--amber);font-weight:600}.prw-hint b{color:var(--ink)}
+.prw-row{display:flex;align-items:center;gap:10px;margin-top:8px}.prw-row>.prw-hint,.prw-row>span:first-child{flex:1;margin:0}
+.prw-lead{margin-bottom:6px;font-size:13px}.prw-lead .leadsel label{display:flex;align-items:center;gap:8px}.prw-lead .leadsel span{font-weight:600;color:var(--os-mut);font-size:12.5px;white-space:nowrap}.prw-lead select{max-width:340px;min-width:0;flex:1}.prw-lead small{display:block;margin-top:3px;color:var(--os-mut);font-size:12px}
+.prw-cm{display:grid;grid-template-columns:30px minmax(0,1.3fr) minmax(0,1fr) auto 28px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.prw-cm.cand{grid-template-columns:30px minmax(0,1.3fr) minmax(0,1fr) auto 56px}
+.prw-cn{display:flex;flex-direction:column;min-width:0}.prw-cn b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prw-cn small{font-size:12px;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prw-ca{font-size:12.5px;color:var(--os-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prw-x{width:28px;height:28px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--os-mut)}button.prw-x{cursor:pointer}button.prw-x:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}.prw-x svg{width:14px;height:14px}
+.prw-seats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.prw-seats span{font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 8px;border:1px dashed var(--os-bd);color:var(--os-mut);display:flex;align-items:center;gap:4px}.prw-seats span.on{border-style:solid;color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent)}.prw-seats svg{width:11px;height:11px;stroke-width:2.6}
+.prw-pick{margin-top:10px;padding:10px 12px;border-radius:10px;background:light-dark(#f3f5f8,#101a2b);border:1px solid var(--os-bd)}.prw-pick .prw-row{margin-top:0;margin-bottom:6px}
+.prw-search{flex:1;display:flex;align-items:center;gap:8px;background:var(--os-wb);border:1px solid var(--os-bd);border-radius:8px;padding:0 10px;height:32px}.prw-search svg{width:15px;height:15px;color:var(--os-mut);flex:none}.prw-search input{flex:1;border:0;background:none;outline:0;font-size:13px;color:var(--ink);min-width:0}
+.prw-rvs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.prw-rv{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--os-bd);border-left:4px solid #6b7280;border-radius:9px;background:none;padding:8px 10px;cursor:pointer;color:var(--ink);min-width:0}
+.prw-rv b{font-size:13px;display:flex;align-items:center;gap:5px}.prw-rv b svg{width:12px;height:12px;color:var(--green);stroke-width:2.6}.prw-rv small{font-size:11.5px;color:var(--os-mut);white-space:normal;line-height:1.35}
+.prw-rv.rv-qa{border-left-color:var(--os-acc)}.prw-rv.rv-pink{border-left-color:#d77fa1}.prw-rv.rv-red{border-left-color:var(--red)}.prw-rv.rv-gold{border-left-color:var(--gold)}
+.prw-rv:hover:not(:disabled){background:var(--os-hov)}.prw-rv:disabled{cursor:default;opacity:.6}.prw-rv.done{opacity:1}.prw-rv.done small{color:var(--green);font-weight:600}
+.prw-chips{display:flex;gap:8px;flex-wrap:wrap}
+.prw-chip{flex:1 1 150px;display:flex;flex-direction:column;gap:1px;text-align:left;border:1.5px solid var(--os-bd);border-radius:10px;background:none;padding:8px 12px;cursor:pointer;color:var(--ink);min-width:0}
+.prw-chip b{font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.prw-chip b i{font-style:normal;font-size:10.5px;font-weight:700;background:var(--gold);color:#1d1503;border-radius:5px;padding:0 6px}
+.prw-chip span{font:700 17px var(--serif)}.prw-chip small{font-size:11.5px;color:var(--os-mut)}
+.prw-chip.on{border-color:var(--os-acc);background:color-mix(in srgb,var(--os-acc) 9%,transparent);box-shadow:inset 0 0 0 1px var(--os-acc)}.prw-chip:hover:not(:disabled):not(.on){background:var(--os-hov)}.prw-chip:disabled{cursor:default}
+.prw-libsum{display:flex;gap:12px;align-items:center;margin-bottom:6px}.prw-libsum .obar{width:120px;height:8px;flex:none;margin:0}.prw-libsum p{margin:0;font-size:13px;line-height:1.45}
+.prw-lib{display:grid;grid-template-columns:26px minmax(0,1fr) auto 74px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.prw-lk{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,#6475ef 16%,transparent);color:#6475ef}.prw-lk.mx{background:color-mix(in srgb,#1aa19a 16%,transparent);color:#11807a}.prw-lk svg{width:14px;height:14px}
+.prw-ln{display:flex;flex-direction:column;min-width:0}.prw-ln b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prw-ln small{font-size:12px;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prw-str{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:flex-end}.prw-str .obar{width:40px;margin-right:6px}
+.prw-bd{font-size:13px;margin-top:8px}.prw-bd div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}.prw-bd b{font-variant-numeric:tabular-nums;color:var(--green)}.prw-bd .neg b{color:var(--red)}.prw-bd .tot{font-weight:800;border-top:2px solid var(--ink)}.prw-bd .tot b{color:var(--ink)}
+.prw-submit{display:flex;align-items:center;gap:14px;border-color:color-mix(in srgb,var(--gold) 55%,var(--os-bd))}.prw-submit>div:first-child{flex:1}.prw-submit h2{margin:0;font-size:15px}.prw-submit .prw-hint{margin-top:2px}.prw-submit .acts{display:flex;gap:8px;flex:none;margin:0}
+.prw-empty{text-align:center;padding:28px 24px}.prw-empty>svg{width:40px;height:40px;opacity:.4;stroke-width:1.3}.prw-empty h2{display:block;font:700 20px var(--serif);margin:6px 0}.prw-empty p{color:var(--os-mut);margin:0 auto 12px;max-width:52ch;font-size:13.5px}.prw-empty .acts{justify-content:center;display:flex;margin-top:12px}
+.prw-rfp{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}.prw-rfp>span{flex:1;min-width:0;display:flex;flex-direction:column}.prw-rfp b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prw-rfp small{font-size:12px;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:640px){.prw-rvs{grid-template-columns:repeat(2,minmax(0,1fr))}.prw-head{flex-wrap:wrap}.prw-t{flex-basis:100%}.prw-cm,.prw-cm.cand{grid-template-columns:30px minmax(0,1fr) auto auto}.prw-ca{display:none}.prw-submit{flex-wrap:wrap}}
 .q-pgblk{margin:0 -14px 14px;padding:0 14px 2px;border-left:3px solid #e2e6ec}.q-pgblk.done{border-left-color:#bfe3d0}.q-pgblk.now{border-left-color:#ecd9a0}
 .q-pgbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:600 12px "Public Sans",sans-serif;color:#5b6676;background:#f4f6f9;border-radius:6px;padding:4px 8px;margin-bottom:10px}.q-pgbar>b{color:#13284a;font-size:12.5px}
 .q-by{display:flex;align-items:center;gap:6px;margin-right:auto}.q-by .oav{width:18px;height:18px;font-size:8.5px}
 .q-pgbar .otag{background:#e9edf2;color:#5b6676}.q-pgbar .otag.good{background:#e3f4ea;color:#1f7a50}.q-pgbar .otag.mid{background:#fbf1d5;color:#8a6a12}.q-pgbar .otag.bad{background:#fbe3e1;color:#b3362f}
-.bn.ph{grid-template-columns:minmax(0,1fr)}.ph .ph-main{container-type:inline-size}
+.bn.phub{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.ph-top{position:sticky;top:-14px;z-index:2;background:var(--os-wb);margin:-14px -16px 0;padding:14px 16px 0}.ph-top .ph-tabs{margin-bottom:12px}.phub .ph-main{container-type:inline-size}
 .ph-tabs{display:flex;gap:2px;border-bottom:1px solid var(--os-bd);margin:10px 0 12px;flex-wrap:wrap}
 .ph-tabs button{border:0;background:none;padding:8px 14px;font-size:13.5px;font-weight:600;color:var(--os-mut);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .ph-tabs button.on{color:var(--ink);border-bottom-color:var(--os-acc)}.ph-tabs button:hover{color:var(--ink)}.ph-tabs b{font-size:11px;background:light-dark(#e3e8ef,#26344c);border-radius:9px;padding:0 7px;line-height:18px;color:var(--ink)}
@@ -440,7 +441,7 @@ const CSS = `
 .ph-crew{display:flex;align-items:center;gap:3px;margin-top:3px}.ph-crew .oav{width:20px;height:20px;font-size:9px}.ph-crew i{font-style:normal;font-size:11px;margin-left:2px}.ph-crew em{font-style:normal;margin-left:6px;font-weight:600;color:var(--ink)}
 .ph-k{display:flex;flex-direction:column;align-items:flex-end}.ph-k b{font:700 17px var(--serif);font-variant-numeric:tabular-nums}.ph-k small{font-size:11px;color:var(--os-mut)}.ph-k.good b{color:var(--green)}.ph-k.mid b{color:var(--amber)}.ph-k.bad b{color:var(--red)}
 .ph-h{font:700 12.5px "Public Sans",sans-serif;color:var(--os-mut);margin:16px 0 4px;display:flex;gap:8px;align-items:center}.ph-h small{font-weight:600;background:light-dark(#e3e8ef,#26344c);border-radius:9px;padding:0 7px;color:var(--ink)}
-.ph-acts{margin-top:14px;display:flex}
+.phx-acts{margin-top:14px;display:flex}
 .ph-empty{display:flex;gap:14px;align-items:center;border:1.5px dashed var(--os-bd);border-radius:12px;padding:18px 20px;color:var(--os-mut)}.ph-empty svg{width:34px;height:34px;opacity:.45;flex:none;stroke-width:1.4}.ph-empty p{margin:0;font-size:13.5px;line-height:1.5;max-width:70ch}.ph-empty b{color:var(--ink)}
 .ph-det{background:var(--os-wb);border:1px solid var(--os-bd);border-radius:0 0 12px 12px;border-top:0;padding:12px 16px 14px;margin:0 0 8px;font-size:13.5px}
 .ph-det h2{display:none}.ph-det h3{font:700 12.5px "Public Sans",sans-serif;color:var(--os-mut);margin:12px 0 2px}.ph-det p{margin:0}.ph-det .odl{margin-top:10px}.ph-det .acts{margin-top:12px}

@@ -307,7 +307,7 @@ export function harvestMetrics() {
 export interface PropRecord { id: string; title: string; office: string; agency: string; domain: string; tier: string; value: number; months: number; price: string; factor: number; quality: number; chance: number; pages: number; day: number; awardDay: number; result: 'pending' | 'won' | 'lost' | 'rejected'; rival?: string; debrief?: string; lesson?: string; resultDay?: number; lib?: number; filed?: string[] }
 export function propLog(): PropRecord[] {
   const S = G.S as any, L: PropRecord[] = (S.propLog ||= []);
-  for (const p of G.S.props) if (p.submitted && !X(p).logged) { X(p).logged = true; if (!L.some(r => r.id === p.id)) L.unshift(recordOf(p)); }
+  for (const p of G.S.props) if (p.submitted && !X(p).logged) { X(p).logged = true; if (!L.some(r => r.id === p.id)) L.unshift({ ...recordOf(p), day: -1 }); }
   return L;
 }
 function recordOf(p: Proposal, filed?: string[]): PropRecord {
