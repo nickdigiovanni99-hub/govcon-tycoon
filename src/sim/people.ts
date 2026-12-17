@@ -243,6 +243,7 @@ export function dailyReqs() {
   if (wsCount('recruit') >= 1 && dc) {
     for (const r of [...S.reqs]) {
       if ((r as any).auto === false) continue;
+      if ((r as any).forP || (isExecLevel(r.level) && (r as any).auto !== true)) continue; // proposal positions wait on the award; you pick your own leaders
       if (r.posting !== 'agency' ? hiringLoad() >= hiringBandwidth() : agencyLoad() >= agencyBandwidth()) continue;
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];

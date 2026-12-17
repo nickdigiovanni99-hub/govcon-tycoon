@@ -452,7 +452,7 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
       'c.ptw': 'Target: one covers every tracked pursuit',
       'c.team': 'Target: once you chase full-and-open work that needs past performance you lack',
       'c.dir': 'Target: once the capture team passes about five people; ' + money,
-      'x.coo': 'Target: the one mandatory hire after you. Needed once about 15 people bill on contracts or you run 4 contracts; until then delivery quality slips each month',
+      'x.coo': 'Target: the one mandatory hire after you. Needed once about 20 people bill on contracts, or you run 8 contracts with 12 billing; until then delivery quality slips each month',
       'd.svp': 'Target: once you run ten or more contracts', 'd.techx': 'Target: once technical bids are a big share of what you chase', 'd.cyberx': 'Target: once you chase cyber or cleared work regularly',
       'd.itx': 'Target: once you pass about 60 people', 'd.aix': 'Target: once you bid software and data work most months',
       'c.svp': 'Target: once BD and proposals together pass about ten people; ' + money, 'c.cro': 'Target: once revenue passes about $20M a year; ' + money, 'c.cso': 'Target: once you chase $2M+ bids regularly', 'c.strat': 'Target: once you track twenty or more pursuits',

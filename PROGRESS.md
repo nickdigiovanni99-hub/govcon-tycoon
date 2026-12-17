@@ -6,5 +6,5 @@ Done:
 - reports.ts: org() exec chain, recursive roll-ups, padded lines; derived.ts output/morale hooks; time.ts daily; story.ts milestone beats
 - Hiring UI (src/ui/os-hire.ts): departments, tiers, search (with acronyms CFO/CISO/SVP), filters, lock reasons, position types, reqs, bench, leadership tab
 - E2E test (/tmp/t7h/hire.js): ALL PASS on state3 1366x768
-In progress: harness COO hire (balance.ts edit committed, balance runs pending)
-Not started: state8 e2e/sweeps at 1920x1080, final screenshots review
+In progress: balance. COO hire made growth stall (13/24 bankrupt); raised COO threshold to 20 billing or 8 contracts with 12 billing, recruiter no longer auto-hires execs or proposal positions, harness answers exec decisions and keeps its COO. Re-measuring.
+Done: OS sweep 0 problems state3 1366x768 (163 views) and state8 1920x1080 (153 views); e2e passes on state8 (lock check n/a with 539 staff)

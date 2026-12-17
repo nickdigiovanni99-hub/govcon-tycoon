@@ -98,6 +98,8 @@ function hireFor(fn: A.FnId, assign: string, maxSalary: number) {
   if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); const e = S.employees.find(x => x.id === a.id); if (e) e.assign = assign; }
 }
 let CUR: Strategy;
+const COO_DAYS: number[] = [];
+process.on('exit', () => { if (COO_DAYS.length) { const d = COO_DAYS.slice().sort((a, b) => a - b); console.log(`COO hired in ${d.length} runs, day median ${d[d.length >> 1]} (first ${d[0]}, last ${d[d.length - 1]})`); } });
 function manage(st: Strategy) {
   CUR = st;
   const S = G.S, burn = A.burn();
@@ -126,12 +128,16 @@ function manage(st: Strategy) {
     hireFor(l.fn, 'c:' + c.id, c.annual / Math.max(1, k.req) / 1.3);
   }
   for (const r of S.reqs.filter(r => (r as any).tag?.startsWith('c:') && !S.contracts.some(c => 'c:' + c.id === (r as any).tag))) A.closeReq(r.id);
+  // executive decisions, the way a sensible founder would answer them (src/sim/execs.ts HOOKS)
+  const PICK: Record<string, (d: any) => number> = { raise: () => 1, title: () => 1, budget: () => 1, clash: () => 2, family: () => 0, burnout: () => 0, complaint: () => 0, caught: () => 1, scandal: () => 0,
+    offer: d => { const e = S.employees.find(x => x.id === d.eid); return e && A.isCOO(e) ? 0 : 1; } };
+  for (const d of A.execDecisions().slice()) if (S.day - d.d >= 2) A.decideExec(d.id, (PICK[d.k] || (() => d.opts.length - 1))(d));
   // the COO is the one mandatory executive: hire one when the story asks for it
   if (!process.env.NOCOO && A.cooNeeded() && !A.hasCOO() && S.cash > burn) {
     let r = S.reqs.find(x => (x as any).tag === 'coo');
     if (!r) { r = A.openReq({ fn: 'pm', level: 'c', clearance: 'None', mode: 'remote', salary: A.marketPay('pm', 'c', 'None'), title: 'Chief Operating Officer', posting: 'boards' })!; if (r) (r as any).tag = 'coo'; }
     const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
-    if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); }
+    if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); if (A.hasCOO()) COO_DAYS.push(S.day); }
   }
   if (st.corp) {
     const n = S.employees.length;
@@ -145,7 +151,7 @@ function manage(st: Strategy) {
   const lastTwo = S.months.slice(-2).map(m => A.pnl(m).operating);
   if (lastTwo.length === 2 && lastTwo.every(v => v < 0) && S.cash < burn * 4) {
     for (const e of S.employees.filter(e => e.assign === 'bench')) A.fire(e.id);
-    const corp = S.employees.filter(e => !e.assign.startsWith('c:') && e.assign !== 'bench');
+    const corp = S.employees.filter(e => !e.assign.startsWith('c:') && e.assign !== 'bench' && !A.isCOO(e)); // a sensible founder keeps the COO
     if (corp.length > 1 && S.cash < burn * 2) A.fire(corp[corp.length - 1].id);
   }
   for (const e of S.employees.filter(e => e.assign === 'bench' && S.day - (e.hiredDay || 0) > 60)) if (!S.contracts.some(c => A.coverage(c).cov < 1)) A.fire(e.id);
@@ -211,6 +217,8 @@ for (const st of STRATS) {
       for (const p of G.S.props) if (p.submitted && !SEEN.has(p.id)) { SEEN.add(p.id); BIDLOG.push([st.name, p.opp.tier, Math.round(p.opp.capture), p.chance || 0, A.rel(p.opp.office)]); if (process.env.BREAK && G.S.day > +(process.env.BREAK)) { const k = p.opp.tier; const b = (BRK[k] ||= { n: 0, parts: {} as Record<string, number>, ch: 0 }); b.n++; b.ch += p.chance || 0; for (const it of A.winBreakdown(p.opp, p).parts) { const lbl = it.label.replace(/[0-9$.,%()]+/g, '#').replace(/: .*/, '').slice(0, 48); b.parts[lbl] = (b.parts[lbl] || 0) + it.value; } } }
       if (process.env.LIB && G.S.day % 360 === 0) { const L = A.lib(), rs = A.propLog().slice(0, 12); console.log(`  LIB ${bg}${s} yr ${G.S.day / 360}: level ${G.S.library} items ${L.items.length} (bp ${L.items.filter(x => x.k === 'bp').length}) bids ${G.S.stats.bids} last-12 avg library bonus ${(rs.reduce((a, r) => a + (r.lib || 0), 0) / Math.max(1, rs.length)).toFixed(1)} avg quality ${(rs.reduce((a, r) => a + r.quality, 0) / Math.max(1, rs.length)).toFixed(0)}`); }
       if (!firstWin && G.S.stats.wins) firstWin = G.S.day;
+      if (process.env.COODIAG) { const c = G.S.employees.find(e => A.isCOO(e)); const pv = (G as any)._coo; if (pv && !c) console.log(`  ${bg}${s} d${G.S.day} COO gone: ${G.S.log.filter(l => l.text.includes(pv.split(' ')[0])).slice(0, 3).map(l => l.text).join(' / ')}`); (G as any)._coo = c ? c.name : ''; }
+      if (process.env.COODIAG && G.S.day % 180 === 1) { const c = G.S.employees.find(e => A.isCOO(e)), t = c && A.xt(c), im = c && A.execImpact(c); console.log(`  ${bg}${s} d${G.S.day} heads ${G.S.employees.length} bill ${G.S.employees.filter(e => e.assign.startsWith('c:')).length} ctr ${G.S.contracts.filter(x => !x.terminated).length} cash ${fmt(G.S.cash)} need ${A.cooNeeded()} slip ${A.cooSlip()} reqs ${G.S.reqs.length} coo ${c ? `${c.salary} c${t!.c} ${t!.st} ${t!.flag || ''} n${im!.n} out ${im!.out.toFixed(2)} mor ${im!.mor} own ${im!.own.toFixed(2)}` : '-'} execs ${G.S.employees.filter(e => A.isExecLevel(e.level)).map(e => e.level + ':' + e.fn).join(',')}`); }
       cashMin = Math.min(cashMin, G.S.cash);
       if (G.S.day % 360 === 1) { const yr = (G.S.day - 1) / 360; snap[yr] = A.ttm(); if (yr >= 1) { const ms = G.S.months.slice(-12).map(m => A.pnl(m)); const rv = ms.reduce((a, m) => a + m.revenue, 0); (YR[yr] ||= { rev: [], heads: [], margin: [], dead: 0, n: 0, bids: [] }); YR[yr].n++; YR[yr].rev.push(rv); YR[yr].heads.push(G.S.employees.length); if (rv > 0) YR[yr].margin.push(ms.reduce((a, m) => a + m.operating, 0) / rv * 100); YR[yr].bids.push(G.S.stats.bids - (lastBids || 0)); lastBids = G.S.stats.bids; } }
       if (TRACE && s === +(process.env.TS || 0) && bg === (process.env.TBG || 'capture') && G.S.day % 90 === 1) { const m = G.S.months[G.S.months.length - 1]; const p = m ? A.pnl(m) : null; const asg: Record<string, number> = {}; G.S.employees.forEach(e => { const k = e.assign.startsWith('c:') ? 'contract' : e.assign; asg[k] = (asg[k] || 0) + 1; });

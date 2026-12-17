@@ -184,7 +184,7 @@ export function levelLock(fn: FnId, level: string, title?: string): string {
     if (S.employees.some(e => isCOO(e))) return 'You already have a COO.';
     if (cooNeeded() || rep >= 70 || n >= LOCKS.c[0]) return '';
     const b = billable();
-    return `Unlocks when delivery outgrows you: ${COO_AT.staff} people billing on contracts (you have ${b}) or ${COO_AT.contracts} active contracts (you have ${liveContracts()}).`;
+    return `Unlocks when delivery outgrows you: ${COO_AT.staff} people billing on contracts, or ${COO_AT.contracts} active contracts with ${COO_AT.withStaff} billing. You have ${b} billing on ${liveContracts()} contracts.`;
   }
   const lk = LOCKS[level];
   if (lk) { if (n >= lk[0] || rep >= lk[1]) return ''; return `Needs ${lk[0]} employees (you have ${n}) or reputation ${lk[1]} (you have ${rep}).`; }
@@ -200,10 +200,10 @@ export function execPayFactor(level: string) {
 }
 
 // ---------- the COO: the one mandatory hire ----------
-export const COO_AT = { staff: 15, contracts: 4, slip: 0.05, slipMax: 0.3 };
+export const COO_AT = { staff: 20, contracts: 8, withStaff: 12, slip: 0.05, slipMax: 0.3 };
 const billable = () => G.S.employees.filter(e => e.assign.startsWith('c:')).length;
 const liveContracts = () => G.S.contracts.filter(c => !c.terminated).length;
-export const cooNeeded = () => billable() >= COO_AT.staff || liveContracts() >= COO_AT.contracts;
+export const cooNeeded = () => billable() >= COO_AT.staff || (liveContracts() >= COO_AT.contracts && billable() >= COO_AT.withStaff);
 export const hasCOO = () => G.S.employees.some(e => isCOO(e));
 export function cooState(): { need?: number; done?: number; slip: number; shown?: number; nag?: number; who?: string } { const S = G.S as any; return (S.coo ||= { slip: 0 }); }
 /** CPARS lost on every contract each month you run delivery yourself past the threshold. */
