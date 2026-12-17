@@ -12,6 +12,7 @@ import { scheduleOnramps } from './capture';
 import { BUYERS } from '../config/content';
 import { applyStart, applyFounding, type CofCand, type Sandbox } from './setup';
 import { applyLegacy } from './legacy';
+import { weeklyChallenges } from './career';
 
 export const SAVE_KEY = 'govcon-tycoon-save';
 const OLD_KEY = 'govcon-tycoon-save-v1';
@@ -38,6 +39,7 @@ export function newGame(bgId: string, player: { name: string; company: string; l
   log(`${player.company} is founded. You have ${money(S.cash)} in the bank and a lot to prove.`, 'big');
   log('Tip: blue-bird bids you find cold on SAM almost never win. Research buying offices, read their forecasts, and work capture before the RFP drops.');
   syncSeed(); applyFounding();
+  weeklyChallenges(); // day 1 is a Monday: the first week's challenges are ready right away
   return S;
 }
 /** After an exit: the same founder starts a new company with the proceeds, contacts and fame (sim/legacy.ts). */
