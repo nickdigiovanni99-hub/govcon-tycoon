@@ -14,6 +14,7 @@ import { binderyParts as repoParts, binderyCmd as repoCmd, docQuillParts, docGri
 import { calParts as calendarParts, calCmd as calendarCmd } from './os-calendar';
 import { relayParts as chatParts, relayCmd as chatCmd } from './os-chat';
 import { EXT_APPS, crmExtra } from './os-ext';
+import { finExtra } from './os-finance';
 const { G, money, moneyShort, dateLabel, clockLabel, buyer, agency, vehicle, winChance, rel, FUNCTIONS, CPARS, hasCert, pastPerfCount, ttm } = A as any;
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
@@ -72,8 +73,8 @@ export const OSAPPS: OSApp[] = [
   { id: 'quill', name: 'Documents', what: 'Word processor: proposals', glyph: GL.quill, c: ['#6475ef', '#3a46b8'], w: 1080, h: 760, grp: 'Office', badge: sumBadge('props') },
   { id: 'grid', name: 'Sheets', what: 'Spreadsheets: pricing and statements', glyph: GL.grid, c: ['#28b38a', '#0f7a5a'], w: 1000, h: 660, grp: 'Office' },
   { id: 'podium', name: 'Slides', what: 'Presentations: orals and business reviews', glyph: GL.podium, c: ['#f08a5b', '#c4532b'], w: 1000, h: 680, grp: 'Office' },
-  { id: 'books', name: 'Finance', what: 'Cash, statements, invoices and loans', glyph: GL.books, c: ['#1aa19a', '#0b6762'], w: 1040, h: 720, grp: 'Company',
-    tabs: [['daily', 'Cash and loans', 'fin'], ['overview', 'Overview', 'fin'], ['pnl', 'Income statement', 'fin'], ['contracts', 'By contract', 'fin'], ['ledger', 'Transactions', 'fin'], ['inv', 'Invoices', '']] },
+  { id: 'books', name: 'Finance', what: 'Statements, rates, pricing, forecasts, invoices and capital', glyph: GL.books, c: ['#1aa19a', '#0b6762'], w: 1100, h: 740, grp: 'Company', badge: () => finExtra.appBadge(),
+    tabs: [['home', 'Overview', ''], ['daily', 'Cash and loans', 'fin'], ['stmt', 'Statements', ''], ['fall', 'Waterfall', ''], ['rates', 'Indirect rates', ''], ['price', 'Pricing', ''], ['fcst', 'Forecast', ''], ['contracts', 'Contract billing', ''], ['inv', 'Invoices', ''], ['comp', 'Compliance', ''], ['cap', 'Capital', ''], ['ledger', 'Transactions', 'fin']] },
   { id: 'bindery', name: 'Files', what: 'Every document the company keeps', glyph: GL.bindery, c: ['#8b6ae6', '#5a3fb0'], w: 1040, h: 680, grp: 'Office' },
   { id: 'roster', name: 'People', what: 'Team, org chart and hiring', glyph: GL.roster, c: ['#ec6a8f', '#b8365e'], w: 1120, h: 760, grp: 'Company', badge: sumBadge('hire', 'team'),
     tabs: [['team', 'Team', 'team'], ['org', 'Org chart', 'org'], ['hire', 'Hiring', 'hire']] },
@@ -126,17 +127,18 @@ function deskParts(w): Parts {
   const a = APP_BY[w.id];
   if (a.desk) return { main: viewHTML(a.desk) };
   const tab = w.tab || a.tabs[0][0], t = a.tabs.find(x => x[0] === tab) || a.tabs[0];
-  const items = a.tabs.map(([k, l, d]) => { const b = d && d !== 'fin' ? appBadge(d) : { n: 0, hot: false }; return [k, l, TAB_GLYPH[k] || '', cnt(b.n, b.hot)] as [string, string, string, string]; });
+  const items = a.tabs.map(([k, l, d]) => { const b = d && d !== 'fin' ? appBadge(d) : a.id === 'books' ? finExtra.badge(k) : { n: 0, hot: false }; return [k, l, TAB_GLYPH[k] || '', cnt(b.n, b.hot)] as [string, string, string, string]; });
   const side = `<p class="oside-h">${esc(a.name)}</p>${sideList(items, t[0])}`;
   let main = '';
   if (a.id === 'crm' && t[0] === 'home') main = crmExtra.banner() + crmHome();
   else if (a.id === 'crm' && crmExtra.tabs[t[0]]) main = crmExtra.tabs[t[0]]();
-  else if (a.id === 'books' && t[0] === 'inv') main = invoices();
+  else if (a.id === 'books' && t[0] === 'inv') main = finExtra.invoices(w, invoices());
+  else if (a.id === 'books' && finExtra.tabs[t[0]]) main = finExtra.render(t[0], w);
   else { if (t[2] === 'fin') deskState.fin = t[0]; main = viewHTML(t[2]); }
   return { side, main, sub: t[1] };
 }
 const TAB_GLYPH = { home: GL.overview, pipe: 'M3 5h18l-7 8v6l-4 2v-8z', offices: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6', partners: 'M8 12l3 3 5-6M2 12l5-5 4 2 4-2 5 5-9 9z', rivals: 'M4 20l5-9 4 5 3-4 4 8z', sled: 'M4 21V10l8-6 8 6v11M2 21h20', forecast: 'M4 20V10m6 10V4m6 16v-7m4 7H2', plans: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3', vehicles: 'M4 6h16v12H4zM4 10h16M8 14h3',
-  daily: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z', overview: GL.overview, pnl: 'M4 20V10m6 10V4m6 16v-7m4 7H2', contracts: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', ledger: 'M4 5h16M4 10h16M4 15h16M4 20h10', inv: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  daily: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z', stmt: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4', fall: 'M3 20h18M5 20V6M9 20V9M13 20v-6M17 20v-3', rates: 'M5 19L19 5M7 7h.01M17 17h.01', price: 'M3 12l9-9h8v8l-9 9zM15.5 8.5h.01', fcst: 'M3 17l5-5 4 3 8-8M15 7h5v5', comp: 'M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6zM9 12l2 2 4-4', cap: 'M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 21h18M12 3l9 5H3z', overview: GL.overview, pnl: 'M4 20V10m6 10V4m6 16v-7m4 7H2', contracts: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', ledger: 'M4 5h16M4 10h16M4 15h16M4 20h10', inv: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   team: GL.roster, org: 'M10 3h4v4h-4zM4 17h4v4H4zm12 0h4v4h-4zm-6 0h4v4h-4zM12 7v5M6 17v-3h12v3M12 12v5', hire: 'M15 12a4 4 0 100-8 4 4 0 000 8zM7 21c0-4 4-7 8-7s8 3 8 7zM5 8V5H3v3H0v2h3v3h2v-3h3V8z' };
 
 function crmHome() {
@@ -159,9 +161,9 @@ function crmHome() {
 function invoices() {
   const S = G.S, q = (S.arq || []).slice().sort((a, b) => a.due - b.due), tot = q.reduce((a, x) => a + x.amt, 0), fq = A.factorQuote();
   const ctr = id => (S.contracts.find(c => c.id === id) || {}).title;
-  return `<header class="ph"><div><h1>Invoices</h1><p>Every working day on a contract becomes an invoice. Agencies pay 30 days later, state portals on their own terms.</p></div>${fq.face >= 1000 ? `<div class="ph-act">${btn('Factor all for ' + moneyShort(fq.face - fq.fee), 'factor', '', 'gold')}</div>` : ''}</header>
+  return `<header class="ph"><div><h1>Invoices</h1><p>Contract work accrues daily and goes out on the invoice runs: the 3rd and the 18th, fixed-price once a month. Agencies pay about 30 days after the work, state portals on their own terms.</p></div>${fq.face >= 1000 ? `<div class="ph-act">${btn('Factor all for ' + moneyShort(fq.face - fq.fee), 'factor', '', 'gold')}</div>` : ''}</header>
     <section class="figs"><div class="fig"><span>Outstanding</span><strong>${moneyShort(tot)}</strong><small>${q.length} invoices</small></div><div class="fig"><span>Due in 7 days</span><strong>${moneyShort(q.filter(x => x.due <= S.day + 7).reduce((a, x) => a + x.amt, 0))}</strong><small>&nbsp;</small></div><div class="fig"><span>Due in 30 days</span><strong>${moneyShort(q.filter(x => x.due <= S.day + 30).reduce((a, x) => a + x.amt, 0))}</strong><small>&nbsp;</small></div></section>
-    <section class="card scroll">${q.length ? `<table class="fin"><thead><tr><th>Due</th><th>Billed for</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${q.slice(0, 120).map(x => `<tr><td>${day(x.due)}</td><td>${esc(x.m || ctr(x.c) || 'Contract work')}</td><td class="num">${money(x.amt)}</td><td>${x.due < S.day ? '<span class="pill bad">Late</span>' : x.due - S.day <= 3 ? `<span class="pill mid">In ${x.due - S.day} days</span>` : `<span class="pill">In ${x.due - S.day} days</span>`}</td></tr>`).join('')}</tbody></table>${q.length > 120 ? `<p class="sub">And ${q.length - 120} more.</p>` : ''}` : '<p class="empty">No invoices outstanding.</p>'}</section>`;
+    <section class="card scroll">${q.length ? `<table class="fin"><thead><tr><th>Due</th><th>Billed for</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${q.slice(0, 120).map(x => `<tr><td>${day(x.due)}</td><td>${esc(x.m || ctr(x.c) || 'Contract work')}</td><td class="num">${money(x.amt)}</td><td>${x.u ? '<span class="pill">Unbilled</span>' : x.due < S.day ? '<span class="pill bad">Late</span>' : x.due - S.day <= 3 ? `<span class="pill mid">In ${x.due - S.day} days</span>` : `<span class="pill">In ${x.due - S.day} days</span>`}</td></tr>`).join('')}</tbody></table>${q.length > 120 ? `<p class="sub">And ${q.length - 120} more.</p>` : ''}` : '<p class="empty">No invoices outstanding.</p>'}</section>`;
 }
 
 // ---------- Dispatch (mail) ----------
@@ -508,6 +510,7 @@ export function appCmd(w, c: string, v: string, el: HTMLElement): boolean {
   if (c === 'tab' && APP_BY[w.id].tabs) { w.tab = v; w.scrollTop = true; return true; }
   if (APP_BY[w.id].cmd) return !!APP_BY[w.id].cmd(w, c, v, el);
   if (w.id === 'crm' && crmExtra.cmd(w, c, v, el)) return true;
+  if (w.id === 'books' && finExtra.cmd(w, c, v)) return true;
   const x = CUSTOM[w.id]; return !!(x && x[1] && x[1](w, c, v, el));
 }
 /** Desktop shortcuts: Bindery folders and a few documents. */

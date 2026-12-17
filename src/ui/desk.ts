@@ -8,6 +8,7 @@ import { openMinigame, minigameCards } from './minigames';
 import { FOCUSABLE } from './keynav';
 import { homesView } from './homes';
 import { syncPhone, phonePaneShown, phoneUnread, openPhone, phoneOverlay, closeOverlay } from './phone';
+import { ctrTermsHTML } from './os-finance';
 import { roleCss, catalogHTML, briefHTML, personRoleHTML, propCrewHTML, tidyCardHTML } from './roleui';
 const { G, money, moneyShort, valueLabel, dateLabel, clockLabel, agency, buyer, vehicle, rel, winChance, winBreakdown, canBid, eligibleSetAside, pastPerfCount, seatsUsed, office, levelOf, titleOf,
   coverage: contractCoverage, burn, monthlyBilling: monthlyRev, creditLimit, ttm, ACHIEVEMENTS, CPARS, FUNCTIONS, FN_IDS, WORKSTREAMS, OFFICES, LEVELS, SKILL_NAMES, BACKGROUNDS,
@@ -338,7 +339,7 @@ function staffTag(o) {
 function oppTags(o) {
   const sa = o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
   const tn = o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name;
-  return `${tag(tn)} ${staffTag(o)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'Technical first' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
+  return `${tag(tn)} ${o.tier !== 'vehicle' ? tag(A.CTYPES[A.oppCType(o)].short, 'ghost', `title="${esc(A.CTYPES[A.oppCType(o)].name)}: ${esc(A.CTYPES[A.oppCType(o)].billing)}"`) : ''} ${staffTag(o)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'Technical first' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
 }
 // Generic explainer: any Breakdown renders as an expandable list of named parts.
 function bdHTML(b, summary, total, totalLabel) {
@@ -352,7 +353,7 @@ const ACC = A.ACCOUNT_NAMES;
 function finView() {
   const S = G.S, months = S.months, last = months[months.length - 1];
   const tabs = [['daily', 'Daily cash'], ['overview', 'Overview'], ['pnl', 'Income statement'], ['contracts', 'By contract'], ['ledger', 'Transactions']];
-  const head = `<header class="ph"><div><h1>Finance</h1><p>Every cent is a tagged transaction. Contract work is billed every day and the agency pays each day's invoice 30 days later. Payroll goes out daily; rent and insurance on the 1st.</p></div></header>
+  const head = `<header class="ph"><div><h1>Finance</h1><p>Every cent is a tagged transaction. Contract work accrues daily, goes out on the invoice runs (the 3rd and 18th), and agencies pay about 30 days after the work. Payroll is paid on the 5th and 20th; rent and insurance post on the 1st.</p></div></header>
     <div class="seg fin-tabs">${tabs.map(([k, n]) => `<button class="${FIN === k ? 'on' : ''}" data-act="fin" data-id="${k}">${n}</button>`).join('')}</div>`;
   if (FIN === 'daily') {
     const today = S.ledger.filter(t => t.d === S.day && t.cash);
@@ -363,7 +364,7 @@ function finView() {
     return head + `<section class="figs">
       ${kpi('Cash right now', usd(S.cash), S.cash < 0 ? 'Drawing on the credit line' : 'In the bank', S.cash < 0 ? 'neg' : '')}
       ${kpi('In today', usd(tin), today.length + ' transactions so far')}
-      ${kpi('Out today', usd(tout), 'Payroll posts when the day closes')}
+      ${kpi('Out today', usd(tout), 'Payroll goes out on the 5th and 20th')}
       ${kpi('Invoices outstanding', usd(S.ar), usd(dueSoon) + ' due in the next 7 days')}
     </section>
     ${(() => { const q = A.factorQuote(); return q.face >= 1000 ? `<section class="card factor"><div><h2>Need cash before the government pays?</h2><p class="sub">Sell your ${q.n} unpaid invoice${q.n > 1 ? 's' : ''} (${usd(q.face)}) to a factoring company and get ${usd(q.face - q.fee)} today. The fee is ${usd(q.fee)}, ${(q.fee / q.face * 100).toFixed(1)}% of face value. Cheaper than missing payroll, more expensive than your credit line.</p></div>${btn('Factor invoices for ' + usd(q.face - q.fee), 'factor', '', 'gold')}</section>` : ''; })()}
@@ -709,7 +710,8 @@ const VIEWS = {
         const k = contractCoverage(c), staff = k.staff, cp = A.cparsBreakdown(c);
         return `<article class="ctr"><div class="ctr-head"><div><h3>${esc(c.title)}</h3><p class="sub">${esc(buyer(c.office || c.agency).name)}${c.prime ? ` via ${esc(c.prime)}` : ''}${c.vehicle ? ` · ${vehicle(c.vehicle).name} task order` : ''} · ${valueLabel(c.annual, c.months)} · month ${c.monthsDone + 1} of ${c.months}</p></div>
           <div>${A.isStopped(c) ? `<span class="pill bad">Stop-work until ${day(c.stopUntil)}</span> ` : ''}${c.months >= 24 ? `<span class="pill">${c.monthsDone < 12 ? `Base year, ${Math.ceil(c.months / 12) - 1} option years` : `Option year ${Math.floor(c.monthsDone / 12)} of ${Math.ceil(c.months / 12) - 1}`}</span> ` : ''}${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? 'good' : c.avgCpars >= 3 ? 'mid' : 'bad'}">CPARS ${CPARS[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
-          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money(c.annual / 12 * k.cov)}<small> this month</small></strong></div>
+          <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money(A.monthOwed(c, k, 0) || c.annual / 12 * k.cov)}<small> this month</small></strong></div>
+          ${ctrTermsHTML(c)}
           <p class="sub">Needs ${c.lcats.map(l => `${l.n} ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(' and ')}. You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? '' : 's'} this month (20 days = 1 FTE).</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + ' of 5', 'Score (rounded, 1 to 5)')}
           <div class="chips">${staff.map(e => `<span class="chip">${esc(e.name)} · ${esc(titleOf(e))}${e.split ? ' · half-time' : ''}</span>`).join('') || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>

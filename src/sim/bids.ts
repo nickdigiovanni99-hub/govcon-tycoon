@@ -18,6 +18,7 @@ import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead
 import type { Person } from '../core/state';
 import { mastery, buffActive } from './minigames';
 import { assignCrews, propTeam, crewComply, ptwKnown, marginBoost, decider, judgment, teamWinLines as teamWinLinesOf } from './roles';
+import { adoptTerms, oppCType, cpffFee } from './contracttypes';
 import { pageCount, pagesOf, pageCost, pageQuality, staffWork, requality, libFor, onSubmitProp, onResultProp, priceFactor, clearPriceSheet, dailyLibrary } from './propwork';
 
 /** A line for the Dashboard team feed without a second log entry (the log already has the long version). */
@@ -131,7 +132,7 @@ function award(p: Proposal) {
   S.stats.wins++; recordWin(o); careerWin(o.value);
   const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * priceFactor(p) * (1 + marginBoost(p))), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
-  S.contracts.push(c);
+  adoptTerms(c, o, p.price); S.contracts.push(c);
   // a win builds your name in proportion to how big it is for you: a small sub barely registers for a large firm
   addRep((o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8) * Math.max(B.rep.minWinShare, Math.min(1, c.annual / Math.max(1, ttm() * B.rep.bigWinShare))));
   addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
@@ -186,7 +187,8 @@ export function priceBuild(o: Opp, price: Proposal['price'], factor?: number) {
   const labor = o.lcats.reduce((a, l) => a + l.n * marketPay(l.fn, 'mid', clr), 0);
   const P = B.people as any, fringe = labor * P.fringe, ovh = fte * P.otherOverheadPerHead * 12 * bureaucracy();
   const cost = labor + fringe + ovh, bid = o.value * (factor ?? B.pricing[price]);
-  return { bid, labor, cost, fte, wrap: bid / Math.max(1, labor), fee: (bid - cost) / bid };
+  const ctype = oppCType(o); // cost-plus earns a fixed fee on cost, whatever the price level
+  return { bid, labor, cost, fte, wrap: bid / Math.max(1, labor), fee: ctype === 'cpff' ? cpffFee(price) : (bid - cost) / bid, ctype };
 }
 // What the capture work says the customer will pay for. Only known after a solution workshop.
 export function priceToWin(o: Opp): Proposal['price'] | null {

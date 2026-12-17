@@ -23,6 +23,7 @@ export function post(S: GameState, t: Txn) {
   if (!t.pl && !t.cash) return;
   S.ledger.push(t);
   S.cash = cents(S.cash + t.cash);
+  const f = (S as any).fin; if (f) { f.fl = cents((f.fl || 0) + t.pl); if (t.a === 'owner') f.fo = cents((f.fo || 0) + t.cash); else if (t.a === 'equity') f.fe = cents((f.fe || 0) + t.cash); else if (t.a === 'acquisition') f.fa = cents((f.fa || 0) - t.cash); } // running totals for the balance sheet
 }
 // One row per closed day: what came in, what went out, where the bank balance ended.
 export interface DayCash { d: number; in: number; out: number; end: number; r?: number }

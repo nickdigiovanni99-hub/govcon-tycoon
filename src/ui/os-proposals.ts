@@ -270,6 +270,7 @@ export function priceSheet(w, p) {
   R.push([{ v: 'Win chance at this price' }, { h: out('chance', chs[m.band] + '%'), c: 'num b' }, { v: `Aggressive ${chs.aggressive}% · balanced ${chs.balanced}% · premium ${chs.premium}%`, c: 'mut', span: 3 }]);
   R.push([{ v: 'Margin at your real cost' }, { h: out('margin', pctS(m.margin * 100)), c: 'num b' + (m.margin < 0 ? ' neg' : '') }, { v: `Real cost ${usd0(m.realCost)} a year: market pay, ${Math.round(A.BALANCE.people.fringe * 100)}% fringe and overhead per head, before G&A`, c: 'mut', span: 3 }]);
   R.push([{ v: 'Contract value' }, { h: out('total', usd0(m.price * o.months / 12)), c: 'num' }, { v: `over ${o.months} months if you win`, c: 'mut', span: 3 }]);
+  { const t = A.oppCType(o), T = A.CTYPES[t]; R.push([{ v: 'Contract type' }, { v: T.short, c: 'num b' }, { v: `${T.name}. ${T.billing}${t === 'cpff' ? ` Fee ${Math.round(A.cpffFee(p.price) * 100)}% at this price.` : ''}`, c: 'mut', span: 3 }]); }
   R.push([{ h: `<span data-pxo="held">${heldText(m)}</span>`, c: 'note' + (m.held ? ' bad' : ''), span: 5 }]);
   if (!lock) R.push([{ v: 'Blue cells are yours to edit: type a number and press Enter, or use the minus and plus buttons. A preset puts every number back.', c: 'note', span: 5 }]);
   return sheetHTML(w, R, 5, [200, 136, 130, 130, 250]);

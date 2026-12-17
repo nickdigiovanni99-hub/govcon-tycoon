@@ -1,4 +1,5 @@
-import { credEffects } from './credentials';
+import { credEffects, hasCred } from './credentials';
+import { oppCType } from './contracttypes';
 import { regBlock } from './web';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
@@ -242,6 +243,7 @@ export function canBid(opp: Opp) {
   if (opp.tier === 'to' && !(S.vehicles[opp.vehicle!]?.status === 'held')) return `Only ${vehicle(opp.vehicle!).name} holders can bid.`;
   if (opp.tier !== 'sub' && opp.tier !== 'micro' && !S.registered) return 'Register in SAM first';
   if (opp.tier !== 'sub' && opp.tier !== 'micro') { const rb = regBlock(); if (rb) return rb; }
+  if (oppCType(opp) === 'cpff' && !hasCred('dcaa')) return 'Cost-plus work needs an adequate accounting system: earn the DCAA-compliant accounting system credential first';
   if (opp.sole && !isSmall()) return 'You outgrew the small business size standard: no more 8(a) sole-source awards';
   if (!opp.sole && !eligibleSetAside(opp.setAside)) return isSmall() ? `Not eligible for ${opp.setAside}` : `You are no longer a small business, so ${opp.setAside} set-asides are closed to you`;
   return '';
