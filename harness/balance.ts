@@ -122,7 +122,8 @@ function itBot(st: Strategy) {
 }
 let CUR: Strategy;
 const COO_DAYS: number[] = [];
-process.on('exit', () => { if (COO_DAYS.length) { const d = COO_DAYS.slice().sort((a, b) => a - b); console.log(`COO hired in ${d.length} runs, day median ${d[d.length >> 1]} (first ${d[0]}, last ${d[d.length - 1]})`); } });
+const EXEC_HIRES: Record<string, number> = {};
+process.on('exit', () => { if (process.env.EXECS) console.log('Executive hires by function:', JSON.stringify(EXEC_HIRES)); if (COO_DAYS.length) { const d = COO_DAYS.slice().sort((a, b) => a - b); console.log(`COO hired in ${d.length} runs, day median ${d[d.length >> 1]} (first ${d[0]}, last ${d[d.length - 1]})`); } });
 function manage(st: Strategy) {
   CUR = st;
   const S = G.S, burn = A.burn();
@@ -167,6 +168,17 @@ function manage(st: Strategy) {
     if (!r) { r = A.openReq({ fn: 'pm', level: 'c', clearance: 'None', mode: 'remote', salary: A.marketPay('pm', 'c', 'None'), title: 'Chief Operating Officer', posting: 'boards' })!; if (r) (r as any).tag = 'coo'; }
     const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
     if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); if (A.hasCOO()) { COO_DAYS.push(S.day); if (process.env.COOFREE) S.employees.find(e => A.isCOO(e))!.salary = 1000; } }
+  }
+  // EXECS=1: the bot also builds a leadership layer as it grows, so executive features get balance-tested
+  if (process.env.EXECS && S.cash > burn * 1.5) {
+    const n = S.employees.length, plan: [A.FnId, string, string, number][] = [['bd', 'director', 'Director of Business Development', 35], ['prop', 'director', 'Director of Proposals', 60], ['pm', 'vp', 'VP of Delivery', 90], ['fin', 'director', 'Controller', 70], ['hr', 'director', 'Director of HR', 120]];
+    for (const [fn, lv, title, at] of plan) {
+      if (n < at || S.employees.some(e => e.fn === fn && e.level === lv)) { S.reqs.filter(r => (r as any).tag === 'x:' + fn).forEach(r => A.closeReq(r.id)); continue; }
+      let r = S.reqs.find(x => (x as any).tag === 'x:' + fn);
+      if (!r) { r = A.openReq({ fn, level: lv, clearance: 'None', mode: 'remote', salary: A.marketPay(fn, lv, 'None'), title, posting: 'boards' })!; if (r) (r as any).tag = 'x:' + fn; }
+      const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0]; if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); if (S.employees.some(e => e.id === a.id)) EXEC_HIRES[fn] = (EXEC_HIRES[fn] || 0) + 1; }
+      break;
+    }
   }
   if (st.corp) {
     const n = S.employees.length;
