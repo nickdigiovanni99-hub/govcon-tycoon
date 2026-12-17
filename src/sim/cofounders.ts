@@ -5,7 +5,7 @@
 // Someone can also become a co-founder later: a partner executive buys in, or a key executive asks for equity.
 import { G, log, toast, money, changed } from './ctx';
 import { post } from '../core/ledger';
-import { ttm, burn, titleOf } from './derived';
+import { ttm, burn, titleOf, coverage, staffChanged } from './derived';
 import { winChance, buyer } from './opps';
 import { dropProp } from './bids';
 import { profileOf, prel } from './partners';
@@ -57,6 +57,11 @@ export function dailyCofounders() {
     // pay follows the company: equity only until revenue arrives, a reduced salary, then a real one at $3M
     const t = ttm(), step = t >= 3e6 ? 2 : t >= 250000 ? 1 : 0, pay = [0, 0.35, 0.65][step];
     if (step > (e.cof.step || 0) && !e.cof.raised) { e.cof.step = step; const ns = Math.round(e.cof.market * pay / 1000) * 1000; if (ns > e.salary) { e.salary = ns; log(`${e.name} now draws ${money(ns)} a year${step === 2 ? ', a real salary now that revenue passed $3M' : ', now that money is coming in'}.`, 'good'); note(`${first(e)} started drawing ${step === 2 ? 'a real' : 'a reduced'} salary.`); } if (step === 2) e.cof.raised = true; }
+  }
+  // a co-founder does not sit on the bench while a contract is short: they take a seat themselves
+  if (S.day % 7 === 0) for (const e of list) if (e.assign === 'bench' && FUNCTIONS[e.fn as keyof typeof FUNCTIONS]?.bill) {
+    const open = S.contracts.filter((c: any) => !c.terminated && coverage(c).cov < 1), c = open.find((c: any) => c.lcats.some((l: any) => l.fn === e.fn)) || open[0];
+    if (c) { e.assign = 'c:' + c.id; staffChanged(); log(`${e.name} took a seat on ${c.title} instead of waiting on the bench.`); }
   }
   if (s.dec.length >= 2) { joinCheck(); return; }
   for (const e of list) {

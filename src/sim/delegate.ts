@@ -32,8 +32,10 @@ export function sendDelegate(eid: string, kind: string, target: string): string 
   if (!e) return 'They no longer work here.';
   if (busyToday(e)) return `${e.name} is already out today.`;
   const tb = ['visit', 'lunch'].includes(kind) ? buyer(target) : kind === 'meet' ? buyer(S.opps.find((x: any) => x.id === target)?.office || 'gsa.tts') : null;
-  const far = tb?.city && tb.city !== 'dc' ? cityOf(tb.city) : null;
-  const cost = (TRIP_COST[kind] || 0) + (far ? far.fare * 2 + far.hotel : 0); if (S.cash < cost) return `Not enough cash for the trip (${money(cost)}).`;
+  // a trip is any visit outside your home city (D.C. unless you started elsewhere, sim/setup.ts)
+  const bc = tb ? (tb.city || 'dc') : null, home = S.homeCity || 'dc';
+  const far = bc && bc !== home ? cityOf(bc === 'dc' ? home : bc) : null;
+  const cost = (TRIP_COST[kind] || 0) + (far ? far.fare * 2 + (bc === 'dc' ? 250 : far.hotel) : 0); if (S.cash < cost) return `Not enough cash for the trip (${money(cost)}).`;
   const sk = fieldSkill(e); let msg = '';
   if (kind === 'meet') {
     const o = S.opps.find((x: any) => x.id === target); if (!o) return 'That pursuit is gone.';
@@ -60,7 +62,7 @@ export function sendDelegate(eid: string, kind: string, target: string): string 
     const err = partnerOuting(target, kind.slice(2), () => '', sk, e.name); if (err) return err;
     (e as any).tripDay = S.day; changed(); return '';
   } else return 'Unknown trip.';
-  post(S, { d: S.day, a: 'bd', pl: -cost, cash: -cost, m: `${TRIP_LABEL[kind]}${far ? ' in ' + far.name : ''}: ${e.name} (${titleOf(e)}), incl. travel` });
+  post(S, { d: S.day, a: 'bd', pl: -cost, cash: -cost, m: `${TRIP_LABEL[kind]}${far ? ' in ' + cityOf(bc!).name : ''}: ${e.name} (${titleOf(e)}), incl. travel` });
   (e as any).tripDay = S.day; e.morale = Math.min(100, e.morale + (e.fn === 'bd' ? 1 : -1));
   log(msg, 'good'); toast(`${e.name} is on it`); changed(); return '';
 }

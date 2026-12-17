@@ -59,7 +59,7 @@ function renderBgCards() {
   const card = (b, small) => `<button class="bgcard ${small ? 'small' : ''} ${setup.bg === b.id ? 'on' : ''}" data-bg="${b.id}">
     <h3>${b.name}</h3><p class="sub">${b.sub}</p><p class="blurb">${b.blurb}</p>
     <dl><div><dt>Cash</dt><dd>${moneyShort(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
-    <p class="perk">${b.perk}</p>${b.weak ? `<p class="weak">${b.weak}</p>` : ''}</button>`;
+    <p class="perk">${b.perk}</p>${b.weak ? `<p class="weak"><b>Weak spot:</b> ${b.weak}</p>` : ''}</button>`;
   $('#bgCards').innerHTML = BACKGROUNDS.filter(b => b.main).map(b => card(b, false)).join('') + `<h2 class="bgmore">Other ways in</h2>` + BACKGROUNDS.filter(b => !b.main).map(b => card(b, true)).join('');
 }
 let CT = 'body', WARD = 'business', RBK = 'own', spinT = 0, spinRaf = 0;

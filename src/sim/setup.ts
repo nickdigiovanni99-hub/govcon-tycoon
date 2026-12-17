@@ -53,9 +53,9 @@ export const BG_START: Record<string, { offices: [string, number][]; primes: [st
   military: { offices: [['army.eis', 16], ['usaf.hanscom', 12]], primes: [[PRIMES[0], 8]], age: 44, diff: 2 },
   consulting: { offices: [['cms.oagm', 15], ['irs.itpa', 12]], primes: [[PRIMES[1], 10]], age: 36, diff: 3 },
   engineer: { offices: [['gsa.tts', 8]], primes: [], age: 33, diff: 4 },
-  finance: { offices: [], primes: [[PRIMES[4], 10]], age: 40, diff: 3 },
+  finance: { offices: [], primes: [[PRIMES[4], 8]], age: 40, diff: 3 },
   sales: { offices: [['dhs.cisa', 14], ['nih.cit', 14], ['state.irm', 12]], primes: [[PRIMES[2], 10], [PRIMES[3], 8]], age: 38, diff: 3 },
-  capture: { offices: [['navy.navwar', 8]], primes: [[PRIMES[1], 15], [PRIMES[5], 12]], age: 37, diff: 3 },
+  capture: { offices: [['navy.navwar', 6]], primes: [[PRIMES[1], 12], [PRIMES[5], 8]], age: 37, diff: 3 },
   grad: { offices: [], primes: [], age: 23, diff: 8 },
 };
 
