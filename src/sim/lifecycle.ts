@@ -152,13 +152,13 @@ export function promoBlock(e: Person) {
   const need = LEVELS.find(l => l.id === nx)!.skill[0]; if (e.skill < need) return `Needs skill ${need} for ${LEVELS.find(l => l.id === nx)!.name.toLowerCase()}.`;
   return '';
 }
-export function promote(eid: string): string {
+export function promote(eid: string, quiet = false): string {
   const e = emp(eid); if (!e) return 'Gone.'; const b = promoBlock(e); if (b) return b;
   const nx = nextLevel(e.level, e.fn)!, tl = titlesFor(e.fn, nx), from = titleOf(e);
-  e.level = nx; e.title = tl[0] || e.title; (e as any).promoted = day();
+  e.level = nx; e.title = tl[0] || e.title; (e as any).promoted = day(); delete (e as any).ready; delete (e as any).passed;
   const to = Math.max(Math.round(e.salary * 1.08 / 1000) * 1000, Math.round(marketMid(e.fn, nx, e.clearance) * 0.95 / 1000) * 1000);
   e.salary = to; e.morale = Math.min(100, e.morale + 10); staffChanged();
-  log(`You promoted ${e.name} from ${from} to ${titleOf(e)} at ${money(to)}.`, 'good');
+  if (!quiet) log(`You promoted ${e.name} from ${from} to ${titleOf(e)} at ${money(to)}.`, 'good');
   return '';
 }
 

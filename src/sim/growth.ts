@@ -6,8 +6,9 @@
 import { G, log } from './ctx';
 import { staffChanged } from './derived';
 import { appBoost } from './apps';
-import { life } from './lifecycle';
+import { life, promoBlock, promote, hrTier } from './lifecycle';
 import type { Person } from '../core/state';
+import { LEVELS } from '../config/balance';
 
 const RANK: Record<string, number> = { intern: 0, junior: 1, mid: 2, senior: 3, manager: 4, director: 5, vp: 6, svp: 7, c: 8 };
 const rank = (e: Person) => RANK[e.level] ?? 2;
@@ -73,5 +74,20 @@ export function monthlyGrowth() {
     x.cp = r1((x.cp || 0) + g.pts);
     if (x.cp >= 10 && S.day - (x.cpUp ?? -999) >= 60) { x.cp = r1(x.cp - 10); e.skill++; x.cpUp = S.day; e.morale = Math.min(100, e.morale + 3); ups.push(`${e.name} (${e.skill})`); }
   }
+  // promotion readiness: people who qualify (lifecycle.ts promoBlock) and wait too long start to feel passed over
+  const ready: string[] = [];
+  for (const e of S.employees) {
+    const x = e as any, band = LEVELS.find(l => l.id === e.level), ok = !!band && e.skill > band.skill[1] && !promoBlock(e); // outgrown their band
+    if (!ok) { delete x.ready; delete x.passed; continue; }
+    if (x.ready == null) { x.ready = S.day; ready.push(e.name); }
+    const w = S.day - x.ready; x.passed = w >= 240 ? 2 : w >= 120 ? 1 : 0; if (!x.passed) delete x.passed;
+  }
+  // an HR team runs a monthly promotion cycle, so a big company does not depend on you remembering
+  if (hrTier() >= 2) {
+    const due = S.employees.filter(e => (e as any).ready != null && S.day - (e as any).ready >= 60).sort((a, b) => (a as any).ready - (b as any).ready).slice(0, Math.max(2, Math.ceil(S.employees.length / 25)));
+    const done = due.filter(e => !promote(e.id, true)).map(e => e.name);
+    if (done.length) log(`HR's promotion cycle: ${done.slice(0, 4).join(', ')}${done.length > 4 ? ` and ${done.length - 4} more` : ''} moved up.`, 'good');
+  }
+  if (ready.length) log(`Ready for promotion: ${ready.slice(0, 4).join(', ')}${ready.length > 4 ? ` and ${ready.length - 4} more` : ''}. They have outgrown their level: promote them in HR before they feel passed over.`, 'good');
   if (ups.length) { staffChanged(); log(`Grown on the job this month: ${ups.slice(0, 5).join(', ')}${ups.length > 5 ? ` and ${ups.length - 5} more` : ''}. Skill goes up one step; they are proud of it.`, 'good'); }
 }

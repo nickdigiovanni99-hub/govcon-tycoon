@@ -136,7 +136,7 @@ export function resolveIssue(id: string, choice: number): string {
       e.salary += i.data.raise; e.morale = Math.min(100, e.morale + 15); e.skill = Math.min(10, e.skill + (G.rng.chance(0.5) ? 1 : 0));
       // a real promotion: up one rung on the ladder (the C-suite is yours to appoint), with the new title
       const nx = nextLevel(e.level, e.fn), old = titleOf(e);
-      if (nx && nx !== 'c') { const t = promoTitle(e, nx); e.level = nx; e.title = t; staffChanged(); }
+      if (nx && nx !== 'c') { const t = promoTitle(e, nx); e.level = nx; e.title = t; (e as any).promoted = G.S.day; delete (e as any).ready; delete (e as any).passed; staffChanged(); }
       log(`You promoted ${e.name} from ${old} to ${titleOf(e)}. They are fired up.`, 'good');
     }
     else { e.morale -= 12; log(`You told ${e.name} not yet. They took it hard.`, 'bad'); }

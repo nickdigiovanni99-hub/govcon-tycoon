@@ -269,7 +269,10 @@ function shapes() {
     S.busFace = new THREE.PlaneGeometry(0.5, 0.65).rotateY(Math.PI / 2).translate(0.04, 2.55, 0);
   }
   { // tree pit grate and street tree
-    const g = new GB(); g.color('#2b2a27'); g.box(0, 0.005, 0, 1.3, 0.03, 1.3); g.color('#3a3630'); g.box(0, 0.012, 0, 0.5, 0.03, 0.5); S.pit = g.build();
+    const g = new GB(); g.color('#4a3826'); g.box(0, 0.002, 0, 1.3, 0.02, 1.3); // mulch
+    g.color('#5d5b55'); for (const [x, z, w, d] of [[0, -0.62, 1.3, 0.06], [0, 0.62, 1.3, 0.06], [-0.62, 0, 0.06, 1.3], [0.62, 0, 0.06, 1.3]]) g.box(x, 0.02, z, w, 0.03, d); // cast-iron frame
+    g.color('#55524c'); for (let k = -2; k <= 2; k++) { if (k === 0) continue; g.box(k * 0.2, 0.018, 0, 0.035, 0.025, 1.2); } g.box(0, 0.018, -0.4, 1.2, 0.025, 0.035); g.box(0, 0.018, 0.4, 1.2, 0.025, 0.035); // grate bars
+    g.color('#3a3630'); g.box(0, 0.012, 0, 0.5, 0.03, 0.5); S.pit = g.build();
     const t = new GB(); t.color('#4d3b2e'); t.geo(cyl(0.2, 0.13, 3.2, 7), M4(0, 1.6, 0)); t.geo(cyl(0.09, 0.05, 1.4, 5), M4(0.35, 3.3, 0, 0, 1, 1, 1, 0, -0.5)); t.geo(cyl(0.09, 0.05, 1.4, 5), M4(-0.3, 3.3, 0.2, 0, 1, 1, 1, 0.3, 0.5));
     S.trunk = t.build();
     // [perf] the same five-lobe crown at three densities: full near, lighter far, and a coarse shadow caster
