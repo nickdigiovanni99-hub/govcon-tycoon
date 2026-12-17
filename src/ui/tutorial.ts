@@ -143,8 +143,9 @@ export const STEPS: Step[] = [
   { id: 'req', title: 'Post a requisition', text: 'A requisition is a job posting. Click Post requisition on a position, check the pay and work mode, then click Post requisition again to publish it.',
     target: () => toApp('roster', 'People', 'hire', 'Hiring') || firstVis('.osw[data-w="roster"] .hx-form [data-act="hx"][data-id^="post|"]') || firstVis('.osw[data-w="roster"] .hx-go [data-act="hx"][data-id^="form|"]') || ((b => b ? go(b, 'Click Positions to see the jobs you can post.') : null)($('.osw[data-w="roster"] [data-act="hx"][data-id="view|pos"]'))),
     done: () => S_().reqs.length > 0 || S_().employees.length > 0 },
-  { id: 'offer', title: 'Make an offer', text: 'Applicants arrive over the next few days under Open requisitions. Interview the promising ones, then click Offer. This step finishes when someone says yes, so you can skip it now and come back later.',
-    target: () => toApp('roster', 'People', 'hire', 'Hiring') || firstVis('.osw[data-w="roster"] [data-act="offer"]') || ((b => b ? go(b, 'Click Open requisitions to see who applied.') : null)($('.osw[data-w="roster"] [data-act="hx"][data-id="view|reqs"]:not(.on)'))) || go(null, 'No applicants yet. They trickle in over the next few days.'),
+  { id: 'offer', title: 'Make an offer', text: 'Normally applicants trickle in over a few days. For the tutorial, your first one is already here under Open requisitions. Click Offer to hire them.',
+    enter: () => { A.tutorialApplicant(); },
+    target: () => (A.tutorialApplicant(), toApp('roster', 'People', 'hire', 'Hiring')) || firstVis('.osw[data-w="roster"] [data-act="offer"]') || ((b => b ? go(b, 'Click Open requisitions to see who applied.') : null)($('.osw[data-w="roster"] [data-act="hx"][data-id="view|reqs"]:not(.on)'))) || go(null, 'No applicants yet. They trickle in over the next few days.'),
     done: () => S_().employees.length > 0 },
   { id: 'contracts', title: 'Staff your contracts', text: 'Work you win shows up in Contracts. Each contract needs a number of full-time people (FTE). Short staffing lowers your revenue and your CPARS rating, the government’s report card on your work. Open Contracts.',
     target: () => toApp('contracts', 'Contracts') || winEl('contracts')?.querySelector('.osw-tb'), done: () => winShown('contracts') },
@@ -189,6 +190,11 @@ const CSS = `
 #tut .tut-spot.none::after{display:none}
 #tut .tut-spot.off{display:none}
 #tut .tut-spot.off::after{display:none}
+#tut .tut-scroll{position:fixed;pointer-events:none;background:#f0be50;color:#13223d;font:700 13px system-ui,-apple-system,"Segoe UI",sans-serif;padding:8px 14px;border-radius:999px;box-shadow:0 8px 22px rgba(3,8,20,.45);animation:tutScroll 1s ease-in-out infinite;white-space:nowrap}
+#tut .tut-scroll[hidden]{display:none}
+#tut .tut-scroll b{display:inline-block;margin-left:4px}
+@keyframes tutScroll{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+#tut .tut-scroll.up{animation-direction:reverse}
 @keyframes tutRing{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(1.04)}}
 #tut .tut-arrow{position:fixed;width:64px;height:84px;transform-origin:32px 0;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
 #tut .tut-arrow[hidden]{display:none}
@@ -215,19 +221,19 @@ const CSS = `
 #tut .tut-row button:focus-visible{outline:2px solid #f0be50;outline-offset:2px}
 #tut .tut-ok{position:fixed;left:50%;top:84px;transform:translateX(-50%);padding:8px 16px;border-radius:18px;background:#2f9e6b;color:#fff;font:650 13px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.35);animation:tutOk 1.4s ease forwards}
 @keyframes tutOk{0%{opacity:0;transform:translate(-50%,-8px)}15%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#tut .tut-arrow svg,#tut .tut-spot::after,#tut .tut-ok{animation:none}#tut .tut-spot,#tut .tut-card{transition:none}}
+@media (prefers-reduced-motion:reduce){#tut .tut-scroll,#tut .tut-arrow svg,#tut .tut-spot::after,#tut .tut-ok{animation:none}#tut .tut-spot,#tut .tut-card{transition:none}}
 `;
 const ARROW = `<svg viewBox="0 0 64 84" aria-hidden="true"><path d="M32 2 L60 36 L42 36 L42 82 L22 82 L22 36 L4 36 Z" fill="#f0be50" stroke="#1b2a44" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
 
-let root: HTMLElement = null, spot: HTMLElement, arrow: HTMLElement, card: HTMLElement;
+let root: HTMLElement = null, spot: HTMLElement, arrow: HTMLElement, card: HTMLElement, scrollTag: HTMLElement;
 let cur = -1, armed = true, lastKey = '', route: Route | null = null, tgtEls: HTMLElement[] = [], scrolledFor: any = null, raf = 0;
 function build() {
   if (root) return;
   const s = document.createElement('style'); s.id = 'tut-css'; s.textContent = CSS; document.head.appendChild(s);
   root = document.createElement('div'); root.id = 'tut'; root.hidden = true;
-  root.innerHTML = `<div class="tut-spot none"></div><div class="tut-arrow" hidden>${ARROW}</div><div class="tut-card" role="dialog" aria-label="Tutorial" aria-live="polite"></div>`;
+  root.innerHTML = `<div class="tut-spot none"></div><div class="tut-arrow" hidden>${ARROW}</div><div class="tut-scroll" hidden></div><div class="tut-card" role="dialog" aria-label="Tutorial" aria-live="polite"></div>`;
   document.body.appendChild(root);
-  spot = root.querySelector('.tut-spot'); arrow = root.querySelector('.tut-arrow'); card = root.querySelector('.tut-card');
+  spot = root.querySelector('.tut-spot'); arrow = root.querySelector('.tut-arrow'); scrollTag = root.querySelector('.tut-scroll'); card = root.querySelector('.tut-card');
   card.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('[data-tut]') as HTMLElement; if (!b) return;
     e.stopPropagation();
@@ -348,15 +354,38 @@ function unionRect(els: HTMLElement[]) {
   return { left: l - PAD, top: t - PAD, right: r + PAD, bottom: b + PAD, width: r - l + PAD * 2, height: b - t + PAD * 2 };
 }
 const overlap = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+/** The nearest ancestor that scrolls, if the target sits inside one. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 4) return p;
+  }
+  return null;
+}
+/** A bouncing "Scroll down" (or up) tag on the edge of the panel when the thing to click is out of sight inside it. */
+function placeScroll(t: HTMLElement | undefined) {
+  const sc = t && scroller(t);
+  if (!t) { scrollTag.hidden = true; return false; }
+  const r = t.getBoundingClientRect(), c = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight, left: 0, width: innerWidth };
+  const dir = r.top > c.bottom - 12 ? 'down' : r.bottom < c.top + 12 ? 'up' : '';
+  if (!dir) { scrollTag.hidden = true; return false; }
+  scrollTag.hidden = false; scrollTag.className = 'tut-scroll ' + dir;
+  scrollTag.innerHTML = dir === 'down' ? 'Scroll down <b>↓</b>' : 'Scroll up <b>↑</b>';
+  const w = scrollTag.offsetWidth || 130;
+  scrollTag.style.left = Math.round(c.left + c.width / 2 - w / 2) + 'px';
+  scrollTag.style.top = Math.round(dir === 'down' ? Math.min(innerHeight - 50, c.bottom - 52) : Math.max(8, c.top + 12)) + 'px';
+  return true;
+}
 function place() {
   const els = tgtEls.filter(e => e.isConnected);
   const W = innerWidth, H = innerHeight;
+  // when the target is scrolled out of sight, the spotlight and arrow go to the "Scroll down" tag instead
+  const scrolling = placeScroll(els[0]);
   if (!els.length) {
     spot.className = 'tut-spot ' + (STEPS[cur] && !STEPS[cur].target ? 'none' : 'off'); arrow.hidden = true;
     if (!card.classList.contains('center')) { card.style.left = Math.max(12, W - card.offsetWidth - 16) + 'px'; card.style.top = Math.min(130, Math.max(12, H - card.offsetHeight - 12)) + 'px'; }
     return;
   }
-  const R = unionRect(els);
+  const R = scrolling ? scrollTag.getBoundingClientRect() : unionRect(els);
   spot.className = 'tut-spot'; Object.assign(spot.style, { left: R.left + 'px', top: R.top + 'px', width: R.width + 'px', height: R.height + 'px' });
   // the arrow goes on the side with the most room, its tip 8px from the spotlight
   const room = { top: R.top, bottom: H - R.bottom, left: R.left, right: W - R.right };

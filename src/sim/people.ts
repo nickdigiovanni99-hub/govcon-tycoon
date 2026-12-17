@@ -3,7 +3,7 @@ import { hasPerk } from './perks';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { appBoost, appCredit } from './apps';
-import { G, log, toast, money } from './ctx';
+import { G, log, toast, money, changed } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
 import { defaultTitle, titlesFor, fitLevel } from '../config/positions';
 import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT, WORKSTREAMS } from '../config/content';
@@ -223,6 +223,13 @@ function genApplicant(r: Req): Person {
     assign: FUNCTIONS[r.fn].ws, wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']), hub: rng.chance(B.people.hubShare), known: false,
     ask: Math.round(mid * rng.range(0.9, 1.15) / 1000) * 1000, applied: S.day });
 }
+/** The tutorial does not make a new player wait days: one keen, well-matched applicant turns up on the first open job at once. */
+export function tutorialApplicant(): boolean {
+  const S = G.S as any; if (S.tutApp) return false;
+  const r = S.reqs.find((x: Req) => !x.applicants.length) || S.reqs[0]; if (!r) return false;
+  const a: any = genApplicant(r); a.known = true; a.wantsMode = 'any'; a.ask = Math.min(a.ask || r.salary, r.salary); a.sure = true; a.skill = Math.max(a.skill, levelOf(r.level).skill[0]);
+  r.applicants.unshift(a); S.tutApp = 1; changed(); return true;
+}
 /** What you can tell from a resume: a skill range until someone interviews them. */
 export function skillGuess(p: Person) { return p.known ? String(p.skill) : `${Math.max(1, p.skill - 2)}–${Math.min(10, p.skill + 2)}`; }
 export function interview(rid: string, aid: string) {
@@ -231,20 +238,22 @@ export function interview(rid: string, aid: string) {
   return '';
 }
 export function acceptChance(r: Req, a: Person) {
+  if ((a as any).sure) return 1;
   const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
   return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + workAccept(a.wantsMode, r.mode) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
 }
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;
-  if (r.mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
+  const sure = !!(a as any).sure;
+  if (r.mode !== 'remote' && seatsUsed() >= totalSeats() && !sure) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
   const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee * (1 - appBoost('rec.fee'))) : 0;
   if (S.cash < fee) { toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
-  if (r.posting === 'agency' && agencyLoad() >= agencyBandwidth()) { toast(`The staffing firms placed ${agencyLoad()} people with you in 30 days and have nobody else cleared and ready. Grow your own recruiting team.`, 'bad'); return; }
-  if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
+  if (!sure && r.posting === 'agency' && agencyLoad() >= agencyBandwidth()) { toast(`The staffing firms placed ${agencyLoad()} people with you in 30 days and have nobody else cleared and ready. Grow your own recruiting team.`, 'bad'); return; }
+  if (!sure && r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
-  if (!G.rng.chance(acceptChance(r, a))) { recLog(r, 0, 0); log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
+  if (!(a as any).sure && !G.rng.chance(acceptChance(r, a))) { recLog(r, 0, 0); log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
-  a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
+  a.salary = r.salary; a.mode = sure && r.mode !== 'remote' && seatsUsed() >= totalSeats() ? 'remote' : r.mode; delete (a as any).sure; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); } else execSeat(a);
   S.employees.push(a); S.stats.hires++; bringContacts(a); execHired(a); itJoin(a); lifeJoin(a); recLog(r, 1, fee);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
