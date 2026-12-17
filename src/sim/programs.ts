@@ -400,6 +400,8 @@ export function programsMonthContract(c: Contract) {
   const S = G.S, m = meta(c), last = c.cpars[c.cpars.length - 1];
   if (last) { m.perf.push([monthIndex(S.day - 1), perfScore(c)]); if (m.perf.length > 24) m.perf.shift(); }
   if (last && last <= 2) grieve(officeOfC(c), 150);
+  // the feedback loop: customers warm to good delivery and cool on bad
+  if (last) addRel(officeOfC(c), [0, -3, -1.5, 0, 0.1, 0.2][last]);
   m.fx = m.fx.filter(f => f[2] >= S.day);
   ensureSchedule(c);
   monthlyDEventRoll(c);
