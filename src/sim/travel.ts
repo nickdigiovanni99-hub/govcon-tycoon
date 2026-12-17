@@ -7,7 +7,9 @@ import { payPersonal, personal } from './money';
 
 const S_ = () => G.S as any;
 export const curCity = () => S_().city || 'dc';
-export const away = () => curCity() !== 'dc';
+/** Home is D.C. unless the founder started somewhere else (sim/setup.ts homeCity). */
+export const homeCity = () => S_().homeCity || 'dc';
+export const away = () => curCity() !== homeCity();
 export const ownsIn = (id: string) => !!S_().property?.[id];
 
 /** Fly (or drive, for Richmond) to another city. Spends the travel time and the fare as a company travel expense. */
@@ -20,7 +22,7 @@ export function fly(to: string, spend: (e: number, h: number) => string): string
   if (fare) { post(S, { d: S.day, a: 'bd', pl: -fare, cash: -fare, m: `Airfare to ${b.name}` }); appCredit('travel.saved', list - fare); }
   S.city = to; S.cx = null; S.cy = null;
   (S.visited ||= {})[to] = (S.visited[to] || 0) + 1;
-  log(`${fare ? 'You flew' : 'You drove'} to ${b.name}.${to !== 'dc' && !ownsIn(to) ? ` Your room at the hotel is ${money(b.hotel)} a night.` : ''}`, 'good'); changed(); return '';
+  log(`${fare ? 'You flew' : 'You drove'} to ${b.name}.${to !== homeCity() && !ownsIn(to) ? ` Your room at the hotel is ${money(b.hotel)} a night.` : ''}`, 'good'); changed(); return '';
 }
 /** Called when you sleep: away from home without a condo, you pay for the hotel. */
 export function nightAway() {

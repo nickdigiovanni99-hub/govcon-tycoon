@@ -20,6 +20,8 @@ import { initHudTips } from './hudtips';
 import { osKey } from './os';
 import { gfxLevel, setGfx } from './c3/gfx';
 import { initStory, storyIntro, storyRefresh } from './story';
+import { initNewGame, openStart, showClosing } from './newgame';
+import './founders'; // Co-founders, Company value and Legacy apps
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -54,10 +56,11 @@ function titleLoop(ts) {
 // ---------- setup ----------
 function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); }
 function renderBgCards() {
-  $('#bgCards').innerHTML = BACKGROUNDS.map(b => `<button class="bgcard ${setup.bg === b.id ? 'on' : ''}" data-bg="${b.id}">
+  const card = (b, small) => `<button class="bgcard ${small ? 'small' : ''} ${setup.bg === b.id ? 'on' : ''}" data-bg="${b.id}">
     <h3>${b.name}</h3><p class="sub">${b.sub}</p><p class="blurb">${b.blurb}</p>
     <dl><div><dt>Cash</dt><dd>${moneyShort(b.cash)}</dd></div><div><dt>Reputation</dt><dd>${b.rep}</dd></div><div><dt>Contacts</dt><dd>${b.contacts}</dd></div></dl>
-    <p class="perk">${b.perk}</p></button>`).join('');
+    <p class="perk">${b.perk}</p>${b.weak ? `<p class="weak"><b>Weak spot:</b> ${b.weak}</p>` : ''}</button>`;
+  $('#bgCards').innerHTML = BACKGROUNDS.filter(b => b.main).map(b => card(b, false)).join('') + `<h2 class="bgmore">Other ways in</h2>` + BACKGROUNDS.filter(b => !b.main).map(b => card(b, true)).join('');
 }
 let CT = 'body', WARD = 'business', RBK = 'own', spinT = 0, spinRaf = 0;
 const gOf = () => setup.look.body[0];
@@ -105,9 +108,8 @@ function renderCreator() {
   document.querySelectorAll('#creatorOpts canvas[data-rb]').forEach(cv => spritePortrait(cv, { ...setup.look, rb: cv.dataset.rb }, { bg: '#e9e6df' }));
   document.querySelectorAll('#creatorOpts canvas[data-rbo]').forEach(cv => spritePortrait(cv, { ...setup.look, rbo: cv.dataset.rbo || undefined }, { bg: '#e9e6df', full: true }));
   const r = $('#htR'); if (r) r.oninput = () => { setup.look.ht = +r.value; r.previousElementSibling.querySelector('em').textContent = heightLabel(setup.look); previewLoop(); };
-  if (!$('#certOpts').dataset.done) { $('#certOpts').dataset.done = '1'; $('#certOpts').innerHTML = A.CERTS.map(c => `<label class="cert"><input type="checkbox" value="${c.id}" ${c.id === 'SDVOSB' && setup.bg === 'military' ? 'checked' : ''}><span><b>${c.full}</b>${c.rule}</span></label>`).join(''); }
   const bg = BACKGROUNDS.find(b => b.id === setup.bg);
-  $('#creatorBg').textContent = bg ? `${bg.name} · ${moneyShort(bg.cash)} starting cash` : '';
+  $('#creatorBg').textContent = NEXT_CO ? `Same founder, new company. ${A.legacy()?.companies?.length || 1} ${A.legacy()?.companies?.length === 1 ? 'company' : 'companies'} sold so far.` : bg ? `${bg.name} · ${moneyShort(bg.cash)} starting cash` : '';
 }
 function regionCount(o) { const c = (A.WARDROBE.outfits[o] || {}).colors || {}; return Math.max(1, Object.keys(c).length); }
 function heightLabel(L) { const base = L.body[0] === 'm' ? 70 : 64.5, inch = Math.round(base * L.ht); return `${Math.floor(inch / 12)}′${inch % 12}″`; }
@@ -150,10 +152,11 @@ let EDIT_LOOK = false;
 function setEditLook(on) {
   EDIT_LOOK = on;
   const sc = $('#s-look'); sc.classList.toggle('editlook', on);
-  sc.querySelector('.step').textContent = on ? 'Wardrobe' : 'Step 2 of 2';
+  sc.querySelector('.step').textContent = on ? 'Wardrobe' : NEXT_CO ? 'Your next company' : 'Step 2 of 3';
   sc.querySelector('h1').textContent = on ? 'Change your look' : 'Your founder and company';
-  for (const el of [$('#creatorBg'), $('.creator .fields'), $('#certOpts').parentElement]) el.style.display = on ? 'none' : '';
-  $('#founderForm button[type=submit]').textContent = on ? 'Save look' : 'Start the company';
+  for (const el of [$('#creatorBg'), $('.creator .fields')]) el.style.display = on ? 'none' : '';
+  $('#founderForm button[type=submit]').textContent = on ? 'Save look' : 'Next: where and with whom';
+  $('#fname').disabled = !on && NEXT_CO;
   $('#lookBack').textContent = on ? 'Cancel' : 'Back';
 }
 function openWardrobe() {
@@ -165,16 +168,31 @@ function closeWardrobe(save) {
   if (save) { G.S.player.look = JSON.parse(JSON.stringify(setup.look)); A.save(); toast('New look saved'); }
   setEditLook(false); showScreen('s-game'); renderHUD.av = 0; afterAction();
 }
-$('#lookBack').onclick = () => { if (EDIT_LOOK) closeWardrobe(false); else showScreen('s-bg'); };
+$('#lookBack').onclick = () => { if (EDIT_LOOK) closeWardrobe(false); else if (NEXT_CO) showClosing(); else showScreen('s-bg'); };
 $('#creatorOpts').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; pickLookOpt(b.dataset.k, b.dataset.v, b.dataset.i); renderCreator(); previewLoop(); onSpritesReady(previewLoop); };
 $('#randomize').onclick = () => { setup.look = A.makeLook(Math.random); renderCreator(); previewLoop(); onSpritesReady(previewLoop); };
 $('#founderForm').onsubmit = e => {
   e.preventDefault();
   if (EDIT_LOOK) { closeWardrobe(true); return; }
   const name = $('#fname').value.trim() || 'Alex Morgan', company = $('#company').value.trim() || 'Potomac Solutions';
-  A.newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll('#certOpts input:checked')].map(i => i.value) });
-  A.startStory(); A.save(); startGame(); storyIntro(() => { storyRefresh(); });
+  openStart({ bg: setup.bg, name, company, look: { ...setup.look } }, NEXT_CO); // step 3: city, set-asides, co-founders, sandbox (src/ui/newgame.ts)
 };
+// After an exit: the same founder, a new company name, then step 3 with the legacy carried in.
+let NEXT_CO = false;
+function openNextCompany() {
+  const L = A.legacy(), c = L && L.carry; if (!c) return;
+  NEXT_CO = true; setup.bg = c.bg; setup.look = c.look && c.look.body ? JSON.parse(JSON.stringify(c.look)) : A.makeLook(Math.random, { business: true });
+  $('#fname').value = c.name; $('#company').value = pick(COMPANY_PREFIX) + ' ' + pick(COMPANY_SUFFIX);
+  setEditLook(false); showScreen('s-look'); renderCreator(); previewLoop(); onSpritesReady(previewLoop);
+  $('#s-look h1').textContent = 'Your next company';
+}
+function launchNew(fn) {
+  // fn builds the new state (newGame or nextCompany); then the story opening plays for a first company only
+  const first = !NEXT_CO; fn(); NEXT_CO = false; $('#fname').disabled = false;
+  A.startStory();
+  A.save(); startGame(); if (first) storyIntro(() => { storyRefresh(); }); else storyRefresh();
+}
+initNewGame({ showScreen, launchNew, openNextCompany, toast: (t, k) => toast(t, k), back: () => showScreen('s-look'), title: () => { titleRun = true; showScreen('s-title'); requestAnimationFrame(titleLoop); $('#btnContinue').hidden = !A.hasSave(); } });
 
 // ---------- game shell ----------
 // ---------- clock: time runs on its own; actions fast-forward while the CEO is busy ----------
@@ -201,6 +219,7 @@ $('#speed').onclick = e => { const b = e.target.closest('[data-i]'); if (b) setS
 
 function startGame() {
   titleRun = false; showScreen('s-game'); storyRefresh();
+  if (G.S.sold) { setTimeout(showClosing, 50); }
   W.scene = null; enterScene(G.S.scene || 'apartment', G.S.px, G.S.py);
   renderHUD.av = 0; setMode("desk"); afterAction(); renderSpeed();
   if (!clockLoop.on) { clockLoop.on = 1; requestAnimationFrame(clockLoop); }
@@ -449,7 +468,7 @@ showScreen('s-title'); requestAnimationFrame(titleLoop);
 // wire the shell into the sim and the other UI modules
 function gpsTo(id) {
   const p = (CITY.places || []).find(x => x.id === id) || PLACES.find(x => x.id === id);
-  if (A.away()) { toast(`You are out of town. ${p ? p.name : 'Their office'} is in D.C.`, 'bad'); return; }
+  if (A.curCity() !== 'dc' && !(CITY.places || []).some(x => x.id === id)) { toast(`You are out of town. ${p ? p.name : 'Their office'} is in D.C.`, 'bad'); return; }
   cityTarget(id); setMode('world');
   if (G.S.scene !== 'city') toast(`GPS set to ${p ? p.name : 'their office'}. Head outside and follow the gold arrow.`);
 }

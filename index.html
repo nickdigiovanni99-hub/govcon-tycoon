@@ -978,13 +978,13 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
 </section>
 
 <section id="s-bg" class="screen setup" hidden>
-  <header><div><div class="step">Step 1 of 2</div><h1>Where did you come from?</h1><p class="sub">Your background sets your starting cash, reputation, contacts and skills.</p></div>
+  <header><div><div class="step">Step 1 of 3</div><h1>Where did you come from?</h1><p class="sub">Your background sets your starting cash, reputation, contacts, skills and weak spots.</p></div>
   <button class="btn pri" id="bgNext" disabled>Next: your founder and company</button></header>
   <div id="bgCards"></div>
 </section>
 
 <section id="s-look" class="screen setup" hidden>
-  <header><div><div class="step">Step 2 of 2</div><h1>Your founder and company</h1><p class="sub" id="creatorBg"></p></div>
+  <header><div><div class="step">Step 2 of 3</div><h1>Your founder and company</h1><p class="sub" id="creatorBg"></p></div>
   <div><button class="btn ghost" id="lookBack">Back</button> <button class="btn" id="randomize">Randomize look</button></div></header>
   <form class="creator" id="founderForm">
     <div class="stage"><canvas id="preview" width="400" height="500"></canvas><canvas id="turn" width="150" height="180" aria-hidden="true"></canvas></div>
@@ -994,10 +994,17 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
         <label>Company name<input type="text" id="company" maxlength="32" autocomplete="off"></label>
       </div>
       <div id="creatorOpts"></div>
-      <div><span class="optlabel">Certifications you will claim</span><p class="sub" style="margin:0 0 8px">Every firm starts as a small business. Each certification opens set-asides only its holders can bid on.</p><div class="certs" id="certOpts"></div></div>
-      <div><button class="btn gold" type="submit" style="font-size:16px;padding:11px 24px">Start the company</button></div>
+      <div><button class="btn gold" type="submit" style="font-size:16px;padding:11px 24px">Next: where and with whom</button></div>
     </div>
   </form>
+</section>
+
+<section id="s-start" class="screen setup" hidden>
+  <header><div><div class="step">Step 3 of 3</div><h1>Where and with whom</h1><p class="sub" id="ngSub">Pick a home city, the set-asides you qualify for, and who starts the company with you.</p></div>
+  <div><button class="btn ghost" id="ngBack">Back</button> <button class="btn gold" id="ngGo">Start the company</button></div></header>
+  <div class="ng" id="ngBody"><div class="ng-main"><div id="ngLegacy"></div><div id="ngCity"></div>
+    <section class="ng-sec"><h2>Set-asides you qualify for</h2><p class="sub">Every firm starts as a small business with no designations. Each one you claim opens set-asides only its holders can bid on.</p><div class="certs" id="certOpts"></div></section>
+    <div id="ngCof"></div><div id="ngBox"></div></div><aside class="ng-side" id="ngSide"></aside></div>
 </section>
 
 <section id="s-game" class="screen" hidden data-mode="desk">
