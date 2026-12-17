@@ -58,7 +58,7 @@ function feedItem(i) {
 }
 function composer(p) {
   const S = G.S, o = A.postOptions(), k = p.q.post || '', cp = A.companyPage();
-  const kinds = A.POST_KINDS.map(x => { const dis = (x.k === 'win' && !o.wins.length) || (x.k === 'hire' && !o.hires.length) || (x.k === 'job' && !o.reqs.length) || (x.k === 'share' && !o.arts.length); return `<button class="rk-kind ${k === x.k ? 'on' : ''}" data-os="go" data-v="${U(H, '', { post: k === x.k ? '' : x.k })}" ${dis ? 'disabled' : ''} title="${esc(x.hint)}">${esc(x.name)}</button>`; }).join('');
+  const kinds = A.POST_KINDS.map(x => { const dis = (x.k === 'win' && !o.wins.length) || (x.k === 'hire' && !o.hires.length) || (x.k === 'job' && !o.reqs.length) || (x.k === 'share' && !o.arts.length) || (x.k === 'life' && !o.life); return `<button class="rk-kind ${k === x.k ? 'on' : ''}" data-os="go" data-v="${U(H, '', { post: k === x.k ? '' : x.k })}" ${dis ? 'disabled' : ''} title="${esc(x.hint)}">${esc(x.name)}</button>`; }).join('');
   let form = '';
   if (k) {
     const K = A.POST_KINDS.find(x => x.k === k), opts = k === 'win' ? o.wins.map(c => [c.id, c.title]) : k === 'hire' ? o.hires.map(e => [e.id, `${e.name}, ${A.titleOf(e)}`]) : k === 'job' ? o.reqs.map(r => [r.id, A.titleOf(r)]) : k === 'share' ? o.arts.map((a, i) => [String(i), a.head]) : [];

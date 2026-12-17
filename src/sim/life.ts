@@ -9,7 +9,7 @@ import { payPersonal, personal } from './money';
 export type LifeRel = 'partner' | 'mom' | 'dad' | 'sibling' | 'friend' | 'kid';
 export type LifeStatus = 'single' | 'dating' | 'serious' | 'engaged' | 'married';
 export interface LifePerson { id: string; name: string; rel: LifeRel; bond: number; m: number; d: number; seen: number; born?: number }
-interface Life { ppl: LifePerson[]; status: LifeStatus; since: number; crush?: { name: string; day: number; where: string }; wedding?: number; baby?: number; low?: number; bdayMiss?: string[]; talkedKids?: number; exes: number; newborn?: number }
+interface Life { ppl: LifePerson[]; status: LifeStatus; since: number; crush?: { name: string; day: number; where: string }; wedding?: number; baby?: number; low?: number; bdayMiss?: string[]; talkedKids?: number; exes: number; newborn?: number; miles?: { k: string; d: number; text: string }[] }
 type Spend = (e: number, h: number) => string;
 
 const FRIENDS = ['Jordan Reyes', 'Sam Okafor', 'Taylor Brooks', 'Casey Lindqvist', 'Morgan Adeyemi', 'Riley Chen'];
@@ -142,7 +142,7 @@ export function lifeStep(act: string, spend: Spend): string {
     const ring = ringCost(); if (personal() < ring) return `The ring costs about $${ring.toLocaleString()}. Pay yourself first: it has to come from your own account.`;
     const err = spend(6, 3); if (err) return err; payPersonal(ring, 'Engagement ring');
     L.status = 'engaged'; L.since = S.day; L.wedding = S.day + 150; bump(p!, 12); relief(10);
-    log(`You proposed to ${first(p!)}. They said yes before you finished the sentence. Wedding in about five months.`, 'big'); toast('Engaged!', 'trophy'); changed(); return '';
+    mile('engaged', `Some personal news: ${p!.name} and I are engaged. Turns out I can close more than contracts.`); log(`You proposed to ${first(p!)}. They said yes before you finished the sentence. Wedding in about five months.`, 'big'); toast('Engaged!', 'trophy'); changed(); return '';
   }
   if (act === 'kids') { const err = spend(3, 1.5); if (err) return err; L.talkedKids = S.day; L.baby = S.day + 240 + Math.floor(h(S.day) * 60); bump(p!, 8); log(`A long talk with ${first(p!)} about starting a family. You are both in. Baby on the way, due in about eight or nine months.`, 'big'); changed(); return ''; }
   return 'Not right now.';
@@ -211,7 +211,7 @@ function wedding(p: LifePerson) {
   if (p.bond < 60) { L.status = 'serious'; L.since = S.day; bump(p, -10); log(`The wedding is off for now. ${first(p)} wants to see you show up first.`, 'bad'); changed(); return; }
   const cost = Math.round(Math.min(60000, Math.max(12000, personal() * 0.1)) / 1000) * 1000;
   payPersonal(cost, 'Wedding');
-  L.status = 'married'; L.since = S.day; bump(p, 15); for (const x of L.ppl) bump(x, 8);
+  L.status = 'married'; L.since = S.day; bump(p, 15); mile('married', `Took a few days off the pipeline to marry ${p.name}. Best decision I have made, and I have made some good ones.`); for (const x of L.ppl) bump(x, 8);
   if (S.wb) S.wb.burn = Math.max(0, S.wb.burn - 25);
   log(`You married ${p.name}. Your best friend's toast was too long and perfect. The wedding cost ${cost.toLocaleString()} dollars from your personal account. Burnout -25.`, 'big');
   toast('Just married', 'trophy'); changed();
@@ -222,6 +222,7 @@ function birth() {
   L.ppl.push({ id: 'kid' + (L.ppl.filter(x => x.rel === 'kid').length + 1), name, rel: 'kid', bond: 85, m: dt.getMonth(), d: dt.getDate(), seen: S.day, born: S.day }); L.newborn = S.day;
   for (const x of L.ppl) if (x.rel === 'partner' || x.rel === 'mom' || x.rel === 'dad') bump(x, 10);
   if (S.wb) S.wb.burn = Math.min(100, S.wb.burn + 8);
+  mile('baby', `Welcome to the world, ${name}. The company's newest stakeholder. Back in the office soon. Ish.`);
   log(`${name} is born. Tiny, loud and perfect. The company can run without you for a few days. Sleep is now a rumor.`, 'big');
   toast(`Welcome, ${name.split(' ')[0]}`, 'trophy'); changed();
 }
@@ -240,3 +241,6 @@ export function endLeaveEarly(): string {
   const S = S_(); if (!founderOnLeave()) return 'You are not on leave.';
   S.leaveUntil = 0; lifeBump(['partner'], -8); log('You cut your leave short and went back to work. At home, this was noted.', 'bad'); changed(); return '';
 }
+/** Personal milestones you could share on Rolodeck (engaged, married, a baby). */
+function mile(k: string, text: string) { const L = myLife(); L.miles = [...(L.miles || []), { k, d: S_().day, text }].slice(-8); }
+export function recentMilestone() { const L = myLife(), d = S_().day; return (L.miles || []).filter(m => d - m.d <= 30).slice(-1)[0] || null; }

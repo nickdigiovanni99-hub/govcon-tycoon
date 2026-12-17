@@ -17,6 +17,7 @@
 //   netInbox()               replies waiting in Rolodeck, newest first (Dispatch could mirror them)
 //   netUnread()              count for a badge
 import { G, log, toast, changed, gameDate } from './ctx';
+import { recentMilestone } from './life';
 import { BUYERS, PRIMES, RIVALS, FUNCTIONS, FN_IDS, AGENCIES } from '../config/content';
 import { LEVELS } from '../config/balance';
 import { LEVEL_IDS, titlesFor, fitLevel } from '../config/positions';
@@ -218,7 +219,7 @@ function movedTo(n: number): { p: Person; where: 'staff' | 'applicant' } | null 
 export const netIdOf = (p: Person) => 'p:' + p.id;
 
 // ---------- state: only the deltas ----------
-export interface NetPost { id: number; d: number; h: number; k: 'win' | 'hire' | 'job' | 'thought' | 'share'; t: string; ref?: string; likes: string[]; n: number; com: [string, string][]; by?: string; fx?: string }
+export interface NetPost { id: number; d: number; h: number; k: 'win' | 'hire' | 'job' | 'thought' | 'share' | 'life'; t: string; ref?: string; likes: string[]; n: number; com: [string, string][]; by?: string; fx?: string }
 interface Msg { d: number; me: 0 | 1; t: string }
 interface Pend { p: string; k: string; due: number; ok: 0 | 1; via?: string }
 interface NetState {
@@ -346,25 +347,27 @@ export function netSearch(f: NetQuery): { total: number; ids: string[]; pages: n
 export const POST_KINDS: { k: NetPost['k']; name: string; hint: string }[] = [
   { k: 'win', name: 'A win', hint: 'Announce a contract award. A little reputation.' }, { k: 'hire', name: 'A new hire', hint: 'Welcome someone who joined in the last month. They notice.' },
   { k: 'job', name: 'A job opening', hint: 'More applicants on your open requisitions for a few days.' }, { k: 'thought', name: 'A thought', hint: 'An opinion about the industry. Small reputation, sometimes a new contact.' }, { k: 'share', name: 'A news article', hint: 'Share this week\'s Beltway Ledger. Your people and customer contacts react.' },
+  { k: 'life', name: 'Personal news', hint: 'Share an engagement, a wedding or a baby. People love it: your team, your partners, even contracting officers.' },
 ];
 const THOUGHTS = ['Capture is a year of listening and a month of writing. Most firms get the ratio backwards.', 'The best past performance reference is a contracting officer who picks up when you call.', 'Small businesses do not lose on price as often as they think. They lose on proof.', 'Hire the person who asks what the customer is worried about.', 'A compliant proposal is the price of admission, not the strategy.', 'If your indirect rates surprise you in December, they were wrong in March.'];
 /** What you could post about right now. */
 export function postOptions() {
   const S = G.S, wins = S.contracts.filter(c => c.startDay > S.day - 30 && !c.terminated).sort((a, b) => b.startDay - a.startDay), hires = S.employees.filter(e => (e.hiredDay || 0) > S.day - 30).sort((a, b) => (b.hiredDay || 0) - (a.hiredDay || 0));
   const wk = weeklyNews(), arts = [wk.lead, ...wk.briefs].filter(Boolean) as { head: string; body: string }[];
-  return { wins, hires, reqs: S.reqs, arts, thought: THOUGHTS[(Math.floor(S.day / 3) + net().posts.length) % THOUGHTS.length] };
+  const lm = recentMilestone(), life = lm && !net().posts.some(p => p.k === 'life' && p.ref === String(lm.d)) ? lm : null;
+  return { wins, hires, reqs: S.reqs, arts, life, thought: THOUGHTS[(Math.floor(S.day / 3) + net().posts.length) % THOUGHTS.length] };
 }
 const postsSince = (d: number) => net().posts.filter(p => p.d > d).length;
 const mktStrength = () => G.S.employees.filter(e => e.fn === 'mkt' && !e.assign.startsWith('c:') && e.assign !== 'bench').reduce((a, e) => a + personOutput(e), 0);
-const EMP_COMMENTS: Record<string, string[]> = { win: ['Proud to be on this team.', 'The proposal crew earned this one.', 'Let\'s go deliver it.'], hire: ['Welcome aboard!', 'Glad you are here.', 'Great addition to the team.'], job: ['Good place to work. Apply.', 'I can vouch for the team.', 'Sharing with a few people I know.'], thought: ['This is how we actually run things.', 'Saving this one.', 'Hard agree.'], share: ['Worth a read before Monday.', 'We should talk about this at standup.', 'Seen this coming for a while.'] };
+const EMP_COMMENTS: Record<string, string[]> = { life: ['Congratulations!!', 'So happy for you!', 'This is the best news.'], win: ['Proud to be on this team.', 'The proposal crew earned this one.', 'Let\'s go deliver it.'], hire: ['Welcome aboard!', 'Glad you are here.', 'Great addition to the team.'], job: ['Good place to work. Apply.', 'I can vouch for the team.', 'Sharing with a few people I know.'], thought: ['This is how we actually run things.', 'Saving this one.', 'Hard agree.'], share: ['Worth a read before Monday.', 'We should talk about this at standup.', 'Seen this coming for a while.'] };
 const LOW_COMMENTS = ['Would be nice to hear this internally first.', 'Noted.'];
-const CONN_COMMENTS: Record<string, string[]> = { win: ['Congratulations, well earned.', 'Great news. Let\'s find something to team on.', 'Congrats to the whole team.'], hire: ['Great hire.', 'Congratulations to you both.'], job: ['Passing this along.', 'Know someone who fits. Will send them your way.'], thought: ['Well said.', 'Mostly agree, except the part about price.', 'Needed to hear this today.'], share: ['Thanks for sharing.', 'Interesting read.', 'This matches what we are seeing.'] };
+const CONN_COMMENTS: Record<string, string[]> = { life: ['Congratulations to you both.', 'Wonderful news. Enjoy every minute.', 'Big congratulations.'], win: ['Congratulations, well earned.', 'Great news. Let\'s find something to team on.', 'Congrats to the whole team.'], hire: ['Great hire.', 'Congratulations to you both.'], job: ['Passing this along.', 'Know someone who fits. Will send them your way.'], thought: ['Well said.', 'Mostly agree, except the part about price.', 'Needed to hear this today.'], share: ['Thanks for sharing.', 'Interesting read.', 'This matches what we are seeing.'] };
 function makePost(k: NetPost['k'], text: string, ref: string | undefined, power: number, by?: string): NetPost {
   const S = G.S, n = net(), rng = G.rng, conns = Object.keys(n.conn), week = postsSince(S.day - 7), dim = 1 / (1 + week);
   // who reacts: a share of your connections, most of your happier employees, and strangers in proportion to your following
-  const q = ({ win: 0.5, hire: 0.4, job: 0.22, thought: 0.3, share: 0.28 } as Record<string, number>)[k];
+  const q = ({ life: 0.7, win: 0.5, hire: 0.4, job: 0.22, thought: 0.3, share: 0.28 } as Record<string, number>)[k];
   const likes: string[] = [];
-  for (const e of S.employees) if (likes.length < 14 && rng.chance((e.morale / 100) * (k === 'win' || k === 'hire' ? 0.6 : 0.3) * Math.min(1, 12 / Math.max(12, S.employees.length) + 0.15))) likes.push('p:' + e.id);
+  for (const e of S.employees) if (likes.length < 14 && rng.chance((e.morale / 100) * (k === 'win' || k === 'hire' || k === 'life' ? 0.6 : 0.3) * Math.min(1, 12 / Math.max(12, S.employees.length) + 0.15))) likes.push('p:' + e.id);
   const want = Math.round(Math.pow(conns.length, 0.8) * q * (0.7 + rng.next() * 0.6));
   for (let i = 0; i < want && likes.length < 40 && conns.length; i++) { const id = conns[rng.int(0, conns.length - 1)]; if (!likes.includes(id)) likes.push(id); }
   const total = likes.length + Math.round(followers() * 0.02 * q * (0.5 + rng.next()) * dim);
@@ -379,6 +382,7 @@ function makePost(k: NetPost['k'], text: string, ref: string | undefined, power:
   if (k === 'hire') { const e = S.employees.find(x => x.id === ref); if (e) { e.morale = Math.min(100, e.morale + 3 * m); fx.push(`${e.name.split(' ')[0]}'s morale +${(3 * m).toFixed(1)}`); } }
   if (k === 'job') { const b = Math.min(1.5, 0.4 + total * 0.04) * m; for (const r of S.reqs) if (!ref || r.id === ref) r.acc += b; if (S.reqs.length) fx.push(`about ${b.toFixed(1)} more applicant${b >= 1.5 ? 's' : ''} per open requisition`); }
   if (k === 'share' || k === 'win') { let c = 0; for (const id of likes) { if (c >= 3) break; const p = id.startsWith('g:') ? netProfile(id) : worldId(id) >= 0 ? worldProfile(+id) : null; if (p?.office) { addRel(p.office, 0.4 * m); c++; } else if (p?.co) { addPrel(p.co, 0.4 * m); c++; } } if (c) fx.push(`a small nudge with ${c} customer or partner contact${c === 1 ? '' : 's'}`); }
+  if (k === 'life') { const r = Math.min(0.4, 0.1 + total * 0.01) * m; addRep(r); for (const e of S.employees) e.morale = Math.min(100, e.morale + 0.6 * m); fx.push(`reputation +${r.toFixed(2)}, the team is happy for you`); }
   if (k === 'share') { const r = Math.min(0.15, total * 0.006) * m; addRep(r); fx.push(`reputation +${r.toFixed(2)}`); }
   if (k === 'share') for (const [id] of com) { const e = S.employees.find(x => 'p:' + x.id === id); if (e) e.morale = Math.min(100, e.morale + 0.5); }
   const p: NetPost = { id: n.seq++, d: S.day, h: Math.round(S.hour * 10) / 10, k, t: text.slice(0, 280), ref, likes, n: total, com, by, fx: fx.join(', ') };
@@ -392,6 +396,7 @@ export function netPost(k: NetPost['k'], ref?: string, custom?: string): string 
   if (k === 'hire') { const e = o.hires.find(x => x.id === ref) || o.hires[0]; if (!e) return 'Nobody joined in the last 30 days.'; ref = e.id; text ||= `Welcome ${e.name}, who joins ${S.player.company} as ${titleOf(e)}.`; if (net().posts.some(p => p.k === 'hire' && p.ref === ref)) return 'You already welcomed them.'; }
   if (k === 'job') { const r = o.reqs.find(x => x.id === ref) || o.reqs[0]; if (!r) return 'You have no open requisitions to post.'; ref = r.id; text ||= `${S.player.company} is hiring: ${titleOf(r as any)}${r.clearance !== 'None' ? `, ${r.clearance} clearance` : ''}, ${r.mode}. Message me or apply on HireHarbor.`; }
   if (k === 'thought') text ||= o.thought;
+  if (k === 'life') { if (!o.life) return 'No personal news in the last month.'; ref = String(o.life.d); text ||= o.life.text; }
   if (k === 'share') { const a = o.arts[+(ref || 0)] || o.arts[0]; if (!a) return 'Nothing in the paper this week.'; ref = a.head; text = (text ? text + ' ' : '') + `Shared from The Beltway Ledger: "${a.head}"`; if (net().posts.some(p => p.k === 'share' && p.ref === ref)) return 'You already shared that article.'; }
   const e = adminTask('Writing a post', NET.postE, NET.postH); if (e) return e;
   const p = makePost(k, text, ref, 1);
