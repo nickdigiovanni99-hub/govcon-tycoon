@@ -192,5 +192,5 @@ export function teamLog(text: string, who?: Person | null, kind: '' | 'good' | '
   if (who) personTally(who.id, 'acts', 1);
 }
 /** Per-person weekly tallies, for the Monday report. */
-export function personTally(eid: string, key: string, n = 1) { const S = G.S as any, w = (S.wkp ||= {}); (w[eid] ||= {})[key] = (w[eid][key] || 0) + n; }
+export function personTally(eid: string, key: string, n = 1) { const S = G.S as any, w = (S.wkp ||= {}); (w[eid] ||= {})[key] = (w[eid][key] || 0) + n; const u = (S.wt ||= {}); (u[eid] ||= {})[key] = (u[eid][key] || 0) + n; }
 export const first = (e: Person) => e.name.split(' ')[0];

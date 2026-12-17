@@ -61,3 +61,7 @@ export * from './sim/culture';
 export * from './sim/schedule';
 export * from './sim/sleep';
 export * from './sim/career';
+export * from './sim/docs';
+export * from './sim/reports';
+export * from './sim/meetings';
+export { MEETINGS, MEETING, MEETING_GROUPS } from './config/meetings';
