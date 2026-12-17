@@ -120,7 +120,10 @@ function talentReport(ups: string[], ready: string[]) {
   const big = new Set<string>(); for (const e of ppl) if (((e as any).span || 0) < 0) big.add(e.assign);
   const lone = ppl.filter(e => ['intern', 'junior'].includes(e.level) && !(e as any).mentor && mentorChoices(e, 1).length);
   const promos = (S.promos || 0) - (S.promosRep ?? (S.promos || 0)); S.promosRep = S.promos || 0;
-  if (!ups.length && !ready.length && !passed.length && !big.size && !lone.length && !promos) return;
+  const gone = ((S.exits || []) as { d: number; why: string }[]).filter(x => S.day - x.d <= 30), why = new Map<string, number>();
+  for (const x of gone) why.set(x.why, (why.get(x.why) || 0) + 1);
+  const top = [...why.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!ups.length && !ready.length && !passed.length && !big.size && !lone.length && !promos && !gone.length) return;
   const b: string[] = [`Here is where our people stand this month.`];
   if (ups.length) b.push(`Grew a skill step: ${list(ups)}.`);
   if (promos > 0) b.push(`Promotions since my last note: ${promos}.`);
@@ -128,6 +131,7 @@ function talentReport(ups: string[], ready: string[]) {
   if (waiting.length) b.push(`Still waiting on a promotion: ${waiting.length}.${h.tier >= 2 ? ' Our monthly promotion cycle moves the longest waiting up after two months.' : ' I can flag them, but you approve promotions in HR.'}`);
   if (passed.length) b.push(`Feeling passed over: ${list(passed.map(e => `${e.name} (${Math.round((S.day - (e as any).ready) / 30)} mo)`), 5)}. Morale drops the longer they wait, and they are the ones rivals call.`);
   if (big.size) b.push(`${big.size} team${big.size > 1 ? 's are' : ' is'} too big for one lead. Add a manager or split the work (Team, Org chart).`);
+  if (gone.length) b.push(`Left in the last 30 days: ${gone.length}. Most common reason in exit interviews: ${top[0].toLowerCase()}${top[1] > 1 ? ` (${top[1]})` : ''}.`);
   if (lone.length) b.push(`${lone.length} junior${lone.length > 1 ? 's' : ''} or intern${lone.length > 1 ? 's' : ''} could have a mentor and don't: ${list(lone.map(e => e.name), 4)}. A mentor roughly doubles how fast they grow (Team, skill column).`);
   sendMail({ t: 'note', f: 'e:' + h.lead.id, s: `Talent report: ${passed.length ? `${passed.length} passed over` : ready.length ? `${ready.length} ready to move up` : ups.length ? `${ups.length} grew this month` : 'all steady'}`, h: 9.2, b: b.join('\n\n') + `\n\n${h.lead.name}` });
 }
