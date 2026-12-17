@@ -19,6 +19,7 @@ import { adminTask, gainXP } from './actions';
 import { rebalanceStaff, marketPay } from './people';
 import { vendorOn, vendorCost, VENDORS } from './backoffice';
 import { leadPerson } from './leads';
+import { traitOf } from './politics';
 import { org, pt, h01, lvi, sendMail, mailRenderer, sender, monthDay, type SimMail } from './reports';
 import type { Person, Contract, Opp, Proposal } from '../core/state';
 
@@ -144,7 +145,12 @@ function apply(m: Meeting, T: MeetingType, mult: number, you: boolean): string[]
       case 'moraleAll': for (const e of S.employees) lift(e, v); out.push(`Morale up about ${fmt(v)} across the company.`); break;
       case 'teamMorale': { const e = ppl[0]; if (e) { const team = S.employees.filter((x: Person) => x.assign === e.assign && x !== e); for (const x of team) lift(x, v); if (team.length) out.push(`Their team of ${team.length} heard about it: morale +${fmt(v)}.`); } break; }
       case 'coach': { const ups: string[] = []; for (const e of ppl as any[]) { e.cp = (e.cp || 0) + v * (meetingLoad(e) > OVERLOAD ? 0.5 : 1); pt(e.id, 'co', Math.round(v * 10) / 10); if (e.cp >= 10 && e.skill < 10 && S.day - (e.cpUp || -999) >= 60) { e.cp -= 10; e.skill++; e.cpUp = S.day; e.grew = (e.grew || 0) + 1; staffChanged(); ups.push(e.name); } }
-        out.push(`${fmt(v)} coaching point${fmt(v) === '1' ? '' : 's'}${ppl.length > 1 ? ' each' : ''}.${ppl.length === 1 ? ` ${ppl[0].name.split(' ')[0]} has ${fmt((ppl[0] as any).cp)} of 10 toward the next skill level.` : ''}`); for (const n of ups) { out.push(`${n} moved up a skill level.`); log(`Coaching paid off: ${n} moved up a skill level.`, 'good'); } break; }
+        out.push(`${fmt(v)} coaching point${fmt(v) === '1' ? '' : 's'}${ppl.length > 1 ? ' each' : ''}.${ppl.length === 1 ? ` ${ppl[0].name.split(' ')[0]} has ${fmt((ppl[0] as any).cp)} of 10 toward the next skill level.` : ''}`); for (const n of ups) { out.push(`${n} moved up a skill level.`); log(`Coaching paid off: ${n} moved up a skill level.`, 'good'); }
+        // one-on-one time with a hothead slowly cools them down: three sessions, at least a week apart, and they become a team player
+        if (ppl.length === 1 && traitOf(ppl[0]) === 'hothead') { const x = ppl[0] as any; if (S.day - (x.calmD ?? -99) >= 7) { x.calm = (x.calm || 0) + 1; x.calmD = S.day; }
+          if (x.calm >= 3) { x.trait = 'teamPlayer'; delete x.calm; delete x.calmD; out.push(`${ppl[0].name.split(' ')[0]} has cooled down. They are a team player now.`); log(`Your one-on-ones with ${ppl[0].name} paid off: they have cooled down and are a team player now.`, 'good'); }
+          else out.push(`You talked about how ${ppl[0].name.split(' ')[0]} comes across. ${3 - x.calm} more talk${3 - x.calm > 1 ? 's' : ''}, a week apart, should cool them down.`); }
+        break; }
       case 'review': { const e = ppl[0]; if (e) { const d = clamp((e.skill - 5) * 1.5, -4, 6) * mult; e.morale = clamp(e.morale + d, 0, 100); out.push(d >= 0 ? `A good review: ${e.name.split(' ')[0]}'s morale +${fmt(d)}.` : `A hard conversation: ${e.name.split(' ')[0]}'s morale ${fmt(d)}.`); } break; }
       case 'pay': { const e = ppl[0]; if (e) { const mk = marketPay(e.fn, e.level, e.clearance), gap = Math.round((e.salary / mk - 1) * 100); out.push(`${e.name} earns ${money(e.salary)}; the market pays about ${money(mk)} (${gap >= 0 ? gap + '% above' : -gap + '% below'}).`); } break; }
       case 'mend': { const [a, b] = ppl; const bd = a && b && (S.bonds || []).find((x: any) => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); if (bd && bd.v < 0) { bd.v = Math.min(0, bd.v + Math.round(30 * mult)); out.push(`The feud between ${a.name.split(' ')[0]} and ${b.name.split(' ')[0]} cooled.`); } break; }
