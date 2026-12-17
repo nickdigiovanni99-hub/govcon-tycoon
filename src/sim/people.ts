@@ -178,6 +178,18 @@ export function openReq(spec: { fn: Person['fn']; level: string; clearance: stri
 }
 /** Delivery executives (directors and up in a billable skill) run the business from the office, not from the bench. */
 function execSeat(a: Person) { if (FUNCTIONS[a.fn].ws === 'bench' && isExecLevel(a.level) && roleOf(a).fn === 'delivery' && !roleOf(a).fx['d.cpars']) { a.assign = 'ops'; staffChanged(); } }
+/** Every offer made from a requisition, for the recruiting metrics (os-hire.ts). Kept for 400 days. */
+interface RecRow { d: number; ok: 0 | 1; days: number; p: Req['posting']; fee: number; fn: Person['fn'] }
+function recLog(r: Req, ok: 0 | 1, fee: number) { const S = G.S as any, L: RecRow[] = (S.recLog ||= []); L.push({ d: S.day, ok, days: S.day - r.opened, p: r.posting, fee, fn: r.fn }); while (L.length && S.day - L[0].d > 400) L.shift(); }
+/** The last 12 months of recruiting: offers, acceptance, days to fill, agency use and fees. */
+export function recMetrics() {
+  const S = G.S as any, L: RecRow[] = (S.recLog || []).filter((x: RecRow) => S.day - x.d <= 360), ok = L.filter(x => x.ok);
+  const days = ok.map(x => x.days).sort((a, b) => a - b), med = days.length ? days[Math.floor(days.length / 2)] : 0;
+  const by: Record<string, { n: number; d: number }> = {}; for (const x of ok) { const b = by[x.fn] ||= { n: 0, d: 0 }; b.n++; b.d += x.days; }
+  const aged = S.reqs.filter((r: Req) => S.day - r.opened > 45).length;
+  return { offers: L.length, hires: ok.length, accept: L.length ? ok.length / L.length : 0, medDays: med, agency: ok.filter(x => x.p === 'agency').length, fees: ok.reduce((a, x) => a + x.fee, 0),
+    byFn: Object.entries(by).map(([fn, v]) => ({ fn, n: v.n, avg: Math.round(v.d / v.n) })).sort((a, b) => b.n - a.n), aged, open: S.reqs.reduce((a: number, r: Req) => a + r.seats, 0) };
+}
 export function closeReq(rid: string) { G.S.reqs = G.S.reqs.filter(r => r.id !== rid); }
 // Senior hires come with a rolodex: customer relationships they bring with them. BD people bring more.
 const LV_CONTACTS: Record<string, [number, number]> = { senior: [0.5, 8], manager: [1, 10], director: [1.5, 13], vp: [2, 15], svp: [2.5, 17], c: [3, 20] };
@@ -227,11 +239,11 @@ export function offer(rid: string, aid: string) {
   if (r.posting === 'agency' && agencyLoad() >= agencyBandwidth()) { toast(`The staffing firms placed ${agencyLoad()} people with you in 30 days and have nobody else cleared and ready. Grow your own recruiting team.`, 'bad'); return; }
   if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
-  if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
+  if (!G.rng.chance(acceptChance(r, a))) { recLog(r, 0, 0); log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); } else execSeat(a);
-  S.employees.push(a); S.stats.hires++; bringContacts(a); execHired(a); itJoin(a); lifeJoin(a);
+  S.employees.push(a); S.stats.hires++; bringContacts(a); execHired(a); itJoin(a); lifeJoin(a); recLog(r, 1, fee);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
   r.seats--; if (r.seats <= 0) closeReq(r.id);

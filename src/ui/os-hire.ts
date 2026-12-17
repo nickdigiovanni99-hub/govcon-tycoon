@@ -73,7 +73,7 @@ function reportsTo(fn, level) {
 function topNav() {
   const S = G.S, apps = S.reqs.reduce((a, r) => a + r.applicants.length, 0), tb = A.talentBench().length, met = S.candidates.length;
   const t = (id, label, n) => `<button class="hx-tab ${H.view === id ? 'on' : ''}" data-act="hx" data-id="view|${id}" aria-pressed="${H.view === id}">${label}${n ? ` <b>${n}</b>` : ''}</button>`;
-  return `<nav class="hx-tabs" aria-label="Hiring views">${t('pos', 'Positions', 0)}${t('reqs', 'Open requisitions', S.reqs.length ? `${S.reqs.length} · ${apps} applied` : '')}${t('bench', 'Talent bench', tb)}${t('met', 'People you have met', met)}${t('pay', 'Pay bands', 0)}</nav>`;
+  return `<nav class="hx-tabs" aria-label="Hiring views">${t('pos', 'Positions', 0)}${t('reqs', 'Open requisitions', S.reqs.length ? `${S.reqs.length} · ${apps} applied` : '')}${t('bench', 'Talent bench', tb)}${t('met', 'People you have met', met)}${t('metrics', 'Recruiting metrics', 0)}${t('pay', 'Pay bands', 0)}</nav>`;
 }
 function statStrip() {
   const S = G.S, o = A.office(), seats = A.totalSeats(), free = seats - A.seatsUsed(), load = A.hiringLoad(), bw = A.hiringBandwidth();
@@ -186,6 +186,14 @@ function metView() {
   const S = G.S, free = A.totalSeats() - A.seatsUsed();
   return `<section class="card"><h2>People you have met</h2>${S.candidates.length ? S.candidates.map(c => { const lk = A.levelLock(c.fn, c.level, c.title); return `<div class="row"><div><b>${esc(c.name)}</b><small>${esc(A.titleOf(c))} · skill ${c.skill} · ${money(c.salary)}${A.contactsText(c) ? ` · knows people at ${esc(A.contactsText(c))}` : ''}${lk ? ` · <span class="bad">${esc(lk)}</span>` : ''}</small>${A.isExecLevel(c.level) ? profileHTML(c) : ''}</div><div class="acts" style="margin:0"><button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${c.id}">Profile</button><button class="btn sm" data-act="hire" data-id="${c.id}|remote" ${lk ? 'disabled' : ''}>Hire remote</button><button class="btn sm" data-act="hire" data-id="${c.id}|onsite" ${free <= 0 || lk ? 'disabled' : ''}>On-site</button></div></div>`; }).join('') : '<p class="empty">Nobody yet. Network at the coffee shop, industry days and on your professional network.</p>'}</section>`;
 }
+function metricsView() {
+  const m = A.recMetrics(), pc = (x: number) => Math.round(x * 100) + '%', recs = G.S.employees.filter(e => e.fn === 'recruit').length;
+  const k = (label, v, sub) => `<div class="okpi"><span>${label}</span><b>${v}</b><small>${sub}</small></div>`;
+  return `<section class="card"><h2>Recruiting metrics</h2><p class="sub">The last 12 months of offers from your requisitions. ${recs ? `${recs} recruiter${recs === 1 ? '' : 's'} on staff.` : 'No recruiters yet: every requisition runs through you.'}</p>
+    ${m.offers ? `<div class="okpis">${k('Hires', m.hires, `from ${m.offers} offer${m.offers === 1 ? '' : 's'}`)}${k('Offer acceptance', pc(m.accept), m.accept < 0.6 ? 'low: check pay against the market and the work mode people want' : 'healthy')}${k('Days to fill', m.medDays, 'median, from opening the requisition to a yes')}${k('Through agencies', m.hires ? pc(m.agency / m.hires) : '0%', m.fees ? `${money(m.fees)} in firm fees` : 'no firm fees')}${k('Open seats', m.open, m.aged ? `${m.aged} requisition${m.aged === 1 ? '' : 's'} open over 45 days` : 'none aging')}</div>
+    ${m.byFn.length ? `<table class="fin hx-tb"><thead><tr><th>Skill</th><th class="num">Hires</th><th class="num">Average days to fill</th></tr></thead><tbody>${m.byFn.map(r => `<tr><td>${esc(FUNCTIONS[r.fn].name)}</td><td class="num">${r.n}</td><td class="num">${r.avg}</td></tr>`).join('')}</tbody></table>` : ''}`
+    : '<p class="sub">No offers made from a requisition yet. Open one under Positions and the numbers start here.</p>'}</section>`;
+}
 function payView() {
   return `<section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%). Small firms pay VPs, SVPs and the C-suite less: today ${Math.round(A.execPayFactor('c') * 100)}% of the big-firm rate for SVPs and up, ${Math.round(A.execPayFactor('vp') * 100)}% for VPs.</p>
     <div class="bands">${LEVELS.map(l => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort(l.min)}${l.max !== l.min ? '–' + moneyShort(l.max) : ''}</small></div>`).join('')}</div></section>`;
@@ -194,7 +202,7 @@ export function hireView() {
   css(); roleCss();
   const S = G.S;
   if (!H.dept) { const gap = S.contracts.find(c => A.coverage(c).cov < 1); const fn = gap ? gap.lcats[0].fn : 'pm'; H.dept = (A.DEPARTMENTS.find(d => d.fns.includes(fn)) || A.DEPARTMENTS[0]).id; }
-  const body = H.view === 'reqs' ? reqsView() : H.view === 'bench' ? benchView() : H.view === 'met' ? metView() : H.view === 'pay' ? payView() : posView();
+  const body = H.view === 'reqs' ? reqsView() : H.view === 'bench' ? benchView() : H.view === 'met' ? metView() : H.view === 'pay' ? payView() : H.view === 'metrics' ? metricsView() : posView();
   return `<div class="hx"><header class="hx-top"><h1>Hiring</h1>${statStrip()}</header>${topNav()}${body}</div>`;
 }
 
