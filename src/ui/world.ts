@@ -479,6 +479,46 @@ function frameOf(moving, t, sit, speed = 1.3, act = '') {
   return act === 'coffee' ? 'drink' : act === 'chat' || act === 'call' ? 'talk' : 'idle';
 }
 
+/** Papers, cups, takeout and boxes on the floor, more of them the messier the office. Placed once per scene and mess level. */
+function drawClutter(ctx, d) {
+  const t = A.tidy(), n = t >= 75 ? 0 : Math.min(22, Math.round((75 - t) / 3.2)); if (!n) return;
+  const sc = W.scene;
+  if (!sc.clutter || sc.clutter.n !== n) {
+    const items = []; let k = 0, base = 0; for (const ch of sceneKey('office')) base = (base * 31 + ch.charCodeAt(0)) % 9973;
+    const rnd = () => hashStr(base + (k++) * 7.31);
+    for (let tries = 0; items.length < n && tries < n * 20; tries++) {
+      const x = 0.5 + rnd() * (d.w - 1), y = 0.5 + rnd() * (d.d - 1);
+      if (solidAt(x, y) || d.exits.some(e => inRect(x, y, e.rect, 0.5))) continue;
+      items.push({ x, y, k: Math.floor(rnd() * 5), r: rnd() * Math.PI });
+    }
+    sc.clutter = { n, items };
+  }
+  const s = d.ppm / 144 * 2.6;
+  for (const it of sc.clutter.items) {
+    const [px, py] = P(d, it.x, it.y, 0);
+    ctx.save(); ctx.translate(px, py); ctx.scale(s, s);
+    if (it.k === 0) { // loose papers
+      for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate(it.r + i * 0.5); ctx.fillStyle = i === 1 ? '#f4f1e8' : '#fbfbf7'; ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(-11 + i * 4, -5 + i * 2, 20, 11); ctx.strokeRect(-11 + i * 4, -5 + i * 2, 20, 11); ctx.restore(); }
+    } else if (it.k === 1) { // coffee cup
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(2, 1, 7, 3, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#efe9df'; ctx.fillRect(-5, -14, 10, 14); ctx.fillStyle = '#7a4b2a'; ctx.fillRect(-5, -10, 10, 4);
+      ctx.fillStyle = '#e2dbcf'; ctx.beginPath(); ctx.ellipse(0, -14, 5, 2, 0, 0, 7); ctx.fill();
+    } else if (it.k === 2) { // takeout box
+      ctx.rotate(it.r * 0.3); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-14, -2, 30, 9);
+      ctx.fillStyle = '#c99a5e'; ctx.fillRect(-15, -7, 28, 10); ctx.fillStyle = '#b5844a'; ctx.fillRect(-15, -9, 28, 3);
+    } else if (it.k === 3) { // crumpled paper
+      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(2, 2, 6, 2.5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f2f0ea'; ctx.beginPath(); ctx.arc(0, -3, 5, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.moveTo(-3, -5); ctx.lineTo(1, -2); ctx.lineTo(3, -6); ctx.stroke();
+    } else { // cardboard box
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(4, 2, 18, 6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b98b55'; ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(0, 3); ctx.lineTo(0, -13); ctx.lineTo(-14, -20); ctx.fill();
+      ctx.fillStyle = '#a57843'; ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(14, -4); ctx.lineTo(14, -20); ctx.lineTo(0, -13); ctx.fill();
+      ctx.fillStyle = '#cfa26a'; ctx.beginPath(); ctx.moveTo(-14, -20); ctx.lineTo(0, -13); ctx.lineTo(14, -20); ctx.lineTo(0, -27); ctx.fill();
+      ctx.strokeStyle = '#8a6232'; ctx.beginPath(); ctx.moveTo(-7, -23.5); ctx.lineTo(7, -16.5); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
 function drawWorld(ctx, cw, ch, dpr) {
   const sc = W.scene, d = sc.d;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -515,6 +555,8 @@ function drawWorld(ctx, cw, ch, dpr) {
   }
   // rugs and other flat pieces lie under everything
   if (d.layout) for (const p of d.props) if (p.flat && !(BUILD.hide && BUILD.hide === p.u)) { const cim = catOk(p.ai || 0); if (cim) ctx.drawImage(cim, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]); }
+  // clutter: an office that nobody keeps up shows it (sim/roles.ts tidy)
+  if (W.scene.id === 'office' && G.S.office !== 'home') drawClutter(ctx, d);
   // depth-sorted props and people
   const chars = sc.npcs.map((n, i) => ({ c: true, x: n.x, y: n.y, look: n.look, dir: n.dir, fr: frameOf(n.moving, n.t, n.sit, 1.3, n.act || (n.office && n.sit ? 'typing' : '')), br: n.moving ? 0 : Math.sin(W.t * 1.7 + i * 2.39) }));
   chars.push({ c: true, me: true, x: G.S.px, y: G.S.py, look: G.S.player.look, dir: W.dir, fr: frameOf(W.moving, W.walkT, false, 2.5), br: W.moving ? 0 : Math.sin(W.t * 1.6) });
