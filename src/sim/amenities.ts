@@ -14,6 +14,7 @@ export const AMENITIES: Amenity[] = [
   { id: 'war', name: 'Proposal war room', cost: 30000, upkeep: 600, min: 'suite', text: 'Your proposal team writes 15% faster with +4 quality. Pages you write get +3 quality.' },
   { id: 'gym', name: 'Fitness center', cost: 55000, upkeep: 1200, min: 'floor', text: 'Morale +3 for people who come in. Your own workouts build 10% more fitness.' },
   { id: 'train', name: 'Training classroom', cost: 40000, upkeep: 700, min: 'floor', text: 'Cross-training takes half as long. Morale +1 for everyone.' },
+  { id: 'closed', name: 'Closed area', cost: 60000, upkeep: 900, min: 'suite', text: 'A locked, alarmed room DCSA approves for Secret and Top Secret work at your office. Needs a facility clearance to use.' },
   { id: 'scif', name: 'Accredited SCIF', cost: 350000, upkeep: 6000, min: 'floor', text: 'A secure room for classified work. +5 on bids that need cleared staff.' },
 ];
 export const amenity = (id: string) => AMENITIES.find(a => a.id === id)!;

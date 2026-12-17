@@ -748,6 +748,7 @@ const VIEWS = {
         <span class="c-asg"><select data-act="assign" data-id="${e.id}" aria-label="Assignment for ${esc(e.name)}">${opts(e)}</select>${areasHTML(e)}${e.assign.startsWith('c:') ? (() => { const others = S.contracts.filter(c => !c.terminated && 'c:' + c.id !== e.assign && (e.split === c.id || covOk.get(c.id)));
           return others.length || e.split ? `<select class="xtrain" data-act="split" data-id="${e.id}" title="Split their time 50/50 with a second contract. Good for small jobs that need half a person."><option value="">${e.split ? 'Stop splitting' : 'Also half-time on…'}</option>${others.map(c => `<option value="${c.id}" ${e.split === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''; })() : ''}</span>
         <span class="c-act">${btn('Bonus $2,500', 'bonus', e.id + '|2500', 'sm', false, `aria-label="Bonus ${esc(e.name)} $2,500"`)}${btn('Let go', 'fire', e.id, 'ghost sm danger', false, `aria-label="Let ${esc(e.name)} go"`)}</span></div>`; }).join('')}</div>${pager}` : `<p class="empty big">It is just you for now. Open a requisition when you have work to staff.</p>`}
+      ${TEAM_F.startsWith('one:') && UI.personProfile ? UI.personProfile(TEAM_F.slice(4)) : ''}
       <section class="card"><h2>Workstreams</h2><div class="wsgrid">${Object.entries(WORKSTREAMS).map(([k, v]) => `<div><b>${v.name}</b><small>${v.desc}</small></div>`).join('')}</div></section>`;
   },
   org() {

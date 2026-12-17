@@ -1,4 +1,5 @@
 import { credEffects, hasCred } from './credentials';
+import { fclBlock, secWinLines } from './fcl';
 import { oppCType } from './contracttypes';
 import { regBlock } from './web';
 import { hasCap } from './capabilities';
@@ -203,6 +204,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (opp.tier === 'sub') b.add(S.contacts ? `People you know at primes (${S.contacts})` : 'No contacts at the prime', S.contacts ? Math.min(W.contactMax, S.contacts * W.contactEach) : W.noContacts);
   if (opp.reqClear && hasAmenity('scif')) b.add('Your accredited SCIF', 5);
   if (opp.reqClear && S.player.clearance === 'None' && !S.employees.some(e => e.clearance !== 'None')) b.add('No cleared staff', W.noClearance);
+  for (const [l, v] of secWinLines(opp)) b.add(l, v);
   if (S.player.bg === 'co') b.add('You know the FAR (background)', W.coPerk);
   if (opp.recompete) {
     b.add('Incumbent advantage', W.incumbent);
@@ -237,7 +239,8 @@ export function canBid(opp: Opp) {
   const S = G.S;
   if (opp.stage !== 'rfp') return opp.stage === 'forecast' ? 'Still a forecast. Do capture work until the RFP drops.' : 'Sources sought stage. Answer the RFI; the RFP comes later.';
   const sb = sledBlock(opp); if (sb) return sb;
-  const nc = nonCompeteBlock(opp.agency, opp.prime); if (nc) return nc; // non-compete from selling your last company (sim/legacy.ts)
+  const nc = nonCompeteBlock(opp.agency, opp.prime); if (nc) return nc;
+  const fb = fclBlock(opp); if (fb) return fb; // facility clearance (sim/fcl.ts) // non-compete from selling your last company (sim/legacy.ts)
   if (opp.tier === 'vehicle') {
     const v = vehicle(opp.vehicle!);
     if (S.vehicles[v.id]) return S.vehicles[v.id].status === 'held' ? 'You already hold this vehicle.' : 'Your offer is under review.';

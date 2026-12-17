@@ -163,7 +163,7 @@ function findPerson(id: string): { p: Person; where: 'staff' | 'applicant' } | n
 }
 function personProfile(p: Person, where: 'staff' | 'applicant'): NetProfile {
   const S = G.S, w = (p as any).net as number | undefined, base = w != null ? worldProfile(w) : null, h = hstr(p.id, 11), lvi = Math.max(0, LEVEL_IDS.indexOf(p.level as 'mid'));
-  const title = titleOf(p), years = base ? base.years : Math.max(0, LV_YEARS[lvi] + (h >>> 5) % 5 - 1), sg = signal(p.skill, lvi, hstr(p.id, 21));
+  const title = titleOf(p), years = base ? base.years : Math.max(0, LV_YEARS[lvi] + (h >>> 5) % 5 - 1) + (where === 'staff' ? Math.max(0, Math.floor((S.day - (p.hiredDay ?? S.day)) / 365)) : 0), sg = signal(p.skill, lvi, hstr(p.id, 21));
   const prevOrg = base ? base.org : EMPLOYERS[h % 3 === 0 ? E_PRIME + h % PRIMES.length : h % 3 === 1 ? E_RIVAL + h % RIVALS.length : E_OTHER + h % OTHERS.length].name;
   const y = yearNow();
   let jobs: Job[];
@@ -174,7 +174,7 @@ function personProfile(p: Person, where: 'staff' | 'applicant'): NetProfile {
   const ab = ABOUT[p.fn] || ABOUT.pm, org = where === 'staff' ? S.player.company : prevOrg;
   return { id: 'p:' + p.id, kind: where, name: p.name, title, org, orgKind: where === 'staff' ? 'you' : (EMPLOYERS.find(e => e.name === org)?.kind || 'other'), headline: where === 'staff' ? `${title} at ${S.player.company}` : `${title}${base ? ` at ${base.org}` : ''} · open to work`, about: base ? base.about : ab[(h >>> 9) % ab.length],
     fn: p.fn, fnName: fnLabel(p.fn), level: p.level, loc: base ? base.loc : NET_LOCS[pickW((h % 1000) / 1000, LOC_W)], years, clearance: p.clearance, jobs, school: base ? base.school : SCHOOLS[(h >>> 11) % SCHOOLS.length], degree: base ? base.degree : DEGREES[dk][(h >>> 15) % DEGREES[dk].length],
-    certs: base ? base.certs : cl.filter((_, i) => (h >>> (18 + i)) & 1 || lvi > 4).slice(0, 2), skills: base ? base.skills : skills, endorse: sg.endorse, recs: sg.recs, followers: 40 + lvi * lvi * 30 + (h >>> 6) % 180, person: p, open: where !== 'staff' };
+    certs: [...(base ? base.certs : cl.filter((_, i) => (h >>> (18 + i)) & 1 || lvi > 4).slice(0, 2)), ...((p as any).xcerts || [])], skills: base ? base.skills : skills, endorse: sg.endorse, recs: sg.recs, followers: 40 + lvi * lvi * 30 + (h >>> 6) % 180, person: p, open: where !== 'staff' };
   void y;
 }
 const RIVAL_TITLES = ['Chief Executive Officer', 'President and CEO', 'Founder and CEO', 'Managing Partner'];

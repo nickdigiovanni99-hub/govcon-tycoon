@@ -1,4 +1,5 @@
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
+import { dailySecurity } from './fcl';
 import { dailyExecsAll } from './execs';
 import { sched } from './schedule';
 import { comfortEnergy, hasFurniture, roomKey } from './rooms';
@@ -47,7 +48,7 @@ function dailyTick() {
   dailyCareer();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
-  dailyPeople(); dailyCreds(); dailyExecsAll(); dailyIT();
+  dailyPeople(); dailyCreds(); dailyExecsAll(); dailyIT(); dailySecurity();
   dailyMeetings(); dailyReports(); pruneTalk();
   dailyAcq();
   dailyFounding(); // co-founders, exit offers, legacy (src/sim/founding.ts)
