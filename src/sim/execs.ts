@@ -336,13 +336,13 @@ const nextTitle = (e: Person) => { const nx = nextLevel(e.level, e.fn); return n
 function hireAsk(e: Person) { const lv = LVI(e.level) >= LVI('vp') ? 'manager' : 'senior', tl = titlesFor(e.fn, lv); const title = tl[Math.floor(h01(e.id + 'ha') * tl.length)] || tl[0]; const L = levelOf(lv); return { level: lv, title, pay: Math.round((L.min + L.max) / 2 * 1.0 / 1000) * 1000 }; }
 function openReqQuiet(fn: FnId, level: string, title: string, pay: number) { return openReq({ fn, level, title, clearance: 'None', mode: 'remote', salary: pay || 0, posting: 'boards' }); }
 /** Answer an executive decision. */
-export function decideExec(id: string, i: number) {
+export function decideExec(id: string, i: number, lapsed = false) {
   const L = execDecisions(), d = L.find(x => x.id === id); if (!d) return 'Already settled.';
   L.splice(L.indexOf(d), 1);
   const e = G.S.employees.find(x => x.id === d.eid), h = HOOKS[d.k]; if (!e || !h) return '';
   const e2 = d.e2 ? G.S.employees.find(x => x.id === d.e2) : undefined;
   const r = h.go({ e, e2, t: xt(e)! }, Math.max(0, Math.min(d.opts.length - 1, i)), d);
-  log(`${d.title}: ${r}`); changed(); return '';
+  log(`${d.title}: ${lapsed ? `you did not decide in time, so it went to "${d.opts[d.opts.length - 1].label.toLowerCase()}". ` : ''}${r}`); changed(); return '';
 }
 
 // ---------- performance plans and letting executives go ----------
@@ -396,7 +396,7 @@ export function dailyExecs() {
     if (t.leave && day >= t.leave) { log(`${e.name} (${titleOf(e)}) left for a competitor.`, 'bad'); const ids = execOrg(e.id).slice(); S.employees = S.employees.filter((x: Person) => x !== e); S.stats.quits++; ((S.exits ||= []) as any[]).push({ d: day, why: 'Took a bigger job elsewhere', fn: e.fn }); roster.delete(e.id); staffChanged(); poach(e, ids, false); continue; }
   }
   // decisions nobody made by the deadline: the last option happens on its own
-  for (const d of execDecisions().slice()) if (day > d.until) decideExec(d.id, d.opts.length - 1);
+  for (const d of execDecisions().slice()) if (day > d.until) decideExec(d.id, d.opts.length - 1, true);
   if (isWeekend(day) || day % 3) return;
   // at most one new story moment every two weeks, picked from what this group of executives would actually do
   if (day - (S.xdLast || 0) < 14 || execDecisions().length >= 3) return;

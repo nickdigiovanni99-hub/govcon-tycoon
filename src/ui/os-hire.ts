@@ -111,7 +111,7 @@ function rowHTML(p) {
     <button class="hx-main" data-act="hx" data-id="open|${p.id}" aria-expanded="${open}"><span class="hx-t"><b>${esc(p.title)}</b><i class="rtag lv">${esc(A.LEVEL_TAG[p.level])}</i>${coo && !lock ? '<i class="rtag hx-must">Needed now</i>' : ''}${hasReq ? '<i class="rtag on">Posted</i>' : ''}</span>
       <span class="hx-d">${esc(oneLine(r?.does))}</span>
       <span class="hx-m"><span>${bandTxt(p.fn, p.level)}</span><span class="${own ? 'g' : 'a'}">${own ? 'Works on their own' : 'Needs direction'}</span>${H.q || !H.fn ? `<span>${esc(FUNCTIONS[p.fn].name)}</span>` : ''}${remoteOk(p) ? '' : '<span>Comes in</span>'}</span></button>
-    <span class="hx-go">${lock ? `<em class="hx-lock" title="${esc(lock)}">${esc(lock)}</em>` : btn('Post requisition', 'form', p.id, open ? 'pri sm' : 'sm')}</span>
+    <span class="hx-go">${lock ? `<em class="hx-lock" title="${esc(lock)}">${esc(lock)}</em>` : btn(H.type === 'proposal' ? 'Name in the bid' : H.type === 'contract' ? 'Post seat' : 'Post requisition', 'form', p.id, open ? 'pri sm' : 'sm')}</span>
     ${open ? detailHTML(p, lock) : ''}</div>`;
 }
 function listHTML() {
@@ -231,7 +231,7 @@ export function leadView() {
   const ex = execRows();
   return `<div class="hx"><header class="ph"><div><h1>Leadership</h1><p>Your directors, VPs, SVPs and C-suite. A strong executive makes their whole function better and lifts everyone under them; a weak or dishonest one drags them down. You learn who they really are from interviews, reference checks and time.</p></div></header>
     ${decisionsHTML()}${cooCard()}
-    ${ex.length ? `<div class="hx-exs">${ex.map(execCard).join('')}</div>` : '<p class="empty big">No directors or executives yet. They unlock as you grow: directors at 15 employees, VPs at 25, SVPs at 40, the C-suite at 50 (or with enough reputation). The COO unlocks as soon as delivery outgrows you.</p>'}
+    ${ex.length ? `<div class="hx-exs">${ex.map(execCard).join('')}</div>` : `<p class="empty big">${A.levelLock('fin', 'c') ? 'No directors or executives yet. They unlock as you grow: directors at 15 employees, VPs at 25, SVPs at 40, the C-suite at 50 (or with enough reputation). The COO unlocks as soon as delivery outgrows you.' : 'No directors or executives yet, and every level is open to you. Post them in Hiring: a strong leader lifts everyone under them.'}</p>`}
     ${treeHTML()}</div>`;
 }
 
