@@ -170,7 +170,7 @@ export function dailyPersonal() {
   for (const p of L.ppl) {
     let d = DECAY[p.rel]; if (S.day - p.seen <= 2) d *= 0.4;
     if (p.rel === 'kid' && S.day - (p.born ?? 0) < 365) d *= 1.5;
-    bump(p, -d);
+    bump(p, -d); if ((p.rel === 'mom' || p.rel === 'dad') && p.bond < 12) p.bond = 12; // parents never give up on you entirely
     if (isBday(p, y) && p.seen !== y && (S.plifeCalls || {})[p.id] !== y) {
       bump(p, p.rel === 'partner' ? -18 : p.rel === 'kid' ? -14 : -10);
       (L.bdayMiss ||= []).push(p.name); L.bdayMiss = L.bdayMiss.slice(-10);

@@ -17,6 +17,7 @@ export const CAST: Record<string, { name: string; role: string; hue: number }> =
   marcus: { name: 'Marcus Bell', role: 'Contracting officer, GSA', hue: 205 },
   theo: { name: 'Theo Park', role: 'College friend with a bad job', hue: 24 },
   alvarez: { name: 'Mrs. Alvarez', role: 'Neighbor in 4B', hue: 340 },
+  mom: { name: 'Mom', role: 'Your mom', hue: 150 },
 };
 const acts = (st: any, ...names: string[]) => names.reduce((a, n) => a + (st.act[n] || 0), 0);
 export const BEATS: StoryBeat[] = [
@@ -38,6 +39,9 @@ export const BEATS: StoryBeat[] = [
   { id: 'track', who: 'dana', via: 'text', title: 'Track one pursuit', how: 'In CRM, open the pipeline and choose Track on a forecast or sources sought lead, before its RFP is out.', minDay: 2, go: { kind: 'app', id: 'pipe', label: 'Open the pipeline' },
     say: 'Pick one pursuit and track it. One. Not nine. I know you.', done: 'That is a pursuit. Now work it before the RFP drops. Bids you find cold almost never win.',
     test: S => S.opps.some((o: any) => o.tracked) || S.stats.bids > 0, reward: { rep: 2, xp: 40 } },
+  { id: 'home', who: 'mom', via: 'text', title: 'Call your mom', how: 'Open your phone (H), then Phone: she is under Family and friends. Or use the Founder app on the computer.', minDay: 2, go: { kind: 'app', id: 'me', label: 'Open the Founder app' },
+    say: 'It is Mom. You QUIT your job?? Call me. I am not mad. I am a little mad. Mostly proud. Call me.', done: 'She is proud of you, and she wants to know if you have health insurance. Family and friends drift when you only work: the Founder app shows how close you are.',
+    test: (S, st) => acts(st, 'life') > 0, reward: { xp: 30, energy: 5 } },
   { id: 'gym', who: 'theo', via: 'text', title: 'Work out once', how: 'Drive to Iron District Gym, or use equipment at home. Workouts raise your maximum energy over time.', minDay: 3, go: { kind: 'gps', id: 'irongym', label: 'Set GPS to the gym' },
     say: 'Theo here. You sit 14 hours a day now, founder. Iron District, today. I will spot you. Emotionally. By text.', done: 'Look at you. Do it three days in a row and your energy bar grows. Also you will be able to carry your own proposals.',
     test: (S, st) => S.stats.workouts > (st.base.workouts || 0), reward: { xp: 40, energy: 10 } },
