@@ -303,7 +303,7 @@ export class Sky {
     const me = this.sunAt(((h - age * 24.84) % 24 + 24) % 24, k, this.moonDir);
     const w = this.wx, cloud = Math.max(w.cloud, 0), dark = Math.min(1, cloud * 0.75 + w.rain * 0.35 + w.snow * 0.2);
     // phases of the day
-    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e), twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e);
+    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e), twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp);
     const lights = this.lightsOn = Math.max(1 - sm(-3, 5, e), Math.min(0.8, dark) * (1 - sm(12, 30, e)));
     // season grade: warm summer, cool winter
     const grade = new THREE.Color().copy(k > 0 ? P.warm : P.cool).lerp(new THREE.Color(1, 1, 1), 1 - Math.abs(k) * 0.9);

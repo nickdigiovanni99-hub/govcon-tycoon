@@ -1,3 +1,4 @@
+import { clearTreesFor, restoreTrees } from './treehide';
 // On foot in the 3D city: get out of the car anywhere (F), walk or run as your own Rocketbox avatar (in the outfit
 // you chose in the wardrobe) with an over-the-shoulder camera, and get back in (F or E by the car).
 // Getting in and out is acted out: you walk round to the driver's door, it swings open, you sit down into the seat
@@ -96,6 +97,7 @@ export class OnFoot {
     this.active = false; this.talking = 0; this.seq = [];
     this.unparkCar();
     this.closeDoor();
+    restoreTrees(); if (this.fill) this.fill.intensity = 0;
     // let the chase camera glide back from where the walking camera was
     this.c3.camPos.copy(this.c3.cam.position);
     this.seated = !!this.o; if (this.o) this.sitInCar();
@@ -461,6 +463,7 @@ export class OnFoot {
 
   // ---------- camera ----------
   /** Over-the-shoulder camera; mouse drag or Q / R orbit it. Called from City3D.render() after the car camera. */
+  fill: THREE.PointLight | null = null;
   camera(dt: number) {
     const c = this.c3.cam, head = new THREE.Vector3(this.x, this.y + 1.55, this.z);
     const fx = Math.cos(this.yaw), fz = Math.sin(this.yaw), rx = -fz, rz = fx;
@@ -476,6 +479,12 @@ export class OnFoot {
     if (!this.camInit) { this.camP.copy(c.position); this.camL.copy(look); this.camInit = true; }
     const k = 1 - Math.exp(-dt * 9); this.camP.lerp(want, k); this.camL.lerp(look, k);
     c.position.copy(this.camP); c.lookAt(this.camL);
+    clearTreesFor(this.camP.x, this.camP.z, this.x, this.z);
+    // a soft fill from the shop windows and street lamps so you are not a silhouette after dark
+    const nk = (this.c3 as any).nightK || 0;
+    if (!this.fill) { this.fill = new THREE.PointLight('#ffdcb0', 0, 9, 1.4); this.c3.scene.add(this.fill); }
+    this.fill.intensity = nk > 0.05 ? nk * 7 : 0; // stays in the scene: toggling a light's visibility recompiles every shader
+    this.fill.position.set(this.x + (this.camP.x - this.x) * 0.45, this.y + 2.6, this.z + (this.camP.z - this.z) * 0.45);
     const az = (this.c3 as any).sunAz || 0; this.c3.sun.position.set(this.x + Math.cos(az) * 120, 160, this.z + 90 + Math.sin(az) * 60); this.c3.sun.target.position.set(this.x, 0, this.z);
   }
   orbit(dx: number, dy: number) { this.yaw += dx * 0.006; this.pitch = Math.max(-0.15, Math.min(1.1, this.pitch + dy * 0.004)); this.dragT = 1.5; }

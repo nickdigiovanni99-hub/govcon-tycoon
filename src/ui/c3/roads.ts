@@ -1,3 +1,4 @@
+import { registerTrees } from './treehide';
 // Road geometry for the 3D city: asphalt, paint, kerbs and sidewalks, the freeway viaduct and its ramps, the
 // Mall tunnel, river bridges and banks, the roundabout, the Mall's walks and lawns, and street furniture
 // (lamps, signals, signs, hydrants, benches, bins, shelters, news boxes, bollards, street trees), all from the RoadNet.
@@ -310,7 +311,7 @@ function instanced(scene: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.
   const mats = new Float32Array(items.length * 16), cols = items.some(i => i.c) ? new Float32Array(items.length * 3) : undefined, col = new THREE.Color();
   items.forEach((it, k) => { M4(it.x, it.y, it.z, it.yaw, (it.sx ?? 1) * (it.s ?? 1), it.s ?? 1, it.s ?? 1).toArray(mats, k * 16); if (cols) col.set(it.c || '#ffffff').toArray(cols, k * 3); });
   const o: InstOpts = typeof shadow === 'object' ? shadow : {};
-  return addInstances(scene, geo, mat, mats, { maxDist: lod || 380, colors: cols, parent: scene, name: 'roads-inst', ...o }).near;
+  const set = addInstances(scene, geo, mat, mats, { maxDist: lod || 380, colors: cols, parent: scene, name: 'roads-inst', ...o }); (set.near as any).__set = set; return set.near;
 }
 const yawOf = (dx: number, dz: number) => -Math.atan2(dz, dx);
 
@@ -806,8 +807,9 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   instanced(root, S.signalPole, mVC, it.signalPole, false, 380); instanced(root, S.mast, mVC, it.mast, false, 380);
   instanced(root, S.hydrant, mVC, it.hydrant, false, 200); instanced(root, S.bench, mVCmatte, it.bench, false, 220); instanced(root, S.bin, mVCmatte, it.bin, false, 200); instanced(root, S.newsbox, mVC, it.newsbox, false, 180);
   instanced(root, S.bollard, mVC, it.bollard, false, 200); instanced(root, S.shelter, mVC, it.shelter, false, 350); instanced(root, S.glass, mGlass, it.shelter, false, 350);
-  instanced(root, S.pit, mVCmatte, it.pit, false, 220); instanced(root, S.trunk, mVCmatte, it.tree.map(t => ({ ...t, c: undefined })), treeSh(), 300);
-  instanced(root, S.crown, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), it.tree, { ...treeSh(), shadowGeometry: S.crownShadow, lod: { geometry: S.crownLo, dist: 100 } }, 450);
+  instanced(root, S.pit, mVCmatte, it.pit, false, 220); const trunks = instanced(root, S.trunk, mVCmatte, it.tree.map(t => ({ ...t, c: undefined })), treeSh(), 300);
+  const crowns = instanced(root, S.crown, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), it.tree, { ...treeSh(), shadowGeometry: S.crownShadow, lod: { geometry: S.crownLo, dist: 100 } }, 450);
+  registerTrees([(trunks as any)?.__set, (crowns as any)?.__set]);
   const stopTex = signTex(g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256); g.save(); g.translate(128, 128); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(Math.cos(a) * 124, Math.sin(a) * 124); } g.closePath(); g.fillStyle = '#b71c1c'; g.fill(); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(Math.cos(a) * 112, Math.sin(a) * 112); } g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 0, 4); g.restore(); });
   const sf = S.stopFace.clone(); { const pos = sf.attributes.position, uv = sf.attributes.uv; for (let k = 0; k < pos.count; k++) uv.setXY(k, 0.5 - pos.getZ(k) / 0.78, (pos.getY(k) - 2.2) / 0.78 + 0.5); }
   instanced(root, sf, new THREE.MeshStandardMaterial({ map: stopTex, roughness: 0.5 }), it.stopFace); instanced(root, S.stopPost, mVC, it.stopPost);
