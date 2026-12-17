@@ -22,6 +22,10 @@ import { agency, buyer, addRel, genOpp } from './opps';
 import { teamStat, deliveryLines } from './roles';
 import { monthlyApps, appCparsLine, appBoost } from './apps';
 import { itBillMult, itMonthLoss } from './itops';
+import { terms, workValue, billable, dailyTerms, monthOwed, monthlyTerms } from './contracttypes';
+import { fin, LAB0 } from './rates';
+import { bookClose, invoiceRun, payday, locRate } from './books';
+import { dailyAudits } from './audits';
 /** Days sooner agencies pay when billing staff get clean invoices out fast. */
 const billDays = () => Math.round(Math.min(12, 4 * teamStat('f.billing')));
 
@@ -51,13 +55,14 @@ function processContracts(day: number) {
   for (const c of S.contracts) {
     const k = coverage(c, byC);
     // month-end true-up: work the founder or staff did late in the month still gets billed
-    const owed = cents(c.annual / 12 * k.cov * (1 - Math.min(30, ((c as any).stopDays || 0) + itMonthLoss()) / 30)), adj = cents(owed - (c.billedMonth || 0));
-    if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays - billDays(), amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
+    const owed = cents(monthOwed(c, k, Math.min(30, ((c as any).stopDays || 0) + itMonthLoss()) / 30)), adj = owed > 0 ? billable(c, cents(owed - (c.billedMonth || 0)), day) : 0;
+    if (adj > 0.005) invoice(c, adj, 'Month-end billing adjustment: ' + c.title, day);
     billed += Math.max(owed, c.billedMonth || 0); c.billedMonth = 0;
     if (c.monthsDone === 0 && c.months > 2) { c.monthsDone++; c.selfDays = 0; continue; } // transition month, no rating yet
     const score = Math.round(cparsBreakdown(c).clamped(1, 5));
     c.cpars.push(score); c.monthsDone++; c.selfDays = 0;
     c.avgCpars = c.cpars.reduce((a, b) => a + b, 0) / c.cpars.length;
+    monthlyTerms(c, score, day, (cc, amt, m) => invoice(cc, amt, m, day));
     if (score === 5) S.stats.exceptional++;
     if (score >= 4) goods++;
     if (score <= 2) { S.rep = clamp(S.rep + C.badRep, 0, 100); log(`${c.title} rated ${CPARS[score]}. The CO is unhappy with staffing.`, 'bad'); }
@@ -95,6 +100,13 @@ function processContracts(day: number) {
   return billed;
 }
 
+/** Post an invoice line (or a credit, when negative) on a contract: revenue now, paid on the agency's terms. */
+function invoice(c: Contract, amt: number, m: string, day: number) {
+  const S = G.S; amt = cents(amt); if (!amt) return;
+  post(S, { d: day, a: 'revenue', pl: amt, cash: 0, c: c.id, m });
+  (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || B.finance.paymentDays) - billDays(), amt, c: c.id, m });
+  S.ar = cents(S.ar + amt);
+}
 // Every day: earn revenue on staffed contracts (invoiced, paid 30 days later), pay the day's
 // labor, and collect whatever invoices come due. Amounts are kept to the cent.
 export function dailyFinance(day: number) {
@@ -103,14 +115,15 @@ export function dailyFinance(day: number) {
   for (const c of S.contracts) {
     if (isStopped(c)) { (c as any).stopDays = ((c as any).stopDays || 0) + 1; continue; }
     const k = coverage(c);
-    const rev = cents(c.annual * perDay * k.cov * itBillMult(day));
+    const rev = billable(c, cents(workValue(c, k, perDay) * itBillMult(day)), day);
     if (!rev) continue;
     post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
     c.billedMonth = cents((c.billedMonth || 0) + rev);
-    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays) - billDays(), amt: rev, c: c.id }); // title is looked up when it is paid
+    (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays) - billDays(), amt: rev, c: c.id, u: 1, d: day } as any); // title is looked up when it is paid
     const fee = cents(rev * txFeeFor(c.office));
     if (fee) post(S, { d: day, a: 'fees', pl: -fee, cash: -fee, c: c.id, m: 'State e-procurement fee, ' + c.title });
   }
+  for (const [c, amt, m] of dailyTerms(day)) { invoice(c, amt, m, day); c.billedMonth = cents((c.billedMonth || 0) + amt); }
   // payroll, grouped per account and contract so the day reads like a bank statement
   const pay: Record<string, { a: any; c?: string; m: string; sal: number; fr: number; n: number }> = {};
   for (const e of S.employees) for (const [ci, share] of ((e as any).split && e.assign.startsWith('c:') ? [[e.assign.slice(2), 0.5], [(e as any).split, 0.5]] : [[null, 1]]) as [string | null, number][]) {
@@ -124,10 +137,18 @@ export function dailyFinance(day: number) {
     const g = (pay[k] ||= { a, c, m: c ? (S.contracts.find(x => x.id === c)?.title || 'Contract') : ({ ga: 'Overhead staff', bench: 'Bench (unbilled)', bp: 'Proposal team', bd: 'Business development', overhead: 'Operations staff' } as any)[a], sal: 0, fr: 0, n: 0 });
     const sal = e.salary * perDay * share; g.sal += sal; g.fr += sal * P.fringe; g.n += share;
   }
+  // payroll and benefits accrue daily and are paid on the 15th and the last day of the month
+  const F2 = fin(), lab = F2.lab, LK: Record<string, string> = { directLabor: 'dl', overhead: 'ovh', ga: 'ga', bp: 'bp', bd: 'bd', bench: 'bench' };
   for (const g of Object.values(pay)) {
-    post(S, { d: day, a: g.a, pl: -g.sal, cash: -g.sal, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
-    post(S, { d: day, a: 'fringe', pl: -g.fr, cash: -g.fr, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
+    g.sal = cents(g.sal); g.fr = cents(g.fr);
+    post(S, { d: day, a: g.a, pl: -g.sal, cash: 0, c: g.c, m: `Payroll, ${g.m} (${g.n})` });
+    post(S, { d: day, a: 'fringe', pl: -g.fr, cash: 0, c: g.c, m: `Benefits, ${g.m} (${g.n})` });
+    if (!g.sal && !g.fr) continue;
+    F2.accr[g.a] = cents((F2.accr[g.a] || 0) + g.sal); F2.accr.fringe = cents((F2.accr.fringe || 0) + g.fr);
+    lab[LK[g.a] || 'ga'] += g.sal;
   }
+  invoiceRun(day); payday(day);
+  dailyAudits(day);
   // collections: group the invoices that came due today by contract
   const due = (S.arq || []).filter(x => x.due <= day);
   if (due.length) {
@@ -138,7 +159,7 @@ export function dailyFinance(day: number) {
   }
   S.ar = cents((S.arq || []).reduce((a, x) => a + x.amt, 0));
   if (S.cash < 0) {
-    const interest = cents(-S.cash * F.creditInterestMonthly / B.time.monthDays);
+    const interest = cents(-S.cash * locRate() / B.time.monthDays);
     post(S, { d: day, a: 'interest', pl: -interest, cash: -interest, m: 'Line of credit interest' });
   }
   closeDay(S, day);
@@ -154,7 +175,8 @@ function postCosts(day: number) {
   monthlyLoans(day);
   monthlyApps(day);
   const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
-  post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
+  // vendor bill for insurance, IT and phones: expensed on the 1st, paid on the 15th (accounts payable)
+  post(S, { d: day, a: 'overhead', pl: -oh, cash: 0, m: 'Insurance, software, IT, phones (billed, due the 15th)' }); fin().ap = cents((fin().ap || 0) + oh);
   // corporate costs that grow with the business: audit, legal, accounting systems, business insurance, state taxes
   const ga = Math.round((S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() * (1 - appBoost('ga.cost')));
   if (ga > 0) post(S, { d: day, a: 'ga', pl: -ga, cash: -ga, m: 'Audit, legal, accounting systems and business taxes' });
@@ -184,7 +206,7 @@ export function monthClose() {
     (S as any).wasSmall = small; }
   if (S.cash < 0) log(`Line of credit: ${money(-S.cash)} drawn of ${money(creditLimit())}.`, 'bad');
   const sum = summarize(S, month);
-  S.months.push(sum); compact(S); quarterClose(month);
+  S.months.push(sum); compact(S); bookClose(month, sum, (c, amt, m) => invoice(c, amt, m, day)); fin().lab = LAB0(); quarterClose(month);
   const costs = -Object.entries(sum.pl).filter(([k]) => k !== 'revenue').reduce((a, [, v]) => a + (v || 0), 0);
   log(`Month ${month} closed: billed ${money(billed)} (each day's work is paid 30 days later), collected ${money(collected)}, costs ${money(costs)}. Cash ${money(S.cash)}.`, collected - costs >= 0 ? 'good' : 'bad');
   if (S.cash < -creditLimit()) {
