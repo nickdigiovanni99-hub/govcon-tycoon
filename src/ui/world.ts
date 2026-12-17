@@ -337,7 +337,7 @@ function layoutScene(id, base) {
     if (id === 'office' && f.act === 'mydesk' && !mydesk) { const [ox, oy] = rot(0, -0.75, it.r); mydesk = { x: it.x + ox, y: it.y + oy, face: dirOf(-ox, -oy), aim: [it.x, it.y], u: it.u }; continue; }
     (f.seats || []).forEach((st, k) => {
       const [ox, oy] = rot(st.dx, st.dy, it.r), x = it.x + ox, y = it.y + oy;
-      const [fx, fy] = f.id === 'private_office' ? [1, 0] : WALK[f.id] ? rot(0, 1, it.r) : seatFace(f, it, st);
+      const [fx, fy] = WALK[f.id] ? rot(0, 1, it.r) : seatFace(f, it, st);
       seats.push({ x, y, face: dirOf(fx, fy), aim: [x + fx, y + fy], key: it.u + '#' + k });
     });
   }
