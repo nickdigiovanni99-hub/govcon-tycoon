@@ -276,6 +276,12 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Continuing resolution', 'On October 1 Congress usually passes a CR, and about half of upcoming new starts slip two to six weeks.'],
     ['CO turnover', 'Contracting officers rotate. A close office can lose a third of its relationship when a new CO arrives.'],
     ['Quarterly review', 'Every three months the Dashboard closes the quarter so you can compare revenue, wins and headcount.'],
+  ] },  life: { name: 'Your life outside work', intro: 'The people in your life are in the Founder app and on your phone. Close bonds ease burnout every day; a neglected partner becomes trouble at home.', steps: [
+    ['Bonds fade', 'Every relationship drifts a little each day you only work. A call, a dinner, a game or a weekend away brings it back. Birthdays show up in Coming up: miss one and it costs you.'],
+    ['Dating and marriage', 'Single? Ask your best friend to set you up, or meet someone at a mixer. Date, make it official, propose, and plan the wedding from the Founder app. Rings and weddings come out of your personal account.'],
+    ['Family', 'Married founders can start a family. When the baby arrives you choose how long you are out: on leave you do no work and your team runs the company.'],
+    ['At home', 'Your partner and kids are home in the evenings and on weekends. Walk up to them in your apartment to catch up or plan a date.'],
+    ['Work policy', 'In Facilities, pick how often hybrid staff come in. More office days lift output from your build-out; looser policies lift morale and help candidates say yes.'],
   ] },
 };
 function guideLive(t: string) {
@@ -1181,6 +1187,7 @@ function wellCard() {
   if (!d.lunch && S.hour < 15) tips.push('take a lunch break (11 AM to 3 PM)');
   if (!d.rec) tips.push('do something for yourself: coffee, the gym, golf, a night out');
   if (S.lastWorkout !== S.day) tips.push(A.hasHomeGym() ? 'work out, at the gym or on your home gym' : 'get to the gym');
+  { const low = A.myLife().ppl.filter(p => p.bond < 40); if (low.length) tips.push(`reconnect with ${low.slice(0, 2).map(p => p.rel === 'mom' || p.rel === 'dad' ? 'your ' + p.name.toLowerCase() : p.name.split(' ')[0]).join(' and ')} (Founder app)`); }
   if (S.hour > 21) tips.push('get to bed before 11 PM');
   return `<section class="card well"><h2>You: ${state}</h2><p class="sub">${A.sleepSummary() ? esc(A.sleepSummary()) + ' ' : ''}Burnout <b>${b}</b> of 100. Today: ${d.work.toFixed(1)} hours of work${d.lunch ? ', lunch taken' : ''}${d.rec ? ', some time for yourself' : ''}. Every task you do yourself costs energy and time${b > 20 ? `, and right now ${Math.round((A.burnoutCostMult() - 1) * 100)}% more energy than usual` : ''}. Long days, late nights, skipped lunches and no gym build burnout; hire people to take work off your plate.</p>
     <div class="bar"><i style="width:${b}%;background:${b >= 60 ? 'var(--red)' : b >= 30 ? '#d9a441' : 'var(--green)'}"></i></div>
