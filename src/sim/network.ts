@@ -32,6 +32,7 @@ import { weeklyNews } from './news';
 import type { Person } from '../core/state';
 import { legacyJobs } from './legacy';
 import { cityOf } from '../config/cities';
+import { pressFeed } from './brand';
 
 export const NET_SIZE = 24000;
 
@@ -417,6 +418,7 @@ export function netFeed(): NetFeedItem[] {
   // this week's paper, to share
   const wk = weeklyNews(), arts = [wk.lead, ...wk.briefs].filter(Boolean) as { head: string; body: string }[], mon = S.day - ((S.day - 1) % 7);
   arts.slice(0, 2).forEach((a, i) => out.push({ key: 'a' + wk.week + i, d: mon + 0.3 - i * 0.01, who: '', whoName: 'The Beltway Ledger', whoLine: 'Trade paper · this week', text: `${a.head}. ${a.body}`, kind: 'news', n: 40 + hstr(a.head) % 300, art: i, link: 'beltwayledger.web' }));
+  out.push(...pressFeed()); // press coverage about you (sim/brand.ts)
   // new hires and anniversaries
   for (const e of S.employees) if ((e.hiredDay || -99) > S.day - 10 && isConn('p:' + e.id)) out.push({ key: 'h' + e.id, d: (e.hiredDay || 0) + 0.5, who: 'p:' + e.id, whoName: e.name, whoLine: `${titleOf(e)} at ${S.player.company}`, text: `I am happy to share that I am starting a new position as ${titleOf(e)} at ${S.player.company}.`, kind: 'move', n: 15 + hstr(e.id) % 60 });
   const conns = Object.keys(n.conn).filter(id => worldId(id) >= 0);
@@ -587,3 +589,5 @@ export function dailyNet() {
   const ids = Object.keys(n.conn); if (ids.length > 1500) { ids.sort((a, b) => n.conn[a] - n.conn[b]); for (const id of ids.slice(0, ids.length - 1500)) if (worldId(id) >= 0) delete n.conn[id]; n.seq++; }
 }
 void newsArchive;
+/** A post on the company page from outside this file (marketing.ts shares press coverage). */
+export const companyPost = (k: NetPost['k'], text: string, ref: string | undefined, power: number, by: string) => makePost(k, text, ref, power, by);

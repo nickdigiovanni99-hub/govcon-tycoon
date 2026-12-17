@@ -26,6 +26,8 @@ import './os-it';
 import './os-hr';
 import './os-matrix';
 import './os-programs';
+import './os-certs';
+import './os-marketing';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];

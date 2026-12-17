@@ -4,6 +4,7 @@ import { G, moneyShort } from './ctx';
 import { BUYERS, AGENCIES } from '../config/content';
 import { rivals } from './rivals';
 import { ttm } from './derived';
+import { pressStories } from './brand';
 
 const QUIPS: ((w: number) => string)[] = [
   w => w > 5 ? 'Industry watchers say the firm keeps building momentum.' : 'Industry watchers call it one to watch.',
@@ -41,6 +42,7 @@ export function weeklyNews(): { week: number; lead: Story | null; briefs: Story[
     body: `The ${c.months}-month award is worth about ${moneyShort(c.annual)} a year${c.prime ? `, as a subcontractor to ${c.prime}` : ''}. ${QUIPS[(c.id.charCodeAt(c.id.length - 1) + c.id.length) % QUIPS.length](S.stats.wins)}` });
   for (const l of recent.filter(l => /terminated .* for default/.test(l.text)).slice(0, 1)) out.push({ kind: 'bad', head: `Contract pulled from ${co}`, body: l.text.replace('That will follow you.', 'Sources say the agency had lost patience with staffing.') });
   for (const l of recent.filter(l => l.text.startsWith('Market news:')).slice(0, 2)) out.push({ kind: 'market', head: 'Consolidation continues in the mid-tier', body: l.text.replace('Market news: ', '') });
+  out.push(...pressStories(from)); // press events about you (sim/brand.ts)
   const top = [...rivals()].sort((a, b) => b.str - a.str)[0];
   if (top && S.day % 14 < 7) out.push({ kind: 'market', head: `${top.name} tightens its grip on ${agencyName(top.focus)}`, body: `With roughly ${moneyShort(top.rev)} in revenue and ${top.wins} recent awards, ${top.name} is the firm to beat at ${agencyName(top.focus)}.${top.beatYou ? ` It has beaten ${co} ${top.beatYou} time${top.beatYou === 1 ? '' : 's'}.` : ''}` });
   for (const l of recent.filter(l => /resigned|can't stand each other|asked for a promotion|feuding|became friends|have become friends/.test(l.text)).slice(0, 2))

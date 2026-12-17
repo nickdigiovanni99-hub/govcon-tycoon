@@ -127,7 +127,12 @@ function manage(st: Strategy) {
   CUR = st;
   const S = G.S, burn = A.burn();
   const reserve = st.greedy ? 20000 : burn * 2;
-  for (const c of A.CREDS) if (!A.credStatus(c.id) && !A.credBlocker(c) && S.cash > reserve + c.cost * 2) A.startCred(c.id);
+  // certifications: a careful owner follows the roadmap (what the pipeline needs or rewards), and applies for any set-aside status it qualifies for
+  if (S.day % 15 === 3) {
+    for (const r of A.credRoadmap()) if (r.score > 0 && !r.block && S.cash > reserve + A.credCost(r.c) * 2) A.startCred(r.c.id);
+    for (const c of A.CREDS) if (A.credHold(c.id)?.fix && S.cash > reserve + A.fixCost(c) * 2) A.fixFindings(c.id);
+    for (const r of A.statusRows()) if (!r.held && r.canApply === '') A.applyStatus(r.id);
+  }
   // software: a careful owner buys the tools their people can use once the bill is small next to revenue
   if (!process.env.NOAPPS && (S.day - 1) % 30 === 5) {
     const rev = A.monthlyBilling();
@@ -244,6 +249,7 @@ for (const st of STRATS) {
       if (!firstWin && G.S.stats.wins) firstWin = G.S.day;
       if (process.env.COODIAG) { const c = G.S.employees.find(e => A.isCOO(e)); const pv = (G as any)._coo; if (pv && !c) console.log(`  ${bg}${s} d${G.S.day} COO gone: ${G.S.log.filter(l => l.text.includes(pv.split(' ')[0])).slice(0, 3).map(l => l.text).join(' / ')}`); (G as any)._coo = c ? c.name : ''; }
       if (process.env.COODIAG && G.S.day % 180 === 1) { const c = G.S.employees.find(e => A.isCOO(e)), t = c && A.xt(c), im = c && A.execImpact(c); console.log(`  ${bg}${s} d${G.S.day} heads ${G.S.employees.length} bill ${G.S.employees.filter(e => e.assign.startsWith('c:')).length} ctr ${G.S.contracts.filter(x => !x.terminated).length} cash ${fmt(G.S.cash)} need ${A.cooNeeded()} slip ${A.cooSlip()} reqs ${G.S.reqs.length} coo ${c ? `${c.salary} c${t!.c} ${t!.st} ${t!.flag || ''} n${im!.n} out ${im!.out.toFixed(2)} mor ${im!.mor} own ${im!.own.toFixed(2)}` : '-'} execs ${G.S.employees.filter(e => A.isExecLevel(e.level)).map(e => e.level + ':' + e.fn).join(',')}`); }
+      if (process.env.CRD && G.S.day % 30 === 0) for (const o of G.S.opps) if (o.stage === 'rfp') { (G as any)._gopp = ((G as any)._gopp || 0) + 1; if (A.credGate(o)) (G as any)._gate = ((G as any)._gate || 0) + 1; }
       cashMin = Math.min(cashMin, G.S.cash);
       if (G.S.day % 360 === 1) { const yr = (G.S.day - 1) / 360; snap[yr] = A.ttm(); if (yr >= 1) { const ms = G.S.months.slice(-12).map(m => A.pnl(m)); const rv = ms.reduce((a, m) => a + m.revenue, 0); (YR[yr] ||= { rev: [], heads: [], margin: [], dead: 0, n: 0, bids: [] }); YR[yr].n++; YR[yr].rev.push(rv); YR[yr].heads.push(G.S.employees.length); if (rv > 0) YR[yr].margin.push(ms.reduce((a, m) => a + m.operating, 0) / rv * 100); YR[yr].bids.push(G.S.stats.bids - (lastBids || 0)); lastBids = G.S.stats.bids; } }
       if (TRACE && s === +(process.env.TS || 0) && bg === (process.env.TBG || 'capture') && G.S.day % 90 === 1) { const m = G.S.months[G.S.months.length - 1]; const p = m ? A.pnl(m) : null; const asg: Record<string, number> = {}; G.S.employees.forEach(e => { const k = e.assign.startsWith('c:') ? 'contract' : e.assign; asg[k] = (asg[k] || 0) + 1; });
@@ -256,6 +262,7 @@ for (const st of STRATS) {
     if (process.env.SWEEP) { sweep(st.name); const js = JSON.stringify(G.S); const sz: [string, number][] = Object.entries(G.S).map(([k, v]) => [k, JSON.stringify(v)?.length || 0]); sz.sort((a, b) => b[1] - a[1]);
       console.log(`  save ${bg}${s} ${(js.length / 1e6).toFixed(2)} MB day ${G.S.day} heads ${G.S.employees.length}: ` + sz.slice(0, 10).map(([k, n]) => `${k} ${(n / 1e3).toFixed(0)}k${Array.isArray((G.S as any)[k]) ? '/' + (G.S as any)[k].length : ''}`).join(', ')); }
     if (process.env.SEEDS) console.log(`  seed ${bg}${s}: ${G.S.gameOver ? 'DIED day ' + G.S.day : 'ok'} ttm ${fmt(A.ttm())} heads ${G.S.employees.length} terms ${G.S.stats.terminations} wins ${G.S.stats.wins}/${G.S.stats.bids} rep ${Math.round(G.S.rep)} y: ${Object.values(snap).map(v => fmt(v)).join(' ')}`);
+    if (process.env.CRD) { const H = A.credHolds(), sp = G.S.ledger.filter((t: any) => /consultants and audit|re-audit|recertification|surveillance|affirmation|corrective/.test(t.m || '')).reduce((a: number, t: any) => a - t.cash, 0); console.log(`  creds ${bg}${s}: ttm ${fmt(A.ttm())} spent ${fmt(sp)} ${Object.entries(H).map(([k, h]: any) => k + ':' + h.status[0] + (h.fails ? 'x' + h.fails : '')).join(' ')} gated ${(G as any)._gate || 0}/${(G as any)._gopp || 0}`); (G as any)._gate = 0; (G as any)._gopp = 0; }
     rows.heads.push(G.S.employees.length); (rows as any).wr = ((rows as any).wr || []).concat([G.S.stats.bids ? G.S.stats.wins / G.S.stats.bids * 100 : 0]); rows.term.push(G.S.stats.terminations); rows.died.push(G.S.gameOver ? 1 : 0);
     rows.firstWin.push(firstWin || 9999); rows.cashMin.push(cashMin);
     const last = G.S.months.slice(-12).map(m => A.pnl(m)); const rev = last.reduce((a, m) => a + m.revenue, 0);

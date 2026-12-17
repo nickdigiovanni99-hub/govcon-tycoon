@@ -20,6 +20,7 @@ import type { Person } from '../core/state';
 import { mastery, buffActive } from './minigames';
 import { assignCrews, propTeam, crewComply, ptwKnown, marginBoost, decider, judgment, teamWinLines as teamWinLinesOf } from './roles';
 import { adoptTerms, oppCType, cpffFee } from './contracttypes';
+import { onAward } from './credentials';
 import { pageCount, pagesOf, pageCost, pageQuality, staffWork, requality, libFor, onSubmitProp, onResultProp, priceFactor, clearPriceSheet, dailyLibrary } from './propwork';
 
 /** A line for the Dashboard team feed without a second log entry (the log already has the long version). */
@@ -133,7 +134,7 @@ function award(p: Proposal) {
   S.stats.wins++; recordWin(o); careerWin(o.value);
   const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * priceFactor(p) * (1 + marginBoost(p))), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
-  adoptTerms(c, o, p.price); reqFromOpp(c, o); S.contracts.push(c);
+  adoptTerms(c, o, p.price); reqFromOpp(c, o); S.contracts.push(c); onAward(c, o); // certifications it requires, marketing attribution (sim/credentials.ts)
   // a win builds your name in proportion to how big it is for you: a small sub barely registers for a large firm
   addRep((o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8) * Math.max(B.rep.minWinShare, Math.min(1, c.annual / Math.max(1, ttm() * B.rep.bigWinShare))));
   addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
