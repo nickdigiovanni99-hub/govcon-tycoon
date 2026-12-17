@@ -8,7 +8,7 @@ import { coverage } from './derived';
 import { addRel } from './opps';
 import { teamStat } from './roles';
 import { isStopped } from './delivery';
-import { meta, ptier, pmQuality, pmOf, rnd, officeOfC, prog } from './programs';
+import { pstat, meta, ptier, pmQuality, pmOf, rnd, officeOfC, prog } from './programs';
 
 export interface DItem { id: string; k: 'msr' | 'qpr' | 'ms' | 'final'; name: string; due: number; st?: 'on' | 'late'; d?: number; by?: string }
 export const DKIND: Record<DItem['k'], string> = { msr: 'Monthly status report', qpr: 'Quarterly program review', ms: 'Milestone product', final: 'Final product' };
@@ -61,7 +61,7 @@ export function dailyDeliverables() {
     const p = onTimeChance(c), pm = pmOf(c);
     for (const d of m.dl) {
       if (d.st || d.due > S.day) continue;
-      d.st = rnd('dl' + c.id + d.id) < p ? 'on' : 'late'; d.d = S.day; if (pm) d.by = pm.id;
+      d.st = rnd('dl' + c.id + d.id) < p ? 'on' : 'late'; d.d = S.day; if (pm) d.by = pm.id; pstat('dl.' + d.st);
       if (d.st === 'late' && d.k !== 'msr') { addRel(officeOfC(c), -1.5); log(`${d.name} on ${c.title} was late. The COR noticed.`, 'bad'); }
       else if (d.st === 'on' && (d.k === 'ms' || d.k === 'final')) addRel(officeOfC(c), 0.6);
     }

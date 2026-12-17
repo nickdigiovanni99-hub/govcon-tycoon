@@ -148,8 +148,8 @@ export function divisionsMonthly() {
   // advisory prompts when an area grows big enough
   for (const st of areaStats()) {
     if (!st.ready) continue;
-    const prev = P.dsug.find((s: any) => s.a === st.a); if (prev && S.day - prev.d < 180) continue;
-    P.dsug = P.dsug.filter((s: any) => s.a !== st.a); P.dsug.push({ a: st.a, d: S.day, share: st.share, staff: st.staff, annual: st.annual });
+    const prev = P.dsug.find((s: any) => s.a === st.a); if (prev && S.day - prev.d < 360) continue;
+    P.dsug = P.dsug.filter((s: any) => s.a !== st.a); P.dsug.push({ a: st.a, d: S.day, share: st.share, staff: st.staff, annual: st.annual }); (P as any).st = (P as any).st || {}; (P as any).st.dsug = ((P as any).st.dsug || 0) + 1;
     sendMail({ t: 'note', f: ADV(), s: `Consider a ${st.name} division`, h: 9.3, b: `Your ${st.name.toLowerCase()} ${st.kind === 'service' ? 'work' : 'business'} has grown large: ${st.n} contracts worth ${moneyShort(st.annual)} a year (${Math.round(st.share * 100)}% of the company) and ${st.staff} people. Consider a ${st.name} division.\n\nBenefits: a leader with their own P&L and goals, a CPARS lift on every contract in it from closer oversight, and a few points of win chance on bids in that area.\n\nCosts: ${money(DIV_AT.setup)} to set up, the leader's time off billable work, about ${money(DIV_AT.support + st.annual / 12 * DIV_AT.supportShare)} a month for duplicated support, and some internal competition with other divisions.\n\nYou can set it up in Programs, Divisions.` });
     log(`Your advisor suggests a ${st.name} division (Programs, Divisions).`);
     break; // one suggestion a month at most

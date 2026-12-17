@@ -43,6 +43,8 @@ export function meta(c: Contract): PMeta {
 }
 const emp = (id?: string) => id ? G.S.employees.find(e => e.id === id) || null : null;
 export const officeOfC = (c: Contract) => c.office || c.agency;
+/** Counters for tuning (events fired, who decided, deliverables, storylines). */
+export function pstat(k: string, n = 1) { const P: any = prog(); (P.st ||= {})[k] = (P.st[k] || 0) + n; }
 /** Stable random number in [0, 1) for a key. */
 export const rnd = (key: string) => hr(key + '|' + (G.S.seed || 0));
 export const monthsLeft = (c: Contract) => Math.max(0, c.months - c.monthsDone);
@@ -312,7 +314,7 @@ export function spawnStoryOpp(kind?: StoryKind): Opp | null {
     lcats: [{ fn: K.dom, n: Math.max(2, Math.round(fte * 0.72)) }, { fn: K.alt, n: Math.max(1, Math.round(fte * 0.16)) }, { fn: 'pm', n: Math.max(1, Math.round(fte * 0.12)) }] });
   o.effort *= 1.25; (o as any).story = k; delete (o as any).ctype; delete (o as any).sla;
   if (o.setAside !== 'F&O' && o.setAside !== 'SB') o.setAside = isSmall() ? 'SB' : 'F&O';
-  S.opps.push(o); P.sto[o.id] = { k, t: o.title, off: o.office, d: S.day };
+  S.opps.push(o); P.sto[o.id] = { k, t: o.title, off: o.office, d: S.day }; pstat('story');
   const b = buyer(o.office);
   sendMail({ t: 'note', f: 'o:' + o.office, s: `Industry notice: ${o.title}`, h: Math.min(17, S.hour + 0.4), b: `${b?.name || 'Our office'} is planning a multi-phase ${K.name.toLowerCase()} program and is inviting qualified firms to follow it.\n\n${K.blurb}\n\nPhase 1 is about ${moneyShort(annual)} a year for ${o.months / 12} years, roughly ${Math.round(fte)} people. Later phases go to whoever delivers Phase 1 well. The RFP is expected ${dayLabel(o.rfpDay)}.\n\nIt is tracked in your pipeline. Capture work before the RFP matters more than usual on a program this size.` });
   log(`Storyline opportunity: ${o.title} (${b?.short || ''}), about ${moneyShort(annual)} a year. It is in your pipeline as a forecast.`, 'big');
@@ -334,7 +336,7 @@ function tagAwards() {
     const id = Object.keys(P.sto).find(k => P.sto[k].t === c.title && P.sto[k].off === officeOfC(c) && c.startDay >= P.sto[k].d); if (!id) continue;
     const k = P.sto[id].k; delete P.sto[id];
     m.story = { k, ph: 1, step: 0, next: c.startDay + 3 * B.time.monthDays, won: S.day };
-    const first = !P.storyWon; if (first) P.storyWon = S.day;
+    const first = !P.storyWon; if (first) P.storyWon = S.day; pstat('storyWon');
     const coo = S.employees.find(isCOO);
     sendMail({ t: 'note', f: coo ? 'e:' + coo.id : 'o:' + officeOfC(c), s: `${c.title}: what comes next`, h: Math.min(18, S.hour + 0.5), b: `${first ? 'This is the first program of this size we have won. ' : ''}${STORY[k].blurb}\n\nThe customer will judge Phase 1 on three moments: the first few months of discovery, a hard middle stretch, and a phase review with their program executive. Deliver well and Phase 2 comes to us as a modification, not a new competition.\n\nIt shows up in Programs with its own arc. Put a strong program manager on it.\n\n${coo ? coo.name : buyer(officeOfC(c))?.short || ''}` });
     log(`${c.title} is a storyline program. Its arc is in Programs.`, 'big');
@@ -351,9 +353,9 @@ export function phaseOutcome(c: Contract, boost: number) {
   if (score >= 3.6) {
     const add = Math.round(c.annual * 0.3); c.annual += add; c.months += 12;
     for (const l of c.lcats) l.n = Math.round(l.n * 1.3 * 2) / 2; staffChanged();
-    st.ph++; st.step = 2; st.next = S.day + 8 * B.time.monthDays; addRel(officeOfC(c), 6);
-    modal(`Phase ${st.ph} awarded`, `${buyer(officeOfC(c))?.short || 'The customer'} awarded Phase ${st.ph} of ${c.title} as a modification: ${money(add)} a year more and another year of work. ${Math.round(c.lcats.reduce((a, l) => a + l.n, 0))} seats now. Staff the new ones.`, true);
-    log(`Phase ${st.ph} of ${c.title} awarded as a modification: +${moneyShort(add)} a year, +12 months.`, 'big');
+    st.ph++; pstat('phase'); st.step = 2; if (/Phase \d+$/.test(c.title)) c.title = c.title.replace(/Phase \d+$/, `Phase ${st.ph}`); st.next = S.day + 8 * B.time.monthDays; addRel(officeOfC(c), 6);
+    modal(`Phase ${st.ph} awarded`, `${buyer(officeOfC(c))?.short || 'The customer'} awarded Phase ${st.ph} of ${c.title.replace(/, Phase \d+$/, '')} as a modification: ${money(add)} a year more and another year of work. ${Math.round(c.lcats.reduce((a, l) => a + l.n, 0))} seats now. Staff the new ones.`, true);
+    log(`Phase ${st.ph} of ${c.title.replace(/, Phase \d+$/, '')} awarded as a modification: +${moneyShort(add)} a year, +12 months.`, 'big');
   } else {
     st.step = 3;
     log(`The program executive closed out Phase ${st.ph} of ${c.title} without a follow-on phase. Ratings and the relationship were not strong enough.`, 'bad');
@@ -363,16 +365,16 @@ export function phaseOutcome(c: Contract, boost: number) {
 // ---------- sole-source offers for advocates ----------
 function advocateOffers() {
   const S = G.S, mo = monthIndex(S.day);
-  if (S.opps.some(o => (o as any).adv)) return;
+  const P: any = prog(); if (S.opps.some(o => (o as any).adv) || S.day - (P.advLast ?? -999) < 180) return;
   for (const off of new Set(S.contracts.map(officeOfC))) {
-    if (relTier(off).i < 5 || rnd('adv' + off + mo) > 0.03) continue;
+    if (relTier(off).i < 5 || rnd('adv' + off + mo) > 0.025) continue;
     const ref = S.contracts.filter(c => officeOfC(c) === off).sort((a, b) => b.annual - a.annual)[0]; if (!ref) continue;
     const o = genOpp({ tier: isSmall() ? 'sb' : 'fo', office: off, stage: 'rfp' });
     const dom = (ref.lcats[0]?.fn as ServiceDomain) in SERVICES ? ref.lcats[0].fn as ServiceDomain : o.domain;
     const annual = Math.round(ref.annual * (1 + rnd('advv' + off + mo) * 0.5) / 1000) * 1000, fte = annual / B.delivery.billPerFte;
     Object.assign(o, { title: `${SERVICES[dom][Math.floor(rnd('advt' + off) * SERVICES[dom].length)]} (sole-source)`, domain: dom, naics: NAICS[dom], value: annual, months: 24, setAside: isSmall() ? 'SB' : 'F&O', tracked: true, capture: 60, comp: 1, rival: undefined,
       lcats: fte > 3 ? [{ fn: dom, n: Math.round(fte * 0.85 * 2) / 2 }, { fn: 'pm', n: Math.max(1, Math.round(fte * 0.15)) }] : [{ fn: dom, n: Math.max(1, Math.round(fte * 2) / 2) }] });
-    (o as any).adv = 1; delete (o as any).ctype; delete (o as any).sla; S.opps.push(o);
+    (o as any).adv = 1; P.advLast = S.day; pstat('adv'); delete (o as any).ctype; delete (o as any).sla; S.opps.push(o);
     sendMail({ t: 'note', f: 'o:' + off, s: `Sole-source request: ${o.title}`, h: Math.min(17, S.hour + 0.3), b: `We have new work and we would rather not run a competition for it. Your team on ${ref.title} has earned that.\n\nWe are writing a sole-source justification for about ${moneyShort(annual)} a year over two years. The RFP is in your pipeline now. Send us a proposal by ${dayLabel(o.due)}.` });
     log(`${buyer(off)?.short} offered you sole-source work because they are strong advocates: ${o.title}.`, 'big'); toast('Sole-source offer from an advocate');
     return;

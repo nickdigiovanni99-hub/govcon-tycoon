@@ -68,7 +68,7 @@ const CSS = `
 .pg-tl .op small,.pg-tl .now small{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--os-mut);white-space:nowrap}
 .pg-tl .now{position:absolute;top:8px;width:2px;height:34px;background:var(--os-acc)}.pg-tl .now small{top:-14px;color:var(--os-acc);font-weight:700}
 .pg-tl .ends{position:absolute;top:40px;font-size:11px;color:var(--os-mut)}.pg-tl .ends.r{right:0}
-.pg-chart{display:block;width:100%;height:auto}.pg-chart text{font-size:10.5px;fill:var(--os-mut)}.pg-chart line{stroke:var(--os-bd)}.pg-chart path.l{fill:none;stroke:var(--os-acc);stroke-width:2.2}.pg-chart circle{fill:var(--os-acc)}.pg-chart path.a{fill:color-mix(in srgb,var(--os-acc) 12%,transparent);stroke:none}
+.pg-chart{display:block;width:100%;height:auto}.pg-chart *{stroke:none}.pg-chart text{font-size:10.5px;fill:var(--os-mut);font-weight:500;font-family:inherit}.pg-chart line{stroke:var(--os-bd)}.pg-chart path.l{fill:none;stroke:var(--os-acc);stroke-width:2.2}.pg-chart circle{fill:var(--os-acc);stroke:var(--card);stroke-width:2}.pg-chart path.a{fill:color-mix(in srgb,var(--os-acc) 12%,transparent);stroke:none}
 .pg-ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:6px 0 4px}
 .pg-ladder div{border:1px solid var(--os-bd);border-radius:9px;padding:7px 8px;font-size:11.5px;color:var(--os-mut);background:var(--card);min-width:0}
 .pg-ladder div b{display:block;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pg-ladder div.on{border-color:var(--os-acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--os-acc) 25%,transparent)}
@@ -85,6 +85,7 @@ const CSS = `
 .pg-empty{padding:20px;border:1px dashed var(--os-bd);border-radius:12px;color:var(--os-mut);font-size:13px;text-align:center}
 .pg-note{font-size:12px;color:var(--os-mut);margin:8px 0 0}
 .pg-bd div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--os-bd)}.pg-bd .neg{color:var(--red);font-weight:650}.pg-bd .pos{color:var(--green);font-weight:650}
+@container (max-width:1040px){.pg-hd{flex-direction:column;gap:8px}.pg-hd .acts{justify-content:flex-start;max-width:none}}
 @container (max-width:760px){.pg-tbl .hide-m{display:none}}@container (max-width:640px){.pg-ladder{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (max-width:560px){.pg-tbl .hide-s{display:none}}
 `;
@@ -92,12 +93,12 @@ const CSS = `
 // ---------- helpers ----------
 const S = () => G.S;
 const findC = id => G.S.contracts.find(c => c.id === id);
-function perfChart(pts, W = 640, H = 150) {
+function perfChart(pts, W = 880, H = 170) {
   if (!pts.length) return '<p class="pg-note">The performance score is recorded each month after the CPARS rating.</p>';
   const n = pts.length, pad = 26, x = i => pad + (n === 1 ? (W - pad * 2) / 2 : i * (W - pad * 2) / (n - 1)), y = v => H - 18 - v / 100 * (H - 30);
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[1]).toFixed(1)}`).join(' ');
   return `<svg class="pg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Performance score by month">${[25, 50, 75, 100].map(v => `<line x1="${pad}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}"/><text x="0" y="${y(v) + 3}">${v}</text>`).join('')}
-    ${n > 1 ? `<path class="a" d="${d} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)}Z"/>` : ''}<path class="l" d="${d}"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="3.2"><title>Month ${p[0]}: ${p[1]}</title></circle>`).join('')}
+    ${n > 1 ? `<path class="a" d="${d} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)}Z"/>` : ''}<path class="l" d="${d}"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="4.2"><title>Month ${p[0]}: ${p[1]}</title></circle>`).join('')}
     ${pts.map((p, i) => (n <= 12 || i % 2 === 0) ? `<text x="${x(i)}" y="${H - 3}" text-anchor="middle">M${p[0]}</text>` : '').join('')}</svg>`;
 }
 const cparsBars = c => c.cpars.length ? `<div class="ocpars" role="img" aria-label="CPARS by month">${c.cpars.slice(-24).map((v, i) => `<i class="r${v}" style="height:${v * 20}%" ${tip(`Month ${c.cpars.length - Math.min(24, c.cpars.length) + i + 1}: ${A.CPARS[v]}`)}></i>`).join('')}</div>` : '<p class="pg-note">No ratings yet. The first comes after the transition month.</p>';
@@ -126,7 +127,7 @@ function portView(w) {
   for (const r of rows.slice(0, 120)) {
     const c = r.c, m = mr.get(c.id), last = c.cpars[c.cpars.length - 1], nx = A.deliverablesOf(c).due[0], sc = r.perf.length ? r.perf[r.perf.length - 1][1] : null;
     h += `<tr data-os="pgopen" data-v="${c.id}"><td>${hdot(r.h)}</td><td class="tt"><b>${esc(c.title)}</b><small>${esc(office(c)?.short || '')} · ${tierTag(r.t)}${ctTag(c)}${A.meta(c).story ? '<i class="otag" style="color:var(--os-acc)">Storyline</i>' : ''}</small></td>
-      <td class="hide-m">${r.pm ? `${esc(r.pm.name)}<small>skill ${r.pm.skill}</small>` : '<small style="color:var(--amber)">Nobody</small>'}</td>
+      <td class="hide-m">${r.pm ? `${esc(r.pm.name)}<small>skill ${r.pm.skill}</small>` : r.t === 'program' || r.b.staff.length >= 5 ? '<small style="color:var(--amber)">Nobody</small>' : '<small>None, small team</small>'}</td>
       <td>${meter(r.b.cov, r.b.cov < 0.7 ? 'b' : r.b.cov < 0.95 ? 'w' : '')}<small>${pc(r.b.cov)} of ${Math.round(r.b.req * 10) / 10}</small></td>
       <td class="num hide-s">${m && m.rev > 1 ? `${pc(m.op / m.rev)}<small>${moneyShort(m.rev)}</small>` : '<small>New</small>'}</td>
       <td class="num">${last ? `${c.avgCpars.toFixed(1)}<small>last ${A.CPARS[last]}</small>` : '<small>Not rated</small>'}</td>

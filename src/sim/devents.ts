@@ -12,7 +12,7 @@ import { terms } from './contracttypes';
 import { post, cents, monthIndex } from '../core/ledger';
 import { addXp } from './career';
 import { teamLog, first } from './leads';
-import { meta, ptier, pmOf, pmQuality, rnd, officeOfC, prog, addFx, grieve, relTier, STORY, phaseOutcome, type StoryKind } from './programs';
+import { pstat, meta, ptier, pmOf, pmQuality, rnd, officeOfC, prog, addFx, grieve, relTier, STORY, phaseOutcome, type StoryKind } from './programs';
 import { divStaff, divById, divName } from './divisions';
 
 export type DKind = 'scope' | 'lead' | 'fund' | 'defect' | 'urgent' | 'kp' | 'arc' | 'rivalry';
@@ -78,7 +78,7 @@ export function fireDEvent(c: Contract, k: DKind, data: any = {}): DEvent | null
     }
   }
   const ev: DEvent = { id: 'v' + (++prog().n).toString(36), cid: c.id, k, t, x, d: S.day, until: S.day + 7, pmDay: S.day + 3, o, data };
-  evs().push(ev);
+  evs().push(ev); pstat('ev.' + k);
   const pm = k === 'rivalry' ? null : pmOf(c);
   log(`${t}. ${pm ? `${pm.name} will decide in three days unless you do (Programs).` : 'Decide in Programs.'}`, k === 'arc' ? 'big' : 'bad');
   toast(DKIND_NAME[k] + ': ' + c.title.slice(0, 40));
@@ -127,7 +127,7 @@ export function resolveDEvent(id: string, choice: number, who: 'you' | Person | 
   const opt = ev.o[choice]; if (!opt) return 'Pick an option.';
   if (who === 'you' && opt.e && S.energy < opt.e) return `Too tired: this takes ${opt.e} energy.`;
   if (who === 'you' && opt.e) S.energy -= opt.e;
-  prog().ev = evs().filter(e => e !== ev);
+  prog().ev = evs().filter(e => e !== ev); pstat('by.' + (who === 'you' ? 'you' : who === 'lapse' ? 'lapse' : 'staff'));
   const off = officeOfC(c), m = mo(c), q = who === 'you' ? 0.65 : who === 'lapse' ? 0.2 : Math.max(0.15, pmQualityOf(who, c)), nm = short(c);
   const by = who === 'you' ? '' : who === 'lapse' ? 'Nobody answered, so ' : `${(who as Person).name} decided: `;
   const u = rnd('res' + ev.id);
