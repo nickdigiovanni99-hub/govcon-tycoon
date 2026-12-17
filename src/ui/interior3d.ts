@@ -222,7 +222,7 @@ export class Interior3D {
       if (!b.o || !b.mo) continue;
       const first = !isFinite(b.x), dx = first ? 0 : p.x - b.x, dy = first ? 0 : p.y - b.y, v = dt > 0 ? Math.hypot(dx, dy) / dt : 0;
       let want = b.yaw;
-      if (v > 0.05) want = yawOf(dx, dy); else if (p.sit && p.aim && Math.hypot(p.aim[0] - p.x, p.aim[1] - p.y) > 0.05) want = yawOf(p.aim[0] - p.x, p.aim[1] - p.y); else { const dd = DIR[p.dir]; if (dd) want = yawOf(dd[0], dd[1]); }
+      if (v > 0.05) want = yawOf(dx, dy); else if (p.aim && Math.hypot(p.aim[0] - p.x, p.aim[1] - p.y) > 0.05) want = yawOf(p.aim[0] - p.x, p.aim[1] - p.y); else { const dd = DIR[p.dir]; if (dd) want = yawOf(dd[0], dd[1]); }
       if (first) b.yaw = want; else { let dlt = want - b.yaw; while (dlt > Math.PI) dlt -= 2 * Math.PI; while (dlt < -Math.PI) dlt += 2 * Math.PI; b.yaw += dlt * Math.min(1, dt * 10); }
       b.x = p.x; b.y = p.y;
       const sit = p.sit ? (p.act === 'typing' || p.sit === true || p.sit === 'desk' ? 'SitTable' : 'Sit') : null;

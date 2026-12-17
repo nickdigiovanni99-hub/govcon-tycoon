@@ -653,6 +653,14 @@ function noteExit(ctx, x, y, w, h, first) {
   const m = ctx.getTransform(), p = m.transformPoint({ x, y }), q = m.transformPoint({ x: x + w, y: y + h });
   g.__exitBox.boxes.push([Math.min(p.x, q.x), Math.min(p.y, q.y), Math.abs(q.x - p.x), Math.abs(q.y - p.y)]);
 }
+/** Someone standing at the coffee bar or lounge turns to whoever is next to them, else to what they came for. */
+function talkAim(sc, n) {
+  let best = null, bd = 1.7;
+  for (const o of sc.npcs) { if (o === n || o.moving) continue; const dd = Math.hypot(o.x - n.x, o.y - n.y); if (dd < bd && dd > 0.2) { bd = dd; best = o; } }
+  const me = Math.hypot(G.S.px - n.x, G.S.py - n.y);
+  if (me < Math.min(bd, 1.4) && me > 0.2) return [G.S.px, G.S.py];
+  return best ? [best.x, best.y] : n.laim || null;
+}
 function drawWorld3d(ctx, cw, ch, dpr, dt) {
   hookRoom3d(); const iv = interior3d(); if (!iv) { W.room3dFail = true; return false; }
   const sc = W.scene, d = sc.d;
@@ -660,7 +668,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   if (iv.failed) { W.room3dFail = true; return false; }
   if (!iv.ready) return false; // the 2D room shows while the 3D one loads
   showRoom3d(true);
-  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.sit ? (n.seat && n.seat.aim) || n.aim : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
+  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
   W.basis3d = iv.basis(); W.cw = cw; W.ch = ch;

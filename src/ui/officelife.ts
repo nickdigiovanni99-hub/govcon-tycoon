@@ -198,7 +198,7 @@ function arrive(sc, n) {
   n.walking = false; n.moving = false; n.path = null;
   if (n.next === 'lounge') {
     const s = sc.lounge[n.loungeI]; n.state = 'lounge'; n.timer = 10 + Math.random() * 18;
-    if (s) n.dir = dirOf(s.fx - s.x, s.fy - s.y);
+    if (s) { n.dir = dirOf(s.fx - s.x, s.fy - s.y); n.laim = [s.fx, s.fy]; }
     n.act = Math.random() < 0.6 ? 'coffee' : 'chat';
   } else {
     n.state = 'seat'; n.sit = true; n.dir = n.seat.face || 'se'; n.timer = 30 + Math.random() * 60;
