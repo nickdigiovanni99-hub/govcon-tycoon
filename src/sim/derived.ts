@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { execOutMult, execMorale } from './execs';
 import { appBoost, softwareMonthly } from './apps';
 import { rapportMorale } from './hosting';
 import { dressMorale } from './culture';
@@ -58,7 +59,7 @@ export function fitnessBonus(f: number) {
 }
 export function baseEnergy() { return G.S.player.bg === 'grad' ? B.energy.grad : B.energy.base; }
 export function nextEnergyTier(f: number) { const c = B.energy.curve; const n = c.find(p => p[0] > f); return n ? { at: n[0], energy: baseEnergy() + n[1] } : null; }
-export function personOutput(e: Person) { return levelOf(e.level).out * (0.6 + e.skill * 0.08); }
+export function personOutput(e: Person) { return levelOf(e.level).out * (0.6 + e.skill * 0.08) * execOutMult(e); }
 /** A person's second competency: seeded from their id (about half have one), or set by cross-training. */
 export function altOf(e: Person): FnId | null {
   const x = e as any; if (x.alt !== undefined) return x.alt;
@@ -143,6 +144,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
   { const rm = rapportMorale(e); if (rm) b.add(rm[0], rm[1]); }
+  { const xm = execMorale(e); if (xm) b.add(xm[0], xm[1]); } // the executives above them (src/sim/execs.ts)
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
   for (const [l, v] of hoursMorale()) b.add(l, v);
   if (e.mode !== 'remote') { const sm = seatMorale(e.id); if (sm) b.add(sm[0], sm[1]); }

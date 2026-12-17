@@ -20,6 +20,7 @@ import { addPrel, prel } from './partners';
 import { evalOf } from './opps';
 import type { Person, Proposal, Opp, Contract } from '../core/state';
 import { statMult } from './apps';
+import { cooSlip, committed } from './execs';
 
 const LVI = (l: string) => LEVEL_IDS.indexOf(l as 'mid');
 const MID = LVI('mid');
@@ -54,7 +55,9 @@ function build() {
   for (const e of S.employees) if (!e.assign.startsWith('c:') && canDirect(e)) for (const ws of areasOf(e)) directed.add(ws);
   for (const e of S.employees) {
     const r = roleOf(e);
-    if (r.fn === 'delivery') { if (r.fx['d.exec']) { const v = personOutput(e); real['d.exec'] = (real['d.exec'] || 0) + v; shown['d.exec'] = (shown['d.exec'] || 0) + v; } continue; }
+    if ((e as any).leaveUntil > S.day) continue; // on leave: their work waits
+    // delivery roles bill on contracts; their leaders' company-wide effects (oversight, technical direction, IT) count wherever they sit
+    if (r.fn === 'delivery') { let v = 0; for (const [s, f] of Object.entries(r.fx)) { if (s === 'd.cpars' || s === 'd.staff') continue; v ||= personOutput(e); real[s] = (real[s] || 0) + v * f; shown[s] = (shown[s] || 0) + v * f; } continue; }
     if (e.assign.startsWith('c:')) continue;
     const ws = roleWs(r)!; const v = wsShare(e, ws); if (v <= 0) continue;
     roles.add(r.id);
@@ -225,6 +228,7 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   let mult = (1 + 0.2 * Math.min(1.5, stats['p.sched'] || 0)) * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
   if (p.progress >= 70) mult *= 1 + 0.4 * Math.min(1, stats['p.present'] || 0);
   const late = p.opp.due - S.day <= 5 && p.progress < 85 && (stats['p.comply'] || 0) >= 0.45; if (late) mult *= 1.25; // the proposal manager calls a crunch
+  { const ai = teamStat('x.ai', shown); if (ai > 0) mult *= 1 + Math.min(0.2, 0.05 * ai); } // AI drafting tools from your AI executive
   const perDay = (stats['p.write'] || 0) * P.sessionPower * P.staffPower / p.opp.effort * 100 * mult;
   // quality: team skill, then what each role adds, then a bonus for every distinct role covered
   const w = members.reduce((a, m) => a + m.share * (m.lead ? 2 : 1), 0) || 1;
@@ -239,6 +243,7 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   q += qp('Coaching from the proposal executive', 2 * (stats['p.mentor'] || 0));
   q += qp(`${seats.length} of ${SEATS.length} roles covered`, seats.length >= 2 ? 1.5 * (seats.length - 1) : 0);
   if (war) q += qp('Proposal war room', 4);
+  { const tx = teamStat('x.tech', shown); if (tx > 0 && members.length) q += qp('Technical direction from your technology executive', Math.min(4, 0.8 * tx) * techW); }
   const noise = 5 - 3 * Math.min(1, stats['p.edit'] || 0);
   return { members, stats, seats, missing, perDay, qualTarget: 30 + skill * 6.5 + q, noise, skill, parts };
 }
@@ -249,6 +254,19 @@ export function teamWinLines(p: Proposal): [string, number][] {
   const t = propTeam(p, true), out: [string, number][] = [];
   if (t.seats.length >= 3) out.push([`Proposal team covers ${t.seats.length} of ${SEATS.length} roles`, Math.min(4, t.seats.length - 2)]);
   if ((t.stats['p.price'] || 0) >= 0.3) { const m = t.members.find(m => m.role.fx['p.price']); out.push([`Cost volume built by ${m ? m.e.name : 'your pricing team'}`, 1.5]); }
+  for (const l of execWinLines(p.opp)) out.push(l);
+  { const n = committed(p.id).length; if (n) out.push([`${n} key ${n === 1 ? 'hire' : 'hires'} committed by letter`, Math.min(3, n * 1.2)]); }
+  return out;
+}
+/** Win chance from executives who lead the whole company's approach to a kind of bid. */
+export function execWinLines(o: Opp): [string, number][] {
+  const out: [string, number][] = [], r1 = (v: number) => Math.round(v * 10) / 10, fns = o.lcats.map(l => l.fn);
+  const tech = teamStat('x.tech', true), cy = teamStat('x.cyber', true), ai = teamStat('x.ai', true), st = teamStat('x.strat', true);
+  const ev = o.tier === 'micro' ? 'lpta' : evalOf(o);
+  if (tech >= 0.3 && ev !== 'lpta') out.push(['Technical direction from your technology executive', r1(Math.min(3, 0.6 * tech))]);
+  if (cy >= 0.3 && (fns.includes('cyber') || o.reqClear)) out.push(['Security leadership on a cyber or cleared bid', r1(Math.min(3, 0.7 * cy))]);
+  if (ai >= 0.3 && (fns.includes('data') || fns.includes('swe'))) out.push(['AI and data leadership', r1(Math.min(2.5, 0.6 * ai))]);
+  if (st >= 0.3 && o.value >= 2e6) out.push(['Strategy: a market you chose to own', r1(Math.min(3, 0.6 * st))]);
   return out;
 }
 /** Compliance risk multiplier from the crew: a coordinator or manager tracking the compliance matrix halves it. */
@@ -269,7 +287,9 @@ export function deliveryLines(c: Contract, staff: Person[]): [string, number][] 
   const vals = staff.map(e => ({ e, v: (roleOf(e).fx['d.cpars'] || 0) * (selfDirected(e) ? 1 : 0.5) * Math.min(1.3, 0.6 + e.skill * 0.08) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   const out: [string, number][] = [];
   vals.slice(0, 3).forEach((x, i) => out.push([`${roleOf(x.e).name}: ${x.e.name}`, Math.round(x.v * DIM_C[i] * 100) / 100]));
-  const ex = Math.min(0.3, 0.1 * teamStat('d.exec')); if (ex >= 0.05) out.push(['Delivery executives overseeing every program', Math.round(ex * 100) / 100]);
+  const ex = Math.min(0.4, 0.1 * teamStat('d.exec')); if (ex >= 0.05) out.push(['Delivery executives overseeing every program', Math.round(ex * 100) / 100]);
+  { const tx = teamStat('x.tech') + (c.lcats.some(l => l.fn === 'cyber') ? teamStat('x.cyber') : 0); const v = Math.min(0.15, 0.04 * tx); if (v >= 0.03) out.push(['Technical direction from your technology leaders', Math.round(v * 100) / 100]); }
+  const slip = cooSlip(); if (slip) out.push(['No COO: you are stretched too thin to watch delivery', -slip]);
   return out;
 }
 /** The person on a contract who handles customer issues: a self-directed project or program manager. */
@@ -315,7 +335,7 @@ export function dailyRoles() {
     const byC = staffByContract();
     for (const c of S.contracts as Contract[]) {
       if (c.terminated) continue;
-      const staff = byC.get(c.id) || [], pm = staff.find(e => selfDirected(e) && (roleOf(e).decides || []).includes('staffing'));
+      const staff = byC.get(c.id) || [], pm = staff.find(e => selfDirected(e) && (roleOf(e).decides || []).includes('staffing')) || S.employees.find((e: Person) => !e.assign.startsWith('c:') && (roleOf(e).fx['d.staff'] || 0) > 0 && selfDirected(e) && !((e as any).leaveUntil > S.day));
       if (!pm) continue;
       const k = coverage(c, byC); if (k.cov >= 1) continue;
       const b = bench.find((e: Person) => e.assign === 'bench' && c.lcats.some(l => l.fn === e.fn)); if (!b) continue;
@@ -398,8 +418,19 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
   if (fx['a.chores']) lines.push('Admin chores: helps cover supplies, mail and office admin');
   if (r.fn === 'delivery') lines.push(level === 'intern' ? 'Billing: fills half a seat on a contract' : `Billing: fills one seat on a matching contract (up to ${Math.round(B.delivery.billPerFte / 1000)}k a year)`);
   if (fx['d.cpars']) lines.push(`CPARS: +${rng2(fx['d.cpars'] * 0.8, fx['d.cpars'] * 1.3, 2)} on the contract they work`);
-  if (fx['d.staff']) lines.push('Staffing: moves bench people with the right skills into open seats on their contract');
-  if (fx['d.exec']) lines.push(`Oversight: +${rng2(Math.min(0.3, 0.1 * o0), Math.min(0.3, 0.1 * o1), 2)} CPARS on every contract`);
+  if (fx['d.staff'] && LVI(level) < LVI('svp')) lines.push('Staffing: moves bench people with the right skills into open seats on their contract');
+  if (fx['d.exec']) lines.push(`Oversight: +${rng2(Math.min(0.4, 0.1 * fx['d.exec'] * o0), Math.min(0.4, 0.1 * fx['d.exec'] * o1), 2)} CPARS on every contract`);
+  if (fx['d.staff'] && r.fn === 'delivery' && LVI(level) >= LVI('svp')) lines.push('Staffing: moves bench people into open seats on any contract, one a day');
+  if (r.id === 'x.coo') lines.push('Back office: covers contracts, finance, HR, recruiting and operations at half strength, and every contract lead reports to them');
+  if (fx['x.tech']) lines.push(`Technical direction: +${rng2(Math.min(4, 0.8 * fx['x.tech'] * lo), Math.min(4, 0.8 * fx['x.tech'] * hi), 1)} quality on every proposal (most on technical buys), +${rng2(Math.min(3, 0.6 * fx['x.tech'] * lo), Math.min(3, 0.6 * fx['x.tech'] * hi), 1)} win chance on best-value bids`);
+  if (fx['x.cyber']) lines.push(`Security: +${rng2(Math.min(3, 0.7 * fx['x.cyber'] * lo), Math.min(3, 0.7 * fx['x.cyber'] * hi), 1)} win chance on cyber and cleared bids, and better CPARS on cyber contracts`);
+  if (fx['x.it']) lines.push(`Internal IT: everyone in the company gets up to ${rng2(Math.min(4, 0.8 * fx['x.it'] * lo), Math.min(4, 0.8 * fx['x.it'] * hi), 1)}% more done`);
+  if (fx['x.ai']) lines.push(`AI tools: proposals write up to ${rng2(Math.min(20, 5 * fx['x.ai'] * lo), Math.min(20, 5 * fx['x.ai'] * hi))}% faster, +${rng2(Math.min(2.5, 0.6 * fx['x.ai'] * lo), Math.min(2.5, 0.6 * fx['x.ai'] * hi), 1)} win chance on software and data bids`);
+  if (fx['x.strat']) lines.push(`Strategy: +${rng2(Math.min(3, 0.6 * fx['x.strat'] * lo), Math.min(3, 0.6 * fx['x.strat'] * hi), 1)} win chance on bids worth $2M or more`);
+  if (fx['x.audit']) lines.push('Audits: reconciles weekly reports against the books, so padded numbers get caught');
+  if (fx['x.legal']) lines.push(`Legal cover: scandals and compliance findings cost up to ${rng2(Math.min(50, 25 * fx['x.legal'] * lo), Math.min(50, 25 * fx['x.legal'] * hi))}% less`);
+  if (fx['x.train']) lines.push('Training: people build skill faster through coaching and courses');
+  if (LVI(level) >= LVI('director')) lines.push('Leadership: lifts or drags the output and morale of everyone who reports to them, depending on their competence and style (hidden until you interview, check references or work with them)');
   const tgt = (() => {
     const money = `about $${GROWTH_YIELD[0]}M to $${GROWTH_YIELD[1]}M of contract value won a year for each $100k of growth-team pay. At ${Math.round(pay / 1000)}k, roughly $${fmt1(GROWTH_YIELD[0] * pay / 1e5)}M to $${fmt1(GROWTH_YIELD[1] * pay / 1e5)}M a year`;
     const T: Record<string, string> = {
@@ -421,6 +452,13 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
       'c.ptw': 'Target: one covers every tracked pursuit',
       'c.team': 'Target: once you chase full-and-open work that needs past performance you lack',
       'c.dir': 'Target: once the capture team passes about five people; ' + money,
+      'x.coo': 'Target: the one mandatory hire after you. Needed once about 15 people bill on contracts or you run 4 contracts; until then delivery quality slips each month',
+      'd.svp': 'Target: once you run ten or more contracts', 'd.techx': 'Target: once technical bids are a big share of what you chase', 'd.cyberx': 'Target: once you chase cyber or cleared work regularly',
+      'd.itx': 'Target: once you pass about 60 people', 'd.aix': 'Target: once you bid software and data work most months',
+      'c.svp': 'Target: once BD and proposals together pass about ten people; ' + money, 'c.cro': 'Target: once revenue passes about $20M a year; ' + money, 'c.cso': 'Target: once you chase $2M+ bids regularly', 'c.strat': 'Target: once you track twenty or more pursuits',
+      'p.svp': 'Target: once proposals and capture together pass about eight people', 'm.cmo': 'Target: once you hire every month and marketing passes three people',
+      'f.cfo': 'Target: once revenue passes about $10M a year, or you have executives whose numbers you want checked', 'l.gc': 'Target: once you hold more than ten contracts or bid big full-and-open work',
+      'k.svp': 'Target: once you hold more than fifteen contracts', 'h.cpo': 'Target: once you pass about 80 people', 'h.ld': 'Target: once you pass about 40 people', 'a.cos': 'Target: once your own calendar is the bottleneck',
       'm.gen': 'Target: once you have open requisitions most months', 'm.events': 'Target: once you go to industry days most months',
       'm.design': 'Target: once you have open requisitions and several proposals a quarter', 'm.lead': 'Target: once marketing passes two or three people',
     };

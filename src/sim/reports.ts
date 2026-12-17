@@ -20,6 +20,7 @@ import { pnl } from '../core/ledger';
 import { leadPerson } from './leads';
 import { CHORES } from './backoffice';
 import { hiringBandwidth, hiringLoad, exitReasons } from './people';
+import { fudgeWeek, fudgeRec, weeklyExecs, xt, FUDGE_NAME } from './execs';
 import type { Person, Contract } from '../core/state';
 
 const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Good', 'Exceptional'];
@@ -34,11 +35,27 @@ const plural = (n: number, w: string) => `${n} ${n === 1 ? w : w === 'person' ? 
 const wkEnd = (d: number) => dateLabel(d, { month: 'short', day: 'numeric' });
 
 // ---------- who reports to whom ----------
-// The most senior person on each team leads it and everyone else on the team reports to them. Team leads report
-// to you, except that back-office and contract leads report to a chief operating officer when you have one.
+// The most senior person on each team leads it and everyone else on the team reports to them. A team's lead reports
+// to the nearest executive (director and up) whose remit covers that team and who outranks them: a CFO over
+// finance, a Chief People Officer over HR and recruiting, growth executives over capture and proposals, delivery
+// and technology executives over contracts, and the COO over every contract and the back office. C-level
+// executives, and any lead with no executive above them, report to you.
 interface Org { k: string; groups: Map<string, Person[]>; lead: Map<string, Person>; mgr: Map<string, string> }
 let orgC: Org | null = null;
 const OPS = new Set(['contracts', 'finance', 'hr', 'recruit', 'ops']);
+const TECH_FNS: Record<string, string[]> = { 'd.techx': ['swe', 'data'], 'd.cyberx': ['cyber'], 'd.itx': ['itops'], 'd.aix': ['data', 'swe'] };
+/** The teams an executive oversees. */
+function remit(e: Person, cfns: Map<string, Set<string>>): ((a: string) => boolean) | null {
+  if (lvi(e) < 5) return null;
+  if (isCOO(e)) return a => a.startsWith('c:') || a === 'bench' || OPS.has(a);
+  const r = roleOf(e).id, ctr = (fns?: string[]) => (a: string) => a.startsWith('c:') && (!fns || [...(cfns.get(a) || [])].some(f => fns.includes(f)));
+  if (r === 'd.svp' || (r === 'd.exec' && (e.fn === 'pm' || e.fn === 'ba'))) return a => ctr()(a) || a === 'bench';
+  if (r === 'd.exec') return ctr([e.fn]);
+  if (TECH_FNS[r]) return ctr(TECH_FNS[r]);
+  const W: Record<string, string[]> = { 'f.cfo': ['finance'], 'f.lead': ['finance'], 'h.cpo': ['hr', 'recruit'], 'h.lead': ['hr'], 'r.lead': ['recruit'], 'k.svp': ['contracts'], 'k.mgr': ['contracts'], 'l.gc': ['contracts'], 'l.counsel': ['contracts'],
+    'c.svp': ['bd', 'prop'], 'c.cro': ['bd', 'prop'], 'c.dir': ['bd'], 'c.cso': ['bd'], 'c.strat': ['bd'], 'p.svp': ['prop', 'bd'], 'p.dir': ['prop'], 'm.cmo': ['bd'], 'm.lead': ['bd'], 'a.fac': ['ops'], 'a.cos': ['ops'], 's.fso': ['ops'] };
+  const ws = W[r]; return ws ? (a => ws.includes(a)) : null;
+}
 export function org(): Org {
   const S = G.S, k = `${S.day}|${staffVersion()}|${S.employees.length}`;
   if (orgC && orgC.k === k) return orgC;
@@ -47,10 +64,17 @@ export function org(): Org {
   const coo = S.employees.filter(e => isCOO(e) && !e.assign.startsWith('c:')).sort((a, b) => rank(b) - rank(a))[0];
   for (const [a, g] of groups) { g.sort((x, y) => rank(y) - rank(x)); if (a !== 'bench' && g.length > 1) lead.set(a, g[0]); }
   const hr = lead.get('hr') || groups.get('hr')?.[0];
+  const cfns = new Map<string, Set<string>>(); for (const c of S.contracts) cfns.set('c:' + c.id, new Set(c.lcats.map(l => l.fn)));
+  const execs: [Person, (a: string) => boolean][] = [];
+  for (const e of S.employees) { if (e.assign.startsWith('c:')) continue; const f = remit(e, cfns); if (f) execs.push([e, f]); }
+  execs.sort((x, y) => rank(x[0]) - rank(y[0]));
+  /** The nearest executive above this person whose remit covers team a. */
+  const boss = (a: string, h: Person) => { if (h.level === 'c') return ''; const rh = rank(h); for (const [x, f] of execs) if (x !== h && rank(x) > rh && f(a)) return x.id; return ''; };
   for (const [a, g] of groups) {
     const l = lead.get(a);
-    const up = a === 'bench' ? (hr ? hr.id : coo ? coo.id : '') : coo && (a.startsWith('c:') || OPS.has(a)) ? coo.id : '';
-    for (const e of g) mgr.set(e.id, e === coo ? '' : l && e !== l ? l.id : up === e.id ? '' : up);
+    const old = a === 'bench' ? (hr ? hr.id : coo ? coo.id : '') : coo && (a.startsWith('c:') || OPS.has(a)) ? coo.id : '';
+    if (l) { const b = boss(a, l) || (old !== l.id && l !== coo && l.level !== 'c' ? old : ''); for (const e of g) mgr.set(e.id, e === l ? b : l.id); }
+    else for (const e of g) { const b = boss(a, e) || (old !== e.id && e !== coo && e.level !== 'c' ? old : ''); mgr.set(e.id, b); }
   }
   return (orgC = { k, groups, lead, mgr });
 }
@@ -153,6 +177,7 @@ function closeWeek() {
   for (const k of ['bd', 'prop', 'recruit', 'pm']) if (tt[k]) { const o: Record<string, number> = {}; for (const x in tt[k]) { const v = Math.round(tt[k][x] * 10) / 10; if (v) o[x] = v; } W.t[k] = o; }
   co.iv = Math.round(F.a); co.ca = Math.round(F.c);
   for (const k in co) co[k] = Math.round(co[k]);
+  fudgeWeek(W); // marks executives who pad this week's report (src/sim/execs.ts)
   const st = weeklyStore(); st.w.push(W);
   while (st.w.length > FULL_WEEKS) { const o = st.w.shift()!; st.old.push({ d: o.d, ...o.co }); }
   if (st.old.length > OLD_WEEKS) st.old.splice(0, st.old.length - OLD_WEEKS);
@@ -164,6 +189,7 @@ function closeWeek() {
   idxC = new WeakMap();
   // direct reports mail you; everyone else is filed and rolled up
   for (const e of S.employees) if (!O.mgr.get(e.id)) sendMail({ t: 'wr', f: 'e:' + e.id, w: day, h: 16.4 + h01('wr' + e.id + day) * 1.4, th: 'wr' + day });
+  weeklyExecs();
 }
 
 // ---------- reading a week ----------
@@ -181,11 +207,12 @@ export function personName(id: string): { name: string; title: string; here: boo
   const n = String(S.wn?.[id] || 'Former employee|').split('|'); return { name: n[0], title: n[1] || '', here: false };
 }
 const teamName = (W: Week | null, a: string) => a.startsWith('c:') ? (W?.c[a.slice(2)]?.t || G.S.contracts.find(c => c.id === a.slice(2))?.title || 'A finished contract') : (WORKSTREAMS as any)[a]?.name || a;
-export interface WeekReport { id: string; name: string; title: string; team: string; a: string; mgr: string; lines: string[]; idle: boolean; short: string; rec: Rec }
+export interface WeekReport { id: string; name: string; title: string; team: string; a: string; mgr: string; lines: string[]; idle: boolean; short: string; rec: Rec; padded?: { k: string; real: number; said: number }[] }
 /** One person's week in their own words, built only from what the sim recorded. */
 export function weekReport(W: Week, id: string): WeekReport | null {
   const x = widx(W).get(id); if (!x) return null;
-  const r = x.r as Record<string, any>, a = x.a, g = W.g[a], who = personName(id), L: string[] = [], isLead = g.l === id, n = (k: string) => (r[k] as number) || 0;
+  const fk = (W as any).f?.[id], fz = fk ? fudgeRec(x.r, fk) : null; // a padding executive's own numbers, overstated
+  const r = (fz ? fz.r : x.r) as Record<string, any>, a = x.a, g = W.g[a], who = personName(id), L: string[] = [], isLead = g.l === id, n = (k: string) => (r[k] as number) || 0;
   const e = G.S.employees.find(p => p.id === id), ws = (WORKSTREAMS as any)[a]?.name as string | undefined;
   let short = '';
   if (a.startsWith('c:')) {
@@ -231,24 +258,31 @@ export function weekReport(W: Week, id: string): WeekReport | null {
   const idle = !(n('b') || n('wk'));
   if (idle) L.unshift(a === 'bench' ? 'I did no billable or corporate work this week.' : n('st') ? 'I billed nothing this week.' : 'I did nothing useful this week.');
   if (!L.length) { L.push('Nothing on record for me this week. I joined after the week started.'); short = 'joined this week'; }
-  return { id, name: who.name, title: who.title, team: teamName(W, a), a, mgr: isLead || !g.l ? g.m || '' : g.l, lines: L, idle, short: short || 'nothing to report', rec: r };
+  if (fz && fz.changed.length && caughtNote(id)) L.push(caughtNote(id) + ' ' + fz.changed.map(c => `${FUDGE_NAME[c.k]}: reported ${c.said}, records show ${c.real}`).join('; ') + '.');
+  return { id, name: who.name, title: who.title, team: teamName(W, a), a, mgr: isLead || !g.l ? g.m || '' : g.l, lines: L, idle, short: short || 'nothing to report', rec: r, ...(fz && fz.changed.length ? { padded: fz.changed } : {}) };
 }
 /** Everyone under a manager that week: their own team, and the teams whose leads report to them. */
 export function teamIds(W: Week, mgr: string): string[] {
-  const out: string[] = [];
-  for (const a in W.g) { const g = W.g[a]; if (g.l === mgr || g.m === mgr) for (const q of g.q) for (const id of q[1].split(' ')) if (id !== mgr) out.push(id); }
+  // everyone under them at any depth: an executive's report covers their whole organization
+  const out: string[] = [], bosses = new Set([mgr]), done = new Set<string>();
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const a in W.g) { if (done.has(a)) continue; const g = W.g[a]; if (!(g.l && bosses.has(g.l)) && !(g.m && bosses.has(g.m))) continue; done.add(a); grew = true; if (g.l) bosses.add(g.l); for (const q of g.q) for (const id of q[1].split(' ')) if (id !== mgr) out.push(id); }
+  }
   return out;
 }
-export interface Roll { n: number; lines: string[]; idle: { id: string; name: string; why: string }[]; teams: string[] }
+export interface Roll { n: number; lines: string[]; idle: { id: string; name: string; why: string }[]; teams: string[]; padded?: { k: string; real: number; said: number }[]; audit?: string }
 /** A manager's roll-up of their team's week: totals, and by name anyone who did nothing useful. */
 export function teamRoll(W: Week, mgr: string): Roll | null {
   const ids = teamIds(W, mgr); if (!ids.length) return null;
-  const ix = widx(W), tot: Record<string, number> = {}, idle: Roll['idle'] = [], teams = new Set<string>();
+  const ix = widx(W), tot0: Record<string, number> = {}, idle: Roll['idle'] = [], teams = new Set<string>(), mine = new Set(ids);
   for (const id of ids) {
     const x = ix.get(id)!; teams.add(teamName(W, x.a));
-    for (const k in x.r) if (typeof x.r[k] === 'number') tot[k] = (tot[k] || 0) + (x.r[k] as number);
+    for (const k in x.r) if (typeof x.r[k] === 'number') tot0[k] = (tot0[k] || 0) + (x.r[k] as number);
     if (!((x.r.b as number) || (x.r.wk as number))) idle.push({ id, name: personName(id).name, why: x.r.nd ? 'nothing assigned' : x.r.st ? 'stop-work' : x.r.bn ? 'on the bench' : 'joined this week' });
   }
+  // a padding executive overstates their organization's numbers (the true figures stay in each person's report)
+  const fk = (W as any).f?.[mgr], fz = fk ? fudgeRec(tot0, fk) : null, tot = fz ? fz.r : tot0;
   const n = ids.length, L: string[] = [], t = (k: string) => Math.round(tot[k] || 0);
   if (t('b') || t('st')) L.push(`${t('b')} of ${n * 5} possible days billed${t('st') ? `, ${t('st')} lost to stop-work` : ''}.`);
   if (t('wk')) L.push(`${t('wk')} days of corporate work.`);
@@ -258,10 +292,13 @@ export function teamRoll(W: Week, mgr: string): Roll | null {
   if (t('bn')) L.push(`${t('bn')} person-days on the bench.`);
   if (t('mh')) L.push(`${t('mh')} hours in meetings.`);
   // customer events on the team's contracts
-  for (const a in W.g) { const g = W.g[a]; if (!a.startsWith('c:') || (g.l !== mgr && g.m !== mgr)) continue; const C = W.c[a.slice(2)]; if (!C) continue; const ev = [C.cp ? `rated ${CPARS[C.cp]}` : '', C.comp ? 'a customer complaint' : '', C.kd ? 'a letter of appreciation' : '', C.mod ? `a modification worth ${money(C.mod)} a year` : '', C.v < 90 ? `${C.v}% staffed` : ''].filter(Boolean); if (ev.length) L.push(`${C.t}: ${ev.join(', ')}.`); }
+  for (const a in W.g) { const g = W.g[a]; if (!a.startsWith('c:') || !g.q.some(q => q[1].split(' ').some(id => mine.has(id)))) continue; const C = W.c[a.slice(2)]; if (!C) continue; const ev = [C.cp ? `rated ${CPARS[C.cp]}` : '', C.comp ? 'a customer complaint' : '', C.kd ? 'a letter of appreciation' : '', C.mod ? `a modification worth ${money(C.mod)} a year` : '', C.v < 90 ? `${C.v}% staffed` : ''].filter(Boolean); if (ev.length) L.push(`${C.t}: ${ev.join(', ')}.`); }
   if (L.length > 14) { const more = L.length - 13; L.length = 13; L.push(`And ${more} more contract notes in the reports on file.`); }
-  return { n, lines: L, idle, teams: [...teams] };
+  if (fz && fz.changed.length && caughtNote(mgr)) L.push(caughtNote(mgr) + ' ' + fz.changed.map(c => `${FUDGE_NAME[c.k]}: reported ${c.said}, records show ${c.real}`).join('; ') + '.');
+  return { n, lines: L, idle, teams: [...teams], ...(fz && fz.changed.length ? { padded: fz.changed } : {}) };
 }
+/** Once padding is caught, reports on file carry an audit note. */
+function caughtNote(eid: string) { const e = G.S.employees.find(x => x.id === eid), t = e && xt(e); return t && t.caught ? 'Audit note: these figures were padded.' : ''; }
 /** The company's week in one line of numbers, for old weeks too. */
 export function companyWeek(d: number): { d: number; co: Record<string, number>; lines: string[] } | null {
   const st = weeklyStore(), W = st.w.find(x => x.d === d), co = W ? W.co : st.old.find(x => x.d === d); if (!co) return null;

@@ -1,4 +1,5 @@
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
+import { dailyExecsAll } from './execs';
 import { sched } from './schedule';
 import { comfortEnergy, hasFurniture, roomKey } from './rooms';
 import { nightSleep, logNight } from './sleep';
@@ -44,7 +45,7 @@ function dailyTick() {
   dailyCareer();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
-  dailyPeople(); dailyCreds();
+  dailyPeople(); dailyCreds(); dailyExecsAll();
   dailyMeetings(); dailyReports(); pruneTalk();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));

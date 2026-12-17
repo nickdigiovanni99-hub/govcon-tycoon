@@ -17,7 +17,8 @@ import { openDecisions, decide } from './partners';
 import { RIVALS, BUYERS } from '../config/content';
 import { tally } from './backoffice';
 import { teamLog, personTally, leadLoads, leadPool, needsDirection } from './leads';
-import { teamStat, decider } from './roles';
+import { teamStat, decider, roleOf } from './roles';
+import { levelLock, execPayFactor, benchBoost, pullFromBench, isExecLevel } from './execs';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -25,7 +26,7 @@ export const randomName = () => G.rng.pick(FIRST) + ' ' + G.rng.pick(LAST);
 
 export function salaryFor(fn: Person['fn'], level: string, clearance: string) {
   const L = levelOf(level);
-  return Math.round(G.rng.range(L.min, L.max) * FN_PAY_MULT[fn] * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;
+  return Math.round(G.rng.range(L.min, L.max) * FN_PAY_MULT[fn] * execPayFactor(level) * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;
 }
 // Half the market is people who fit roles you are trying to fill (open contract seats); recruiters raise that share.
 function neededFunctions() { return G.S.contracts.flatMap(c => coverage(c).cov < 1 ? c.lcats.map(l => l.fn) : []); }
@@ -72,14 +73,13 @@ export function hireFee(c: Person) { return c.level === 'intern' ? 0 : Math.roun
 
 export function hire(cid: string, mode: Person['mode']) {
   const S = G.S, c = S.candidates.find(x => x.id === cid); if (!c) return;
-  const L = levelOf(c.level);
-  if (S.rep < L.rep) { toast(`${c.name} wants a company with reputation ${L.rep}+`, 'bad'); return; }
+  { const lk = levelLock(c.fn, c.level, c.title); if (lk) { toast(`${c.name}: ${lk}`, 'bad'); return; } }
   if (mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or hire remote.', 'bad'); return; }
   if (c.wantsMode !== 'any' && c.wantsMode !== mode && G.rng.chance(0.5)) { toast(`${c.name} turned it down. They wanted ${c.wantsMode}.`, 'bad'); S.candidates = S.candidates.filter(x => x.id !== cid); return; }
   const fee = hireFee(c);
   if (S.cash < fee) { toast(`The placement fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Placement fee: ' + c.name });
-  c.mode = mode; c.hiredDay = S.day; c.morale = c.wantsMode === mode || c.wantsMode === 'any' ? 78 : 62;
+  c.mode = mode; c.hiredDay = S.day; c.morale = c.wantsMode === mode || c.wantsMode === 'any' ? 78 : 62; execSeat(c);
   S.candidates = S.candidates.filter(x => x.id !== cid);
   S.employees.push(c); S.stats.hires++; bringContacts(c);
   log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ''}.`, 'good');
@@ -141,13 +141,13 @@ export function exitReasons() {
 }
 // ---------- Requisitions: post a job, applicants trickle in, interview, offer ----------
 export function marketPay(fn: Person['fn'], level: string, clearance: string) {
-  const L = levelOf(level); return Math.round((L.min + L.max) / 2 * FN_PAY_MULT[fn] * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;
+  const L = levelOf(level); return Math.round((L.min + L.max) / 2 * FN_PAY_MULT[fn] * execPayFactor(level) * (B.people.clearancePremium[clearance] || 1) / 1000) * 1000;
 }
 export function reqRate(r: Req) {
   const P = B.people, S = G.S;
   return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
     * (1 + Math.min(P.reqRecruiterMax, teamStat('r.vol')) * P.reqRecruiter) * (1 + Math.min(0.3, 0.1 * teamStat('m.brand'))) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
-    * (P.reqClearance[r.clearance] ?? 1) * (r.clearance !== 'None' ? 1 + Math.min(1.5, 0.6 * teamStat('s.clear')) : 1) * (P.reqLevel[r.level] ?? 1);
+    * (P.reqClearance[r.clearance] ?? 1) * (r.clearance !== 'None' ? 1 + Math.min(1.5, 0.6 * teamStat('s.clear')) : 1) * (P.reqLevel[r.level] ?? 1) * (1 + benchBoost(r.fn));
 }
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
 export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + teamStat('r.onboard') * B.people.onboardRecruiter + teamStat('h.onboard') * B.people.onboardHr);
@@ -155,15 +155,19 @@ export const hiringLoad = () => G.S.employees.filter(e => e.hiredDay != null && 
 /** Staffing firms add hands, but not without limit: they can place about as many people a month as your own team can onboard, plus a few. */
 export const agencyBandwidth = () => Math.floor(B.people.agencyBase + hiringBandwidth() * B.people.agencyShare);
 export const agencyLoad = () => G.S.employees.filter(e => e.hiredDay != null && e.hiredDay > G.S.day - 30 && (e as any).viaAgency).length;
-export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting']; title?: string }) {
-  const S = G.S, L = levelOf(spec.level);
-  if (S.rep < L.rep) { toast(`${L.name} candidates expect a company with reputation ${L.rep}+`, 'bad'); return null; }
-  const r: Req = { id: G.rng.id(), fn: spec.fn, level: spec.level, clearance: spec.clearance, mode: spec.mode, salary: spec.salary, seats: spec.seats || 1,
+export function openReq(spec: { fn: Person['fn']; level: string; clearance: string; mode: Person['mode']; salary: number; seats?: number; posting?: Req['posting']; title?: string; forC?: string; forP?: string }) {
+  const S = G.S;
+  { const lk = levelLock(spec.fn, spec.level, spec.title); if (lk) { toast(lk, 'bad'); return null; } }
+  const r: Req = { id: G.rng.id(), fn: spec.fn, level: spec.level, clearance: spec.clearance, mode: spec.mode, salary: spec.salary || marketPay(spec.fn, spec.level, spec.clearance), seats: spec.seats || 1,
     posting: spec.posting || 'free', opened: S.day, applicants: [], acc: 0, title: spec.title || defaultTitle(spec.fn, spec.level) || undefined };
+  if (spec.forC) (r as any).forC = spec.forC;
+  if (spec.forP) { const p = S.props.find(x => x.id === spec.forP); if (p) { (r as any).forP = p.id; (r as any).forT = p.opp.title; } }
   S.reqs.push(r);
   log(`You posted a requisition for ${titleOf(r as any)} at ${money(r.salary)}.`);
   return r;
 }
+/** Delivery executives (directors and up in a billable skill) run the business from the office, not from the bench. */
+function execSeat(a: Person) { if (FUNCTIONS[a.fn].ws === 'bench' && isExecLevel(a.level) && roleOf(a).fn === 'delivery' && !roleOf(a).fx['d.cpars']) { a.assign = 'ops'; staffChanged(); } }
 export function closeReq(rid: string) { G.S.reqs = G.S.reqs.filter(r => r.id !== rid); }
 // Senior hires come with a rolodex: customer relationships they bring with them. BD people bring more.
 const LV_CONTACTS: Record<string, [number, number]> = { senior: [0.5, 8], manager: [1, 10], director: [1.5, 13], vp: [2, 15], svp: [2.5, 17], c: [3, 20] };
@@ -186,6 +190,9 @@ function bringContacts(p: Person) {
 export function bdInsider(office: string) { return G.S.employees.find(e => (e.fn === 'bd' || e.fn === 'mkt') && ((e as any).contacts || []).some((x: any) => x.office === office)) || null; }
 function genApplicant(r: Req): Person {
   const S = G.S, rng = G.rng, L = levelOf(r.level), mid = marketPay(r.fn, r.level, r.clearance);
+  const tb = pullFromBench(r); // someone from a lost bid's talent bench: already known to you, and keen
+  if (tb) return withContacts({ id: tb.id, name: tb.name, fn: r.fn, level: r.level, title: r.title, skill: tb.skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 74, mode: r.mode,
+    assign: FUNCTIONS[r.fn].ws, wantsMode: 'any', hub: rng.chance(B.people.hubShare), known: true, ask: Math.round(mid * 0.97 / 1000) * 1000, applied: S.day, ...({ bench: tb.from } as any) });
   const skill = clamp(rng.int(L.skill[0] - 1, L.skill[1]) + (S.rep > 50 && rng.chance(0.3) ? 1 : 0) + (rng.chance(Math.min(0.6, 0.25 * teamStat('r.qual'))) ? 1 : 0), 1, 10);
   return withContacts({ id: rng.id(), name: randomName(), fn: r.fn, level: r.level, title: r.title, skill, salary: r.salary, clearance: r.clearance, look: randomLook(), morale: 72, mode: r.mode,
     assign: FUNCTIONS[r.fn].ws, wantsMode: rng.pick(['remote', 'hybrid', 'hybrid', 'onsite', 'any']), hub: rng.chance(B.people.hubShare), known: false,
@@ -213,7 +220,7 @@ export function offer(rid: string, aid: string) {
   if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
-  if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); }
+  if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); } else execSeat(a);
   S.employees.push(a); S.stats.hires++; bringContacts(a);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
