@@ -22,15 +22,15 @@ const GL = {
   overview: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',
   mail: 'M3.5 6.5A1.5 1.5 0 015 5h14a1.5 1.5 0 011.5 1.5v11A1.5 1.5 0 0119 19H5a1.5 1.5 0 01-1.5-1.5zM4 7l8 6 8-6',
   relay: 'M4 5h10a2 2 0 012 2v5a2 2 0 01-2 2H9l-4 3v-3H4a2 2 0 01-2-2V7a2 2 0 012-2zM18 9h.5A1.5 1.5 0 0120 10.5v5a1.5 1.5 0 01-1.5 1.5H18v3l-3.5-3H11',
-  crm: 'M12 3a9 9 0 110 18 9 9 0 010-18zM12 7.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zM12 11.2a.8.8 0 110 1.6.8.8 0 010-1.6zM12 3v3M21 12h-3',
+  crm: 'M3 4.5h18l-6.5 7.5v6l-5 2.5V12zM7 8h10',
   quill: 'M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 15.5h7M9 19h4',
   grid: 'M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16',
   podium: 'M3 4h18v11H3zM12 15v3.5M8 21l4-2.5 4 2.5M7 11.5l3-3 2.5 2.5L17 6.5',
-  books: 'M6 3h12a1 1 0 011 1v16a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1zM8 6.5h8v3.5H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01',
+  books: 'M4 20.5h16M6.5 17v-5M11 17V8.5M15.5 17v-7M20 17V5M4 9l4.5-3.5 4 2L20 3',
   bindery: 'M3 7.5A2 2 0 015 5.5h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18',
   roster: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M18 14.2A6 6 0 0121.5 20',
   cal: 'M4 6h16v14H4zM4 10h16M8 3.5v4M16 3.5v4',
-  atlas: 'M9 4L3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20',
+  atlas: 'M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0113 0c0 4.8-6.5 11-6.5 11zM12 7.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z',
   settings: 'M12 9a3 3 0 110 6 3 3 0 010-6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
   doc: 'M6 3h8l5 5v13H6zM14 3v5h5',
   folder: 'M3 7.5A2 2 0 015 5.5h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
@@ -58,18 +58,18 @@ const deskApp = (id: string, name: string, what: string, c: [string, string], gr
 const sumBadge = (...ids: string[]) => () => { let n = 0, hot = false; for (const i of ids) { const b = appBadge(i); n += b.n; hot = hot || b.hot; } return { n, hot }; };
 
 export const OSAPPS: OSApp[] = [
-  { id: 'overview', name: 'Overview', what: 'Company dashboard', glyph: GL.overview, c: ['#2b4f8a', '#13284a'], w: 1080, h: 760, grp: 'Work', desk: 'dash' },
-  { id: 'mail', name: 'Dispatch', what: 'Mail', glyph: GL.mail, c: ['#3d86f0', '#1d55b8'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = mailUnread(); return { n, hot: n > 0 }; } },
-  { id: 'relay', name: 'Relay', what: 'Texts and team chat', glyph: GL.relay, c: ['#2fbf7f', '#11855a'], w: 920, h: 640, grp: 'Work', badge: () => { const n = msgUnread(); return { n, hot: n > 0 }; } },
-  { id: 'crm', name: 'Beacon', what: 'CRM: pipeline, accounts, partners', glyph: GL.crm, c: ['#e7b54a', '#b07d18'], w: 1120, h: 760, grp: 'Work', badge: sumBadge('pipe', 'partners'),
+  { id: 'overview', name: 'Dashboard', what: 'Company overview', glyph: GL.overview, c: ['#2b4f8a', '#13284a'], w: 1080, h: 760, grp: 'Work', desk: 'dash' },
+  { id: 'mail', name: 'Mail', what: 'Email from customers, partners and staff', glyph: GL.mail, c: ['#3d86f0', '#1d55b8'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = mailUnread(); return { n, hot: n > 0 }; } },
+  { id: 'relay', name: 'Chat', what: 'Texts and team chat', glyph: GL.relay, c: ['#2fbf7f', '#11855a'], w: 920, h: 640, grp: 'Work', badge: () => { const n = msgUnread(); return { n, hot: n > 0 }; } },
+  { id: 'crm', name: 'CRM', what: 'Pipeline, customers and partners', glyph: GL.crm, c: ['#e7b54a', '#b07d18'], w: 1120, h: 760, grp: 'Work', badge: sumBadge('pipe', 'partners'),
     tabs: [['home', 'Overview', ''], ['pipe', 'Pipeline', 'pipe'], ['offices', 'Accounts', 'offices'], ['partners', 'Partners', 'partners'], ['rivals', 'Competitors', 'rivals'], ['sled', 'State and local', 'sled'], ['vehicles', 'Contract vehicles', 'vehicles']] },
-  { id: 'quill', name: 'Quill', what: 'Word processor: proposals', glyph: GL.quill, c: ['#6475ef', '#3a46b8'], w: 1080, h: 760, grp: 'Office', badge: sumBadge('props') },
-  { id: 'grid', name: 'Tabula', what: 'Spreadsheets: pricing and statements', glyph: GL.grid, c: ['#28b38a', '#0f7a5a'], w: 1000, h: 660, grp: 'Office' },
-  { id: 'podium', name: 'Podium', what: 'Slides: orals and business reviews', glyph: GL.podium, c: ['#f08a5b', '#c4532b'], w: 1000, h: 680, grp: 'Office' },
-  { id: 'books', name: 'Tally', what: 'Finance: cash, statements, invoices, loans', glyph: GL.books, c: ['#1aa19a', '#0b6762'], w: 1040, h: 720, grp: 'Company',
+  { id: 'quill', name: 'Documents', what: 'Word processor: proposals', glyph: GL.quill, c: ['#6475ef', '#3a46b8'], w: 1080, h: 760, grp: 'Office', badge: sumBadge('props') },
+  { id: 'grid', name: 'Sheets', what: 'Spreadsheets: pricing and statements', glyph: GL.grid, c: ['#28b38a', '#0f7a5a'], w: 1000, h: 660, grp: 'Office' },
+  { id: 'podium', name: 'Slides', what: 'Presentations: orals and business reviews', glyph: GL.podium, c: ['#f08a5b', '#c4532b'], w: 1000, h: 680, grp: 'Office' },
+  { id: 'books', name: 'Finance', what: 'Cash, statements, invoices and loans', glyph: GL.books, c: ['#1aa19a', '#0b6762'], w: 1040, h: 720, grp: 'Company',
     tabs: [['daily', 'Cash and loans', 'fin'], ['overview', 'Overview', 'fin'], ['pnl', 'Income statement', 'fin'], ['contracts', 'By contract', 'fin'], ['ledger', 'Transactions', 'fin'], ['inv', 'Invoices', '']] },
-  { id: 'bindery', name: 'Bindery', what: 'Document hub', glyph: GL.bindery, c: ['#8b6ae6', '#5a3fb0'], w: 1040, h: 680, grp: 'Office' },
-  { id: 'roster', name: 'Roster', what: 'People: team, org chart, hiring', glyph: GL.roster, c: ['#ec6a8f', '#b8365e'], w: 1120, h: 760, grp: 'Company', badge: sumBadge('hire', 'team'),
+  { id: 'bindery', name: 'Files', what: 'Every document the company keeps', glyph: GL.bindery, c: ['#8b6ae6', '#5a3fb0'], w: 1040, h: 680, grp: 'Office' },
+  { id: 'roster', name: 'People', what: 'Team, org chart and hiring', glyph: GL.roster, c: ['#ec6a8f', '#b8365e'], w: 1120, h: 760, grp: 'Company', badge: sumBadge('hire', 'team'),
     tabs: [['team', 'Team', 'team'], ['org', 'Org chart', 'org'], ['hire', 'Hiring', 'hire']] },
   { id: 'cal', name: 'Calendar', what: 'Deadlines and your day', glyph: GL.cal, c: ['#ffffff', '#e9edf3'], w: 980, h: 640, grp: 'Work' },
   deskApp('contracts', 'Contracts', 'Contract delivery and CPARS', ['#3c6fb4', '#234a85'], 'Company'),
@@ -81,9 +81,9 @@ export const OSAPPS: OSApp[] = [
   deskApp('homes', 'Homes', 'Where you live', ['#d88a4b', '#a65a22'], 'You', 940, 680),
   deskApp('breaks', 'Breaks', 'Short games that sharpen you', ['#9a5bd6', '#6a32a5'], 'You', 920, 680),
   deskApp('ach', 'Achievements', 'Milestones', ['#d4a93a', '#9a7414'], 'You', 900, 640),
-  { id: 'atlas', name: 'Atlas', what: 'Maps and directions', glyph: GL.atlas, c: ['#43a9e8', '#1d6fb0'], w: 980, h: 640, grp: 'You' },
-  deskApp('guide', 'Guide', 'How the game works', ['#5d6b7e', '#3a4657'], 'System', 900, 680),
-  deskApp('log', 'Activity', 'Everything that happened', ['#6b7788', '#454f5e'], 'System', 820, 680),
+  { id: 'atlas', name: 'Maps', what: 'Places and directions', glyph: GL.atlas, c: ['#43a9e8', '#1d6fb0'], w: 980, h: 640, grp: 'You' },
+  deskApp('guide', 'Help', 'How the game works', ['#5d6b7e', '#3a4657'], 'System', 900, 680),
+  deskApp('log', 'Activity log', 'Everything that happened', ['#6b7788', '#454f5e'], 'System', 820, 680),
   { id: 'settings', name: 'Settings', what: 'Appearance, desktop and schedule', glyph: GL.settings, c: ['#8a94a3', '#5b6470'], w: 860, h: 620, grp: 'System' },
 ];
 export const APP_BY: Record<string, OSApp> = {}; for (const a of OSAPPS) APP_BY[a.id] = a;
@@ -314,7 +314,7 @@ function quillParts(w): Parts {
   w.sub.doc = doc;
   const ring = (v: number) => `<i class="qring" style="--p:${Math.round(v)}"></i>`;
   const item = p => `<button class="oside-i qd ${doc === p.id ? 'on' : ''}" data-os="doc" data-v="${p.id}">${p.submitted ? ic(GL.check) : ring(p.progress)}<span><b>${esc(p.opp.title)}</b><small>${p.submitted ? 'Decision ' + day(p.awardDay) : `Due ${day(p.opp.due)} · ${Math.round(p.progress)}%`}</small></span></button>`;
-  const side = `<p class="oside-h">Drafts</p>${drafts.map(item).join('') || '<p class="oside-e">No proposals in writing. Bid on an open RFP in Beacon.</p>'}${subs.length ? `<p class="oside-h">Submitted</p>${subs.map(item).join('')}` : ''}<p class="oside-h">Library</p><button class="oside-i qd ${doc === 'cap' ? 'on' : ''}" data-os="doc" data-v="cap">${ic(GL.doc)}<span><b>Capability statement</b><small>One page</small></span></button>`;
+  const side = `<p class="oside-h">Drafts</p>${drafts.map(item).join('') || '<p class="oside-e">No proposals in writing. Bid on an open RFP in CRM.</p>'}${subs.length ? `<p class="oside-h">Submitted</p>${subs.map(item).join('')}` : ''}<p class="oside-h">Library</p><button class="oside-i qd ${doc === 'cap' ? 'on' : ''}" data-os="doc" data-v="cap">${ic(GL.doc)}<span><b>Capability statement</b><small>One page</small></span></button>`;
   if (doc === 'cap') return { side, tool: `<span class="q-file">${ic(GL.quill)}<b>Capability statement</b><small>Read only. Updates itself from your company record.</small></span><span class="osp"></span><button class="obtn" data-os="open" data-v="caps">Capabilities</button><button class="obtn" data-os="open" data-v="creds">Certifications</button>`, main: `<div class="q-desk"><article class="q-page">${capStatement()}</article></div>`, cls: 'fill', sub: 'Capability statement', foot: `<span>Page 1 of 1</span><span>${S.player.company}</span>` };
   const p = S.props.find(x => x.id === doc), o = p.opp, ch = winChance(o, p), busy = !!S.busy;
   const secs = o.tier === 'micro' || o.tier === 'vehicle' ? SECTIONS_SMALL : SECTIONS_BIG, text = propText(p), n = secs.length;
@@ -552,9 +552,10 @@ const CUSTOM: Record<string, [(w) => Parts, ((w, c, v, el) => boolean)?]> = {
   mail: [mailParts, mailCmd], relay: [relayParts, relayCmd], bindery: [binderyParts, binderyCmd], quill: [quillParts, quillCmd], grid: [gridParts, gridCmd],
   podium: [podiumParts, podiumCmd], cal: [calParts, calCmd], atlas: [atlasParts, atlasCmd], settings: [settingsParts, settingsCmd],
 };
-export function appRender(w): Parts { const c = CUSTOM[w.id]; return c ? c[0](w) : deskParts(w); }
+export function appRender(w): Parts { const a = APP_BY[w.id]; if (a.render) return a.render(w); const c = CUSTOM[w.id]; return c ? c[0](w) : deskParts(w); }
 export function appCmd(w, c: string, v: string, el: HTMLElement): boolean {
   if (c === 'tab' && APP_BY[w.id].tabs) { w.tab = v; w.scrollTop = true; return true; }
+  if (APP_BY[w.id].cmd) return !!APP_BY[w.id].cmd(w, c, v, el);
   const x = CUSTOM[w.id]; return !!(x && x[1] && x[1](w, c, v, el));
 }
 /** Desktop shortcuts: Bindery folders and a few documents. */
@@ -564,6 +565,6 @@ export const DESK_ICONS: { id: string; label: string; app: string; sub?: any; gl
   { id: 'cap', label: 'Capability statement', app: 'quill', sub: { doc: 'cap' }, glyph: GL.doc, c: '#3a46b8' },
   { id: 'ctr', label: 'Contracts', app: 'bindery', sub: { folder: 'ctr' }, glyph: GL.folder, c: '#3c6fb4' },
   { id: 'qbr', label: 'Business review', app: 'podium', sub: { deck: 'qbr', slide: 0 }, glyph: GL.slides, c: '#c4532b' },
-  { id: 'guide', label: 'Guide', app: 'guide', glyph: GL.doc, c: '#5d6b7e' },
+  { id: 'guide', label: 'Help', app: 'guide', glyph: GL.doc, c: '#5d6b7e' },
 ];
 export { GL };
