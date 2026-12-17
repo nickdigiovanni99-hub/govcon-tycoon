@@ -96,7 +96,7 @@ export const SEATS: { id: string; stat: string; min: number; name: string; missi
   { id: 'manage', stat: 'p.comply', min: 0.45, name: 'Proposal manager', missing: 'No proposal manager: nobody runs the pink team, so big bids carry compliance risk, and the schedule slips.' },
   { id: 'write', stat: 'p.write', min: 0.75, name: 'Writer', missing: 'No dedicated writer: progress is slow.' },
   { id: 'tech', stat: 'p.tech', min: 0.45, name: 'Technical writer', missing: 'No technical writer: the technical volume is thinner.' },
-  { id: 'edit', stat: 'p.edit', min: 0.45, name: 'Editor', missing: 'No editor: quality varies more (plus or minus 5 a session instead of 2).' },
+  { id: 'edit', stat: 'p.edit', min: 0.45, name: 'Editor', missing: 'No editor: quality varies more from page to page, and nobody cleans up the pages you write.' },
   { id: 'present', stat: 'p.present', min: 0.45, name: 'Graphics and production', missing: 'No desktop publisher: no presentation bonus, and final production is slower.' },
   { id: 'price', stat: 'p.price', min: 0.45, name: 'Cost volume', missing: 'No pricing analyst: the price to win stays unknown unless capture found it.' },
 ];
@@ -113,8 +113,14 @@ export function assignCrews(force = false) {
   const loads = leadLoads('prop'), pool = leadPool('prop').filter(e => working(e, 'prop'));
   const free = new Map(pool.map(e => [e.id, leadSlots(e, 'prop') - (loads.get(e.id)?.length || 0)]));
   const lead = new Map(open.map(p => [p.id, leadOf(p, 'prop').who]));
-  for (const p of open) (p as any).crew = [];
-  const has = (p: Proposal, e: Person) => lead.get(p.id) === e || crewOf(p).includes(e.id);
+  // people you put on a proposal by hand stay on it; people you took off stay off
+  for (const p of open) {
+    const pins = ((p as any).crewPin || []).filter((id: string) => S.employees.some(e => e.id === id) && (lead.get(p.id) as any)?.id !== id);
+    if ((p as any).crewPin) (p as any).crewPin = pins;
+    (p as any).crew = pins.slice();
+    for (const id of pins) if (free.has(id)) free.set(id, free.get(id)! - 1);
+  }
+  const has = (p: Proposal, e: Person) => lead.get(p.id) === e || crewOf(p).includes(e.id) || ((p as any).crewOff || []).includes(e.id);
   const roleSet = (p: Proposal) => { const out: RoleDef[] = []; const l = lead.get(p.id); if (l && l !== 'you') out.push(roleOf(l)); for (const id of crewOf(p)) { const e = pool.find(x => x.id === id); if (e) out.push(roleOf(e)); } return out; };
   // pass 1: fill each gap with the best free person whose role covers it, most urgent proposal first
   for (const seat of SEATS) for (const p of open) {
@@ -129,9 +135,62 @@ export function assignCrews(force = false) {
     crewOf(p).push(e.id); free.set(e.id, free.get(e.id)! - 1);
   }
 }
+// ---------- crew by hand: put anyone on a proposal, or take someone off ----------
+const HELP_SHARE = 0.5, HELP_MAX = 3;
+const pinsOf = (p: Proposal): string[] => ((p as any).crewPin ||= []);
+const offOf = (p: Proposal): string[] => ((p as any).crewOff ||= []);
+/** How well someone outside the proposal team fits this bid: 'strong' knows the work or the customer, 'some' has a related desk job, 'low' is just a pair of hands. */
+export function helperFit(e: Person, o: Opp): 'team' | 'strong' | 'some' | 'low' {
+  if (leadShare(e, 'prop') > 0) return 'team';
+  if (e.fn === 'bd' || e.fn === 'mkt' || o.lcats.some(l => l.fn === e.fn)) return 'strong';
+  if (['fin', 'contracts', 'legal', 'prop'].includes(e.fn)) return 'some';
+  return 'low';
+}
+/** The part an outside helper plays: subject matter experts add to the technical volume, capture people to the
+ * story, finance to the cost volume, contracts to compliance. Everyone else just writes, slowly. */
+export function helperRole(e: Person, o: Opp): RoleDef {
+  const fit = helperFit(e, o), sme = o.lcats.some(l => l.fn === e.fn), w = fit === 'strong' ? 0.55 : fit === 'some' ? 0.45 : 0.35;
+  const fx: Record<string, number> = { 'p.write': w };
+  let name = 'Helping out', does = 'Writes what they can alongside their own job.';
+  if (sme) { fx['p.tech'] = 2; name = 'Subject matter expert'; does = 'Does this kind of work every day, so the technical volume is more concrete.'; }
+  else if (e.fn === 'bd' || e.fn === 'mkt') { fx['p.qual'] = 1.5; name = 'Customer voice'; does = 'Knows the customer, so the proposal speaks to what they asked for.'; }
+  else if (e.fn === 'fin') { fx['p.price'] = 0.35; name = 'Cost volume help'; does = 'Checks the numbers in the cost volume.'; }
+  else if (e.fn === 'contracts' || e.fn === 'legal') { fx['p.comply'] = 0.5; name = 'Compliance check'; does = 'Reads the draft against the RFP instructions.'; }
+  return { id: 'x.help.' + e.fn, fn: e.fn, name, does, fx } as RoleDef;
+}
+/** Put someone on a proposal's crew. Anyone can help; how much depends on their job, level and skill. */
+export function pinCrew(pid: string, eid: string) {
+  const S = G.S, p = S.props.find(x => x.id === pid), e = S.employees.find(x => x.id === eid);
+  if (!p || p.submitted) return 'That proposal is closed.'; if (!e) return 'They no longer work here.';
+  if (leadOf(p, 'prop').who === e) return `${e.name} already leads this proposal.`;
+  const pins = pinsOf(p); if (pins.includes(eid)) return '';
+  const outside = leadShare(e, 'prop') <= 0;
+  if (outside) {
+    if (e.level === 'intern' && personOutput(e) <= 0) return `${e.name} cannot help yet.`;
+    if (pins.filter(id => { const x = S.employees.find(y => y.id === id); return x && leadShare(x, 'prop') <= 0; }).length >= HELP_MAX) return `Only ${HELP_MAX} people from outside the proposal team can help on one proposal.`;
+    for (const q of S.props) if (q !== p && !q.submitted) { const a = pinsOf(q), i = a.indexOf(eid); if (i >= 0) a.splice(i, 1); } // they help on one at a time
+  }
+  pins.push(eid); const off = offOf(p), i = off.indexOf(eid); if (i >= 0) off.splice(i, 1);
+  crewKey = ''; staffChanged();
+  log(outside ? `${e.name} (${titleOf(e)}) is helping on ${p.opp.title} alongside their own job.` : `You put ${e.name} on ${p.opp.title}.${!selfDirected(e) ? ' You are directing them on this one.' : ''}`);
+  return '';
+}
+/** Take someone off a proposal's crew. They stay off it until you put them back. */
+export function unpinCrew(pid: string, eid: string) {
+  const S = G.S, p = S.props.find(x => x.id === pid), e = S.employees.find(x => x.id === eid);
+  if (!p || p.submitted) return 'That proposal is closed.';
+  const pins = pinsOf(p), i = pins.indexOf(eid); if (i >= 0) pins.splice(i, 1);
+  if (e && leadShare(e, 'prop') > 0 && !offOf(p).includes(eid)) offOf(p).push(eid);
+  crewKey = ''; staffChanged();
+  if (e) log(`You took ${e.name} off ${p.opp.title}.`);
+  return '';
+}
+/** Whether you put this person on the proposal by hand. */
+export const crewPinned = (p: Proposal, eid: string) => ((p as any).crewPin || []).includes(eid);
+
 /** Items a person works on: proposals they lead plus crews they are on. */
 function propItems(e: Person) { return (leadLoads('prop').get(e.id)?.length || 0) + G.S.props.filter(p => !p.submitted && crewOf(p).includes(e.id)).length; }
-export interface CrewMember { e: Person; role: RoleDef; share: number; lead: boolean }
+export interface CrewMember { e: Person; role: RoleDef; share: number; lead: boolean; helper?: boolean }
 export interface PropTeam { members: CrewMember[]; stats: Stats; seats: string[]; missing: string[]; perDay: number; qualTarget: number; noise: number; skill: number; parts: [string, number][] }
 const DIM_W = [1, 0.8, 0.65, 0.5], DIM = [1, 0.5, 0.25, 0.15];
 /** Who is on a proposal, what each adds, and the daily progress and quality the team produces.
@@ -141,9 +200,10 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   const S = G.S, members: CrewMember[] = [], items = new Map<string, number>();
   const n = (e: Person) => { let v = items.get(e.id); if (v == null) items.set(e.id, v = propItems(e)); return v; };
   const add = (e: Person, lead: boolean) => {
-    const it = Math.max(1, n(e)), sl = leadSlots(e, 'prop');
-    const share = leadShare(e, 'prop') * (shown ? 1 : talent(e)) / it * (it > sl ? 0.85 : 1);
-    if (share > 0) members.push({ e, role: roleOf(e), share, lead });
+    const it = Math.max(1, n(e)), sl = leadSlots(e, 'prop'), own = leadShare(e, 'prop');
+    // someone from outside the proposal team helps part time, in a role that depends on what they do all day
+    const share = own > 0 ? own * (shown ? 1 : talent(e)) / it * (it > sl ? 0.85 : 1) : HELP_SHARE * personOutput(e) * (shown ? 1 : talent(e)) / it;
+    if (share > 0) members.push({ e, role: own > 0 ? roleOf(e) : helperRole(e, p.opp), share, lead, ...(own > 0 ? {} : { helper: true }) });
   };
   const l = leadOf(p, 'prop').who; if (l && l !== 'you') add(l, true);
   for (const id of crewOf(p)) { const e = S.employees.find(x => x.id === id); if (e && e !== l) add(e, false); }
@@ -164,7 +224,7 @@ export function propTeam(p: Proposal, shown = false): PropTeam {
   let mult = (1 + 0.2 * Math.min(1.5, stats['p.sched'] || 0)) * (war ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
   if (p.progress >= 70) mult *= 1 + 0.4 * Math.min(1, stats['p.present'] || 0);
   const late = p.opp.due - S.day <= 5 && p.progress < 85 && (stats['p.comply'] || 0) >= 0.45; if (late) mult *= 1.25; // the proposal manager calls a crunch
-  const perDay = (stats['p.write'] || 0) * P.sessionPower / p.opp.effort * 100 * mult;
+  const perDay = (stats['p.write'] || 0) * P.sessionPower * P.staffPower / p.opp.effort * 100 * mult;
   // quality: team skill, then what each role adds, then a bonus for every distinct role covered
   const w = members.reduce((a, m) => a + m.share * (m.lead ? 2 : 1), 0) || 1;
   let skill = members.reduce((a, m) => a + m.e.skill * m.share * (m.lead ? 2 : 1), 0) / w;
@@ -299,10 +359,10 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
   const lo = e ? personOutput(e) * 0.75 : o0 * 0.75, hi = e ? personOutput(e) * 1.3 : o1 * 1.3;
   const fx = r.fx, lines: string[] = [];
   const pay = Math.round((L.min + L.max) / 2 * FN_PAY_MULT[fn] / 1000) * 1000;
-  if (fx['p.write']) lines.push(`Writing: about ${rng2(fx['p.write'] * lo * 7.1, fx['p.write'] * hi * 7.1)} points of progress a day on a typical set-aside proposal (100 is done)`);
+  if (fx['p.write']) { const k = B.proposal.sessionPower * B.proposal.staffPower / 140 * 5; lines.push(`Writing: about ${rng2(fx['p.write'] * lo * k, fx['p.write'] * hi * k, 1)} pages a day on a typical five-page set-aside proposal`); }
   if (fx['p.qual']) lines.push(`Quality: +${fmt1(fx['p.qual'])} on each proposal they work`);
   if (fx['p.tech']) lines.push(`Technical volume: +${rng2(fx['p.tech'] * 0.4, fx['p.tech'] * 1.3, 1)} quality (most on technical buys)`);
-  if (fx['p.edit']) lines.push(`Editing: quality swings ${fx['p.edit'] >= 1 ? 'plus or minus 2' : 'plus or minus 3'} a session instead of 5`);
+  if (fx['p.edit']) lines.push(`Editing: quality swings ${fx['p.edit'] >= 1 ? 'plus or minus 2' : 'plus or minus 3'} a page instead of 5, and one page you wrote gets cleaned up each day`);
   if (fx['p.present']) lines.push(`Graphics: +${fmt1(3 * Math.min(1, fx['p.present']))} quality, and the last 30% of a proposal goes up to ${Math.round(40 * Math.min(1, fx['p.present']))}% faster`);
   if (fx['p.price']) lines.push('Pricing: the price to win is known on their proposals, +1.5 win chance, and awards hold a little more margin');
   if (fx['p.comply']) lines.push(fx['p.comply'] >= 0.7 ? 'Compliance: runs the pink team, so big bids are not thrown out as non-compliant' : 'Compliance: keeps the compliance matrix, so the team runs its pink team');

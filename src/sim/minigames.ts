@@ -8,7 +8,7 @@ export interface MinigameDef { id: string; name: string; where: string; skill: '
 export const MINIGAMES: Record<string, MinigameDef> = {
   sprint: { id: 'sprint', name: 'Proposal sprint', where: 'At your desk', skill: 'prop', e: 6, h: 0.5,
     perk: 'Each mastery level makes proposal writing 2% faster (up to 20%).',
-    buff: { id: 'zone', label: 'In the zone', days: 2, text: 'Proposal sessions 15% faster' } },
+    buff: { id: 'zone', label: 'In the zone', days: 2, text: 'Proposal pages 15% faster to write' } },
   golf: { id: 'golf', name: 'Three-hole golf', where: 'Potomac Links', skill: 'bd', e: 10, h: 1.5,
     perk: 'Each mastery level adds 3% to relationship gains (up to 30%).',
     buff: { id: 'rapport', label: 'Good rapport', days: 3, text: 'Relationship gains 25% higher' } },
@@ -19,8 +19,8 @@ export const MINIGAMES: Record<string, MinigameDef> = {
     perk: 'Each mastery level adds 2% to capture from customer meetings and RFI answers (up to 20%).',
     buff: { id: 'sharp', label: 'Sharp', days: 2, text: 'Customer meetings and RFI answers build 20% more capture' } },
   pitch: { id: 'pitch', name: 'Orals pitch', where: 'At your desk', skill: 'lead', e: 6, h: 0.5,
-    perk: 'Each mastery level adds 0.5 to the quality of every proposal session (up to 5).',
-    buff: { id: 'poised', label: 'Poised', days: 2, text: 'Proposal sessions +5 quality' } },
+    perk: 'Each mastery level adds 0.5 to the quality of every proposal page you write (up to 5).',
+    buff: { id: 'poised', label: 'Poised', days: 2, text: 'Pages you write +5 quality' } },
 };
 export interface MgState { best: number; plays: number; xp: number; level: number; day: number; today: number }
 function st(id: string): MgState {

@@ -244,7 +244,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Forecast', 'An agency posts what it plans to buy. Track it in Pipeline, research the office, and book a customer meeting. The first meeting reveals how the buy will be evaluated (LPTA, tradeoff or technical).'],
     ['Sources sought (RFI)', 'Answer the RFI. It raises capture, tells the CO you exist, and can push a small business set-aside. A solution workshop written to the evaluation criteria adds +3 later.'],
     ['RFP released', 'Pursue it to open a proposal. Ask the CO questions during Q&A (+1, and it reveals the evaluation method if you missed it). Bids need a proposal team or your own hours.'],
-    ['Write and review', 'Writing sessions raise quality. Pink team at 30% checks compliance (+2, and big set-aside bids without one risk being thrown out unscored). Red team at 70% fixes what evaluators would mark down (+3, +4 on technical buys). Gold team at 100% is final polish (+1).'],
+    ['Write and review', 'You write a proposal page by page: type a page (fewer typos make a better page) or draft it quickly. Staff on the crew write pages on their own, and an editor cleans up the ones you wrote. Pink team at 30% checks compliance (+2, and big set-aside bids without one risk being thrown out unscored). Red team at 70% fixes what evaluators would mark down (+3, +4 on technical buys). Gold team at 100% is final polish (+1).'],
     ['Price', 'Aggressive wins LPTA buys and squeezes margin. Premium buys a stronger team on technical buys and loses LPTA ones outright. Balanced is safe on tradeoff buys.'],
     ['Orals', 'Set-aside and full-and-open bids of $3M or more call you in the day after the due date. Play the pitch game to present yourself, or your team presents at award.'],
     ['Award', 'Win and the contract starts billing once you staff it. Lose and the debrief names the weakest line in your breakdown so you know what to fix next time.'],
@@ -629,23 +629,22 @@ const VIEWS = {
   },
   props() {
     const S = G.S;
-    return `<header class="ph"><div><h1>Proposals</h1><p>Get each proposal to 100% before its due date, then submit. Each one has a lead: your proposal staff write, review and submit on their own; you can step in on any of them.</p></div></header>
+    return `<header class="ph"><div><h1>Proposals</h1><p>Write every page before the due date, then submit. Each one has a lead: your proposal staff write, review and submit on their own; you can step in on any of them.</p></div></header>
       ${leadStrip('prop')}
       ${S.props.length ? `<div class="list">${S.props.slice().sort((a, b) => (+a.submitted - +b.submitted) || (a.submitted ? a.awardDay - b.awardDay : a.opp.due - b.opp.due)).map(p => {
-        const o = p.opp, ch = winChance(o, p), pv = A.proposalSessionPreview(p).progress;
+        const o = p.opp, ch = winChance(o, p);
         return `<article class="prop ${p.submitted ? 'done' : ''}">${oppTags(o)}<h3>${esc(o.title)}</h3><p class="sub">${esc(buyer(o.office).name)} · ${valOf(o)} · due ${day(o.due)}</p>
           ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.${(() => { const w = A.leadOf(p, 'prop').who; return w ? ` Led by ${w === 'you' ? 'you' : esc(w.name)}.` : ''; })()}</p>${(p as any).orals ? ((p as any).orals.done ? `<p class="sub">Orals presented: ${(p as any).orals.delta >= 0 ? '+' : ''}${(p as any).orals.delta} win chance.</p>` : A.oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn('Present orals', 'mg', 'pitch', 'gold sm')}</p>` : `<p class="sub">Oral presentation on ${day((p as any).orals.day)}.</p>`) : ''}` : `
           ${leadSel('prop', p)}${(() => { const c = A.leadPerson(o, 'cap'); return c ? `<p class="sub">Capture lead: ${esc(c.name)}</p>` : ''; })()}
-          <label class="lbl">Progress ${Math.round(p.progress)}%</label><div class="meter big"><i style="width:${p.progress}%"></i></div>
+          ${(UI as any).deskPagesHTML ? (UI as any).deskPagesHTML(p) : ''}
           <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
           ${(roleCss(), propCrewHTML(p))}
           ${o.tier === 'vehicle' ? '' : (() => { const ptw = A.priceToWin(o); const pb = A.priceBuild(o, p.price); return `<div class="seg price3">${['aggressive', 'balanced', 'premium'].map(x => { const q = A.priceBuild(o, x); return `<button class="${p.price === x ? 'on' : ''}" data-act="price" data-id="${p.id}" data-v="${x}"><b>${x[0].toUpperCase() + x.slice(1)}${ptw === x ? ' <i class="ptw">Price to win</i>' : ''}</b><small>${o.months < 12 ? moneyShort(q.bid * o.months / 12) + ' total' : moneyShort(q.bid) + '/yr'}${o.tier === 'micro' ? '' : ` · ${Math.round(q.fee * 100)}% before G&amp;A`}</small></button>`; }).join('')}</div>
           <p class="sub pricebuild">${o.tier === 'micro' ? '' : `Direct labor ${moneyShort(pb.labor)} for ${+pb.fte.toFixed(1)} FTE, fringe and overhead bring cost to ${moneyShort(pb.cost)}. Wrap rate ${pb.wrap.toFixed(2)}, before G&amp;A (rent, corporate staff, BD). ${pb.fee < 0 ? '<b class="bad">This price loses money on every hour.</b>' : pb.fee < 0.12 ? 'Thin once G&amp;A comes out.' : ''}`} ${evalVisible(o) ? EVAL_NAME[evalOf(o)] + '.' : ''} ${ptw ? '' : 'Run a solution workshop during capture to learn the price to win.'}</p>`; })()}
           ${bdHTML(winBreakdown(o, p), `Win chance now <b class="${chanceCls(ch)}">${ch}%</b>. See why`, ch + '%', 'Total (kept between 1 and 90)')}
-          ${bdHTML(pv, 'Each writing session adds about ' + Math.round(pv.raw()) + '% progress', Math.round(pv.raw()) + '%', 'Per session')}
           <div class="reviews">${p.opp.tier === 'micro' || p.opp.tier === 'vehicle' ? '' : `<button class="rv qa ${(p as any).qa ? 'done' : ''}" data-act="qa" data-id="${p.id}" ${!A.qaReady(p) || S.busy ? 'disabled' : ''} title="Ask the contracting officer questions about the RFP. Reveals how it will be evaluated."><b>RFP questions</b><small>${(p as any).qa ? 'Asked' : A.qaReady(p) ? cost('qa') : 'Closed'}</small></button>`}${Object.entries(A.REVIEWS).map(([k, r]) => { const done = (p.reviews || []).includes(k); return `<button class="rv ${k} ${done ? 'done' : ''}" data-act="review" data-id="${p.id}|${k}" ${done || !A.reviewReady(p, k) || S.busy ? 'disabled' : ''} title="${esc(r.blurb)}"><b>${r.name}</b><small>${done ? 'Done' : p.progress < r.at ? `At ${r.at}%` : cost('review')}</small></button>`; }).join('')}</div>
           ${A.complianceRisk(p) ? `<p class="sub warnline">No pink team yet: about ${Math.round(A.complianceRisk(p) * 100)}% of big bids without one get rejected as non-compliant.</p>` : ''}
-          <div class="acts">${btn('Write ' + cost('writeProp'), 'write', p.id, 'pri', !!S.busy)} ${btn('Submit', 'submit', p.id, 'gold', p.progress < 100)} ${btn('Drop', 'drop', p.id, 'ghost')}</div>`}</article>`;
+          <div class="acts">${btn('Submit', 'submit', p.id, 'gold', p.progress < 100)} ${btn('Drop', 'drop', p.id, 'ghost')}</div>`}</article>`;
       }).join('')}</div>` : `<p class="empty big">No proposals in progress. Start one from a pursuit in the Pipeline once its RFP is out.</p>`}`;
   },
   offices() {
@@ -918,7 +917,7 @@ function logRow(l) { return `<div class="log ${l.kind}"><time>${day(l.day)}</tim
 
 // Management work you do yourself from the desk: [energy, hours, what you are doing]
 const ADMIN = {
-  track: [2, 0.25, 'Reading the opportunity'], pursue: [4, 0.5, 'Bid/no-bid decision'], submit: [5, 0.5, 'Submitting the proposal'], price: [2, 0.25, 'Pricing'],
+  track: [2, 0.25, 'Reading the opportunity'], pursue: [4, 0.5, 'Bid/no-bid decision'], submit: [5, 0.5, 'Submitting the proposal'],
   decide: [5, 0.5, 'Partner call'], hire: [6, 1, 'Onboarding a new hire'], fire: [8, 1, 'Letting someone go'], offer: [5, 0.5, 'Making an offer'],
   reqopen: [4, 0.5, 'Writing a job posting'], hiredept: [4, 0.5, 'Writing a job posting'], bonus: [2, 0.25, 'Bonus paperwork'], bonusall: [3, 0.5, 'Bonus paperwork'],
   payme: [2, 0.25, 'Moving money'], rebalance: [6, 1, 'Reshuffling staff'], lease: [8, 1.5, 'Signing a lease'], stReg: [6, 1, 'State registration paperwork'],
@@ -935,6 +934,7 @@ export function onDeskClick(ev) {
   CLICK_ROOT = b.closest('[data-scroll]') || document.getElementById('pane');
   if (phoneMode() && (LAPTOP_ACTS.has(a) || (a === 'app' && !PHONE_APPS.has(id)))) { A.toast(PHONE_NO, 'bad'); return; }
   const adm = ADMIN[a]; if (adm) { const r = A.adminTask(adm[2], adm[0], adm[1]); if (r) { A.toast(r, 'bad'); renderDesk(); return; } }
+  if ((UI as any).propAct && (UI as any).propAct(a, id, b)) { afterAction(); return; } // proposal pages and crews (os-proposals.ts)
   switch (a) {
     case 'app': APP = id; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; if (osOn()) { (UI as any).osOpenDesk(id); return; } paneTop(); break;
     case 'jump': openJump(); return;

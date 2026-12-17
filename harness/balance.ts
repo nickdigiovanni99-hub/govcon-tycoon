@@ -13,6 +13,9 @@ const STRATS: Strategy[] = ([
 const TRACE = !!process.argv[5];
 const years = +(process.argv[2] || 10), seeds = +(process.argv[3] || 6);
 const BGS = ['capture', 'finance', 'grad'];
+// The bot writes pages the way a player who types fairly cleanly would: 94% accuracy at 40 words a minute.
+// PAGE=quick makes it use the no-typing quick draft instead.
+const PAGE = process.env.PAGE === 'quick' ? '' : '|0.94|40';
 
 function playDay(st: Strategy) {
   const S = G.S, C = A.BALANCE.capture;
@@ -42,14 +45,14 @@ function playDay(st: Strategy) {
     }
     const p = open.sort((a, b) => a.opp.due - b.opp.due)[0];
     if (p && p.progress >= 100) { A.submitProp(p.id); continue; }
-    if (p && S.energy >= 20 && p.opp.due - S.day < 12) { A.doAction('writeProp', p.id); continue; }
+    if (p && S.energy >= 8 && p.opp.due - S.day < 12) { A.doAction('writeProp', p.id + PAGE); continue; }
     // capture on tracked/forecast pursuits
     const pre = S.opps.filter(o => o.stage !== 'rfp' && o.tier !== 'vehicle' && affordable(o) && !A.canBid({ ...o, stage: 'rfp' }));
     const rfi = pre.find(o => o.stage === 'sources' && !o.rfiDone && (o.tracked || A.rel(o.office) >= 10));
     if (rfi && S.energy >= 15) { A.doAction('rfi', rfi.id); continue; }
     const meet = pre.filter(o => A.rel(o.office) >= C.meetMinRel && (!o.lastMeet || S.day - o.lastMeet >= C.meetCooldown) && o.capture < 80).sort((a, b) => b.capture - a.capture)[0];
     if (meet && S.energy >= 15) { A.doAction('meet', meet.id); continue; }
-    if (p && S.energy >= 20) { A.doAction('writeProp', p.id); continue; }
+    if (p && S.energy >= 8) { A.doAction('writeProp', p.id + PAGE); continue; }
     const cold = targets.find(b => A.rel(b.id) < 25);
     if (cold && S.energy >= 8 && g % 3 === 0) { A.doAction('research', cold.id); continue; }
     if (S.lastWorkout !== S.day && S.energy >= 15) { A.doAction('workout', 'gym'); continue; }
@@ -189,6 +192,7 @@ for (const st of STRATS) {
       if (process.env.SWEEP && G.S.day % 30 === 0) sweep(st.name);
       if (process.env.DUMP && G.S.day === +(process.env.DUMPDAY || 1000) && s === 0 && bg === 'capture') require('fs').writeFileSync(process.env.DUMP, JSON.stringify(G.S));
       for (const p of G.S.props) if (p.submitted && !SEEN.has(p.id)) { SEEN.add(p.id); BIDLOG.push([st.name, p.opp.tier, Math.round(p.opp.capture), p.chance || 0, A.rel(p.opp.office)]); if (process.env.BREAK && G.S.day > +(process.env.BREAK)) { const k = p.opp.tier; const b = (BRK[k] ||= { n: 0, parts: {} as Record<string, number>, ch: 0 }); b.n++; b.ch += p.chance || 0; for (const it of A.winBreakdown(p.opp, p).parts) { const lbl = it.label.replace(/[0-9$.,%()]+/g, '#').replace(/: .*/, '').slice(0, 48); b.parts[lbl] = (b.parts[lbl] || 0) + it.value; } } }
+      if (process.env.LIB && G.S.day % 360 === 0) { const L = A.lib(), rs = A.propLog().slice(0, 12); console.log(`  LIB ${bg}${s} yr ${G.S.day / 360}: level ${G.S.library} items ${L.items.length} (bp ${L.items.filter(x => x.k === 'bp').length}) bids ${G.S.stats.bids} last-12 avg library bonus ${(rs.reduce((a, r) => a + (r.lib || 0), 0) / Math.max(1, rs.length)).toFixed(1)} avg quality ${(rs.reduce((a, r) => a + r.quality, 0) / Math.max(1, rs.length)).toFixed(0)}`); }
       if (!firstWin && G.S.stats.wins) firstWin = G.S.day;
       cashMin = Math.min(cashMin, G.S.cash);
       if (G.S.day % 360 === 1) { const yr = (G.S.day - 1) / 360; snap[yr] = A.ttm(); if (yr >= 1) { const ms = G.S.months.slice(-12).map(m => A.pnl(m)); const rv = ms.reduce((a, m) => a + m.revenue, 0); (YR[yr] ||= { rev: [], heads: [], margin: [], dead: 0, n: 0, bids: [] }); YR[yr].n++; YR[yr].rev.push(rv); YR[yr].heads.push(G.S.employees.length); if (rv > 0) YR[yr].margin.push(ms.reduce((a, m) => a + m.operating, 0) / rv * 100); YR[yr].bids.push(G.S.stats.bids - (lastBids || 0)); lastBids = G.S.stats.bids; } }

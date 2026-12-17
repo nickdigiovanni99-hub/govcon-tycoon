@@ -662,3 +662,83 @@ function openBlackjack() {
   if (G.S.casinoDay !== G.S.day) { G.S.casinoDay = G.S.day; G.S.casinoTonight = 0; }
   BJ.player = []; BJ.dealer = []; BJ.bet = 0; BJ.state = 'bet'; BJ.msg = ''; BJ.busy = false; BJ.net = 0; BJ.streak = 0; BJ.seenP = BJ.seenD = 0; bjRender();
 }
+
+// ---------- Proposal pages: type one page of a proposal ----------
+// Not a replayable minigame: it is how you write a proposal page yourself. Accuracy sets the page's quality,
+// speed adds a little. The sim action is writeProp with "id|accuracy|wpm"; a bare id is the quick draft.
+const PAGE_LINES = [
+  'We understand the mission, the users and the deadline. This section restates the requirement in our own words and shows where the risk sits.',
+  'Our approach breaks the work into clear tasks, names an owner for each one, and reports progress to the program office every week.',
+  'One program manager is accountable for cost, schedule and staffing. Problems reach the customer within one business day, with a fix attached.',
+  'The staffing plan maps every labor category to a named person or an open requisition, with a bench behind them to cover turnover.',
+  'We have done this work before. The references below are the same size, for a similar customer, and each one finished on time.',
+  'Our price reflects real salaries, an honest wrap rate and a fee we can live with for the full period of performance.',
+];
+export function openPageTyping(pid) {
+  const p = G.S.props.find(x => x.id === pid); if (!p) return;
+  const why = A.pageBlock(p); if (why) { A.toast(why, 'bad'); return; }
+  cur = 'page'; MG.open = true; const el = root(); el.hidden = false; el.dataset.game = 'page';
+  const n = A.pageCount(p), i = A.pagesDone(p) + 1, c = A.pageCost(p);
+  $('#mgTitle').textContent = `Page ${i} of ${n}`;
+  $('#mgSub').textContent = `${p.opp.title} · ${c.e} energy · ${c.h} h of game time`;
+  const pool = [...PAGE_LINES, ...PASSAGES]; let h = 7; for (const ch of p.id + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const text = pool[h % pool.length];
+  const body = $('#mgBody');
+  body.innerHTML = `<div class="spr pgt">
+    <p class="sub pgt-how">Type the page. Typos turn red: fix them with Backspace and keep going. Fewer mistakes make a better page; speed adds a little. The game clock waits while you type.</p>
+    <div class="pgt-stats"><span>Accuracy <b id="pgAcc">100%</b></span><span>Speed <b id="pgWpm">0</b> words a minute</span><span>Page quality <b id="pgQ">–</b></span><span>Time left <b id="pgT">90</b>s</span></div>
+    <p class="sptext" id="sprText" aria-live="off"></p>
+    <input id="sprIn" class="spin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the page here">
+    <div class="row pgt-row"><button class="btn" id="pgQuick">Draft this page quickly instead</button><span class="sub">Quick draft: quality ${Math.round(A.pageQuality(p).raw())}, no typing.</span></div>
+  </div>`;
+  let pos = 0, wrong = '', keys = 0, errs = 0, t0 = 0, raf = 0, over = false;
+  const inp = $('#sprIn'), textEl = $('#sprText'), LIMIT = 90;
+  const render = () => { const rest = text.slice(pos + wrong.length); textEl.innerHTML = `<span class="ok">${esc(text.slice(0, pos))}</span><span class="bad">${esc(text.slice(pos, pos + wrong.length))}</span><span class="cur">${esc(rest[0] || '')}</span>${esc(rest.slice(1))}`; };
+  const acc = () => keys ? (keys - errs) / keys : 1;
+  const wpm = () => { const m = (performance.now() - t0) / 60000; return t0 && m > 0.02 ? (pos / 5) / m : 0; };
+  const stats = () => { $('#pgAcc').textContent = Math.round(acc() * 100) + '%'; $('#pgWpm').textContent = String(Math.round(wpm())); $('#pgQ').textContent = keys ? String(Math.round(A.pageQuality(p, acc(), wpm()).raw())) : '–'; };
+  render(); textEl.onclick = () => inp.focus(); inp.focus();
+  const stop = () => { over = true; cancelAnimationFrame(raf); };
+  stopFn = stop;
+  function tick() {
+    if (over) return;
+    const left = LIMIT - (performance.now() - t0) / 1000; $('#pgT').textContent = String(Math.max(0, Math.ceil(left)));
+    stats(); if (left <= 0) { finish(); return; }
+    raf = requestAnimationFrame(tick);
+  }
+  function finish() {
+    if (over) return; stop(); stopFn = null;
+    // an unfinished page counts the missing part as mistakes
+    const done = pos / text.length, a = acc() * (0.5 + 0.5 * done), w = wpm();
+    const err = A.doAction('writeProp', `${p.id}|${a.toFixed(3)}|${Math.round(w)}`);
+    UI.afterAction && UI.afterAction();
+    if (err) { closeMinigame(); return; }
+    pageResult(p, done < 1 ? 'Time ran out before the page was finished, so the rest reads rough.' : '');
+  }
+  inp.addEventListener('keydown', e => {
+    if (over) { e.preventDefault(); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); if (wrong) wrong = wrong.slice(0, -1); render(); return; }
+    if (e.key.length !== 1) return;
+    e.preventDefault(); keys++;
+    if (!t0) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
+    if (!wrong && e.key === text[pos]) { pos++; mgTick(false); if (pos >= text.length) { render(); stats(); finish(); return; } }
+    else { errs++; mgTick(true); if (wrong.length < 8) wrong += text[pos + wrong.length] || ' '; }
+    render(); stats();
+  });
+  inp.addEventListener('input', () => { inp.value = ''; });
+  $('#pgQuick').onclick = () => { stop(); stopFn = null; const err = A.doAction('writeProp', p.id); UI.afterAction && UI.afterAction(); if (err) { closeMinigame(); return; } pageResult(p, ''); };
+}
+function pageResult(p, note) {
+  const pg = A.pagesOf(p), g = pg[pg.length - 1], n = A.pageCount(p), left = n - pg.length, S = G.S;
+  sfx(g.q >= 60 ? 'win' : 'good');
+  $('#mgTitle').textContent = `Page ${pg.length} of ${n} written`;
+  $('#mgBody').innerHTML = `<div class="mgres">
+    <div class="ring" style="--p:${g.q}"><strong>${g.q}</strong><span>page quality</span></div>
+    <div class="mgtext">
+      <h3>${g.k === 'quick' ? 'Drafted quickly.' : g.acc >= 98 ? 'Clean page.' : g.acc >= 94 ? 'Solid page.' : g.acc >= 88 ? 'A few typos made it in.' : 'Rough page.'}</h3>
+      <ul class="mglines">${g.k === 'quick' ? '<li>No typing, no proofreading. Typing the page yourself can score up to 13 points higher.</li>' : `<li>${g.acc}% accuracy${g.wpm ? ` at ${g.wpm} words a minute` : ''}.</li>`}${note ? `<li>${esc(note)}</li>` : ''}<li>The proposal is at quality ${p.quality} with ${pg.length} of ${n} pages written.</li><li>${left ? `${left} page${left === 1 ? '' : 's'} to go.` : 'Every page is written. Submit it from Quill.'}${S.busy ? ` You are writing until ${esc(A.clockLabel(S.busy.until))}.` : ''}</li></ul>
+      <p class="sub">An editor on the proposal's crew cleans up pages you wrote, one a day.</p>
+      <div class="row"><button class="btn gold" id="mgDone">Done</button></div>
+    </div></div>`;
+  $('#mgDone').onclick = closeMinigame; $('#mgDone').focus();
+}

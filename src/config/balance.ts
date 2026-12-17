@@ -8,7 +8,7 @@ export const BALANCE = {
     curve: [[0, 0], [30, 50], [90, 150], [180, 250], [300, 350], [450, 500]] as [number, number][],
     perWorkout: 0.6, streak3: 0.2, streak14: 0.2, decayAfterDays: 2, decayPerDay: 0.3 },
   actions: {
-    register: { e: 20, h: 3 }, scan: { e: 10, h: 1 }, research: { e: 8, h: 1 }, writeProp: { e: 20, h: 3 }, review: { e: 12, h: 2 }, qa: { e: 6, h: 1 },
+    register: { e: 20, h: 3 }, scan: { e: 10, h: 1 }, research: { e: 8, h: 1 }, writeProp: { e: 5, h: 2 }, review: { e: 12, h: 2 }, qa: { e: 6, h: 1 },
     deliver: { e: 25, h: 4 }, course: { e: 15, h: 2, cost: 300 }, books: { e: 8, h: 1 }, linkedin: { e: 10, h: 1 },
     workout: { e: 15, h: 1.5 }, network: { e: 15, h: 2 }, industryDay: { e: 20, h: 3 }, talk: { e: 5, h: 0.5 }, coffee: { e: 0, h: 0.5 },
     meet: { e: 15, h: 2 }, compIntel: { e: 10, h: 2 }, teamUp: { e: 5, h: 1 }, visit: { e: 12, h: 2 }, zoom: { e: 6, h: 1 }, lunch: { e: 6, h: 1.5 }, teaming: { e: 12, h: 2 }, mixer: { e: 18, h: 3 }, eat: { e: 0, h: 1 }, rfi: { e: 15, h: 3 }, solution: { e: 20, h: 3 }, interview: { e: 8, h: 1 }, vehicleProp: { e: 25, h: 4 },
@@ -46,7 +46,7 @@ export const BALANCE = {
     soleSourceMinRel: 60, soleSourceMax: 4500000, eightAYears: 9, startQualityPerCapture: 0.2, sourcesDaysBeforeRfp: 40,
     forecastLead: [60, 150] as [number, number], samSourcesShare: 0.25,
   },
-  proposal: { sessionPower: 10, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
+  proposal: { sessionPower: 10, staffPower: 2, skillMult: 0.1, capturePerk: 1.4, qualityBase: 35, qualityPerSkill: 6, qualityNoise: 8, libraryMax: 20, startQuality: 30 },
   pricing: { aggressive: 0.97, balanced: 1, premium: 1.04 },
   delivery: { billPerFte: 235000, internCredit: 0.5, fteDays: 20, offFunctionCredit: 0.5, altFunctionCredit: 0.85, crossTrainCost: 6000, crossTrainDays: 45, founderDaysPerSession: 0.5, founderMaxDays: 24, engineerPerk: 2 },
   cpars: { base: 1, coverage: 3, understaffedFrom: 0.9, understaffed: 5, skillPivot: 4, skillWeight: 0.25, contractsWeight: 0.3, pmBonus: 0.3, goodRep: 1, badRep: -2, terminationRep: -8, reprocurementMonths: 2, terminationRel: -25 },

@@ -8,6 +8,7 @@ import { UI } from './hooks';
 import { APPS as DESK_APPS, viewHTML, appBadge, comingUpEvents, btn, cost, leadSel, bdHTML, chanceCls, oppTags, quarterCard, deskState, officeHoursCard, scheduleCard } from './desk';
 import { mails, threads, phoneStore, liveTexts, huddle, CHANNELS, members, chanUnread, ingest, msgUnread, mailUnread, phoneWhen, replyText, giveKudos } from './phone';
 import { PLACES } from '../config/city';
+import * as PR from './os-proposals';
 const { G, money, moneyShort, dateLabel, clockLabel, buyer, agency, vehicle, winChance, rel, FUNCTIONS, CPARS, hasCert, pastPerfCount, ttm } = A as any;
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
@@ -91,7 +92,7 @@ export const PINNED = ['overview', 'mail', 'relay', 'crm', 'quill', 'grid', 'pod
 export const GROUPS = ['Work', 'Office', 'Company', 'You', 'System'];
 /** Where a desk app id lives on the OS: which app, which tab. */
 export function deskRoute(id: string, arg?: string): { app: string; tab?: string; sub?: any } {
-  if (id === 'props') { const S = G.S, p = arg && S.props.find(x => x.id === arg || x.opp.id === arg); return { app: 'quill', sub: p ? { doc: p.id } : {} }; }
+  if (id === 'props') { const S = G.S, p = arg && S.props.find(x => x.id === arg || x.opp.id === arg); return { app: 'quill', sub: p ? { doc: p.id, view: 'work' } : {} }; }
   for (const a of OSAPPS) {
     if (a.desk === id) return { app: a.id };
     const t = a.tabs?.find(x => x[2] === id && x[0] === id) || (id === 'fin' && a.id === 'books' ? ['', '', 'fin'] : null);
@@ -272,13 +273,15 @@ function ppDetail(title, cust, annual, c, rating, bad) {
 const KIND_IC = { doc: GL.quill, sheet: GL.grid, slides: GL.podium, pdf: GL.doc, folder: GL.folder };
 function binderyParts(w): Parts {
   const S = G.S, f = w.sub.folder || 'pp', files = folderFiles(f), sel = files.find(x => x.id === w.sub.file), fd = FOLDERS.find(x => x[0] === f);
-  const side = `<p class="oside-h">Company files</p>${sideList(FOLDERS.map(([k, n]) => [k, n, GL.folder, cnt(folderFiles(k).length)] as any), f, 'folder')}<div class="oside-meter"><small>Proposal library</small><span class="obar"><i style="width:${Math.min(100, S.library / (A.BALANCE.proposal.libraryMax || 10) * 100)}%"></i></span><small>${S.library} reusable sections. Each submitted bid adds one and new proposals start better.</small></div>`;
+  const side = `<p class="oside-h">Company files</p>${sideList(FOLDERS.map(([k, n]) => [k, n, GL.folder, cnt(folderFiles(k).length)] as any), f, 'folder')}<div class="oside-meter"><small>Proposal library</small><span class="obar"><i style="width:${Math.min(100, S.library / (A.BALANCE.proposal.libraryMax || 10) * 100)}%"></i></span><small>${esc(PR.libMeterText())}</small></div>`;
+  if (f === 'props') return PR.hubParts(w, side); // the Proposals hub: active, submitted, boilerplate, metrics
   const head = `<div class="bn-path">${ic(GL.folder)}<span>Company files</span>${ic(GL.right)}<b>${esc(fd[1])}</b></div><p class="sub bn-what">${esc(fd[2])}${f === 'pp' ? `. You can cite ${pastPerfCount()} past performance reference${pastPerfCount() === 1 ? '' : 's'} right now.` : ''}</p>`;
   const rows = files.map(x => `<button class="bn-row ${sel && sel.id === x.id ? 'on' : ''}" data-os="file" data-v="${esc(x.id)}"><span class="bn-ic k-${x.kind}">${ic(KIND_IC[x.kind])}</span><span class="bn-n"><b>${esc(x.name)}</b><small>${esc(x.meta)}</small></span>${x.when ? `<time>${day(x.when)}</time>` : '<time></time>'}${x.tag ? `<i class="otag ${x.tagc || ''}">${esc(x.tag)}</i>` : '<i></i>'}</button>`).join('');
   const prev = sel ? `<div class="bn-prev"><div class="bn-thumb k-${sel.kind}">${ic(KIND_IC[sel.kind])}</div>${sel.detail ? sel.detail() : `<h2>${esc(sel.name)}</h2><p class="sub">${esc(sel.meta)}</p>`}<div class="acts">${sel.open ? `<button class="btn pri sm" data-os="openfile" data-v="${esc(sel.id)}">Open in ${esc(APP_BY[sel.open[0]].name)}</button>` : ''}${sel.act || ''}</div></div>` : `<div class="bn-prev">${empty('Select a file to preview it.', GL.folder)}</div>`;
   return { side, main: `<div class="bn"><div class="bn-list" data-keep="list">${head}${files.length ? `<div class="bn-hdr"><span></span><span>Name</span><span>Date</span><span>Status</span></div>${rows}` : empty('This folder is empty.', GL.folder)}</div>${prev}</div>`, cls: 'fill', sub: fd[1] };
 }
 function binderyCmd(w, c, v) {
+  if ((w.sub.folder || 'pp') === 'props' && PR.hubCmd(w, c, v)) return true;
   if (c === 'folder') { w.sub.folder = v; w.sub.file = ''; return true; }
   if (c === 'file') { if (w.sub.file === v) { const f = folderFiles(w.sub.folder || 'pp').find(x => x.id === v); if (f?.open) UI.osOpen(f.open[0], { sub: f.open[1] }); } w.sub.file = v; return true; }
   if (c === 'openfile') { const f = folderFiles(w.sub.folder || 'pp').find(x => x.id === v); if (f?.open) UI.osOpen(f.open[0], { sub: f.open[1] }); return true; }
@@ -286,12 +289,10 @@ function binderyCmd(w, c, v) {
 }
 
 // ---------- Quill (word processor) ----------
-const SECTIONS_BIG = ['Executive summary', 'Understanding of the requirement', 'Technical approach', 'Management approach', 'Staffing and key personnel', 'Past performance', 'Price narrative'];
-const SECTIONS_SMALL = ['Quote summary', 'What we will deliver', 'Who does the work', 'Price'];
 function propText(p) {
   const S = G.S, o = p.opp, b = buyer(o.office), co = S.player.company, fte = o.lcats.reduce((a, l) => a + l.n, 0);
   const roles = o.lcats.map(l => `${l.n} ${FUNCTIONS[l.fn].noun.toLowerCase()}${l.n > 1 ? 's' : ''}`).join(', ');
-  const kp = o.kp && S.employees.find(e => e.id === o.kp), pp = S.pastPerf.filter(x => !x.bad).slice(-3), pb = o.tier === 'vehicle' ? null : A.priceBuild(o, p.price);
+  const kp = o.kp && S.employees.find(e => e.id === o.kp), pp = S.pastPerf.filter(x => !x.bad).slice(-3), pb = o.tier === 'vehicle' ? null : A.priceBuild(o, p.price, A.priceFactor(p));
   const ev = A.evalVisible(o) ? A.EVAL_NAME[A.evalOf(o)].toLowerCase() : '';
   if (o.tier === 'micro' || o.tier === 'vehicle') return [
     [`${co} offers to deliver ${o.title} for ${b?.name || 'the agency'}.`, `Work starts within ten days of award.`],
@@ -305,37 +306,10 @@ function propText(p) {
     ['One program manager is accountable for cost, schedule and staffing.', kp ? `${kp.name} is named as key personnel and leads the effort.` : 'Key personnel are not named yet. Evaluators notice.', 'Risks reach the customer within one business day.'],
     [...o.lcats.map(l => `${l.n} ${FUNCTIONS[l.fn].name.toLowerCase()} staff at mid level${o.reqClear ? ', cleared' : ''}.`), 'Recruiters and bench staff cover turnover.'],
     pp.length ? pp.map(x => `${x.title} for ${agency(x.agency)?.name || x.agency}, rated ${CPARS[x.rating]}.`) : ['We have no prior federal references yet, so we cite commercial work. This weakens the volume.'],
-    pb ? [`Our ${p.price} price is ${moneyShort(pb.bid)} a year.`, `Direct labor is ${moneyShort(pb.labor)} for ${+pb.fte.toFixed(1)} FTE, with a wrap rate of ${pb.wrap.toFixed(2)}.`, pb.fee < 0 ? 'At this price the work loses money.' : `Fee before G&A is ${Math.round(pb.fee * 100)}%.`] : ['Pricing follows the vehicle rate card.'],
+    pb ? [`Our ${(p as any).px ? 'custom' : p.price} price is ${moneyShort(pb.bid)} a year.`, `Direct labor is ${moneyShort(pb.labor)} for ${+pb.fte.toFixed(1)} FTE, with a wrap rate of ${pb.wrap.toFixed(2)}.`, pb.fee < 0 ? 'At this price the work loses money.' : `Fee before G&A is ${Math.round(pb.fee * 100)}%.`] : ['Pricing follows the vehicle rate card.'],
   ].map(a => a.filter(Boolean));
 }
-function quillParts(w): Parts {
-  const S = G.S, drafts = S.props.filter(p => !p.submitted).sort((a, b) => a.opp.due - b.opp.due), subs = S.props.filter(p => p.submitted);
-  let doc = w.sub.doc; if (doc !== 'cap' && !S.props.some(p => p.id === doc)) doc = drafts[0]?.id || subs[0]?.id || 'cap';
-  w.sub.doc = doc;
-  const ring = (v: number) => `<i class="qring" style="--p:${Math.round(v)}"></i>`;
-  const item = p => `<button class="oside-i qd ${doc === p.id ? 'on' : ''}" data-os="doc" data-v="${p.id}">${p.submitted ? ic(GL.check) : ring(p.progress)}<span><b>${esc(p.opp.title)}</b><small>${p.submitted ? 'Decision ' + day(p.awardDay) : `Due ${day(p.opp.due)} · ${Math.round(p.progress)}%`}</small></span></button>`;
-  const side = `<p class="oside-h">Drafts</p>${drafts.map(item).join('') || '<p class="oside-e">No proposals in writing. Bid on an open RFP in Beacon.</p>'}${subs.length ? `<p class="oside-h">Submitted</p>${subs.map(item).join('')}` : ''}<p class="oside-h">Library</p><button class="oside-i qd ${doc === 'cap' ? 'on' : ''}" data-os="doc" data-v="cap">${ic(GL.doc)}<span><b>Capability statement</b><small>One page</small></span></button>`;
-  if (doc === 'cap') return { side, tool: `<span class="q-file">${ic(GL.quill)}<b>Capability statement</b><small>Read only. Updates itself from your company record.</small></span><span class="osp"></span><button class="obtn" data-os="open" data-v="caps">Capabilities</button><button class="obtn" data-os="open" data-v="creds">Certifications</button>`, main: `<div class="q-desk"><article class="q-page">${capStatement()}</article></div>`, cls: 'fill', sub: 'Capability statement', foot: `<span>Page 1 of 1</span><span>${S.player.company}</span>` };
-  const p = S.props.find(x => x.id === doc), o = p.opp, ch = winChance(o, p), busy = !!S.busy;
-  const secs = o.tier === 'micro' || o.tier === 'vehicle' ? SECTIONS_SMALL : SECTIONS_BIG, text = propText(p), n = secs.length;
-  let words = 0;
-  const body = secs.map((s, i) => {
-    const f = Math.max(0, Math.min(1, p.progress / 100 * n - i)), lines = text[i] || [], k = Math.round(lines.length * f), shown = lines.slice(0, k);
-    words += shown.join(' ').split(/\s+/).filter(Boolean).length * 38;
-    const state = f >= 1 ? 'done' : f > 0 ? 'now' : 'todo';
-    return `<section class="q-sec ${state}"><h3><span>${i + 1}.</span> ${esc(s)}<i>${f >= 1 ? 'Drafted' : f > 0 ? Math.round(f * 100) + '%' : 'Not started'}</i></h3>${shown.length || state === 'now' ? `<p>${esc(shown.join(' '))}${state === 'now' ? '<span class="q-cursor"></span>' : ''}</p>` : ''}${f < 1 ? `<div class="q-ghost">${'<i></i>'.repeat(Math.max(1, Math.min(3, lines.length - k + 1)))}</div>` : ''}</section>`;
-  }).join('');
-  const notes = [...(p.reviews || []).map(k => [A.REVIEWS[k].name, A.REVIEWS[k].blurb, k]), ...((p as any).qa ? [['RFP questions', 'Asked the contracting officer how the bid will be evaluated.', 'qa']] : [])];
-  const page = `<article class="q-page"><header class="q-title"><small>${esc(buyer(o.office)?.name || '')} · ${esc(o.naics ? 'NAICS ' + o.naics : agency(o.agency)?.name || '')}</small><h1>${esc(o.title)}</h1><p>${o.tier === 'micro' || o.tier === 'vehicle' ? 'Quote' : 'Volume I: Technical and management proposal'} · ${esc(S.player.company)}</p><p class="q-due">${p.submitted ? `Submitted. Decision around ${day(p.awardDay)}.` : `Due ${dateLabel(o.due, { weekday: 'long', month: 'long', day: 'numeric' })}`}</p>${p.submitted ? '<i class="q-stamp">Submitted</i>' : ''}</header>${body}</article>`;
-  const side2 = `<aside class="q-notes">${notes.map(([nm, t, k]) => `<div class="q-note ${k}"><b>${esc(nm)}</b><p>${esc(t)}</p></div>`).join('')}
-    ${p.submitted ? `<div class="q-note"><b>Evaluated</b><p>Win chance at submission ${p.chance}%.</p></div>${(p as any).orals ? `<div class="q-note gold"><b>Orals</b><p>${(p as any).orals.done ? 'Presented.' : A.oralsOpen(p) ? 'Open now. Present before the award date.' : 'Scheduled ' + day((p as any).orals.day) + '.'}</p><button class="btn sm" data-os="open" data-v="podium:o:${p.id}">Open the deck in Podium</button></div>` : ''}` : `<div class="q-ins"><h4>Lead</h4>${leadSel('prop', p)}<h4>Win chance</h4>${bdHTML(A.winBreakdown(o, p), `<b class="${chanceCls(ch)}">${ch}%</b> now. See why`, ch + '%', 'Total (kept between 1 and 90)')}<h4>Writing</h4>${(() => { const pv = A.proposalSessionPreview(p).progress; return bdHTML(pv, 'About ' + Math.round(pv.raw()) + '% per session', Math.round(pv.raw()) + '%', 'Per session'); })()}${A.complianceRisk(p) ? `<p class="sub warnline">No pink team yet: about ${Math.round(A.complianceRisk(p) * 100)}% of big bids without one get rejected as non-compliant.</p>` : ''}</div>`}</aside>`;
-  const rv = o.tier === 'micro' || o.tier === 'vehicle' ? '' : `<span class="q-sep"></span>${`<button class="qb ${(p as any).qa ? 'done' : ''}" data-act="qa" data-id="${p.id}" ${!A.qaReady(p) || busy ? 'disabled' : ''} title="Ask the contracting officer questions about the RFP">${(p as any).qa ? ic(GL.check) : ''}<b>RFP questions</b><small>${(p as any).qa ? 'Asked' : A.qaReady(p) ? cost('qa').replace(/<\/?small>/g, '') : 'Closed'}</small></button>`}${Object.entries(A.REVIEWS).map(([k, r]) => { const done = (p.reviews || []).includes(k); return `<button class="qb rv-${k} ${done ? 'done' : ''}" data-act="review" data-id="${p.id}|${k}" ${done || !A.reviewReady(p, k) || busy ? 'disabled' : ''} title="${esc(r.blurb)}">${done ? ic(GL.check) : ''}<b>${r.name}</b><small>${done ? 'Done' : p.progress < r.at ? `At ${r.at}%` : cost('review').replace(/<\/?small>/g, '')}</small></button>`; }).join('')}`;
-  const tool = p.submitted ? `<span class="q-file">${ic(GL.quill)}<b>${esc(o.title)}</b><small>Submitted ${(p as any).orals && A.oralsOpen(p) ? '· orals open' : ''}</small></span><span class="osp"></span>${(p as any).orals && A.oralsOpen(p) ? btn('Present orals', 'mg', 'pitch', 'gold sm') : ''}`
-    : `<button class="qb pri" data-act="write" data-id="${p.id}" ${busy ? 'disabled' : ''}>${ic(GL.quill)}<span><b>Write</b><small>${cost('writeProp').replace(/<\/?small>/g, '')}</small></span></button>${rv}<span class="osp"></span>${o.tier === 'vehicle' ? '' : `<button class="qb ico" data-os="open" data-v="grid:p:${p.id}">${ic(GL.grid)}<span><b>Pricing</b><small>${p.price[0].toUpperCase() + p.price.slice(1)}</small></span></button>`}<button class="qb gold" data-act="submit" data-id="${p.id}" ${p.progress < 100 ? 'disabled' : ''}><b>Submit</b><small>${p.progress >= 100 ? 'Ready' : 'At 100%'}</small></button><button class="qb ghost" data-act="drop" data-id="${p.id}"><b>Drop</b><small>Stop bidding</small></button>`;
-  const due = o.due - S.day;
-  return { side, tool, main: `<div class="q-desk"><div class="q-wrap">${page}${side2}</div></div>`, cls: 'fill', sub: o.title,
-    foot: `<span>${n} sections · about ${words.toLocaleString()} words</span><span>Progress <b>${Math.round(p.progress)}%</b></span><span>Quality <b>${p.quality}</b>/100</span><span>Win chance <b class="${chanceCls(ch)}">${ch}%</b></span>${p.submitted ? '' : `<span class="${due <= 3 ? 'bad' : ''}">${due > 0 ? `Due in ${due} day${due === 1 ? '' : 's'}` : due === 0 ? 'Due today' : 'Past due'}</span>`}` };
-}
+function quillParts(w): Parts { return PR.quillParts(w); }
 function capStatement() {
   const S = G.S, held = Object.entries(S.vehicles).filter(([, v]) => v.status === 'held').map(([k]) => vehicle(k).name), certs = S.player.certs.filter(c => hasCert(c));
   const fns = {}; for (const e of S.employees) fns[e.fn] = (fns[e.fn] || 0) + 1;
@@ -347,7 +321,7 @@ function capStatement() {
     <section class="q-sec done"><h3>Differentiators</h3>${caps.length ? `<ul>${caps.map(c => `<li>${esc(c.name)}: ${esc(c.text)}</li>`).join('')}</ul>` : '<p>Fast to start, senior attention on every task.</p>'}</section>
     <section class="q-sec done"><h3>Company data</h3><dl class="odl"><dt>Size</dt><dd>${A.isSmall() ? 'Small business' : 'Other than small'}</dd><dt>Socioeconomic</dt><dd>${certs.length ? esc(certs.join(', ')) : 'None'}</dd><dt>Vehicles</dt><dd>${held.length ? esc(held.join(', ')) : 'Open market'}</dd><dt>SAM</dt><dd>${S.registered ? 'Active' : 'Not registered'}</dd><dt>Point of contact</dt><dd>${esc(S.player.name)}, founder</dd></dl></section>`;
 }
-function quillCmd(w, c, v) { if (c === 'doc') { w.sub.doc = v; return true; } return false; }
+function quillCmd(w, c, v) { return PR.quillCmd(w, c, v); }
 
 // ---------- Tabula (spreadsheet) ----------
 type Cell = { v?: string; f?: string; c?: string; h?: string; span?: number };
@@ -361,37 +335,6 @@ function sheetHTML(w, rows: Cell[][], ncol: number, widths: number[]) {
   return `<div class="sh"><div class="sh-fx"><b>${sel}</b><i>fx</i><span>${esc(shown)}</span></div><div class="sh-scroll" data-keep="sheet"><table class="sh-t">${colg}<thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
 }
 const usd0 = v => (v < 0 ? '-$' : '$') + Math.round(Math.abs(v)).toLocaleString('en-US');
-function priceSheet(w, p) {
-  const o = p.opp, S = G.S, B = A.BALANCE, clr = o.reqClear ? 'Secret' : 'None', builds = ['aggressive', 'balanced', 'premium'].map(x => [x, A.priceBuild(o, x)] as [string, any]);
-  const pb = A.priceBuild(o, p.price), fr = B.people.fringe, ptw = A.priceToWin(o);
-  const R: Cell[][] = [];
-  R.push([{ v: 'Price build-up', c: 'h1', span: 5 }]);
-  R.push([{ v: 'Opportunity', c: 'sl' }, { v: o.title, span: 4 }]);
-  R.push([{ v: 'Customer', c: 'sl' }, { v: buyer(o.office)?.name || '', span: 4 }]);
-  R.push([{ v: 'Period', c: 'sl' }, { v: `${o.months} months`, c: 'num' }, { v: 'Evaluation', c: 'sl' }, { v: A.evalVisible(o) ? A.EVAL_NAME[A.evalOf(o)] : 'Unknown until RFP questions or capture', span: 2 }]);
-  R.push([]);
-  R.push([{ v: 'Labor category', c: 'hdr' }, { v: 'FTE', c: 'hdr num' }, { v: 'Annual rate', c: 'hdr num' }, { v: 'Annual cost', c: 'hdr num' }, { v: 'Notes', c: 'hdr' }]);
-  const r0 = R.length + 1;
-  for (const l of o.lcats) { const rate = A.marketPay(l.fn, 'mid', clr), i = R.length + 1; R.push([{ v: FUNCTIONS[l.fn].name }, { v: String(l.n), c: 'num in' }, { v: usd0(rate), c: 'num in', f: `=MARKETPAY("${l.fn}","mid","${clr}")` }, { v: usd0(rate * l.n), c: 'num', f: `=B${i}*C${i}` }, { v: o.reqClear ? 'Cleared' : '', c: 'mut' }]); }
-  const rl = R.length; const dl = R.length + 1;
-  R.push([{ v: 'Direct labor', c: 'b' }, { v: String(+pb.fte.toFixed(1)), c: 'num b', f: `=SUM(B${r0}:B${rl})` }, {}, { v: usd0(pb.labor), c: 'num b', f: `=SUM(D${r0}:D${rl})` }, {}]);
-  R.push([{ v: 'Fringe benefits' }, { v: Math.round(fr * 100) + '%', c: 'num in' }, {}, { v: usd0(pb.labor * fr), c: 'num', f: `=D${dl}*B${dl + 1}` }, { v: 'Health, leave, payroll taxes', c: 'mut' }]);
-  const ovh = pb.cost - pb.labor - pb.labor * fr;
-  R.push([{ v: 'Overhead' }, {}, {}, { v: usd0(ovh), c: 'num', f: `=B${dl}*OVERHEAD_PER_HEAD*12` }, { v: 'Office, IT and bench per head', c: 'mut' }]);
-  R.push([{ v: 'Total cost', c: 'b tot' }, { c: 'tot' }, { c: 'tot' }, { v: usd0(pb.cost), c: 'num b tot', f: `=SUM(D${dl}:D${dl + 2})` }, { c: 'tot' }]);
-  R.push([]);
-  const hr = R.length + 1;
-  R.push([{ v: 'Price option', c: 'hdr' }, ...builds.map(([x]) => ({ v: x[0].toUpperCase() + x.slice(1) + (ptw === x ? ' (PTW)' : ''), c: 'hdr num' + (p.price === x ? ' pick' : '') })), { v: '', c: 'hdr' }]);
-  R.push([{ v: 'Bid price per year' }, ...builds.map(([x, q], i) => ({ v: usd0(q.bid), c: 'num' + (p.price === x ? ' pick' : ''), f: `=VALUE*${A.BALANCE.pricing[x]}` })), {}]);
-  R.push([{ v: 'Fee before G&A' }, ...builds.map(([x, q], i) => ({ v: (q.fee * 100).toFixed(1) + '%', c: 'num' + (q.fee < 0 ? ' neg' : '') + (p.price === x ? ' pick' : ''), f: `=(${COLS[i + 1]}${hr + 1}-D${dl + 3})/${COLS[i + 1]}${hr + 1}` })), {}]);
-  R.push([{ v: 'Wrap rate' }, ...builds.map(([x, q], i) => ({ v: q.wrap.toFixed(2) + 'x', c: 'num' + (p.price === x ? ' pick' : ''), f: `=${COLS[i + 1]}${hr + 1}/D${dl}` })), {}]);
-  R.push([{ v: 'Contract value' }, ...builds.map(([x, q]) => ({ v: usd0(q.bid * o.months / 12), c: 'num' + (p.price === x ? ' pick' : '') })), {}]);
-  R.push([{ v: 'Use this price', c: 'sl' }, ...builds.map(([x]) => ({ h: p.submitted ? (p.price === x ? '<b>Submitted</b>' : '') : `<button class="sh-btn ${p.price === x ? 'on' : ''}" data-act="price" data-id="${p.id}" data-v="${x}">${p.price === x ? 'Chosen' : 'Choose'}</button>`, c: 'ctr' + (p.price === x ? ' pick' : '') })), {}]);
-  R.push([]);
-  R.push([{ v: ptw ? `Price to win: ${ptw}. The solution workshop told you what this customer will pay for.` : 'Price to win unknown. Run a solution workshop during capture to learn it.', c: 'note', span: 5 }]);
-  if (pb.fee < 0) R.push([{ v: 'The chosen price loses money on every hour billed.', c: 'note bad', span: 5 }]);
-  return sheetHTML(w, R, 5, [210, 120, 120, 130, 220]);
-}
 function pnlSheet(w) {
   const S = G.S, ms = S.months.slice(-8);
   if (!ms.length) return empty(`Your first month closes on ${day(31)}. The income statement fills in then.`, GL.grid);
@@ -418,12 +361,12 @@ function gridParts(w): Parts {
   const sheets: [string, string][] = [...props.map(p => ['p:' + p.id, 'Price: ' + p.opp.title.slice(0, 26)] as [string, string]), ['pnl', 'Income statement'], ['rates', 'Indirect rates']];
   let sh = w.sub.sheet; if (!sheets.some(s => s[0] === sh)) sh = sheets[0][0]; w.sub.sheet = sh;
   const p = sh.startsWith('p:') && S.props.find(x => x.id === sh.slice(2));
-  const main = p ? priceSheet(w, p) : sh === 'pnl' ? pnlSheet(w) : ratesSheet(w);
-  const tool = `<span class="q-file">${ic(GL.grid)}<b>${esc(p ? p.opp.title + ', price volume' : sh === 'pnl' ? 'Income statement' : 'Indirect rates')}</b><small>${p ? (p.submitted ? 'Submitted, locked' : 'Pick a price in the Use this price row') : 'Read only. Fills in from the books.'}</small></span><span class="osp"></span>${p ? `<button class="obtn" data-os="open" data-v="quill:${p.id}">${ic(GL.quill)}Open the proposal</button>` : '<button class="obtn" data-os="open" data-v="fin">' + ic(GL.books) + 'Open Tally</button>'}`;
+  const main = p ? PR.priceSheet(w, p) : sh === 'pnl' ? pnlSheet(w) : ratesSheet(w);
+  const tool = `<span class="q-file">${ic(GL.grid)}<b>${esc(p ? p.opp.title + ', price volume' : sh === 'pnl' ? 'Income statement' : 'Indirect rates')}</b>${p ? '' : '<small>Read only. Fills in from the books.</small>'}</span>${p ? PR.priceSummary(p) : ''}<span class="osp"></span>${p ? `<button class="obtn" data-os="open" data-v="quill:${p.id}">${ic(GL.quill)}Open the proposal</button>` : '<button class="obtn" data-os="open" data-v="fin">' + ic(GL.books) + 'Open Tally</button>'}`;
   const foot = `<div class="sh-tabs">${sheets.map(([k, n]) => `<button class="${k === sh ? 'on' : ''}" data-os="sheet" data-v="${esc(k)}">${esc(n)}</button>`).join('')}</div>`;
   return { tool, main, foot, cls: 'fill', sub: sheets.find(s => s[0] === sh)[1] };
 }
-function gridCmd(w, c, v) { if (c === 'sheet') { w.sub.sheet = v; w.sub.cell = 'A1'; return true; } if (c === 'cell') { w.sub.cell = v; return true; } return false; }
+function gridCmd(w, c, v, el) { if (PR.gridCmd(w, c, v, el)) return true; if (c === 'sheet') { w.sub.sheet = v; w.sub.cell = 'A1'; return true; } if (c === 'cell') { w.sub.cell = v; return true; } return false; }
 
 // ---------- Podium (slides) ----------
 type Slide = { t: string; h: string; k?: string };
@@ -566,4 +509,4 @@ export const DESK_ICONS: { id: string; label: string; app: string; sub?: any; gl
   { id: 'qbr', label: 'Business review', app: 'podium', sub: { deck: 'qbr', slide: 0 }, glyph: GL.slides, c: '#c4532b' },
   { id: 'guide', label: 'Guide', app: 'guide', glyph: GL.doc, c: '#5d6b7e' },
 ];
-export { GL };
+export { GL, propText, capStatement, sheetHTML };

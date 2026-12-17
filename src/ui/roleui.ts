@@ -106,7 +106,7 @@ function groupAdds(ms, p) {
   const fx = ms[0].role.fx, out = [], sorted = ms.slice().sort((a, b) => b.share - a.share);
   const w = sorted.reduce((a, m, i) => a + m.share * (fx['p.write'] || 0) * (DIM_W[i] ?? 0.4), 0);
   const qd = sorted.reduce((a, m, i) => a + Math.min(1, 0.4 + m.share) * (DIM[i] ?? 0.1), 0);
-  if (fx['p.write']) out.push(`writes ${(w * A.BALANCE.proposal.sessionPower / p.opp.effort * 100).toFixed(1)}%/day`);
+  if (fx['p.write']) out.push(`writes ${(w * A.BALANCE.proposal.sessionPower * A.BALANCE.proposal.staffPower / p.opp.effort * 100).toFixed(1)}%/day`);
   if (fx['p.qual']) out.push(`+${(fx['p.qual'] * qd).toFixed(1)} quality`);
   if (fx['p.tech']) out.push('technical volume');
   if (fx['p.edit']) out.push('editing');
@@ -128,7 +128,7 @@ export function propCrewHTML(p) {
   const groups = new Map(); for (const m of t.members) { let g = groups.get(m.role.id); if (!g) groups.set(m.role.id, g = []); g.push(m); }
   const names = ms => { const ns = ms.map(m => esc(m.e.name) + (m.lead ? ' <i>(lead)</i>' : '')); return ns.length > 3 ? ns.slice(0, 3).join(', ') + ` and ${ns.length - 3} more` : ns.join(', '); };
   return `<div class="pcrew"><h4>Proposal team</h4>
-    <p class="sub">${t.members.length} ${t.members.length === 1 ? 'person' : 'people'} · about ${t.perDay.toFixed(1)}% a day${need ? ` · ${eta === Infinity ? 'not moving' : eta <= daysLeft ? `done in about ${eta} day${eta === 1 ? '' : 's'}` : `<b class="bad">needs about ${eta} days, ${daysLeft} left</b>`}` : ''} · quality heading to about ${Math.round(Math.min(100, t.qualTarget + S.library))}, swinging ${t.noise <= 2.5 ? 'plus or minus 2' : 'plus or minus 5'} a day</p>
+    <p class="sub">${t.members.length} ${t.members.length === 1 ? 'person' : 'people'} · about ${t.perDay.toFixed(1)}% a day${need ? ` · ${eta === Infinity ? 'not moving' : eta <= daysLeft ? `done in about ${eta} day${eta === 1 ? '' : 's'}` : `<b class="bad">needs about ${eta} days, ${daysLeft} left</b>`}` : ''} · quality heading to about ${Math.round(Math.min(100, t.qualTarget + A.libFor(p.opp).bonus))}, swinging ${t.noise <= 2.5 ? 'plus or minus 2' : 'plus or minus 5'} a page</p>
     <div class="seats">${seatTags}</div>
     ${[...groups.values()].map(ms => `<div class="crow"><span><i>${esc(ms[0].role.name)}${ms.length > 1 ? ` × ${ms.length}` : ''}</i></span><span>${names(ms)}</span><span class="adds">${esc(groupAdds(ms, p))}</span></div>`).join('')}
     ${t.parts.length ? `<p class="sub">Quality from the team: ${t.parts.map(([l, v]) => `${esc(l.toLowerCase())} ${v > 0 ? '+' : ''}${v}`).join(', ')}.</p>` : ''}

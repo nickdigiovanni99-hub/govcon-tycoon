@@ -28,6 +28,7 @@ export * from './sim/goals';
 export * from './config/states';
 export * from './sim/actions';
 export * from './sim/bids';
+export * from './sim/propwork';
 export * from './sim/finance';
 export * from './sim/office';
 export * from './sim/achievements';
