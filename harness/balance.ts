@@ -126,6 +126,13 @@ function manage(st: Strategy) {
     hireFor(l.fn, 'c:' + c.id, c.annual / Math.max(1, k.req) / 1.3);
   }
   for (const r of S.reqs.filter(r => (r as any).tag?.startsWith('c:') && !S.contracts.some(c => 'c:' + c.id === (r as any).tag))) A.closeReq(r.id);
+  // the COO is the one mandatory executive: hire one when the story asks for it
+  if (!process.env.NOCOO && A.cooNeeded() && !A.hasCOO() && S.cash > burn) {
+    let r = S.reqs.find(x => (x as any).tag === 'coo');
+    if (!r) { r = A.openReq({ fn: 'pm', level: 'c', clearance: 'None', mode: 'remote', salary: A.marketPay('pm', 'c', 'None'), title: 'Chief Operating Officer', posting: 'boards' })!; if (r) (r as any).tag = 'coo'; }
+    const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
+    if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); }
+  }
   if (st.corp) {
     const n = S.employees.length;
     const want: [string, A.FnId, number][] = [['prop', 'prop', n >= 12 ? 1 + Math.floor(n / 25) : 0], ['recruit', 'recruit', n >= 8 ? 1 + Math.floor(n / 25) : 0],
