@@ -92,7 +92,7 @@ export function monthlyGrowth() {
   // promotion readiness: people who qualify (lifecycle.ts promoBlock) and wait too long start to feel passed over
   const ready: string[] = [];
   for (const e of S.employees) {
-    const x = e as any, band = LEVELS.find(l => l.id === e.level), ok = !!band && e.skill > band.skill[1] && !promoBlock(e); // outgrown their band
+    const x = e as any, band = LEVELS.find(l => l.id === e.level), ok = !!band && !x.cof && !x.pre && e.skill > band.skill[1] && !promoBlock(e); // outgrown their band
     if (!ok) { delete x.ready; delete x.passed; continue; }
     if (x.ready == null) { x.ready = S.day; ready.push(e.name); }
     const w = S.day - x.ready; x.passed = w >= 240 ? 2 : w >= 120 ? 1 : 0; if (!x.passed) delete x.passed;
