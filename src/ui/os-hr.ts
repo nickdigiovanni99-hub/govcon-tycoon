@@ -37,9 +37,9 @@ const CSS = `
 .hr-score{display:flex;gap:18px;align-items:center}.hr-score h2{margin:0}.hr-score p{margin:4px 0 0;color:var(--os-mut);font-size:13px}
 .hr-div{display:flex;flex-direction:column;gap:7px;font-size:12.5px}
 .hr-div>div{display:grid;grid-template-columns:132px minmax(0,1fr) 46px;gap:10px;align-items:center}
-.hr-div .tr{position:relative;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--os-bd) calc(50% - 1px),var(--os-bd) calc(50% + 1px),transparent calc(50% + 1px))}
-.hr-div .tr i{position:absolute;top:2px;height:10px;border-radius:4px}
-.hr-div .tr i.p{left:50%;background:var(--hv-pos);border-radius:0 4px 4px 0}.hr-div .tr i.n{right:50%;background:var(--hv-neg);border-radius:4px 0 0 4px}
+.hr-div .hr-dt{position:relative;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--os-bd) calc(50% - 1px),var(--os-bd) calc(50% + 1px),transparent calc(50% + 1px))}
+.hr-div .hr-dt i{position:absolute;top:2px;height:10px;border-radius:4px}
+.hr-div .hr-dt i.p{left:50%;background:var(--hv-pos);border-radius:0 4px 4px 0}.hr-div .hr-dt i.n{right:50%;background:var(--hv-neg);border-radius:4px 0 0 4px}
 .hr-div b{text-align:right;font-variant-numeric:tabular-nums}
 .hr-div span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hr-leg{display:flex;gap:14px;font-size:11.5px;color:var(--os-mut);margin-top:8px}.hr-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -66,6 +66,7 @@ const CSS = `
 .hr-trk .dot{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--hv-pos);box-shadow:0 0 0 2px var(--card);cursor:default}
 .hr-trk .dot.lo{background:var(--hv-neg)}
 .hr-trk .dot:hover{transform:scale(1.25)}
+.hr-trk .dn{position:absolute;top:-6px;margin-left:8px;font-style:normal;font-size:10.5px;font-weight:700;color:var(--os-mut)}
 .hr-axis{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) 64px;gap:12px;font-size:11px;color:var(--os-mut)}.hr-axis div{display:flex;justify-content:space-between}
 .hr-brow .cr{text-align:right;font-variant-numeric:tabular-nums;font-weight:650}.hr-brow .cr.lo{color:var(--red)}
 .otbl td small{display:block;color:var(--os-mut);font-size:11.5px}
@@ -93,7 +94,7 @@ const seg = (cmd, cur, opts) => `<div class="oseg">${opts.map(([v, l]) => `<butt
 function ring(v, label = 'of 100') { return `<div class="hr-ring ${cls(v)}" style="--v:${v}"><div><b>${v}</b><small>${label}</small></div></div>`; }
 function divBars(rows) {
   const max = Math.max(2, ...rows.map(r => Math.abs(r.v)));
-  return `<div class="hr-div" role="img" aria-label="Morale drivers">${rows.map(r => { const w = Math.min(50, Math.abs(r.v) / max * 50); return `<div data-tip="${esc(r.tip || `${r.l}: ${sgn(r.v)} morale on average`)}"><span>${esc(r.l)}</span><span class="tr">${r.v ? `<i class="${r.v > 0 ? 'p' : 'n'}" style="width:${w}%"></i>` : ''}</span><b>${sgn(r.v)}</b></div>`; }).join('')}</div>
+  return `<div class="hr-div" role="img" aria-label="Morale drivers">${rows.map(r => { const w = Math.min(50, Math.abs(r.v) / max * 50); return `<div data-tip="${esc(r.tip || `${r.l}: ${sgn(r.v)} morale on average`)}"><span>${esc(r.l)}</span><span class="hr-dt">${r.v ? `<i class="${r.v > 0 ? 'p' : 'n'}" style="width:${w}%"></i>` : ''}</span><b>${sgn(r.v)}</b></div>`; }).join('')}</div>
     <div class="hr-leg"><span><i style="background:var(--hv-pos)"></i>Lifts morale</span><span><i style="background:var(--hv-neg)"></i>Drags it down</span></div>`;
 }
 function locked(need) {
@@ -166,6 +167,13 @@ function groups() {
   for (const e of S.employees) { if (e.cof) continue; const k = A.titleKey(e); let g = m.get(k); if (!g) m.set(k, g = { title: k, fn: e.fn, level: e.level, ppl: [] }); g.ppl.push(e); }
   return [...m.values()].sort((a, b) => b.ppl.length - a.ppl.length || a.title.localeCompare(b.title));
 }
+/** One dot per distinct salary; a count when several people share it. */
+function dots(ppl, X) {
+  const m = new Map(); for (const e of ppl) { const k = Math.round(e.salary / 1000); let a = m.get(k); if (!a) m.set(k, a = []); a.push(e); }
+  return [...m.values()].slice(0, 40).map(a => { const e = a[0], c = a.reduce((s, x) => s + A.compa(x), 0) / a.length, lo = a.some(x => A.compa(x) < 0.88);
+    const tip = a.length === 1 ? `${e.name}: ${A.money(e.salary)}, ${Math.round(c * 100)}% of market${e.clearance !== 'None' ? ' (' + e.clearance + ')' : ''}` : `${a.length} people at ${A.money(e.salary)}: ${a.slice(0, 3).map(x => x.name).join(', ')}${a.length > 3 ? ' and others' : ''}. ${Math.round(c * 100)}% of market on average.`;
+    return `<i class="dot ${lo ? 'lo' : ''}" style="left:${X(e.salary)}%" data-tip="${esc(tip)}"></i>${a.length > 1 ? `<em class="dn" style="left:${X(e.salary)}%">${a.length}</em>` : ''}`; }).join('');
+}
 function compView(w) {
   const S = G.S, gs = groups(), C = A.comp(), L = A.hoursLen(), ot = A.otHours(), dept = w.sub.dept || 'all';
   const shown = gs.filter(g => dept === 'all' || (A.DEPARTMENTS.find(d => d.id === dept)?.fns || []).includes(g.fn));
@@ -181,7 +189,7 @@ function compView(w) {
   if (!rows.length) h += `<p class="sub">Nobody to compare yet.</p>`;
   else h += `<div class="hr-axis"><span></span><div><span>${short(lo)}</span><span>${short((lo + hi) / 2)}</span><span>${short(hi)}</span></div><span style="text-align:right">vs market</span></div><div class="hr-bench">${rows.map((g, i) => {
     const b = bands[i], cr = g.ppl.reduce((a, e) => a + A.compa(e), 0) / g.ppl.length;
-    return `<div class="hr-brow"><div class="t"><b>${esc(g.title)}</b><small>${g.ppl.length} ${g.ppl.length === 1 ? 'person' : 'people'} · market ${short(b.mid)}</small></div><div class="hr-trk"><i class="band" style="left:${X(b.lo)}%;width:${X(b.hi) - X(b.lo)}%"></i><i class="mid" style="left:${X(b.mid)}%"></i>${g.ppl.slice(0, 40).map(e => { const c = A.compa(e); return `<i class="dot ${c < 0.88 ? 'lo' : ''}" style="left:${X(e.salary)}%" data-tip="${esc(`${e.name}: ${A.money(e.salary)}, ${Math.round(c * 100)}% of market${e.clearance !== 'None' ? ' (' + e.clearance + ')' : ''}`)}"></i>`; }).join('')}</div><span class="cr ${cr < 0.88 ? 'lo' : ''}">${Math.round(cr * 100)}%</span></div>`; }).join('')}</div>${shown.length > rows.length ? `<p class="sub" style="margin-top:8px">${shown.length - rows.length} smaller titles not shown. Pick a department to narrow it.</p>` : ''}`;
+    return `<div class="hr-brow"><div class="t"><b>${esc(g.title)}</b><small>${g.ppl.length} ${g.ppl.length === 1 ? 'person' : 'people'} · market ${short(b.mid)}</small></div><div class="hr-trk"><i class="band" style="left:${X(b.lo)}%;width:${X(b.hi) - X(b.lo)}%"></i><i class="mid" style="left:${X(b.mid)}%"></i>${dots(g.ppl, X)}</div><span class="cr ${cr < 0.88 ? 'lo' : ''}">${Math.round(cr * 100)}%</span></div>`; }).join('')}</div>${shown.length > rows.length ? `<p class="sub" style="margin-top:8px">${shown.length - rows.length} smaller titles not shown. Pick a department to narrow it.</p>` : ''}`;
   h += `</section>`;
   // pay types
   h += `<section class="ocard"><h2>How each position is paid</h2><p class="sub">Non-exempt staff earn time and a half past 8 hours a day; hourly staff are paid for the hours the office runs. Front desk, help desk, office support and interns cannot be exempt: calling them exempt on long days invites a wage claim.</p>
@@ -203,8 +211,8 @@ const st = (k, t) => `<span class="hr-st ${k}"><i></i>${esc(t)}</span>`;
 function stepCell(s, okT, waitT) { return s.done != null ? (s.done > G.S.day ? st('wait', `${waitT} ${day(s.done)}`) : st('ok', okT)) : s.miss != null ? (s.miss < 0 ? st('na', 'Not needed') : st('bad', 'Skipped')) : st('wait', 'Waiting'); }
 function flowView(w) {
   const S = G.S, L = A.life(), r = A.runner(), on = A.pendingStarts(), off = A.openOff(), prob = A.inProbation(), dec = L.dec, todo = A.lifeWork();
-  const who = r === 'hr' ? `${A.hrOrg().lead?.name || 'HR'} runs the paperwork` : r === 'peo' ? 'Your PEO runs most of the paperwork. Access revocation is still on IT or you.' : 'Nobody runs this but you. Each step waits until you do the paperwork.';
-  let h = `<div class="ohero"><div><h1>Workflows</h1><p>Offer, background check, clearance verification, laptop and accounts, orientation, probation. Then, at the end: exit interview, equipment and access. ${esc(who)}</p></div>${todo.length ? `<button class="obtn pri" data-os="hrchore">Do the paperwork (${todo.length})</button>` : ''}</div>`;
+  const who = r === 'hr' ? `${A.hrOrg().lead?.name || 'HR'} runs the paperwork.` : r === 'peo' ? 'Your PEO runs most of the paperwork. Access revocation is still on IT or you.' : 'Nobody runs this but you. Each step waits until you do the paperwork.';
+  let h = `<div class="ohero"><div><h1>Workflows</h1><p>Offer, background check, clearance verification, laptop and accounts, orientation, probation. Then, at the end: exit interview, equipment and access. ${esc(who)}</p></div></div>`;
   const s = L.stats;
   h += `<div class="okpis"><div class="okpi"><span>Waiting to start</span><b>${on.length}</b><small>${s.days && s.delays ? `starts ran ${Math.round(s.days / s.delays)} days late on average` : 'hired, checks running'}</small></div><div class="okpi"><span>In probation</span><b>${prob.length}</b><small>${s.passed} passed, ${s.cut} let go</small></div>
     <div class="okpi"><span>Offboarding open</span><b>${off.length}</b><small>${s.late} late revocation${s.late === 1 ? '' : 's'} so far</small></div><div class="okpi"><span>Security incidents</span><b>${s.incidents}</b><small>from accounts left open</small></div></div>`;

@@ -9,7 +9,7 @@ import { post } from '../core/ledger';
 import type { Person } from '../core/state';
 import { planValue, perkValue, vestKeep, ben, setUnlimited } from './benefits';
 import { payMorale, payFlight, typeMorale, compa, monthlyComp } from './comp';
-import { life, hrTier, hrOrg, dailyLife, runner as lifeRunner } from './lifecycle';
+import { life, hrTier, hrOrg, dailyLife } from './lifecycle';
 import { moraleTarget } from './derived';
 import { itState } from './itops';
 
@@ -132,7 +132,6 @@ function stayRound() {
 export function dailyHR() {
   const S = G.S; if (!S) return;
   dailyLife();
-  const dbg = (globalThis as any).process?.env?.HRDBG; if (dbg && S.day % 60 === 0) { const L = life(), E = engagement(); console.log(`d${S.day} heads ${S.employees.length} pre ${S.employees.filter((e: any) => e.pre).length} cases ${L.cases.length} work ${JSON.stringify(L.stats)} eng ${E.score} quits ${S.stats.quits} run ${(lifeRunner())} cash ${Math.round(S.cash)} energy ${Math.round(S.energy)}`); }
   const P = life().prog, md = B.time.monthDays;
   if (P.stay && hrTier() >= 2 && S.day - (P.stayLast ?? -999) >= 90) stayRound();
   if ((S.day - 1) % md === 0) {
