@@ -1,4 +1,5 @@
 import { politicsMorale, traitOf } from './politics';
+import { appBoost, softwareMonthly } from './apps';
 import { rapportMorale } from './hosting';
 import { dressMorale } from './culture';
 import { hasCap } from './capabilities';
@@ -77,7 +78,7 @@ export function focusShare(e: Person) { return FOCUS[areasOf(e).length - 1] || 0
 export function isCOO(e: Person) { return e.level === 'c' && (e.fn === 'pm' || /operating/i.test(String((e as any).title || ''))); }
 /** Working in the office: collaboration and focus from the build-out lift output. Hybrid gets half. */
 export function inOfficeMult(e: Person) {
-  if (e.mode === 'remote') return 1;
+  if (e.mode === 'remote') return 1 + appBoost('del.remote');
   const o = officeStats(), k = e.mode === 'onsite' ? 1 : 0.5;
   return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1));
 }
@@ -93,7 +94,7 @@ export function creditLimit() { return (B.finance.creditBase + G.S.ar * B.financ
 export function capacity() { return B.win.capacityBase + ttm() * B.win.capacityTtm + G.S.employees.length * B.win.capacityPerHead; }
 export function overheadSavings() {
   const f = B.finance;
-  return (hasCap('erp') ? 0.05 : 0) + (hasCap('shared') ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), teamStat('f.indirect') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
+  return appBoost('fin.indirect') + (hasCap('erp') ? 0.05 : 0) + (hasCap('shared') ? 0.05 : 0) + Math.min(f.financeWsMax + (G.S.player.bg === 'finance' ? f.financePerk : 0), teamStat('f.indirect') * f.financeWsDiscount + (G.S.player.bg === 'finance' ? f.financePerk : 0));
 }
 export function titleOf(e: Person) {
   if (e.title) return e.title;
@@ -132,7 +133,7 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) * (1 - upkeepDiscount()) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy();
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) * (1 - upkeepDiscount()) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() + softwareMonthly();
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {

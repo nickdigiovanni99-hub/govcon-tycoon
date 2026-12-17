@@ -396,7 +396,7 @@ function finView() {
   }
   if (FIN === 'pnl') {
     const prev = months.length > 1 ? A.pnl(months[months.length - 2]) : null;
-    const rows = [['Revenue', 'revenue'], ['Direct labor', 'direct'], ['Fringe benefits', 'fringe'], ['Overhead, rent and bench', 'overhead'], ['G&A', 'ga'], ['Bid, proposal and BD', 'bpbd'], ['Operating income (EBITDA)', 'operating'], ['Interest', 'interest'], ['Net income', 'net']];
+    const rows = [['Revenue', 'revenue'], ['Direct labor', 'direct'], ['Fringe benefits', 'fringe'], ['Overhead, rent, software and bench', 'overhead'], ['G&A', 'ga'], ['Bid, proposal and BD', 'bpbd'], ['Operating income (EBITDA)', 'operating'], ['Interest', 'interest'], ['Net income', 'net']];
     const neg = new Set(['direct', 'fringe', 'overhead', 'ga', 'bpbd', 'interest']);
     const cell = (v, k) => `<td class="num ${['operating', 'net'].includes(k) && v < 0 ? 'bad' : ''}">${neg.has(k) && v ? '(' + money(v) + ')' : money(v)}</td>`;
     return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? 'Month ' + months[months.length - 2].m : 'Prior'}</th><th class="num">Last 12 months</th></tr></thead><tbody>
@@ -413,7 +413,8 @@ function finView() {
     </tbody></table></section>`;
   }
   const tx = S.ledger.slice(-80).reverse();
-  return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Income statement</th><th class="num">Cash</th></tr></thead><tbody>
+  const sw = S.ledger.filter(t => t.a === 'software' && t.d > S.day - 31), swT = -sw.reduce((a, t) => a + t.cash, 0);
+  return head + `${swT ? `<section class="card"><h2>Software and subscriptions</h2><p class="sub">${usd(swT)} in the last 30 days across ${A.ownedApps().length} installed tool${A.ownedApps().length === 1 ? '' : 's'}; ${usd(A.softwareMonthly())} bills on the 1st. <button class="btn ghost sm" data-os="open" data-v="depot">Manage in Depot</button></p><table class="fin"><tbody>${sw.slice(-14).reverse().map(t => `<tr><td>${dateLabel(t.d, { month: 'short', day: 'numeric' })}</td><td>${esc(t.m || '')}</td><td class="num">${usd(t.cash)}</td></tr>`).join('')}</tbody></table></section>` : ''}<section class="card scroll"><table class="fin"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Income statement</th><th class="num">Cash</th></tr></thead><tbody>
     ${tx.map(t => `<tr><td>${dateLabel(t.d, { month: 'short', day: 'numeric' })}</td><td>${ACC[t.a]}</td><td>${esc(t.m || '')}</td><td class="num">${t.pl ? usd(t.pl) : ''}</td><td class="num">${t.cash ? usd(t.cash) : ''}</td></tr>`).join('')}
   </tbody></table></section>`;
 }
@@ -806,9 +807,9 @@ const VIEWS = {
           return `<div class="appl"><canvas width="112" height="112" data-look="${a.id}" class="av big"></canvas><div><h4>${esc(a.name)}</h4>
             ${A.contactsText(a) ? `<p class="knows">Knows people at ${esc(A.contactsText(a))}</p>` : ''}<p>Skill ${skillGuess(a)}${a.known ? '' : ' (from resume)'} · asks ${money(a.ask)} · wants ${a.wantsMode === 'any' ? 'any mode' : a.wantsMode}${a.hub ? ' · lives in a HUBZone' : ''}</p>
             <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE.people.applicantDays)}</p>
-            <div class="acts" style="margin-top:6px">${a.known ? '' : btn('Interview ' + cost('interview'), 'interview', r.id + ':' + a.id, 'sm', !!S.busy)} ${btn(`Offer (${ac}% yes)`, 'offer', r.id + ':' + a.id, 'pri sm')}</div></div></div>`;
+            <div class="acts" style="margin-top:6px">${a.known ? '' : btn('Interview ' + cost('interview'), 'interview', r.id + ':' + a.id, 'sm', !!S.busy)} ${btn(`Offer (${ac}% yes)`, 'offer', r.id + ':' + a.id, 'pri sm')} <button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${a.id}" title="See their Rolodeck profile before you interview">Profile</button></div></div></div>`;
         }).join('')}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join('')}
-      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map(c => `<div class="row"><div><b>${esc(c.name)}</b><small>${esc(titleOf(c))} · skill ${c.skill} · ${money(c.salary)}${A.contactsText(c) ? ` · knows people at ${esc(A.contactsText(c))}` : ''}</small></div><div class="acts" style="margin:0">${btn('Hire remote', 'hire', c.id + '|remote', 'sm')}${btn('On-site', 'hire', c.id + '|onsite', 'sm', free <= 0)}</div></div>`).join('')}</section>` : ''}
+      ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map(c => `<div class="row"><div><b>${esc(c.name)}</b><small>${esc(titleOf(c))} · skill ${c.skill} · ${money(c.salary)}${A.contactsText(c) ? ` · knows people at ${esc(A.contactsText(c))}` : ''}</small></div><div class="acts" style="margin:0"><button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${c.id}">Profile</button>${btn('Hire remote', 'hire', c.id + '|remote', 'sm')}${btn('On-site', 'hire', c.id + '|onsite', 'sm', free <= 0)}</div></div>`).join('')}</section>` : ''}
       <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
       <div class="bands">${LEVELS.map(l => `<div><span>${l.name}</span><i style="margin-left:${l.min / 4500}%;width:${Math.max(1.2, (l.max - l.min) / 4500)}%"></i><small>${moneyShort(l.min)}${l.max !== l.min ? '–' + moneyShort(l.max) : ''}</small></div>`).join('')}</div></section>`;
   },

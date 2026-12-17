@@ -3,6 +3,7 @@
 import { G, log, toast, money, modal } from './ctx';
 import { ttm, pastPerfCount } from './derived';
 import { post } from '../core/ledger';
+import { APPS, appOwned, appBlock, appUsage, appMonthly } from './apps';
 
 export interface CareerTier { id: string; name: string; blurb: string; need: { ttm?: number; wins?: number; heads?: number; pp?: number; prime?: boolean }; reward: { rep?: number; contacts?: number; energy?: number; cash?: number } }
 export const CAREER_TIERS: CareerTier[] = [
@@ -118,6 +119,7 @@ const DEFS: Def[] = [
   { id: 'review', key: 'c:review', text: () => 'Run a color team review', n: () => 1, xp: 70, ok: () => G.S.props.some(p => !p.submitted) },
   { id: 'talk', key: 'c:talk', text: n => `Check in with ${n} of your people`, n: () => 2 + G.rng.int(0, 2), xp: 50, ok: () => G.S.employees.length > 1 },
   { id: 'learn', key: 'c:learn', text: () => 'Take a course', n: () => 1, xp: 60 },
+  { id: 'tool', key: 's:tools', text: () => ((G.S.stats as any).tools ? 'Install another software tool from Depot' : 'Install your first software tool from Depot'), n: () => 1, xp: 70, ok: () => APPS.some(a => !appOwned(a.id) && !appBlock(a) && appUsage(a.id).adoption >= 0.5 && appMonthly(a) * 12 + (a.price || 0) < ttm() * 0.01 + 1500) },
 ];
 function value(key: string) { const [t, k] = key.split(':'); return t === 's' ? ((G.S.stats as any)[k] || 0) : (car().cnt[k] || 0); }
 export function challenges(): Challenge[] { return car().wk?.list || []; }

@@ -7,6 +7,7 @@ import { dressMeetMult } from './culture';
 import { recordTask, burnoutCostMult } from './wellbeing';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
+import { appBoost } from './apps';
 import { learnIntel } from './intel';
 import { G, log, toast, changed, clockLabel, dateLabel, money } from './ctx';
 import { mastery, buffActive, MINIGAMES } from './minigames';
@@ -30,6 +31,8 @@ import { fly, curCity } from './travel';
 import { cityOf } from '../config/cities';
 import { hostPartner, socialize, teamSocial, stretch, homeGymExercises, HOME_GYM_MULT } from './hosting';
 
+/** What one of your own courses costs: less with an e-learning library. */
+export const courseCost = () => Math.round((B.actions as any).course.cost * (1 - appBoost('train.cost')));
 // Actions cost energy now and take game time: the CEO is busy until the clock catches up.
 let pendingHours = 0;
 export function spend(energy: number, hours: number) {
@@ -192,9 +195,9 @@ export const ACTIONS: Record<string, ActionFn> = {
     gainXP(tech ? 'tech' : 'lead', 7); log(`You put in a day of delivery on ${c.title}.`); return '';
   },
   course: (skill) => {
-    const S = G.S; if (S.cash < A.course.cost) return `Courses cost $${A.course.cost}.`;
+    const S = G.S, fee = courseCost(); if (S.cash < fee) return `Courses cost $${fee}.`;
     const e = spend(A.course.e, A.course.h); if (e) return e;
-    post(S, { d: S.day, a: 'training', pl: -A.course.cost, cash: -A.course.cost, m: 'Course: ' + SKILL_NAMES[skill as SkillId] });
+    post(S, { d: S.day, a: 'training', pl: -fee, cash: -fee, m: 'Course: ' + SKILL_NAMES[skill as SkillId] });
     gainXP(skill as SkillId, 18); log(`You took an online course in ${SKILL_NAMES[skill as SkillId]}.`); return '';
   },
   books: () => {

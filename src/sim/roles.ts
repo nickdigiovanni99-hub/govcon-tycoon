@@ -19,6 +19,7 @@ import { hasCap } from './capabilities';
 import { addPrel, prel } from './partners';
 import { evalOf } from './opps';
 import type { Person, Proposal, Opp, Contract } from '../core/state';
+import { statMult } from './apps';
 
 const LVI = (l: string) => LEVEL_IDS.indexOf(l as 'mid');
 const MID = LVI('mid');
@@ -64,7 +65,7 @@ function build() {
   return (cache = { k, real, shown, directed, deciders, roles });
 }
 /** A team's summed effect (hidden talent included). shown=true leaves talent out, for anything the player sees. */
-export function teamStat(s: string, shown = false) { const c = build(); return (shown ? c.shown : c.real)[s] || 0; }
+export function teamStat(s: string, shown = false) { const c = build(), v = (shown ? c.shown : c.real)[s] || 0; return v ? v * statMult(s) : 0; }
 /** True when someone with delegation authority works in this workstream, so juniors there get work handed to them. */
 export function wsDirected(ws: string) { return build().directed.has(ws); }
 /** Working: self-directed, or directed by a teammate. Otherwise they only do what you hand them. */

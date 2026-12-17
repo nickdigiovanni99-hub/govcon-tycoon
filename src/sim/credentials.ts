@@ -5,6 +5,7 @@ import { post } from '../core/ledger';
 import { AGENCIES } from '../config/content';
 import type { Opp } from '../core/state';
 import { ttm, wsCount } from './derived';
+import { appBoost } from './apps';
 
 export interface Cred { id: string; name: string; cost: number; days: number; minHeads: number; minTtm: number; needs?: string; blurb: string }
 export const CREDS: Cred[] = [
@@ -16,6 +17,9 @@ export const CREDS: Cred[] = [
 ];
 type Held = Record<string, { status: 'pending' | 'held'; done: number }>;
 const held = (): Held => ((G.S as any).creds ||= {});
+/** Compliance tooling shortens the road to a credential; a DCAA-ready ERP makes the accounting-system audit cheaper. */
+export const credDays = (c: Cred) => Math.round(c.days * (1 - appBoost('cred.speed')));
+export const credCost = (c: Cred) => Math.round(c.cost * (c.id === 'dcaa' ? 1 - appBoost('cred.dcaa') : 1));
 export const hasCred = (id: string) => held()[id]?.status === 'held';
 export const credStatus = (id: string) => held()[id];
 export function credBlocker(c: Cred): string {
@@ -24,16 +28,17 @@ export function credBlocker(c: Cred): string {
   if (S.employees.length < c.minHeads) return `Needs ${c.minHeads} employees`;
   if (ttm() < c.minTtm) return `Needs ${moneyShort(c.minTtm)} in yearly revenue`;
   if (c.needs === 'finance' && wsCount('finance') <= 0) return 'Needs someone on the Finance team';
-  if (S.cash < c.cost) return `Needs ${moneyShort(c.cost)} cash`;
+  if (S.cash < credCost(c)) return `Needs ${moneyShort(credCost(c))} cash`;
   return '';
 }
 export function startCred(id: string): string {
   const S = G.S, c = CREDS.find(x => x.id === id); if (!c) return 'Unknown certification.';
   const why = credBlocker(c); if (why) return why;
   if (held()[id]) return 'Already under way.';
-  post(S, { d: S.day, a: 'ga', pl: -c.cost, cash: -c.cost, m: `${c.name}: consultants and audit` });
-  held()[id] = { status: 'pending', done: S.day + c.days };
-  log(`You started ${c.name}. The audit is set for ${dateLabel(S.day + c.days, { month: 'short', day: 'numeric', year: 'numeric' })}.`, 'good');
+  const cost = credCost(c), days = credDays(c);
+  post(S, { d: S.day, a: 'ga', pl: -cost, cash: -cost, m: `${c.name}: consultants and audit` });
+  held()[id] = { status: 'pending', done: S.day + days };
+  log(`You started ${c.name}. The audit is set for ${dateLabel(S.day + days, { month: 'short', day: 'numeric', year: 'numeric' })}.`, 'good');
   return '';
 }
 export function dailyCreds() {
