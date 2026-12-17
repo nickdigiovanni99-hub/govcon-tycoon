@@ -6,6 +6,7 @@ import { moveHome, friendDinner } from './homes';
 import { hasPerk, PERKS } from './perks';
 import { dressMeetMult } from './culture';
 import { recordTask, burnoutCostMult } from './wellbeing';
+import { lifeAct, lifeStep, lifeSocial } from './life';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { appBoost } from './apps';
@@ -143,6 +144,8 @@ export const ACTIONS: Record<string, ActionFn> = {
   stretch: () => stretch(spend),
   moveHome: (arg) => { const [id, mode] = String(arg).split('|'); return moveHome(id, mode || 'rent', spend); },
   friendDinner: () => friendDinner(spend, hasDiningTable()),
+  life: (arg) => lifeAct(String(arg), spend),
+  lifeStep: (arg) => lifeStep(String(arg), spend),
   partner: (arg) => { const [co, kind] = String(arg).split('|'); const r = partnerOuting(co, kind, spend, G.S.player.skills.bd); if (!r) gainXP('bd', 5); return r; },
   minigame: (id) => { const d = MINIGAMES[id || '']; if (!d) return 'Unknown game.'; return spend(d.e, d.h); },
   register: () => {
@@ -393,7 +396,7 @@ function haveHere(act: string) {
 }
 const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
-  cook: 'Cooking', moveHome: 'Moving house', friendDinner: 'Dinner with friends', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
+  cook: 'Cooking', moveHome: 'Moving house', friendDinner: 'Dinner with friends', life: 'With family and friends', lifeStep: 'Personal life', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
   interview: 'Interviewing', host: 'Hosting a partner at the office', socialize: 'Spending time with your team', teamSocial: 'At the team social', stretch: 'Stretching', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
 };
@@ -404,6 +407,7 @@ export function doAction(name: string, arg?: string) {
   const err = ACTIONS[name](arg);
   if (err) { toast(err, 'bad'); return err; }
   recordTask(name, pendingHours, arg); careerAct(name); storyAct(name);
+  if (name === 'mixer' || name === 'network' || name === 'coffee') lifeSocial(name);
   if (pendingHours > 0) {
     if (G.instant) S.hour += pendingHours;
     else S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours };

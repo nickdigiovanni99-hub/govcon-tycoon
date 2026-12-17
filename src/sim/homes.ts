@@ -1,3 +1,4 @@
+import { lifeSaw } from './life';
 // Where the founder lives: the D.C. housing ladder. You start in a rented studio in Clarendon and can rent or buy
 // bigger places as the money comes in. Rent, mortgage, HOA, property tax and utilities come out of your personal
 // account every month. Moving takes an afternoon and a moving crew; your furniture comes along (into the new place
@@ -125,7 +126,7 @@ export function friendDinner(spend: (e: number, h: number) => string, hasTable: 
   if (S.friendDinner === S.day) return 'You already had people over today.';
   const e = spend(6, 2.5); if (e) return e;
   payPersonal(45 + 15 * homePrestige(), 'Groceries for a dinner at home');
-  S.friendDinner = S.day; const wb = S.wb; const relief = 5 + homePrestige();
+  S.friendDinner = S.day; lifeSaw(['friend', 'sibling', 'partner'], 8); const wb = S.wb; const relief = 5 + homePrestige();
   if (wb) { wb.day && (wb.day.rec = true); wb.burn = Math.max(0, wb.burn - relief); }
   S.energy = Math.min(S.maxEnergy, S.energy + 4);
   log(`You cooked for friends at your place. Long dinner, too much wine, a lot of laughing. Burnout -${relief}.`, 'good'); changed(); return '';

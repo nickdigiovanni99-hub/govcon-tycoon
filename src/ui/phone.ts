@@ -64,12 +64,12 @@ type Contact = { id: string; name: string; sub: string; grp: string; cost: strin
 function contacts(): Contact[] {
   const S = G.S as any, out: Contact[] = [], st = store(), ACT = A.BALANCE.actions;
   const once = (k: string, why: string) => st.calls[k] === S.day ? why : '';
-  const home = (k, name, sub, label, h, gain) => out.push({ id: k, name, sub, grp: 'Family and friends', cost: `${Math.round(h * 60)} min`,
-    call: () => { const w = once(k, `You already talked to ${name.split(' ')[0]} today.`); if (w) return w; const e = A.adminTask(label, 0, h); if (e) return e;
-      st.calls[k] = S.day; const wb = S.wb; if (wb) { wb.day.rec = true; wb.burn = Math.max(0, wb.burn - gain); } S.energy = Math.min(S.maxEnergy, S.energy + 3); A.changed(); return ''; },
-    done: name === 'Mom' ? 'She wanted to hear everything. You feel lighter.' : 'Twenty minutes of nonsense and old stories. Exactly what you needed.' });
-  home('mom', 'Mom', 'Mobile', 'Calling home', 0.5, 2);
-  home('friend', friendName(), 'Old friend', 'Catching up with a friend', 0.5, 2);
+  for (const p of A.myLife().ppl) {
+    if (p.rel === 'kid' && S.day - (p.born ?? -9999) < 365 * 4) continue;
+    const bd = A.birthdaysToday().includes(p);
+    out.push({ id: 'f:' + p.id, name: p.name, sub: `${p.rel === 'partner' ? A.STATUS_NAME[A.lifeStatus()] : A.REL_NAME[p.rel]} · ${A.bondWord(p.bond).toLowerCase()}${bd ? ' · birthday today' : ''}`, grp: 'Family and friends', cost: '2 energy · 30 min',
+      call: () => A.doAction('life', p.id + '|call') });
+  }
   for (const p of A.PRIME_PROFILES) {
     const r = A.prel(p.co), known = S.partners?.[p.co];
     out.push({ id: 'p:' + p.co, name: p.exec, sub: `${p.title}, ${p.co} · ${A.tierOf(r).name}${known ? '' : ' (cold call)'}`, grp: 'Partners', cost: `${A.PARTNER_OUTINGS.call.e} energy · ${A.PARTNER_OUTINGS.call.h}h`,

@@ -2,6 +2,7 @@
 export * from './core/rng';
 export * from './sim/ctx';
 export * from './sim/wellbeing';
+export * from './sim/life';
 export * from './sim/backoffice';
 export * from './sim/rooms';
 export { FURN, FURN_BY_ID, CATEGORIES } from './config/furniture';

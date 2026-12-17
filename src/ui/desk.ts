@@ -499,6 +499,7 @@ export function comingUpEvents(): Mile[] {
       else if ((c.monthsDone + 1) % 12 === 0) ev.push({ ...base, d: close, k: 'Option year exercise' });
     }
   }
+  for (const b of A.birthdaysSoon(14)) ev.push({ d: S.day + b.in, k: 'Birthday', title: b.p.rel === 'mom' || b.p.rel === 'dad' ? `${b.p.name}'s birthday` : `${b.p.name.split(' ')[0]}'s birthday`, stage: 'Personal', app: 'me', hot: b.in === 0 });
   ev.sort((a, b) => a.d - b.d || (b.value || 0) - (a.value || 0));
   return ev;
 }
@@ -847,6 +848,7 @@ const VIEWS = {
     const curve = BALANCE.energy.curve;
     return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div><div class="ph-act">${btn('Change your look', 'wardrobe', '')}</div></header>
       ${scheduleCard()}
+      ${lifeCard()}
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi('Personal account', usd(A.personal()), 'Yours, separate from the company')}${kpi('Company cash', usd(S.cash), 'What the business can spend')}${kpi('Your ownership', Math.round((S.ownership ?? 1) * 100) + '%', S.ownership < 1 ? 'Partners own the rest' : 'All yours')}</div>
       ${A.portfolio().length || A.holdings().length ? `<h3 class="mini">Real estate${A.holdings().length ? `, ${usd(A.equity())} equity in rentals` : ''}</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}${A.holdings().map(h => `<div class="re"><span>${esc(h.name)}<small class="sub"> ${h.occ >= 1 ? 'fully leased' : h.occ > 0 ? Math.round(h.occ * 100) + '% leased' : 'vacant'}, ${usd(h.rentMo)}/mo rent</small></span><span>Owe ${usd(h.loan)}</span><b>Worth ${usd(h.value)}</b>${btn('Sell', 'sellprop', h.id)}</div>`).join('')}` : ''}
         ${A.holdings().length ? '' : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}
@@ -951,6 +953,8 @@ export function onDeskClick(ev) {
     case 'phone': if (phoneOverlay()) closeOverlay(); else openPhone(); return;
     case 'gpsto': UI.gpsTo(id); return;
     case 'do': doAction(id); break;
+    case 'life': doAction('life', id); break;
+    case 'lifestep': doAction('lifeStep', id); break;
     case 'research': doAction('research', id); break;
     case 'industry': doAction('industryDay', id); break;
     case 'track': { const o = S.opps.find(x => x.id === id); if (o) { o.tracked = true; A.log(`You added ${o.title} to your pursuits.`); } break; }
@@ -1148,6 +1152,25 @@ function careerCard() {
     <h3>This week's challenges</h3><div class="chal">${ch.map(c => { const p = A.challengeProgress(c); return `<div class="${c.done ? 'done' : ''}"><span>${esc(c.text)}</span><small>${c.done ? 'Done' : `${p}/${c.goal} · +${c.xp} XP`}</small><div class="cbar"><i style="width:${Math.min(100, p / c.goal * 100)}%"></i></div></div>`; }).join('') || '<p class="sub">New challenges arrive Monday.</p>'}</div>
     <p class="sub" style="margin-top:8px">Clear all three for a sweep: contacts, reputation and bonus XP, and a bigger XP multiplier each week in a row.</p></section>`;
 }
+/** Founder app: the people outside the company (sim/life.ts). */
+function lifeCard() {
+  const S = G.S as any, L = A.myLife(), st = A.nextStep(), soon = A.birthdaysSoon(14), mood = A.lifeMood();
+  const who = (p) => p.rel === 'mom' || p.rel === 'dad' ? p.name : p.name;
+  const age = (p) => p.born != null ? Math.max(0, Math.floor((S.day - p.born) / 365)) : null;
+  const row = (p) => {
+    const acts = A.LIFE_ACTS.filter(a => a.who(p) && !(p.rel === 'kid' && a.id === 'call' && (age(p) ?? 9) < 4));
+    const bday = soon.find(x => x.p === p);
+    return `<div class="lp"><span class="lp-who"><b>${esc(who(p))}</b><small>${p.rel === 'kid' ? `Your kid${age(p) != null ? `, ${age(p) === 0 ? 'newborn' : age(p) + ' years old'}` : ''}` : p.rel === 'partner' ? A.STATUS_NAME[L.status] : p.rel === 'mom' || p.rel === 'dad' ? 'Parent' : A.REL_NAME[p.rel]}${bday ? ` · <span class="${bday.in === 0 ? 'bad' : ''}">${bday.in === 0 ? 'birthday today' : `birthday in ${bday.in} day${bday.in === 1 ? '' : 's'}`}</span>` : ''}</small></span>
+      <span class="lp-bond" title="Bond ${Math.round(p.bond)} of 100"><i style="width:${Math.round(p.bond)}%" class="${p.bond < 30 ? 'low' : p.bond >= 70 ? 'hi' : ''}"></i></span><small class="lp-word">${A.bondWord(p.bond)}</small>
+      <span class="lp-acts">${acts.map(a => { const why = A.lifeBlock(p.id, a.id); return `<button class="btn sm ${a.id === 'call' ? '' : 'ghost'}" data-act="life" data-id="${p.id}|${a.id}" ${why ? `disabled title="${esc(why)}"` : `title="${a.e} energy · ${a.h >= 1 ? a.h + 'h' : Math.round(a.h * 60) + ' min'}${a.cost ? ' · $' + a.cost.toLocaleString() : ''}"`}>${a.label}</button>`; }).join('')}</span></div>`;
+  };
+  const crush = L.crush ? `<p class="sub">You met <b>${esc(L.crush.name)}</b> at ${esc(L.crush.where)}. Call them within three weeks or it goes cold.</p>` : '';
+  return `<section class="card lifec"><h2>Family and friends <small class="sub">${A.STATUS_NAME[L.status]} · ${mood >= 62 ? 'your people have your back' : mood >= 45 ? 'could use more of you' : 'you have been a ghost'}</small></h2>
+    <p class="sub">Bonds fade when you only work. Call, show up and remember birthdays: close bonds ease burnout every day, and a partner you ignore becomes trouble at home.</p>
+    <div class="lpl">${L.ppl.map(row).join('')}</div>${crush}
+    ${st ? `<div class="lnext"><span><b>${esc(st.label)}</b><small>${esc(st.why)}</small></span>${st.act ? btn(st.ok ? 'Do it' : 'Not yet', 'lifestep', st.act, st.ok ? 'gold' : 'ghost', !st.ok) : ''}</div>` : ''}</section>`;
+}
+
 function wellCard() {
   const b = A.burnout(), d = A.wellbeingNotes(), S = G.S;
   const state = b >= 85 ? 'Burned out' : b >= 60 ? 'Running on fumes' : b >= 30 ? 'Stretched' : 'Fresh';

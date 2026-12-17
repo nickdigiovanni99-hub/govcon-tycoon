@@ -1,3 +1,4 @@
+import { dailyPersonal } from './life';
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { dailySecurity } from './fcl';
 import { dailyExecsAll } from './execs';
@@ -46,7 +47,7 @@ function dailyTick() {
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled(); dailyDelivery(); dailyRoles(); dailyApps(); dailyWeb(); dailyNet();
-  dailyCareer();
+  dailyCareer(); dailyPersonal();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
   dailyPeople(); dailyCreds(); dailyExecsAll(); dailyIT(); dailyHR(); dailySecurity();
