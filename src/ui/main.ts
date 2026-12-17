@@ -26,6 +26,8 @@ import './os-it';
 import './os-hr';
 import './os-matrix';
 import './os-programs';
+// Programs dashboard groups staffing by the seat each person holds
+(A as any).setLcatSource((e: any, c: any) => { const m = (A as any).seatMatch(c).find((x: any) => x.e && x.e.id === e.id); return m ? { key: m.seat.lcat.id, name: m.seat.lcat.name } : null; });
 import './os-certs';
 import './os-marketing';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;

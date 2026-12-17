@@ -201,3 +201,4 @@ export function sponsorCert(eid: string, name: string): string {
   e.certT = { name, done: S.day + CERT_DAYS }; e.morale = Math.min(100, e.morale + 3);
   log(`${e.name} started studying for the ${name}. Exam in about ${CERT_DAYS} days.`); return '';
 }
+

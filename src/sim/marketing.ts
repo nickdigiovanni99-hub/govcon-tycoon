@@ -61,7 +61,7 @@ export const CAMPAIGNS: CampDef[] = [
   { k: 'crm', name: 'Customer relationship campaign', needs: ['writer', 'cmo'], days: 60, budgets: [6000, 15000, 30000], what: 'Customer newsletters, quarterly value reports and executive check-ins with the offices you already serve.', measures: 'Customer satisfaction and relationships' },
   { k: 'recruit', name: 'Recruiting brand campaign', needs: ['designer', 'cmo'], days: 45, budgets: [8000, 20000, 40000], what: 'Employer brand: a careers page that sells, employee stories and job ads with real photos. More applicants on every open requisition.', measures: 'Applicants and brand awareness' },
 ];
-export const TIER_NAME = ['Small', 'Medium', 'Large'];
+export const CAMP_SIZE = ['Small', 'Medium', 'Large'];
 const TIER_MULT = [1, 2.1, 3.6];
 export interface CampRes { leads: number; pipe: number; apps: number; aware: number; partners: number; rel: number; sat: number; contacts: number; won: number; rep: number }
 export interface Camp { id: string; k: CampKind; t: number; start: number; end: number; budget: number; by: string; byName: string; eff: number; res: CampRes; p0?: number; acc?: number; done?: boolean }
@@ -108,12 +108,12 @@ export function startCampaign(k: CampKind, t = 0): string {
   let who = ownerFor(d), by = who?.id || 'me', byName = who ? who.name : 'You';
   if (!who) { if (S.energy < FOUNDER_EVENT_E) return `You need ${FOUNDER_EVENT_E} energy to work the conference yourself.`; S.energy -= FOUNDER_EVENT_E; }
   const budget = d.budgets[t], m = mktState();
-  post(S, { d: S.day, a: 'ga', pl: -budget, cash: -budget, m: `Marketing: ${d.name} (${TIER_NAME[t].toLowerCase()})` });
+  post(S, { d: S.day, a: 'ga', pl: -budget, cash: -budget, m: `Marketing: ${d.name} (${CAMP_SIZE[t].toLowerCase()})` });
   m.cur.spend += budget;
   const c: Camp = { id: 'mk' + (m.seq++), k, t, start: S.day, end: S.day + d.days, budget, by, byName, eff: Math.round(effFor(d, who) * TIER_MULT[t] * 100) / 100, res: zero(), acc: 0 };
   if (k === 'partner') c.p0 = partnerCount();
   m.camps.unshift(c); if (m.camps.length > 30) { const i = m.camps.findIndex((x, j) => j > 10 && x.done); if (i > 0) m.camps.splice(i, 1); }
-  log(`${who ? `${who.name} started` : 'You signed up for'} a ${TIER_NAME[t].toLowerCase()} ${d.name.toLowerCase()} campaign (${money(budget)}, ${d.days} days).`, 'good');
+  log(`${who ? `${who.name} started` : 'You signed up for'} a ${CAMP_SIZE[t].toLowerCase()} ${d.name.toLowerCase()} campaign (${money(budget)}, ${d.days} days).`, 'good');
   return '';
 }
 export function stopCampaign(id: string): string { const c = activeCamps().find(x => x.id === id); if (!c) return ''; c.done = true; c.end = G.S.day; log(`You stopped the ${CAMPAIGNS.find(d => d.k === c.k)!.name.toLowerCase()} campaign early. The budget is spent.`); return ''; }

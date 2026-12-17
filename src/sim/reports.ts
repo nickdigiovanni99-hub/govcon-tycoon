@@ -344,10 +344,10 @@ export function sender(code: string, role = ''): { name: string; title: string; 
 export const customerContact = (office: string) => sender('o:' + office);
 
 type Render = (m: SimMail) => { subj: string; body: string; cat: string };
-const RENDER: Record<string, Render> = {};
-export function mailRenderer(t: string, fn: Render) { RENDER[t] = fn; }
+function R(): Record<string, Render> { const g = globalThis as any; return g.__mailRender ||= {}; }
+export function mailRenderer(t: string, fn: Render) { R()[t] = fn; }
 /** Subject, plain-text body and category for a message. Text is built here, at read time. */
-export function mailText(m: SimMail): { subj: string; body: string; cat: string } { const r = RENDER[m.t]; return r ? r(m) : { subj: m.s || 'Message', body: m.b || '', cat: 'team' }; }
+export function mailText(m: SimMail): { subj: string; body: string; cat: string } { const r = R()[m.t]; return r ? r(m) : { subj: m.s || 'Message', body: m.b || '', cat: 'team' }; }
 
 const DOC_KIND: Record<string, string> = { pipe: 'pipeline deck', hr: 'HR stats pack', ctr: 'contracts status sheet', fin: 'monthly close', prog: 'program status', port: 'delivery portfolio status', rec: 'hiring funnel' };
 mailRenderer('wr', m => {
