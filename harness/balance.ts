@@ -137,14 +137,15 @@ function manage(st: Strategy) {
     let r = S.reqs.find(x => (x as any).tag === 'coo');
     if (!r) { r = A.openReq({ fn: 'pm', level: 'c', clearance: 'None', mode: 'remote', salary: A.marketPay('pm', 'c', 'None'), title: 'Chief Operating Officer', posting: 'boards' })!; if (r) (r as any).tag = 'coo'; }
     const a = r && [...r.applicants].sort((x, y) => y.skill - x.skill)[0];
-    if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); if (A.hasCOO()) COO_DAYS.push(S.day); }
+    if (a) { a.wantsMode = 'any'; A.offer(r.id, a.id); if (A.hasCOO()) { COO_DAYS.push(S.day); if (process.env.COOFREE) S.employees.find(e => A.isCOO(e))!.salary = 1000; } }
   }
   if (st.corp) {
     const n = S.employees.length;
     const want: [string, A.FnId, number][] = [['prop', 'prop', n >= 12 ? 1 + Math.floor(n / 25) : 0], ['recruit', 'recruit', n >= 8 ? 1 + Math.floor(n / 25) : 0],
       ['bd', 'bd', n >= 6 ? 1 + Math.floor(n / 25) : 0], ['hr', 'hr', n >= 20 ? Math.ceil(n / 50) : 0], ['ops', 'admin', n >= 25 ? Math.ceil(n / 40) : 0], ['contracts', 'contracts', n >= 30 ? 1 : 0]];
     for (const [ws, fn, cnt] of want) {
-      if (S.employees.filter(e => e.assign === ws).length >= cnt || S.cash < (st.greedy ? burn * 0.5 : burn * 3)) { S.reqs.filter(r => (r as any).tag === ws).forEach(r => A.closeReq(r.id)); continue; }
+      const cooCover = ['hr', 'ops', 'contracts', 'recruit'].includes(ws) && A.hasCOO() ? 0.5 : 0; // the COO covers the back office at half strength
+      if (S.employees.filter(e => e.assign === ws).length + cooCover >= cnt || S.cash < (st.greedy ? burn * 0.5 : burn * 3)) { S.reqs.filter(r => (r as any).tag === ws).forEach(r => A.closeReq(r.id)); continue; }
       hireFor(fn, ws, 400000);
     }
   }

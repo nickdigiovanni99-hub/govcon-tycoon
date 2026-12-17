@@ -191,16 +191,16 @@ export function levelLock(fn: FnId, level: string, title?: string): string {
   if (S.rep < L.rep) return `Needs reputation ${L.rep} (you have ${rep}).`;
   return '';
 }
-/** Small firms pay executives less than big ones: a first COO at 20 people earns about two thirds of a big firm's. */
+/** Small firms pay executives less than big ones: a first COO at 30 people earns about half of a big firm's. */
 export function execPayFactor(level: string) {
   const n = G.S ? G.S.employees.length : 100;
-  if (level === 'c' || level === 'svp') return Math.min(1, 0.55 + n / 220);
+  if (level === 'c' || level === 'svp') return Math.min(1, 0.35 + n / 200);
   if (level === 'vp') return Math.min(1, 0.7 + n / 300);
   return 1;
 }
 
 // ---------- the COO: the one mandatory hire ----------
-export const COO_AT = { staff: 20, contracts: 8, withStaff: 12, slip: 0.05, slipMax: 0.3 };
+export const COO_AT = { staff: 30, contracts: 16, withStaff: 24, slip: 0.05, slipMax: 0.3 };
 const billable = () => G.S.employees.filter(e => e.assign.startsWith('c:')).length;
 const liveContracts = () => G.S.contracts.filter(c => !c.terminated).length;
 export const cooNeeded = () => billable() >= COO_AT.staff || (liveContracts() >= COO_AT.contracts && billable() >= COO_AT.withStaff);
