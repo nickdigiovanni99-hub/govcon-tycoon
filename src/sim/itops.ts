@@ -69,7 +69,7 @@ type IncKind = 'isp' | 'cloud' | 'global' | 'ssl' | 'patch' | 'laptop' | 'phish'
 export const INC_NAME: Record<IncKind, string> = { isp: 'Office internet outage', cloud: 'Cloud vendor outage', global: 'Global outage of popular sites', ssl: 'Expired SSL certificate', patch: 'Failed patch', laptop: 'Lost laptop', phish: 'Phishing attack', ransom: 'Ransomware', stale: 'Former employee account misused' };
 
 // ---------- state ----------
-export interface Ticket { i: number; k: TicketKind; p: number; t: number; d: number; e: string; n?: string; a: 'y' | 's'; r?: number; w?: string; l?: number; x?: 1 }
+export interface Ticket { i: number; k: TicketKind; p: number; t: number; d: number; e: string; n?: string; a: 'y' | 's'; r?: number; w?: string; o?: number; l?: number; x?: 1 }
 export interface Incident { id: number; k: IncKind; s: number; e: number; aff: number; txt: string; st?: 'contain' | 'notify' | 'done'; dl?: number; out?: string[]; cost?: number; sev?: number; by?: string }
 export interface ITMonth { m: number; t: number; ok: number; ms: number; y: number; lh: number; lb: number; c: number; i: number }
 export interface ITState {
@@ -262,21 +262,31 @@ export function itMonthLoss() { const st = (G.S as any).it as ITState | undefine
 
 /** Lay out the IT team's day: every staff ticket gets a finish time from its tier's queue. */
 function schedule(fromNow = false) {
-  const S = G.S, st = itState(), T = itTeam(), base = S.day * 24, start = fromNow ? Math.max(now(), base + 8) : base + 8, endH = 17;
-  const pools = [T.t1, T.t2, T.t3].map(sp => ({ sp, clock: start }));
+  const S = G.S, st = itState(), T = itTeam(), base = S.day * 24, t = now(), start = fromNow ? Math.max(t, base + 8) : base + 8, endH = 17;
+  // Each tier is a work lane; urgent tickets (P1, P2) get a fast lane so a backlog of routine work does not hold them up.
+  const pools = [T.t1, T.t2, T.t3].map(sp => ({ sp, clock: start, uclock: start }));
   const has = pools.some(p => p.sp > 0.05);
-  const list = st.q.filter(x => x.a === 's' && !(x.r != null && x.r <= now()) && !(x.x && x.r != null)).sort((a, b) => a.p - b.p || a.d - b.d);
-  for (const x of list) {
-    if (!has) { x.a = 'y'; delete x.r; delete x.w; continue; }
-    const need = TICKETS[x.k].tier - 1;
+  const open = st.q.filter(x => x.a === 's' && !(x.r != null && x.r <= t) && !(x.x && x.r != null));
+  const todo: Ticket[] = [];
+  for (const x of open) {
+    if (!has) { x.a = 'y'; delete x.r; delete x.w; delete x.o; continue; }
+    const p = x.o != null ? pools[x.o] : null;
+    if (x.r != null && p && p.sp > 0.05) { if (x.p <= 2) p.uclock = Math.max(p.uclock, x.r); else p.clock = Math.max(p.clock, x.r); }
+    else { delete x.r; delete x.o; todo.push(x); }
+  }
+  todo.sort((a, b) => a.p - b.p || a.d - b.d);
+  for (const x of todo) {
+    const need = TICKETS[x.k].tier - 1, urgent = x.p <= 2;
     let best = -1, bestEnd = Infinity;
     for (let i = 0; i < 3; i++) {
       const p = pools[i]; if (p.sp <= 0.05) continue;
       const slow = i >= need ? 1 : need - i === 1 ? 2 : 4; // a junior on a server problem takes far longer
-      const t0 = Math.max(p.clock, x.t), end = adv(t0, TICKETS[x.k].h * slow / p.sp, endH);
+      const t0 = Math.max(urgent ? p.uclock : p.clock, x.t), end = adv(t0, TICKETS[x.k].h * slow / p.sp, endH);
       if (end < bestEnd - 0.01 || (Math.abs(end - bestEnd) < 0.01 && i < best)) { best = i; bestEnd = end; }
     }
-    pools[best].clock = bestEnd; x.r = r1(bestEnd);
+    const bp = pools[best];
+    if (urgent) { bp.uclock = bestEnd; if (bp.clock > start) { const need2 = TICKETS[x.k].tier - 1, sl = best >= need2 ? 1 : need2 - best === 1 ? 2 : 4; bp.clock = adv(bp.clock, TICKETS[x.k].h * sl / bp.sp, endH); } } else bp.clock = bestEnd;
+    x.r = r1(bestEnd); x.o = best;
     if (!x.w || x.w === 'you') { const tierName = ['Tier 1', 'Tier 2', 'Tier 3'][best]; const pp = T.people.filter(p => p.tier === tierName); x.w = (pp[x.i % Math.max(1, pp.length)] || bestFor(x))?.e.id; }
   }
 }
