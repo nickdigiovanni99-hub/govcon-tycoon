@@ -87,7 +87,7 @@ export function monthlyGrowth() {
     const x = e as any; if (e.skill >= 10) continue;
     const g = growthOf(e, byTeam); if (!g.pts) continue;
     x.cp = r1((x.cp || 0) + g.pts);
-    if (x.cp >= 10 && S.day - (x.cpUp ?? -999) >= 60) { x.cp = r1(x.cp - 10); e.skill++; x.cpUp = S.day; e.morale = Math.min(100, e.morale + 3); ups.push(`${e.name} (${e.skill})`); }
+    if (x.cp >= 10 && S.day - (x.cpUp ?? -999) >= 60) { x.cp = r1(x.cp - 10); e.skill++; x.cpUp = S.day; x.grew = (x.grew || 0) + 1; e.morale = Math.min(100, e.morale + 3); ups.push(`${e.name} (${e.skill})`); }
   }
   // promotion readiness: people who qualify (lifecycle.ts promoBlock) and wait too long start to feel passed over
   const ready: string[] = [];
