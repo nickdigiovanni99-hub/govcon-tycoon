@@ -100,3 +100,4 @@ export * from './sim/deliverables';
 export * from './sim/devents';
 export * from './sim/divisions';
 export * from './sim/founding';
+export * from './sim/growth';

@@ -12,7 +12,7 @@ import { ROLE, roleIdFor, LEVEL_TAG, DECISION_TEXT, STAT_TEXT, type RoleDef, typ
 import { LEVEL_IDS, titlesFor } from '../config/positions';
 import { BALANCE as B, LEVELS, FN_PAY_MULT } from '../config/balance';
 import { FUNCTIONS, PRIMES, type FnId, type WsId } from '../config/content';
-import { wsShare, areasOf, staffVersion, staffChanged, titleOf, personOutput, coverage, staffByContract, onsiteCount } from './derived';
+import { wsShare, areasOf, staffVersion, staffChanged, titleOf, personOutput, coverage, staffByContract, onsiteCount, hrMoraleLine } from './derived';
 import { talent, leadShare, leadSlots, leadLoads, leadPool, leadOf, teamLog } from './leads';
 import { hasAmenity, amenityList } from './amenities';
 import { hasCap } from './capabilities';
@@ -408,7 +408,7 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
   if (fx['f.indirect']) lines.push(`Indirect rates: overhead about ${rng2(fx['f.indirect'] * lo * 2, Math.min(8, fx['f.indirect'] * hi * 2), 1)}% lower`);
   if (fx['f.billing']) lines.push(`Billing: agencies pay about ${rng2(Math.min(12, fx['f.billing'] * lo * 4), Math.min(12, fx['f.billing'] * hi * 4))} days sooner`);
   if (fx['f.dcaa']) lines.push('DCAA readiness: +1 win chance on bids of $10M a year or more');
-  if (fx['h.morale']) lines.push(`Morale: +${rng2(fx['h.morale'] * lo * B.people.moraleHr, fx['h.morale'] * hi * B.people.moraleHr, 1)} for everyone`);
+  if (fx['h.morale']) lines.push(`Morale: about +${rng2(hrMoraleLine(fx['h.morale'] * lo, 50), hrMoraleLine(fx['h.morale'] * hi, 50), 1)} for everyone per 50 staff (more HR helps less, up to +12)`);
   if (fx['h.retain']) lines.push(`Retention: ${rng2(Math.min(50, 15 * fx['h.retain'] * lo), Math.min(50, 15 * fx['h.retain'] * hi))}% fewer resignations`);
   if (fx['h.onboard'] || fx['r.onboard']) { const v = (fx['h.onboard'] || 0) * B.people.onboardHr + (fx['r.onboard'] || 0) * B.people.onboardRecruiter; lines.push(`Onboarding: about ${rng2(v * lo, v * hi)} more hires a month`); }
   if (fx['r.vol']) lines.push(`Candidate volume: +${rng2(fx['r.vol'] * lo * B.people.reqRecruiter * 100, Math.min(180, fx['r.vol'] * hi * B.people.reqRecruiter * 100))}% applicants on every requisition`);

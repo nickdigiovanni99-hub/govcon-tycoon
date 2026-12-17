@@ -143,9 +143,12 @@ export function burn() {
   return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + fringeRate()) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) * (1 - upkeepDiscount()) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() + softwareMonthly();
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
+/** HR's lift on morale. One full HR person per 50 staff gives the base lift (moraleHr); more HR helps less and less,
+ *  up to +12. Before v0.19.14 this grew without limit, so big HR teams pinned everyone at 100. */
+export function hrMoraleLine(hr: number, heads: number) { if (hr <= 0) return 0; const r = hr / Math.max(1, heads / 50); return Math.round(12 * (1 - Math.exp(-r * B.people.moraleHr / 12 * 1.3)) * 10) / 10; }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const S = G.S, P = B.people, hr = ctx ? ctx.hr : teamStat('h.morale'), ops = ctx ? ctx.ops : wsCount('ops');
-  const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', Math.round(hr * P.moraleHr * 10) / 10);
+  const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hrMoraleLine(hr, S.employees.length));
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);

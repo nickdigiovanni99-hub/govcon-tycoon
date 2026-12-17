@@ -27,7 +27,11 @@ export const WORK: Record<WorkPolicy, { name: string; text: string; share: numbe
   flex: { name: 'Flexible', text: 'Come in when it helps. Morale +3 for everyone and +3 more for people who prefer remote, but hybrid staff get only 30% of the office boost.', share: 0.3, all: 3, wantsRemote: 3, wantsOffice: -1 },
   remote: { name: 'Remote first', text: 'The office is a place to meet. Morale +2, +6 for remote fans, -4 for people who want an office. Hybrid staff get 15% of the office boost.', share: 0.15, all: 2, wantsRemote: 4, wantsOffice: -6 },
 };
-export function workPolicy(): WorkPolicy { return ((G.S as any).work as WorkPolicy) || 'hybrid'; }
+export function workPolicy(): WorkPolicy {
+  const S = G.S as any; if (S.work) return S.work;
+  // saves from before v0.19.14 kept a separate remote policy in HR (lifecycle pol.remote): carry it over
+  const old = S.life && S.life.pol && S.life.pol.remote; return old === 'remote' ? 'remote' : old === 'office' ? 'office' : 'hybrid';
+}
 export function setWorkPolicy(p: WorkPolicy) {
   if (!WORK[p] || workPolicy() === p) return;
   (G.S as any).work = p;

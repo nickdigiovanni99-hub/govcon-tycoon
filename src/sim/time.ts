@@ -19,6 +19,7 @@ import { dailyCapture, dailyFiscal } from './capture';
 import { updateMaxEnergy } from './actions';
 import { dailyAcq } from './office';
 import { monthClose, dailyFinance } from './finance';
+import { monthlyGrowth } from './growth';
 import { checkAchievements } from './achievements';
 import { closeWellbeingDay } from './wellbeing';
 import { dailyPartners, dailyDecisions } from './partners';
@@ -73,6 +74,6 @@ export function sleep(passedOut = false) {
   if (!bed && !passedOut) log('No bed at home: you slept on the floor. Buy one in build mode.', 'bad');
   dailySeat();
   if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');
-  if ((S.day - 1) % T.monthDays === 0) monthClose();
+  if ((S.day - 1) % T.monthDays === 0) { monthClose(); monthlyGrowth(); }
   checkAchievements(); syncSeed(); changed();
 }

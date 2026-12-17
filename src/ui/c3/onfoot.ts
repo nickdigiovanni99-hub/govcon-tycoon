@@ -475,6 +475,13 @@ export class OnFoot {
     }
     const want = new THREE.Vector3(head.x - fx * cp * d + rx * 0.55, head.y + sp * d, head.z - fz * cp * d + rz * 0.55);
     want.y = Math.max(want.y, this.y + 0.4);
+    // small street props (benches, kiosks, hydrants, planters) are not worth pulling the camera in for,
+    // but the camera must not sit inside one: lift it over the prop instead (trees are hidden by treehide)
+    for (const b of this.c3.colliders) {
+      const w = b.x1 - b.x0, dd = b.z1 - b.z0;
+      if (w > 3 || dd > 3 || (w < 2.2 && Math.abs(w - dd) < 0.01)) continue;
+      if (want.x > b.x0 - 0.45 && want.x < b.x1 + 0.45 && want.z > b.z0 - 0.45 && want.z < b.z1 + 0.45) { want.y = Math.max(want.y, this.y + 2.6); break; }
+    }
     const look = new THREE.Vector3(head.x + fx * 4 + rx * 0.3, head.y - 0.15, head.z + fz * 4 + rz * 0.3);
     if (!this.camInit) { this.camP.copy(c.position); this.camL.copy(look); this.camInit = true; }
     const k = 1 - Math.exp(-dt * 9); this.camP.lerp(want, k); this.camL.lerp(look, k);

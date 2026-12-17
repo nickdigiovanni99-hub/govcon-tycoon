@@ -12,6 +12,7 @@ import { payMorale, payFlight, typeMorale, compa, monthlyComp } from './comp';
 import { life, hrTier, hrOrg, dailyLife } from './lifecycle';
 import { moraleTarget } from './derived';
 import { itState } from './itops';
+import { WORK as WORK_POL, setWorkPolicy, type WorkPolicy } from './culture';
 
 // ---------- programs and policies ----------
 export const REC_LEVELS = [0, 25, 50, 100];
@@ -24,8 +25,8 @@ export function setCareer(on: boolean): string {
   P.career = on; log(on ? 'Career paths are live: every role has a next step, a mentor and a skills plan.' : 'Career paths program paused.'); return '';
 }
 export function setPolicy(k: 'remote' | 'pto' | 'coc', v: any): string {
-  const S = G.S, P = life().pol; if (hrTier() < 3) return 'Needs a Chief People Officer or VP of People.';
-  if (k === 'remote') { P.remote = v; log(`Remote work policy: ${({ flex: 'flexible, team by team', remote: 'remote first', office: 'office first' } as any)[v]}.`); }
+  const S = G.S, P = life().pol; if (k !== 'remote' && hrTier() < 3) return 'Needs a Chief People Officer or VP of People.';
+  if (k === 'remote') { if (WORK_POL[v as WorkPolicy]) setWorkPolicy(v as WorkPolicy); return ''; }
   if (k === 'pto') { P.pto = v; setUnlimited(v === 'unlimited'); log(v === 'unlimited' ? 'PTO is now unlimited. People take a little less leave than before, and candidates like the sound of it.' : 'PTO is accrued again.'); }
   if (k === 'coc') { if (P.coc) return ''; if (S.cash < COC_COST) return `Writing and training the code costs ${money(COC_COST)}.`; post(S, { d: S.day, a: 'training', pl: -COC_COST, cash: -COC_COST, m: 'Code of conduct and training' }); P.coc = S.day; log('You adopted a code of conduct and trained everyone on it.', 'good'); }
   return '';
@@ -53,10 +54,7 @@ export function hrMorale(e: Person): [string, number][] {
   const kv = r1(Math.max(-3, Math.min(4, perkValue(e) * 0.45))); if (kv) out.push(['Perks and stipends', kv]);
   const pm = payMorale(e); if (pm) out.push([pm < 0 ? 'Paid under market' : 'Paid over market', pm]);
   const tm = typeMorale(e); if (tm) out.push(tm);
-  const pol = life().pol.remote;
-  if (pol === 'remote' && (e.wantsMode === 'remote' || e.wantsMode === 'hybrid')) out.push(['Remote-first policy', 2]);
-  if (pol === 'office' && e.wantsMode === 'remote') out.push(['Office-first policy', -3]);
-  if (pol === 'office' && e.wantsMode === 'onsite') out.push(['Office-first policy', 1]);
+  // the remote/office policy lives in culture.ts (work policy) and shows as its own morale line
   const no = (e as any).noOri; if (no != null && G.S.day - no < 90) out.push(['Never had an orientation', -3]);
   for (const p of companyParts()) out.push(p);
   return out;

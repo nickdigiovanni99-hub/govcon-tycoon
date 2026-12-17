@@ -267,7 +267,7 @@ function polView(w) {
   if (A.hrTier() < 3) return locked(3);
   const P = A.life().pol;
   let h = `<div class="ohero"><div><h1>Policies</h1><p>Company-wide rules your Chief People Officer writes and keeps current.</p></div></div><div class="hr-grid">`;
-  h += `<div class="hr-it"><header><b>Remote work</b></header><p>Remote first: +2 morale for people who want remote or hybrid. Office first: +1 for those who want the office, −3 for those who want remote. Flexible: no effect.</p>${seg('hrpol', 'remote:' + (P.remote || 'flex'), [['remote:flex', 'Flexible'], ['remote:remote', 'Remote first'], ['remote:office', 'Office first']])}</div>`;
+  h += `<div class="hr-it"><header><b>Work policy</b></header><p>${esc(A.WORK[A.workPolicy()].text)} The same setting as in Facilities.</p>${seg('hrpol', 'remote:' + A.workPolicy(), Object.entries(A.WORK).map(([k, d]: [string, any]) => ['remote:' + k, d.name]))}</div>`;
   h += `<div class="hr-it"><header><b>Paid time off</b></header><p>Unlimited PTO reads well to candidates (benefits +2.5 points) and people take about ${A.UNL_DAYS} days, so leave costs less. The PTO setting in Benefits stops applying.</p>${seg('hrpol', 'pto:' + (P.pto || 'accrued'), [['pto:accrued', 'Accrued days'], ['pto:unlimited', 'Unlimited']])}</div>`;
   h += `<div class="hr-it ${P.coc ? 'on' : ''}"><header><b>Code of conduct</b>${P.coc ? '<i class="otag good">Adopted</i>' : ''}</header><p>Written standards and annual training. Morale +1, and incidents and layoffs hurt morale half as much.</p><footer><small>${P.coc ? `Since ${day(P.coc)}` : `${usd(A.COC_COST)} once`}</small>${P.coc ? '' : `<button class="obtn pri" data-os="hrpol" data-v="coc:1">Adopt it</button>`}</footer></div>`;
   return h + '</div>';
