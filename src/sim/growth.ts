@@ -3,7 +3,7 @@
 // step every 60 days. What helps: billable contract work, a more senior teammate on the same contract or
 // workstream (a mentor), the career paths program (engagement.ts), the learning library app, and being early
 // in your career. People near the top of the scale learn slowly. Called from time.ts after monthClose().
-import { G, log } from './ctx';
+import { G, log, moneyShort } from './ctx';
 import { staffChanged, BOSS } from './derived';
 import { appBoost } from './apps';
 import { life, promoBlock, promote, hrTier, hrOrg } from './lifecycle';
@@ -124,7 +124,8 @@ function talentReport(ups: string[], ready: string[]) {
   const gone = ((S.exits || []) as { d: number; why: string }[]).filter(x => S.day - x.d <= 30), why = new Map<string, number>();
   for (const x of gone) why.set(x.why, (why.get(x.why) || 0) + 1);
   const top = [...why.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (!ups.length && !ready.length && !passed.length && !big.size && !lone.length && !promos && !gone.length) return;
+  const benchN = ppl.filter(e => e.assign === 'bench' && S.day - (e.hiredDay ?? 0) > 30).length;
+  if (!ups.length && !ready.length && !passed.length && !big.size && !lone.length && !promos && !gone.length && benchN < 2) return;
   const b: string[] = [`Here is where our people stand this month.`];
   if (ups.length) b.push(`Grew a skill step: ${list(ups)}.`);
   if (promos > 0) b.push(`Promotions since my last note: ${promos}.`);
@@ -136,6 +137,7 @@ function talentReport(ups: string[], ready: string[]) {
   const me = hot.indexOf(h.lead.name); if (me >= 0) hot.splice(me, 1);
   if (hot.length || me >= 0) b.push(`${hot.length ? `Hotheaded team leads: ${list(hot, 4)}.${me >= 0 ? ' I am told I am one of them.' : ''}` : 'I am told I am a hotheaded team lead.'} Their teams feel it. A few one-on-ones, a week apart, usually cool them down.`);
   if (gone.length) b.push(`Left in the last 30 days: ${gone.length}. Most common reason in exit interviews: ${top[0].toLowerCase()}${top[1] > 1 ? ` (${top[1]})` : ''}.`);
+  { const bn = ppl.filter(e => e.assign === 'bench' && S.day - (e.hiredDay ?? 0) > 30); if (bn.length >= 2) b.push(`On the bench and not billing: ${bn.length} people, about ${moneyShort(bn.reduce((a, e) => a + e.salary, 0) / 12)} a month in salary. ${list(bn.sort((a, b) => b.skill - a.skill).map(e => e.name), 4)}. Staff them from Hiring (each open seat lists them) or the Team app.`); }
   if (lone.length) b.push(`${lone.length} junior${lone.length > 1 ? 's' : ''} or intern${lone.length > 1 ? 's' : ''} could have a mentor and don't: ${list(lone.map(e => e.name), 4)}. A mentor roughly doubles how fast they grow (Team, skill column).`);
   sendMail({ t: 'note', f: 'e:' + h.lead.id, s: `Talent report: ${passed.length ? `${passed.length} passed over` : ready.length ? `${ready.length} ready to move up` : ups.length ? `${ups.length} grew this month` : 'all steady'}`, h: 9.2, b: b.join('\n\n') + `\n\n${h.lead.name}` });
 }
