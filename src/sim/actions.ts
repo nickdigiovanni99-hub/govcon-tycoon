@@ -1,3 +1,4 @@
+import { storyAct } from './story';
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { sched, fmtHour } from './schedule';
 import { hasFurniture, roomKey, hasDiningTable } from './rooms';
@@ -390,7 +391,7 @@ export function doAction(name: string, arg?: string) {
   pendingHours = 0;
   const err = ACTIONS[name](arg);
   if (err) { toast(err, 'bad'); return err; }
-  recordTask(name, pendingHours, arg); careerAct(name);
+  recordTask(name, pendingHours, arg); careerAct(name); storyAct(name);
   if (pendingHours > 0) {
     if (G.instant) S.hour += pendingHours;
     else S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours };
