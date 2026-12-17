@@ -478,6 +478,8 @@ export class OnFoot {
     // pinned against a wall (leaving your front door, say): rise and look down over your shoulder instead of
     // hugging the facade, so stoops and planters beside the camera stay out of the shot
     const lift = d < this.dist * 0.7 ? (1 - d / this.dist) * 1.0 : 0; if (lift) want.y = Math.max(want.y, head.y + lift);
+    // and step out to the side along the wall, so you see yourself in three-quarter view instead of the back of your head
+    if (lift) { const side = lift * 1.1; want.x += rx * side; want.z += rz * side; }
     // small street props (benches, kiosks, hydrants, planters) are not worth pulling the camera in for,
     // but the camera must not sit inside one: lift it over the prop instead (trees are hidden by treehide)
     for (const b of this.c3.colliders) {
@@ -486,7 +488,8 @@ export class OnFoot {
       if (want.x > b.x0 - 0.45 && want.x < b.x1 + 0.45 && want.z > b.z0 - 0.45 && want.z < b.z1 + 0.45) { want.y = Math.max(want.y, this.y + 2.6); break; }
     }
     const ahead = 4 - lift * 0.8; // raised camera: aim nearer and lower so you stay in the shot
-    const look = new THREE.Vector3(head.x + fx * ahead + rx * 0.3, head.y - 0.15 - lift * 0.6, head.z + fz * ahead + rz * 0.3);
+    const lo = 0.3 - lift * 0.9; // when stepped out to the side, aim back across so you sit nearer the middle of the shot
+    const look = new THREE.Vector3(head.x + fx * ahead + rx * lo, head.y - 0.15 - lift * 0.6, head.z + fz * ahead + rz * lo);
     if (!this.camInit) { this.camP.copy(c.position); this.camL.copy(look); this.camInit = true; }
     const k = 1 - Math.exp(-dt * 9); this.camP.lerp(want, k); this.camL.lerp(look, k);
     c.position.copy(this.camP); c.lookAt(this.camL);
