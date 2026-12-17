@@ -153,9 +153,12 @@ function empDialog(e) {
     mentor: ['I have been helping the new folks get up to speed. They are good.', 'Remember to take a real lunch break sometimes.'],
     perfectionist: ['I rewrote the status report. Twice. It needed it.', 'Someone used Comic Sans in a deliverable. I handled it.'],
   }[tr] || [];
-  const say = Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
+  // what is going on in their career comes first when it is on their mind
+  const CAR = e.passed ? ['I have been doing the next level\'s job for months. Is a promotion coming, or should I stop waiting?', 'Honestly? I feel passed over. I do more than my title says.'] : e.ready != null ? ['I think I have outgrown my role. Can we talk about what is next for me?', 'I have been taking on more. I would love a title that matches.'] : e.eotmD != null && G.S.day - e.eotmD < 30 ? ['Employee of the month! My mom framed the email.', 'Thanks again for the shout-out. It meant a lot.'] : e.mentor ? [`${(G.S.employees.find(o => o.id === e.mentor) || {}).name?.split(' ')[0] || 'My mentor'} has been teaching me a ton. Thanks for setting that up.`] : [];
+  const say = CAR.length && Math.random() < 0.6 ? pick(CAR) : Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
   const tk = G.S.day + ':' + e.id, joked = (W.joked ||= {})[tk];
   const choices = [{ label: 'Check in', fn: () => doAction('talk', e.id) }, ...socialChoices(e)];
+  if (e.ready != null && !e.cof && !A.promoBlock(e)) choices.unshift({ label: 'Promote them', fn: () => { const r = A.promote(e.id); UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: r || `They are now ${titleOf(e)}. They look like they might cry. In a good way.` }); } });
   if (!joked) choices.push({ label: 'Tell a dad joke', fn: () => {
     W.joked[tk] = 1; const J = ['Why did the contracting officer bring a ladder? To reach the ceiling price.', 'I would tell you a joke about the FAR, but it has 53 parts.', 'What do you call a proposal with no win themes? A Tuesday.', 'Why do program managers love trains? Critical path.'];
     const j = pick(J), hit = Math.random() < (tr === 'hothead' ? 0.35 : tr === 'teamPlayer' || tr === 'mentor' ? 0.85 : 0.6);
