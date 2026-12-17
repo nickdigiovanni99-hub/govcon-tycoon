@@ -16,7 +16,7 @@
 //   netMeetings()            meetings people agreed to, with the last day to hold them (Calendar)
 //   netInbox()               replies waiting in Rolodeck, newest first (Dispatch could mirror them)
 //   netUnread()              count for a badge
-import { G, log, toast, changed } from './ctx';
+import { G, log, toast, changed, gameDate } from './ctx';
 import { BUYERS, PRIMES, RIVALS, FUNCTIONS, FN_IDS, AGENCIES } from '../config/content';
 import { LEVELS } from '../config/balance';
 import { LEVEL_IDS, titlesFor, fitLevel } from '../config/positions';
@@ -112,7 +112,8 @@ export interface NetProfile {
   endorse: number; recs: number; followers: number;
   office?: string; co?: string; person?: Person; open?: boolean;
 }
-const yearNow = () => 2025 + Math.floor((G.S.day - 1) / 360);
+const yearOf = (day: number) => gameDate(day).getFullYear();
+const yearNow = () => yearOf(G.S.day), Y0 = () => yearOf(1);
 const LV_YEARS = [0, 1, 4, 8, 11, 15, 19, 23, 26];
 const fnLabel = (fn: string) => fn === GOV_FN ? 'Government' : FUNCTIONS[fn as 'swe']?.name || fn;
 /** The hidden skill of a generated person: inside their level's range, fixed by their number. */
@@ -120,7 +121,7 @@ function worldSkill(n: number) { const x = index(), L = LEVELS[x.lv[n]] || LEVEL
 /** Endorsements and recommendations: skill plus noise. Two people with the same count can be two points apart. */
 function signal(skill: number, lvi: number, h: number) { const noise = (h % 5) - 2, n2 = ((h >>> 4) % 3) - 1; return { endorse: Math.max(0, Math.round((skill + noise) * 6 + lvi * 5 + (h >>> 8) % 7)), recs: Math.max(0, Math.round((skill + n2 * 2) / 3 + (lvi > 4 ? 1 : 0) - 1)) }; }
 function history(h: number, fn: string, lvi: number, years: number, curOrg: string, curTitle: string, since?: number): Job[] {
-  const y = 2025, jobs: Job[] = [], nPast = Math.min(3, Math.max(0, Math.floor(lvi / 2) + (h % 2)));
+  const y = Y0(), jobs: Job[] = [], nPast = Math.min(3, Math.max(0, Math.floor(lvi / 2) + (h % 2)));
   let end = since ?? y - (1 + (h >>> 3) % Math.max(1, Math.min(6, years || 1)));
   if (end > y) end = y;
   jobs.push({ title: curTitle, org: curOrg, from: end, to: null });
@@ -164,7 +165,7 @@ function personProfile(p: Person, where: 'staff' | 'applicant'): NetProfile {
   const prevOrg = base ? base.org : EMPLOYERS[h % 3 === 0 ? E_PRIME + h % PRIMES.length : h % 3 === 1 ? E_RIVAL + h % RIVALS.length : E_OTHER + h % OTHERS.length].name;
   const y = yearNow();
   let jobs: Job[];
-  if (where === 'staff') { const since = 2025 + Math.floor(((p.hiredDay || 1) - 1) / 360); jobs = [{ title, org: S.player.company, from: since, to: null }, ...(base ? base.jobs.map((j, i) => i ? j : { ...j, to: since }) : history(h, p.fn, lvi, years, prevOrg, titlesFor(p.fn, p.level)[h % Math.max(1, titlesFor(p.fn, p.level).length)] || title).map((j, i) => i ? j : { ...j, to: since, from: Math.min(j.from, since - 1) }))]; }
+  if (where === 'staff') { const since = yearOf(p.hiredDay || 1); jobs = [{ title, org: S.player.company, from: since, to: null }, ...(base ? base.jobs.map((j, i) => i ? j : { ...j, to: since }) : history(h, p.fn, lvi, years, prevOrg, titlesFor(p.fn, p.level)[h % Math.max(1, titlesFor(p.fn, p.level).length)] || title).map((j, i) => i ? j : { ...j, to: since, from: Math.min(j.from, since - 1) }))]; }
   else jobs = base ? base.jobs : history(h, p.fn, lvi, years, prevOrg, title);
   const dk = FN_DEG[p.fn] || 'biz', cl = FN_CERTS[p.fn] || [], sl = FN_SKILLS[p.fn] || [], skills: string[] = [];
   for (let i = 0; i < sl.length && skills.length < 4; i++) { const s = sl[(h + i * 3) % sl.length]; if (!skills.includes(s)) skills.push(s); }
@@ -176,7 +177,7 @@ function personProfile(p: Person, where: 'staff' | 'applicant'): NetProfile {
 }
 const RIVAL_TITLES = ['Chief Executive Officer', 'President and CEO', 'Founder and CEO', 'Managing Partner'];
 function meProfile(): NetProfile {
-  const S = G.S, n = net(), t = careerTier(), y0 = 2025, bg = S.player.bg || 'tech';
+  const S = G.S, n = net(), t = careerTier(), y0 = Y0(), bg = S.player.bg || 'tech';
   const prior: Record<string, [string, string]> = { tech: ['Senior Software Engineer', 'Leidar Systems'], bd: ['Capture Manager', 'Booz Ridgeway'], finance: ['Pricing Manager', 'Northgate Solutions'], military: ['Operations Officer', 'U.S. Army'], gov: ['Contracting Officer', 'Defense Logistics Agency'] };
   const pj = prior[bg] || ['Program Manager', 'SAIX Federal'];
   return { id: 'me', kind: 'me', name: S.player.name, title: 'Founder and CEO', org: S.player.company, orgKind: 'you', headline: n.head || `Founder and CEO at ${S.player.company}`, about: n.about || `Running ${S.player.company}, a ${t.name.toLowerCase()}. ${S.employees.length ? `${S.employees.length + 1} people` : 'One person so far'}${S.stats.wins ? `, ${S.stats.wins} contract award${S.stats.wins === 1 ? '' : 's'}` : ''}.`,

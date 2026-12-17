@@ -60,7 +60,7 @@ import { hiringBandwidth, reqRate } from './people';
 import type { Person, Contract } from '../core/state';
 
 export type AppCat = 'growth' | 'proposals' | 'people' | 'finance' | 'contracts' | 'delivery' | 'ops' | 'insight';
-export const APP_CATS: [AppCat, string][] = [['growth', 'Growth and capture'], ['proposals', 'Proposals'], ['people', 'People and hiring'], ['finance', 'Finance'], ['contracts', 'Contracts and compliance'], ['delivery', 'Delivery'], ['ops', 'Office and travel'], ['insight', 'Insight']];
+export const APP_CATS: [AppCat, string][] = [['growth', 'Growth and capture'], ['proposals', 'Proposals'], ['people', 'People and hiring'], ['finance', 'Finance'], ['contracts', 'Compliance'], ['delivery', 'Delivery'], ['ops', 'Office and travel'], ['insight', 'Insight']];
 /** Who uses a tool: a workstream, a kind of role, everyone, or you. */
 export type AppGroup = 'bd' | 'prop' | 'recruit' | 'hr' | 'finance' | 'contracts' | 'ops' | 'sec' | 'pm' | 'design' | 'pricing' | 'all' | 'you';
 export const GROUP_NAME: Record<AppGroup, string> = { bd: 'Capture and BD', prop: 'Proposal', recruit: 'Recruiting', hr: 'HR', finance: 'Finance', contracts: 'Contracts', ops: 'Office and admin', sec: 'Facility security', pm: 'Project and program managers', design: 'Graphics and design', pricing: 'Pricing', all: 'Everyone', you: 'You' };

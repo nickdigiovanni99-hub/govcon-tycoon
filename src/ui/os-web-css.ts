@@ -359,9 +359,10 @@ export const DEPOT_CSS = `
 .bc-up{align-items:flex-start}.bc-up .btn{margin-top:6px}
 @container (max-width:820px){.bc-tier{grid-template-columns:1fr}}
 .bc-lock{border:1px dashed var(--os-bd);border-radius:14px;padding:30px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:14px}.bc-lock>svg{width:34px;height:34px;opacity:.4}.bc-lock h2{font:700 20px var(--serif);margin:4px 0 0}.bc-lock p{margin:0;max-width:52ch;color:var(--os-mut)}.bc-lock .btn{margin-top:8px}
+.bc-fc .ofun-r{grid-template-columns:70px 1fr 24px 124px}
 .bc-alerts{list-style:none;margin:0 0 10px;padding:0}.bc-alerts li{display:flex;flex-direction:column;padding:8px 0 8px 12px;border-left:3px solid var(--gold);margin-bottom:6px}.bc-alerts small{color:var(--os-mut);font-size:12.5px}
 .bc-plan header{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-bottom:10px}.bc-plan h2{margin:0}.bc-plan .sub{margin:2px 0 0}.bc-rel{display:flex;align-items:center;gap:6px}.bc-rel .obar{width:110px;height:8px}.bc-rel b{font:700 18px var(--serif)}
 .bc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}.bc-cols h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--os-mut);margin:10px 0 6px}.bc-cols h3:first-child{margin-top:0}
-.bc-contact{display:flex;gap:10px;align-items:center;border:1px solid var(--os-bd);background:var(--os-wb);border-radius:10px;padding:7px 12px 7px 8px;cursor:pointer;color:var(--ink);font:inherit;text-align:left}.bc-contact:hover{border-color:var(--os-acc)}.bc-contact span{display:flex;flex-direction:column}.bc-contact small{color:var(--os-mut);font-size:12px}
+.bc-contact{display:flex;gap:10px;align-items:center;border:1px solid var(--os-bd);background:var(--os-wb);border-radius:10px;padding:7px 12px 7px 8px;cursor:pointer;color:var(--ink);font:inherit;text-align:left}.bc-contact:hover{border-color:var(--os-acc)}.bc-contact>span:not(.oav){display:flex;flex-direction:column}.bc-contact small{color:var(--os-mut);font-size:12px}
 .bc-next{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--teal) 12%,transparent);font-size:13.5px;display:flex;flex-direction:column;gap:2px}.bc-next b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--os-mut)}
 `;

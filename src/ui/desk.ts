@@ -396,7 +396,7 @@ function finView() {
   }
   if (FIN === 'pnl') {
     const prev = months.length > 1 ? A.pnl(months[months.length - 2]) : null;
-    const rows = [['Revenue', 'revenue'], ['Direct labor', 'direct'], ['Fringe benefits', 'fringe'], ['Overhead, rent and bench', 'overhead'], ['G&A', 'ga'], ['Bid, proposal and BD', 'bpbd'], ['Operating income (EBITDA)', 'operating'], ['Interest', 'interest'], ['Net income', 'net']];
+    const rows = [['Revenue', 'revenue'], ['Direct labor', 'direct'], ['Fringe benefits', 'fringe'], ['Overhead, rent, software and bench', 'overhead'], ['G&A', 'ga'], ['Bid, proposal and BD', 'bpbd'], ['Operating income (EBITDA)', 'operating'], ['Interest', 'interest'], ['Net income', 'net']];
     const neg = new Set(['direct', 'fringe', 'overhead', 'ga', 'bpbd', 'interest']);
     const cell = (v, k) => `<td class="num ${['operating', 'net'].includes(k) && v < 0 ? 'bad' : ''}">${neg.has(k) && v ? '(' + money(v) + ')' : money(v)}</td>`;
     return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Line</th><th class="num">Month ${last.m}</th><th class="num">${prev ? 'Month ' + months[months.length - 2].m : 'Prior'}</th><th class="num">Last 12 months</th></tr></thead><tbody>
@@ -413,7 +413,8 @@ function finView() {
     </tbody></table></section>`;
   }
   const tx = S.ledger.slice(-80).reverse();
-  return head + `<section class="card scroll"><table class="fin"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Income statement</th><th class="num">Cash</th></tr></thead><tbody>
+  const sw = S.ledger.filter(t => t.a === 'software' && t.d > S.day - 31), swT = -sw.reduce((a, t) => a + t.cash, 0);
+  return head + `${swT ? `<section class="card"><h2>Software and subscriptions</h2><p class="sub">${usd(swT)} in the last 30 days across ${A.ownedApps().length} installed tool${A.ownedApps().length === 1 ? '' : 's'}; ${usd(A.softwareMonthly())} bills on the 1st. <button class="btn ghost sm" data-os="open" data-v="depot">Manage in Depot</button></p><table class="fin"><tbody>${sw.slice(-14).reverse().map(t => `<tr><td>${dateLabel(t.d, { month: 'short', day: 'numeric' })}</td><td>${esc(t.m || '')}</td><td class="num">${usd(t.cash)}</td></tr>`).join('')}</tbody></table></section>` : ''}<section class="card scroll"><table class="fin"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Income statement</th><th class="num">Cash</th></tr></thead><tbody>
     ${tx.map(t => `<tr><td>${dateLabel(t.d, { month: 'short', day: 'numeric' })}</td><td>${ACC[t.a]}</td><td>${esc(t.m || '')}</td><td class="num">${t.pl ? usd(t.pl) : ''}</td><td class="num">${t.cash ? usd(t.cash) : ''}</td></tr>`).join('')}
   </tbody></table></section>`;
 }
