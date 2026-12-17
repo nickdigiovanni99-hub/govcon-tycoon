@@ -30,6 +30,8 @@ import { fin, LAB0 } from './rates';
 import { bookClose, invoiceRun, payday, locRate } from './books';
 import { dailyAudits } from './audits';
 import { programCparsLines } from './programs';
+import { org } from './reports';
+import { traitOf } from './politics';
 /** Days sooner agencies pay when billing staff get clean invoices out fast. */
 const billDays = () => Math.round(Math.min(12, 4 * teamStat('f.billing')));
 
@@ -47,6 +49,7 @@ export function cparsBreakdown(c: Contract) {
   { const mb = (c as any).mb; if (mb && mb[0] >= G.S.day) b.add('Recent reviews with the customer and team', mb[1]); }
   { const pm = appCparsLine(c, k.staff); if (pm) b.add(pm[0], pm[1]); }
   for (const [l, v] of programCparsLines(c)) b.add(l, v);
+  { const l = org().lead.get('c:' + c.id); if (l && traitOf(l) === 'perfectionist' && k.have >= 2) b.add(`Exacting lead (${l.name.split(' ')[0]}) catches mistakes`, 0.15); }
   if (hasCap('qa')) b.add('Quality program', 0.2);
   if (hasCap('excel')) b.add('Delivery excellence', 0.2);
   const S = G.S, n = S.employees.length;
