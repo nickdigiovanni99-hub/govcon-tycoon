@@ -48,8 +48,8 @@ export function addRep(d: number) {
 /** Overhead multiplier for big companies: more layers, more process. */
 export function bureaucracy() { const n = G.S.employees.length, Z = (B as any).size; return n > Z.bureaucracyFrom ? 1 + Z.bureaucracyPerDoubling * Math.log2(n / Z.bureaucracyFrom) : 1; }
 export function eligibleSetAside(sa: string) {
-  if (['SDVOSB', 'WOSB', 'HUBZone', '8(a)', 'SB'].includes(sa) && !isSmall()) return false;
-  if (['SDVOSB', 'WOSB', 'HUBZone', '8(a)'].includes(sa)) return hasCert(sa);
+  if (['SDVOSB', 'WOSB', 'EDWOSB', 'HUBZone', '8(a)', 'SB'].includes(sa) && !isSmall()) return false;
+  if (['SDVOSB', 'WOSB', 'EDWOSB', 'HUBZone', '8(a)'].includes(sa)) return hasCert(sa);
   return true;
 }
 /** Extra max energy from fitness points, read off the curve in balance.ts. */

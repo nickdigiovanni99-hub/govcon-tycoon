@@ -18,6 +18,7 @@ import { hasAmenity } from './amenities';
 import { mastery, buffActive } from './minigames';
 import { agency, buyer, winChance } from './opps';
 import { marketPay } from './people';
+import { mktPropBoost } from './marketing';
 import { bureaucracy, coverage, staffByContract, ttm, wsShare } from './derived';
 import { teamLog, first } from './leads';
 import { roleOf, selfDirected, type PropTeam } from './roles';
@@ -45,9 +46,9 @@ export function pagePartial(p: Proposal) { const n = pageCount(p); return clamp(
 export function requality(p: Proposal) {
   if (p.submitted) return p.quality;
   const pg = pagesOf(p), x = X(p), lib = libFor(p.opp).bonus;
-  x.libQ = lib;
+  x.libQ = lib; x.mkQ = mktPropBoost(p.opp).total; // marketing graphics, capability statement and win themes (sim/marketing.ts)
   if (!pg.length) return (p.quality = Math.round(clamp(x.q0 ?? p.quality, 0, 100)));
-  return (p.quality = Math.round(clamp(pg.reduce((a, g) => a + g.q, 0) / pg.length + lib, 0, 100)));
+  return (p.quality = Math.round(clamp(pg.reduce((a, g) => a + g.q, 0) / pg.length + lib + x.mkQ, 0, 100)));
 }
 /** What one page costs you: little energy, and time that drops with skill, perks and library matches. */
 export function pageCost(p: Proposal) {

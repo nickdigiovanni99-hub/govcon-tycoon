@@ -1,4 +1,4 @@
-import { credEffects, hasCred } from './credentials';
+import { credEffects, hasCred, credGate } from './credentials';
 import { oppCType } from './contracttypes';
 import { regBlock } from './web';
 import { hasCap } from './capabilities';
@@ -57,6 +57,7 @@ export function genOpp(opts: OppOpts | string = {}): Opp {
   if (tier === 'fo' && S.rep > 60) value *= 3;
   const months = rng.int(T.months[0], T.months[1]);
   let setAside = ({ micro: 'Micro', sub: 'Sub', sb: 'SB', fo: 'F&O' } as Record<string, string>)[tier] || rng.pick(['8(a)', 'SDVOSB', 'WOSB', 'HUBZone', 'SDVOSB', 'WOSB', '8(a)']);
+  if (setAside === 'WOSB' && rng.chance(0.3)) setAside = 'EDWOSB'; // some WOSB program set-asides are for economically disadvantaged owners only
   if (tier === 'to') setAside = veh!.cert || (rng.chance(0.5) ? 'SB' : 'F&O');
   if (agId === 'sled' && !['micro', 'sub'].includes(tier)) setAside = tier === 'fo' ? 'F&O' : 'SB'; // state and local: small and local business preferences, no federal certs
   const title = tier === 'micro' ? rng.pick(MICRO_TASKS) : rng.pick(SERVICES[domain]) + (tier === 'fo' ? ' (Enterprise)' : '');
@@ -248,6 +249,7 @@ export function canBid(opp: Opp) {
   if (opp.tier === 'to' && !(S.vehicles[opp.vehicle!]?.status === 'held')) return `Only ${vehicle(opp.vehicle!).name} holders can bid.`;
   if (opp.tier !== 'sub' && opp.tier !== 'micro' && !S.registered) return 'Register in SAM first';
   if (opp.tier !== 'sub' && opp.tier !== 'micro') { const rb = regBlock(); if (rb) return rb; }
+  { const cg = credGate(opp); if (cg) return cg; } // certifications the RFP requires (sim/credentials.ts)
   if (oppCType(opp) === 'cpff' && !hasCred('dcaa')) return 'Cost-plus work needs an adequate accounting system: earn the DCAA-compliant accounting system credential first';
   if (opp.sole && !isSmall()) return 'You outgrew the small business size standard: no more 8(a) sole-source awards';
   if (!opp.sole && !eligibleSetAside(opp.setAside)) return isSmall() ? `Not eligible for ${opp.setAside}` : `You are no longer a small business, so ${opp.setAside} set-asides are closed to you`;
