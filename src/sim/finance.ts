@@ -41,7 +41,7 @@ export function cparsBreakdown(c: Contract) {
   // the CO notices empty seats long before the work stops: a contract a third unstaffed is a problem, half unstaffed is a failure
   if (k.cov < C.understaffedFrom) b.add('Seats left unfilled', -C.understaffed * (C.understaffedFrom - k.cov));
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
-  { const kc = teamStat('k.comply') * C.contractsWeight; if (kc) b.add('Contracts and compliance team', Math.round(kc * 100) / 100); }
+  { const kc = Math.min(0.6, teamStat('k.comply') * C.contractsWeight); if (kc) b.add('Contracts and compliance team', Math.round(kc * 100) / 100); }
   for (const [l, v] of deliveryLines(c, k.staff)) b.add(l, v);
   for (const [l, v] of secCparsLines(c)) b.add(l, v);
   { const mb = (c as any).mb; if (mb && mb[0] >= G.S.day) b.add('Recent reviews with the customer and team', mb[1]); }

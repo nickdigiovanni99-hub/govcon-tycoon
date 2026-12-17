@@ -64,7 +64,7 @@ export function fitnessBonus(f: number) {
 }
 export function baseEnergy() { return G.S.player.bg === 'grad' ? B.energy.grad : B.energy.base; }
 export function nextEnergyTier(f: number) { const c = B.energy.curve; const n = c.find(p => p[0] > f); return n ? { at: n[0], energy: baseEnergy() + n[1] } : null; }
-export function personOutput(e: Person) { return levelOf(e.level).out * (0.6 + e.skill * 0.08) * execOutMult(e); }
+export function personOutput(e: Person) { const mt = (e as any).mtees; return levelOf(e.level).out * (0.6 + e.skill * 0.08) * execOutMult(e) * (mt ? 1 - 0.04 * mt : 1); } // mentors give up a little time (growth.ts)
 /** A person's second competency: seeded from their id (about half have one), or set by cross-training. */
 export function altOf(e: Person): FnId | null {
   const x = e as any; if (x.alt !== undefined) return x.alt;
@@ -150,6 +150,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const S = G.S, P = B.people, hr = ctx ? ctx.hr : teamStat('h.morale'), ops = ctx ? ctx.ops : wsCount('ops');
   const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hrMoraleLine(hr, S.employees.length));
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
+  { const x = e as any; if (x.mentor) b.add('Has a mentor', 2); if (x.mtees) b.add(`Mentoring ${x.mtees === 1 ? 'a colleague' : 'two colleagues'}`, 1 + x.mtees * 0.5); }
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);
   { const rm = rapportMorale(e); if (rm) b.add(rm[0], rm[1]); }

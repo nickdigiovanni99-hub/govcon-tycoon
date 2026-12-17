@@ -202,7 +202,7 @@ export function addFx(c: Contract, label: string, v: number, days: number) { con
 /** Extra CPARS lines from programs: event aftermath, deliverables and divisions. Read by cparsBreakdown. */
 export function programCparsLines(c: Contract): [string, number][] {
   const S = G.S as any; if (!S.prog) return [];
-  const m = S.prog.c[c.id], out: [string, number][] = [];
+  const m = (S.prog.c || {})[c.id], out: [string, number][] = [];
   if (m) {
     for (const f of m.fx || []) if (f[2] >= S.day) out.push([f[0], f[1]]);
     let late = 0, pen = 0; for (const d of (m.dl || []) as DItem[]) if (d.st === 'late' && S.day - (d.d || d.due) <= 60) { late++; pen += d.k === 'msr' ? 0.05 : 0.12; }

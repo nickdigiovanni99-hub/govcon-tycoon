@@ -21,8 +21,10 @@ export function growthOf(e: Person, byTeam?: Map<string, Person[]>): Growth {
   const onC = e.assign.startsWith('c:');
   parts.push([onC ? 'Contract work' : 'Day-to-day work', onC ? 0.7 : 0.45]);
   const team = byTeam?.get(e.assign) || G.S.employees.filter(o => o.assign === e.assign);
-  const mentor = team.find(o => o !== e && o.fn === e.fn && (rank(o) > rank(e) || o.skill >= e.skill + 2));
-  if (mentor) parts.push([`Learning from ${mentor.name.split(' ')[0]}`, 0.6]);
+  const named = mentorOf(e);
+  const mentor = named ? null : team.find(o => o !== e && o.fn === e.fn && (rank(o) > rank(e) || o.skill >= e.skill + 2));
+  if (named) parts.push([`Mentored by ${named.name.split(' ')[0]}`, 1.1]);
+  else if (mentor) parts.push([`Learning from ${mentor.name.split(' ')[0]}`, 0.6]);
   else if (team.some(o => o !== e && o.skill >= e.skill + 2)) parts.push(['Stronger teammates', 0.3]);
   const P = life().prog; if (P.career) parts.push(['Career paths program', 0.5]);
   const lib = appBoost('train.speed'); if (lib > 0) parts.push(['Learning library', r1(lib * 2)]);
@@ -36,8 +38,34 @@ export function growthOf(e: Person, byTeam?: Map<string, Person[]>): Growth {
 /** Months to the next skill step at this pace, or null. */
 export function monthsToStep(e: Person) { const g = growthOf(e), cp = (e as any).cp || 0; return e.skill >= 10 || g.pts <= 0 ? null : Math.max(1, Math.ceil((10 - cp) / g.pts)); }
 
+// ---------- mentoring pairs ----------
+// You pair a junior person with a stronger colleague in the same skill. The mentee learns much faster and both
+// like it; the mentor gives up about 4% of their output per mentee, two at most.
+export const MAX_MENTEES = 2, MENTOR_COST = 0.04;
+export function mentorOf(e: Person): Person | null { const id = (e as any).mentor; return id ? G.S.employees.find(o => o.id === id) || null : null; }
+export const menteesOf = (m: Person) => G.S.employees.filter(o => (o as any).mentor === m.id);
+/** People who could mentor e: same skill area, clearly stronger, with room for another mentee. Best first. */
+export function mentorChoices(e: Person, max = 8): Person[] {
+  const cur = (e as any).mentor;
+  return G.S.employees.filter(o => o !== e && !(o as any).pre && o.fn === e.fn && (o.skill >= e.skill + 2 || rank(o) >= rank(e) + 2) && o.skill >= 5 && (o.id === cur || ((o as any).mtees || 0) < MAX_MENTEES))
+    .sort((a, b) => b.skill - a.skill || ((a as any).mtees || 0) - ((b as any).mtees || 0)).slice(0, max);
+}
+function recount() { const n: Record<string, number> = {}; for (const e of G.S.employees) { const m = (e as any).mentor; if (m) n[m] = (n[m] || 0) + 1; } for (const e of G.S.employees) { const x = e as any; if (n[e.id]) x.mtees = n[e.id]; else delete x.mtees; } staffChanged(); }
+export function setMentor(eid: string, mid: string): string {
+  const e = G.S.employees.find(o => o.id === eid); if (!e) return 'Nobody by that name.';
+  const x = e as any;
+  if (!mid) { if (x.mentor) { const m = mentorOf(e); delete x.mentor; recount(); log(`${e.name} no longer has a set mentor${m ? ` (${m.name} has their time back)` : ''}.`); } return ''; }
+  const m = G.S.employees.find(o => o.id === mid); if (!m) return 'That mentor is not on the team.';
+  if (!mentorChoices(e, 999).includes(m)) return `${m.name} cannot take ${e.name.split(' ')[0]} on: they need the same skill, a clearly higher level, and fewer than ${MAX_MENTEES} mentees.`;
+  x.mentor = m.id; recount();
+  log(`${m.name} is now mentoring ${e.name}. Expect faster growth, a happier junior, and a slightly busier ${m.name.split(' ')[0]}.`, 'good');
+  return '';
+}
+
 export function monthlyGrowth() {
   const S = G.S, ups: string[] = [], byTeam = new Map<string, Person[]>();
+  for (const e of S.employees) { const x = e as any; if (x.mentor && !S.employees.some(o => o.id === x.mentor)) { log(`${e.name} lost their mentor when they left the company.`); delete x.mentor; } }
+  recount();
   for (const e of S.employees) { let a = byTeam.get(e.assign); if (!a) byTeam.set(e.assign, a = []); a.push(e); }
   for (const e of S.employees) {
     const x = e as any; if (e.skill >= 10) continue;

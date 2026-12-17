@@ -19,7 +19,7 @@ export type DKind = 'scope' | 'lead' | 'fund' | 'defect' | 'urgent' | 'kp' | 'ar
 export interface DEvent { id: string; cid: string; k: DKind; t: string; x: string; d: number; until: number; pmDay: number; o: { l: string; n: string; e?: number }[]; data: any }
 export const DKIND_NAME: Record<DKind, string> = { scope: 'Scope creep', lead: 'Customer leadership change', fund: 'Funding delay', defect: 'Quality defect', urgent: 'Urgent request', kp: 'Key person leaving', arc: 'Program milestone', rivalry: 'Internal competition' };
 const evs = (): DEvent[] => prog().ev as DEvent[];
-export const openDEvents = (): DEvent[] => { const S = G.S as any; if (!S.prog) return []; return (S.prog.ev as DEvent[]).filter(e => e.until >= S.day && (!e.cid || S.contracts.some((c: Contract) => c.id === e.cid))); };
+export const openDEvents = (): DEvent[] => { const S = G.S as any; if (!S.prog) return []; return ((S.prog.ev || []) as DEvent[]).filter(e => e.until >= S.day && (!e.cid || S.contracts.some((c: Contract) => c.id === e.cid))); };
 const md = () => B.time.monthDays;
 const monthsLeftOf = (c: Contract) => c.months - c.monthsDone;
 const mo = (c: Contract) => c.annual / 12;

@@ -52,7 +52,7 @@
 import { G, log, toast, money, changed } from './ctx';
 import { post } from '../core/ledger';
 import { BALANCE as B } from '../config/balance';
-import { areasOf, personOutput, staffVersion, overheadSavings, bureaucracy, coverage } from './derived';
+import { areasOf, personOutput, staffVersion, overheadSavings, bureaucracy, coverage, hrMoraleLine } from './derived';
 import { careerTierIdx, CAREER_TIERS } from './career';
 import { roleOf, teamStat } from './roles';
 import { genOpp, buyer, field } from './opps';
@@ -391,7 +391,7 @@ const MEASURE: Record<string, () => string> = {
   'rec.volume': () => { const S = G.S; if (!S.reqs.length) return 'no open requisitions right now'; const d = delta(() => S.reqs.reduce((a, r) => a + reqRate(r), 0)) * 30; return d > 0.05 ? `about ${r1(d)} more applicants a month across ${S.reqs.length} open requisition${S.reqs.length === 1 ? '' : 's'}` : ''; },
   'rec.speed': () => { const d = delta(() => hiringBandwidth()); return d >= 1 ? `${d} more hire${d === 1 ? '' : 's'} a month your team can onboard` : 'not yet enough to onboard one more hire a month'; },
   'hr.onboard': () => { const d = delta(() => hiringBandwidth()); return d >= 1 ? `${d} more hire${d === 1 ? '' : 's'} a month your team can onboard (all tools together)` : ''; },
-  'hr.morale': () => { const d = delta(() => teamStat('h.morale')) * B.people.moraleHr; return d > 0.05 ? `morale target up ${r1(d)} points for everyone` : ''; },
+  'hr.morale': () => { const n = G.S.employees.length, d = delta(() => hrMoraleLine(teamStat('h.morale'), n)); return d > 0.05 ? `morale target up ${r1(d)} points for everyone` : ''; },
   'hr.quit': () => `unhappy people are ${Math.round(appBoost('hr.quit') * 100)}% less likely to resign`,
   'ga.cost': () => { const S = G.S, d = (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() * appBoost('ga.cost'); return d >= 1 ? `${money(Math.round(d))} a month less in audit, legal and accounting costs` : ''; },
   'rec.fee': () => { const d = appDid('rec.saved'); return d.now || d.last ? `${money(Math.round(d.now))} saved on placement and agency fees this month, ${money(Math.round(d.last))} last month` : 'no placement or agency fees paid this month'; },
