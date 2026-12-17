@@ -611,6 +611,7 @@ function drawWorld(ctx, cw, ch, dpr) {
     const tw = ctx.measureText(t).width + 22;
     ctx.fillStyle = 'rgba(19,40,74,0.92)'; ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly + 8, tw, 26, 5); ctx.fill(); ctx.stroke();
+    noteExit(ctx, lx - tw / 2, ly + 8, tw, 26, label === labels[0][1]);
     ctx.fillStyle = '#ffd76a'; ctx.fillText(t, lx, ly + 26);
   }
   // what the staff are up to
@@ -632,6 +633,13 @@ function drawWorld(ctx, cw, ch, dpr) {
 function room3dWanted() { return use3d() && W.scene && !W.scene.d.exterior && !W.room3dFail; }
 const npcIds = new WeakMap(); let npcSeq = 0;
 function npcId(n) { if (n.emp) return 'e:' + n.emp; let id = npcIds.get(n); if (!id) { id = 'n' + (++npcSeq) + ':' + (n.name || ''); npcIds.set(n, id); } return id; }
+
+/** Where the exit signs were drawn this frame, in canvas pixels, so the tutorial can point at one. */
+function noteExit(ctx, x, y, w, h, first) {
+  const g = globalThis as any; if (first || !g.__exitBox || performance.now() - g.__exitBox.at > 50) g.__exitBox = { at: performance.now(), boxes: [] };
+  const m = ctx.getTransform(), p = m.transformPoint({ x, y }), q = m.transformPoint({ x: x + w, y: y + h });
+  g.__exitBox.boxes.push([Math.min(p.x, q.x), Math.min(p.y, q.y), Math.abs(q.x - p.x), Math.abs(q.y - p.y)]);
+}
 function drawWorld3d(ctx, cw, ch, dpr, dt) {
   hookRoom3d(); const iv = interior3d(); if (!iv) { W.room3dFail = true; return false; }
   const sc = W.scene, d = sc.d;
@@ -654,6 +662,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
     const tw = ctx.measureText(t).width + 22;
     ctx.fillStyle = 'rgba(19,40,74,0.92)'; ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, q[1] - 13, tw, 26, 5); ctx.fill(); ctx.stroke();
+    noteExit(ctx, q[0] - tw / 2, q[1] - 13, tw, 26, e === d.exits[0]);
     ctx.fillStyle = '#ffd76a'; ctx.fillText(t, q[0], q[1] + 5);
   }
   // what the staff are up to, and names for people close by

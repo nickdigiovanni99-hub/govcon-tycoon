@@ -33,6 +33,7 @@ function vis(el: HTMLElement): number {
   if (!el || !el.isConnected) return 0;
   const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return 0;
   if (el.closest('[hidden]')) return 0;
+  if (el.dataset.tutPin) return 1;
   const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return 0;
   const cx = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), cy = Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2));
   const off = r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth;
@@ -72,6 +73,26 @@ const snapAct = (k: string) => () => { const s = st(), S = G.S; s.base['a:' + k]
 // ---------- the steps ----------
 type Step = { id: string; title: string; text: string; target?: () => any; done?: () => boolean; skip?: () => boolean; enter?: () => void; next?: string };
 const S_ = () => G.S;
+// a see-through box over a spot on the world canvas, so the arrow can point at things drawn there (exit signs)
+const pins: Record<string, HTMLElement> = {};
+function pin(id: string, box: number[] | null): HTMLElement | null {
+  const cv = document.getElementById('world') as HTMLCanvasElement;
+  if (!box || !cv) return null;
+  const r = cv.getBoundingClientRect(), k = r.width / (cv.width || 1);
+  const x = r.left + box[0] * k, y = r.top + box[1] * k, w = box[2] * k, h = box[3] * k;
+  if (x + w < r.left || y + h < r.top || x > r.right || y > r.bottom) return null;
+  let el = pins[id]; if (!el) { el = pins[id] = document.createElement('div'); el.style.cssText = 'position:fixed;pointer-events:none;opacity:0'; el.dataset.tutPin = '1'; document.body.appendChild(el); }
+  Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  return el;
+}
+function exitPin() {
+  const xb = (globalThis as any).__exitBox; if (!xb || performance.now() - xb.at > 1500 || !xb.boxes.length) return null;
+  const cv = document.getElementById('world') as HTMLCanvasElement, cx = cv.width / 2, cy = cv.height / 2;
+  const b = xb.boxes.filter(b => b[0] + b[2] > 0 && b[1] + b[3] > 0 && b[0] < cv.width && b[1] < cv.height).sort((a, c) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(c[0] - cx, c[1] - cy))[0];
+  return pin('exit', b || null);
+}
+const dlgOpen = (name: string) => { const d = document.getElementById('dialog'); return !!d && !d.hidden && document.getElementById('dlgName')?.textContent === name; };
+
 export const STEPS: Step[] = [
   { id: 'welcome', title: 'Welcome to GovCon Tycoon', text: 'You just started a company that sells to the federal government. This short tutorial shows you the basics: you do each thing yourself, and an arrow shows you where to click. It takes about ten minutes.', next: 'Show me around' },
   // the top bar
@@ -135,10 +156,13 @@ export const STEPS: Step[] = [
   { id: 'world', title: 'Go out into the world', text: 'The desk is half the game. Click World, or press the ` key (backquote), to walk around as your founder.',
     target: () => $('#tabWorld'), done: () => mode() === 'world' },
   { id: 'walk', title: 'Walk around', text: 'Walk with W A S D or the arrow keys, and press E to talk to people or use things. Walk onto the glowing EXIT doorway to head out to the street.',
-    target: () => mode() !== 'world' ? go($('#tabWorld'), 'Click World (or press `) to go back out.') : (vis($('#keysHint')) ? $('#keysHint') : null),
+    target: () => mode() !== 'world' ? go($('#tabWorld'), 'Click World (or press `) to go back out.') : G.S.scene === 'city' ? null
+      : ((p => p ? go(p, 'Walk to this EXIT sign with W A S D.') : null)(exitPin()) || (vis($('#keysHint')) ? $('#keysHint') : null)),
     enter: () => { st().base.scene = G.S.scene; }, done: () => G.S.scene !== st().base.scene, next: 'Skip step' },
   { id: 'gps', title: 'Pick a destination', text: 'In the city, press G to open the GPS and pick a place, like the gym or Daily Grind Coffee. Then follow the gold route on the minimap.',
-    target: () => mode() !== 'world' ? go($('#tabWorld'), 'Click World (or press `) to go back out.') : (vis($('#keysHint')) ? $('#keysHint') : null),
+    target: () => mode() !== 'world' ? go($('#tabWorld'), 'Click World (or press `) to go back out.')
+      : dlgOpen('Where to?') ? go($('#dlgChoices'), 'Click a place, like a gym or a coffee shop.')
+      : go(vis($('#keysHint')) ? $('#keysHint') : null, 'Press G to open the GPS.'),
     skip: () => G.S.scene !== 'city', done: () => { if (CITY.target) st().base.gps = 1; return !!st().base.gps; } },
   { id: 'desk', title: 'Back to the desk', text: 'Press ` or click Desk to come back. At home or at your office the desk is your computer. Anywhere else it is your phone.',
     target: () => $('#tabDesk'), done: () => mode() === 'desk' },
