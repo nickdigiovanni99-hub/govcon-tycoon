@@ -11,6 +11,7 @@ import { bdInsider } from './people';
 import { wsCount, pastPerfCount } from './derived';
 import { teamStat, decider, judgment, roleOf, working } from './roles';
 import { leadShare, talent, needsDirection } from './leads';
+import { appBoost, appCredit } from './apps';
 /** A capture lead's pace on their pursuits by role: capture managers 1.2, account managers 0.7, analysts 0.5. */
 const capF = (e: import('../core/state').Person) => Math.max(0.3, roleOf(e).fx['c.cap'] || 0);
 /** Capture output from people leading nothing: they help on every pursuit, at their role's pace. */
@@ -84,7 +85,7 @@ export function dailyCapture() {
     for (const o of tracked) {
       const e = leadPerson(o, 'cap');
       const out = (e ? leadOutput(e, 'cap', loads.get(e.id)?.length || 1) * capF(e) : 0) + sup / tracked.length;
-      const g = Math.min(100, o.capture + C.bdDailyCapture * out * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g);
+      const crm = appBoost('bd.capture'), g = Math.min(100, o.capture + C.bdDailyCapture * out * (1 + crm) * (1 - o.capture / 110) * (bdInsider(o.office) ? 1.5 : 1)) - o.capture; o.capture += g; tally('bd', 'cap', g); if (crm) appCredit('bd.capture', g * crm / (1 + crm));
       if (!e) continue;
       // the lead does the visible steps on their own: answer the sources sought, meet the program office
       if (o.stage === 'sources' && !o.rfiDone && rng.chance(0.2)) {

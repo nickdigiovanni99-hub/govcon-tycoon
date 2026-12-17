@@ -1,6 +1,7 @@
 import { hasPerk } from './perks';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
+import { appBoost, appCredit } from './apps';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
 import { defaultTitle, titlesFor, fitLevel } from '../config/positions';
@@ -67,7 +68,7 @@ export function refreshCandidates() {
   const met = G.S.candidates.filter(c => c.met);
   G.S.candidates = [...met, ...Array.from({ length: n }, genCandidate)];
 }
-export function hireFee(c: Person) { return c.level === 'intern' ? 0 : Math.round(c.salary * (wsCount('recruit') >= 1 ? B.people.placementFeeWithRecruiter : B.people.placementFee)); }
+export function hireFee(c: Person) { return c.level === 'intern' ? 0 : Math.round(c.salary * (wsCount('recruit') >= 1 ? B.people.placementFeeWithRecruiter : B.people.placementFee) * (1 - appBoost('rec.fee'))); }
 
 export function hire(cid: string, mode: Person['mode']) {
   const S = G.S, c = S.candidates.find(x => x.id === cid); if (!c) return;
@@ -113,7 +114,7 @@ export function setMode(eid: string, m: Person['mode']) {
   e.mode = m; e.morale = clamp(e.morale + (e.wantsMode === m ? 5 : e.wantsMode === 'any' ? 0 : -8), 0, 100);
 }
 export function dailyPeople() {
-  const S = G.S, P = B.people, ctx = { hr: teamStat('h.morale'), ops: wsCount('ops') }, quitP = P.quitChance * (1 - Math.min(0.5, 0.15 * teamStat('h.retain')));
+  const S = G.S, P = B.people, ctx = { hr: teamStat('h.morale'), ops: wsCount('ops') }, quitP = P.quitChance * (1 - Math.min(0.5, 0.15 * teamStat('h.retain'))) * (1 - appBoost('hr.quit'));
   for (const e of S.employees) {
     const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
@@ -204,13 +205,13 @@ export function acceptChance(r: Req, a: Person) {
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;
   if (r.mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or make it remote.', 'bad'); return; }
-  const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee) : 0;
+  const fee = r.posting === 'agency' && r.level !== 'intern' ? Math.round(r.salary * B.people.reqAgencyFee * (1 - appBoost('rec.fee'))) : 0;
   if (S.cash < fee) { toast(`The recruiting firm's fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }
   if (r.posting === 'agency' && agencyLoad() >= agencyBandwidth()) { toast(`The staffing firms placed ${agencyLoad()} people with you in 30 days and have nobody else cleared and ready. Grow your own recruiting team.`, 'bad'); return; }
   if (r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
   if (!G.rng.chance(acceptChance(r, a))) { log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
-  if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name });
+  if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); }
   S.employees.push(a); S.stats.hires++; bringContacts(a);
@@ -271,7 +272,7 @@ export function crossTrain(eid: string, fn: Person['fn']) {
   if ((e as any).xtrain) return 'Already in training.';
   if (S.cash < D.crossTrainCost) return `Training costs ${money(D.crossTrainCost)}.`;
   post(S, { d: S.day, a: 'training', pl: -D.crossTrainCost, cash: -D.crossTrainCost, m: `Cross-training: ${e.name}` });
-  const days = Math.round(D.crossTrainDays * (hasAmenity('train') ? 0.5 : 1));
+  const days = Math.round(D.crossTrainDays * (hasAmenity('train') ? 0.5 : 1) * (1 - appBoost('train.speed')));
   (e as any).xtrain = { fn, done: S.day + days };
   log(`${e.name} started cross-training in ${FUNCTIONS[fn].name.toLowerCase()}. Done in ${days} days.`);
   return '';

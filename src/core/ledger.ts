@@ -4,12 +4,12 @@ import type { GameState } from './state';
 
 export type Account =
   | 'revenue' | 'directLabor' | 'fringe' | 'overhead' | 'bench' | 'facilities' | 'ga' | 'bp' | 'bd'
-  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan';
+  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan' | 'software';
 export const ACCOUNT_NAMES: Record<Account, string> = {
   revenue: 'Contract revenue', directLabor: 'Direct labor', fringe: 'Fringe benefits', overhead: 'Overhead (IT, insurance, support)',
   bench: 'Unbilled bench labor', facilities: 'Rent and facilities', ga: 'G&A labor', bp: 'Bid and proposal', bd: 'Business development',
   recruiting: 'Recruiting and placement fees', training: 'Training', severance: 'Severance', interest: 'Interest',
-  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received', loan: 'Loan proceeds and principal',
+  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received', loan: 'Loan proceeds and principal', software: 'Software and subscriptions',
 };
 export interface Txn { d: number; a: Account; pl: number; cash: number; c?: string; m?: string }
 export interface MonthSummary {
@@ -100,7 +100,7 @@ export function pnl(m: MonthSummary) {
   const g = (a: Account) => -(m.pl[a] || 0);
   const revenue = m.pl.revenue || 0;
   const direct = g('directLabor');
-  const fringe = g('fringe'), overhead = g('overhead') + g('bench') + g('facilities');
+  const fringe = g('fringe'), overhead = g('overhead') + g('bench') + g('facilities') + g('software');
   const ga = g('ga') + g('recruiting') + g('training') + g('severance') + g('personal') + g('bonus');
   const bpbd = g('bp') + g('bd');
   const grossProfit = revenue - direct - fringe * (direct / Math.max(1, direct + g('ga') + g('bp') + g('bd') + g('bench')));
@@ -113,7 +113,7 @@ export function rates(m: MonthSummary) {
   const labor = g('directLabor') + g('ga') + g('bp') + g('bd') + g('bench');
   const direct = g('directLabor');
   const fringeRate = labor ? g('fringe') / labor : 0;
-  const overheadRate = direct ? (g('overhead') + g('bench') + g('facilities') + g('fringe') * (direct / Math.max(1, labor))) / direct - fringeRate : 0;
+  const overheadRate = direct ? (g('overhead') + g('software') + g('bench') + g('facilities') + g('fringe') * (direct / Math.max(1, labor))) / direct - fringeRate : 0;
   const costInput = direct * (1 + fringeRate) + direct * overheadRate;
   const gaRate = costInput ? (g('ga') + g('bp') + g('bd') + g('recruiting') + g('training') + g('severance') + g('personal')) / costInput : 0;
   return { direct, fringeRate, overheadRate: Math.max(0, overheadRate), gaRate, wrap: (1 + fringeRate) * (1 + Math.max(0, overheadRate)) * (1 + gaRate) };

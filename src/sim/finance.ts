@@ -20,6 +20,7 @@ import { cityOf } from '../config/cities';
 import { netDaysFor, txFeeFor } from './sled';
 import { agency, buyer, addRel, genOpp } from './opps';
 import { teamStat, deliveryLines } from './roles';
+import { monthlyApps, appCparsLine, appBoost } from './apps';
 /** Days sooner agencies pay when billing staff get clean invoices out fast. */
 const billDays = () => Math.round(Math.min(12, 4 * teamStat('f.billing')));
 
@@ -33,6 +34,7 @@ export function cparsBreakdown(c: Contract) {
   if (k.have > 0) b.add(`Team skill ${k.skill.toFixed(1)} vs. expected ${C.skillPivot}`, (k.skill - C.skillPivot) * C.skillWeight);
   { const kc = teamStat('k.comply') * C.contractsWeight; if (kc) b.add('Contracts and compliance team', Math.round(kc * 100) / 100); }
   for (const [l, v] of deliveryLines(c, k.staff)) b.add(l, v);
+  { const pm = appCparsLine(c, k.staff); if (pm) b.add(pm[0], pm[1]); }
   if (hasCap('qa')) b.add('Quality program', 0.2);
   if (hasCap('excel')) b.add('Delivery excellence', 0.2);
   const S = G.S, n = S.employees.length;
@@ -148,10 +150,11 @@ function postCosts(day: number) {
   for (const b of branchList()) post(S, { d: day, a: 'facilities', pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
   amenityUpkeep(day);
   monthlyLoans(day);
+  monthlyApps(day);
   const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));
   post(S, { d: day, a: 'overhead', pl: -oh, cash: -oh, m: 'Insurance, software, IT, phones' });
   // corporate costs that grow with the business: audit, legal, accounting systems, business insurance, state taxes
-  const ga = Math.round((S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy());
+  const ga = Math.round((S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() * (1 - appBoost('ga.cost')));
   if (ga > 0) post(S, { d: day, a: 'ga', pl: -ga, cash: -ga, m: 'Audit, legal, accounting systems and business taxes' });
 }
 

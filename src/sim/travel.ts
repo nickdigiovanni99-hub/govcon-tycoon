@@ -1,6 +1,7 @@
 // Flying between contracting hubs, hotels, taxis, condos and the casino.
 import { G, log, toast, changed, money } from './ctx';
 import { post } from '../core/ledger';
+import { appBoost, appCredit } from './apps';
 import { cityOf, CITIES } from '../config/cities';
 import { payPersonal, personal } from './money';
 
@@ -13,10 +14,10 @@ export const ownsIn = (id: string) => !!S_().property?.[id];
 export function fly(to: string, spend: (e: number, h: number) => string): string {
   const S = S_(), from = curCity(); if (to === from) return 'You are already here.';
   const a = cityOf(from), b = cityOf(to);
-  const hours = Math.max(a.flightH, b.flightH) + 1, fare = to === 'dc' ? a.fare : b.fare;
+  const hours = Math.max(a.flightH, b.flightH) + 1, list = to === 'dc' ? a.fare : b.fare, fare = Math.round(list * (1 - appBoost('travel.cost')));
   if (S.cash < fare) return `Not enough cash for the fare (${money(fare)}).`;
   const e = spend(10, hours); if (e) return e;
-  if (fare) post(S, { d: S.day, a: 'bd', pl: -fare, cash: -fare, m: `Airfare to ${b.name}` });
+  if (fare) { post(S, { d: S.day, a: 'bd', pl: -fare, cash: -fare, m: `Airfare to ${b.name}` }); appCredit('travel.saved', list - fare); }
   S.city = to; S.cx = null; S.cy = null;
   (S.visited ||= {})[to] = (S.visited[to] || 0) + 1;
   log(`${fare ? 'You flew' : 'You drove'} to ${b.name}.${to !== 'dc' && !ownsIn(to) ? ` Your room at the hotel is ${money(b.hotel)} a night.` : ''}`, 'good'); changed(); return '';

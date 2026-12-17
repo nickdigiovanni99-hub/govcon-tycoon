@@ -12,6 +12,9 @@ import { burnoutCostMult, recordTask } from './wellbeing';
 import { leadLoad, leadSlots } from './leads';
 import { eaDiscount } from './roles';
 import type { Person } from '../core/state';
+import { appBoost } from './apps';
+/** Software that lets one person on a team cover more employees on that team's chores. */
+const CHORE_KEY: Record<string, string> = { finance: 'fin.chores', hr: 'hr.chores', ops: 'ops.chores' };
 
 // ---------- weekly tallies ----------
 type Tally = Record<string, Record<string, number>>;
@@ -45,14 +48,14 @@ export function setVendor(id: string, on: boolean) {
 /** Who covers a chore: 'vendor', 'team', 'coo' or '' (you). */
 export function choreCover(c: ChoreDef): { by: string; who: string } {
   if (vendorOn(c.vendor)) return { by: 'vendor', who: VENDORS[c.vendor].name };
-  const n = heads(), team = wsCount(c.team);
+  const n = heads(), team = wsCount(c.team) * (1 + appBoost(CHORE_KEY[c.team] || ''));
   if (team > 0 && team * c.perCap >= n) return { by: 'team', who: WORKSTREAMS[c.team].name };
   const coo = G.S.employees.find(e => isCOO(e) && !e.assign.startsWith('c:'));
   if (coo && (team + 0.5) * c.perCap >= n) return { by: 'coo', who: coo.name };
   return { by: '', who: team > 0 ? `${WORKSTREAMS[c.team].name} (stretched thin)` : '' };
 }
 function chores() { const S = G.S as any; S.chores ||= {}; for (const c of CHORES) S.chores[c.id] ||= { due: S.day + c.every, late: 0 }; return S.chores as Record<string, { due: number; late: number; pend?: boolean }>; }
-export function choreCost(c: ChoreDef) { const n = heads(); return { e: Math.round(c.e(n) * (1 - eaDiscount())), h: Math.round(c.h(n) * 4) / 4 }; }
+export function choreCost(c: ChoreDef) { const n = heads(); return { e: Math.round(c.e(n) * (1 - eaDiscount()) * (1 - appBoost('ops.ea'))), h: Math.round(c.h(n) * 4) / 4 }; }
 /** Chores waiting on you. */
 export function choresDue() { const S = G.S, st = chores(); return CHORES.filter(c => st[c.id].pend && c.need(heads())).map(c => ({ c, ...choreCost(c), since: st[c.id].due, overdue: S.day - st[c.id].due })); }
 export function doChore(id: string) {

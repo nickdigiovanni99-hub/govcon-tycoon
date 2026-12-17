@@ -61,3 +61,5 @@ export * from './sim/culture';
 export * from './sim/schedule';
 export * from './sim/sleep';
 export * from './sim/career';
+export * from './sim/apps';
+export * from './sim/web';

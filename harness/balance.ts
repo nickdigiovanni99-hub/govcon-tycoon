@@ -58,6 +58,7 @@ function playDay(st: Strategy) {
     break;
   }
   // back office: a sensible founder outsources once there are a few people, and does the rest by hand
+  if (S.registered && A.regDaysLeft() <= 30) A.renewReg();
   for (const d of A.choresDue()) { if (S.employees.length >= 4 && !A.vendorOn(d.c.vendor)) A.setVendor(d.c.vendor, true); else A.doChore(d.c.id); }
   if ((G.S as any).autoStaff !== false) A.setAutoStaff(false); // the bot staffs contracts itself
   if (st.hires) manage(st);
@@ -99,6 +100,15 @@ function manage(st: Strategy) {
   const S = G.S, burn = A.burn();
   const reserve = st.greedy ? 20000 : burn * 2;
   for (const c of A.CREDS) if (!A.credStatus(c.id) && !A.credBlocker(c) && S.cash > reserve + c.cost * 2) A.startCred(c.id);
+  // software: a careful owner buys the tools their people can use once the bill is small next to revenue
+  if (!process.env.NOAPPS && (S.day - 1) % 30 === 5) {
+    const rev = A.monthlyBilling();
+    if (process.env.ALLAPPS) { for (const a of A.APPS) if (!A.appOwned(a.id) && !A.appBlock(a)) A.buyApp(a.id); }
+    else {
+      for (const a of A.APPS) if (S.cash > reserve + A.appMonthly(a) * 6 + (a.price || 0) && A.appWorthIt(a, rev)) A.buyApp(a.id);
+      for (const a of A.ownedApps()) if (A.appUsage(a.id).adoption < 0.3 || A.softwareMonthly() > rev * 0.02) A.cancelApp(a.id);
+    }
+  }
   if (st.corp) for (const a of A.AMENITIES) if (a.id !== 'scif' && !A.amenityBlock(a) && S.cash > reserve + a.cost * 3 && S.employees.length >= 8) A.buyAmenity(a.id);
   if (st.corp) for (const c of A.CAPS) if (!A.capBlock(c)) A.buildCap(c.id);
   if ((S.day - 1) % 30 === 15 && !st.greedy) A.rebalanceStaff(true); // a player using the Rebalance staff button monthly
