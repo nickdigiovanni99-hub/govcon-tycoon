@@ -124,7 +124,7 @@ export function incomeStatement(p: Period | { months: MonthSummary[] }) {
   for (const m of p.months) {
     const g = (a: string) => -((m.pl as any)[a] || 0), L = labOf(m), sal = L.dl + L.ovh + L.ga + L.bp + L.bd + L.bench, fr = g('fringe');
     const sD = sal ? L.dl / sal : 0, sO = sal ? (L.ovh + L.bench) / sal : 0, sG = sal ? 1 - sD - sO : 1;
-    r.revenue += m.pl.revenue || 0; r.direct += g('directLabor'); r.fDL += fr * sD; r.fringe += fr;
+    r.revenue += m.pl.revenue || 0; r.direct += g('directLabor') + g('subs'); r.fDL += fr * sD; r.fringe += fr;
     r.overhead += g('overhead') + g('facilities') + g('software') + g('bench') + fr * sO;
     r.ga += g('ga') + g('bp') + g('bd') + g('recruiting') + g('training') + g('severance') + g('bonus') + g('personal') + fr * sG;
     r.other += (m.pl.fees || 0) + ((m.pl as any).acquisition || 0); r.interest += g('interest'); r.unallow += g('interest') + g('personal');

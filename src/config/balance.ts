@@ -60,6 +60,7 @@ export const BALANCE = {
     quitBelow: 30, quitChance: 0.03, severanceWeeks: 2, candidatesBase: 8, candidatesPerRecruiter: 3, candidatesMax: 16,
   },
   finance: {
+    subMarkup: 0.03, // the prime keeps 3% of a teaming partner's workshare billing
     baseMonthlyOverhead: 450, gaRevenueShare: 0.01, samUpkeep: 50, creditBase: 50000, creditAr: 0.8, creditTtm: 0.1, creditInterestMonthly: 0.01,
     monthsOverLimitToFail: 3, receivableLagMonths: 1, paymentDays: 30, financeWsDiscount: 0.02, financeWsMax: 0.08, financePerk: 0.04,
   },

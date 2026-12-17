@@ -4,12 +4,12 @@ import type { GameState } from './state';
 
 export type Account =
   | 'revenue' | 'directLabor' | 'fringe' | 'overhead' | 'bench' | 'facilities' | 'ga' | 'bp' | 'bd'
-  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan' | 'software';
+  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan' | 'software' | 'subs';
 export const ACCOUNT_NAMES: Record<Account, string> = {
   revenue: 'Contract revenue', directLabor: 'Direct labor', fringe: 'Fringe benefits', overhead: 'Overhead (IT, insurance, support)',
   bench: 'Unbilled bench labor', facilities: 'Rent and facilities', ga: 'G&A labor', bp: 'Bid and proposal', bd: 'Business development',
   recruiting: 'Recruiting and placement fees', training: 'Training', severance: 'Severance', interest: 'Interest',
-  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received', loan: 'Loan proceeds and principal', software: 'Software and subscriptions',
+  collections: 'Customer payments received', acquisition: 'Acquisitions', personal: 'Founder expenses', owner: 'Owner distributions', bonus: 'Employee bonuses', equity: 'Equity investment', fees: 'Placement fees received', loan: 'Loan proceeds and principal', software: 'Software and subscriptions', subs: 'Subcontractor workshare',
 };
 export interface Txn { d: number; a: Account; pl: number; cash: number; c?: string; m?: string }
 export interface MonthSummary {
@@ -100,7 +100,7 @@ export function compact(S: GameState) {
 export function pnl(m: MonthSummary) {
   const g = (a: Account) => -(m.pl[a] || 0);
   const revenue = m.pl.revenue || 0;
-  const direct = g('directLabor');
+  const direct = g('directLabor') + g('subs');
   const fringe = g('fringe'), overhead = g('overhead') + g('bench') + g('facilities') + g('software');
   const ga = g('ga') + g('recruiting') + g('training') + g('severance') + g('personal') + g('bonus');
   const bpbd = g('bp') + g('bd');

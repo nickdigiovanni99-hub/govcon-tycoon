@@ -710,7 +710,7 @@ const VIEWS = {
         if (S.contracts.length && !pool.length) return `<p class="empty big">No contracts in this view. ${btn('Show all contracts', 'ctrf', 'all', 'sm ghost')}</p>`;
         return pg + (S.contracts.length ? `<div class="list">${pool.slice(CTR_P * CTR_PAGE, (CTR_P + 1) * CTR_PAGE).map(c => {
         const k = contractCoverage(c), staff = k.staff, cp = A.cparsBreakdown(c);
-        return `<article class="ctr"><div class="ctr-head"><div><h3>${esc(c.title)}</h3><p class="sub">${esc(buyer(c.office || c.agency).name)}${c.prime ? ` via ${esc(c.prime)}` : ''}${c.vehicle ? ` · ${vehicle(c.vehicle).name} task order` : ''} · ${valueLabel(c.annual, c.months)} · month ${c.monthsDone + 1} of ${c.months}</p></div>
+        return `<article class="ctr"><div class="ctr-head"><div><h3>${esc(c.title)}</h3><p class="sub">${esc(buyer(c.office || c.agency).name)}${c.prime ? ` via ${esc(c.prime)}` : ''}${c.ws ? ` · ${esc(c.teamCo)} performs ${Math.round(c.ws * 100)}% as your sub` : ''}${c.vehicle ? ` · ${vehicle(c.vehicle).name} task order` : ''} · ${valueLabel(c.annual, c.months)} · month ${c.monthsDone + 1} of ${c.months}</p></div>
           <div>${A.isStopped(c) ? `<span class="pill bad">Stop-work until ${day(c.stopUntil)}</span> ` : ''}${c.months >= 24 ? `<span class="pill">${c.monthsDone < 12 ? `Base year, ${Math.ceil(c.months / 12) - 1} option years` : `Option year ${Math.floor(c.monthsDone / 12)} of ${Math.ceil(c.months / 12) - 1}`}</span> ` : ''}${c.cpars.length ? `<span class="pill ${c.avgCpars >= 4 ? 'good' : c.avgCpars >= 3 ? 'mid' : 'bad'}">CPARS ${CPARS[Math.round(c.avgCpars)]}</span>` : '<span class="pill">First rating after transition</span>'}</div></div>
           <div class="cov"><div><label class="lbl">Staffing ${k.have.toFixed(1)} of ${k.req} FTE</label><div class="meter big"><i style="width:${k.cov * 100}%"></i></div></div><strong>${money(A.monthOwed(c, k, 0) || c.annual / 12 * k.cov)}<small> this month</small></strong></div>
           ${ctrTermsHTML(c)}
@@ -1043,7 +1043,7 @@ export function onDeskChange(ev) {
   if (s.dataset.act === 'auto') A.setAutopilot(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);
   if (s.dataset.act === 'split') { const err = A.setSplit(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
   if (s.dataset.act === 'xtrain' && s.value) { const err = A.crossTrain(s.dataset.id, s.value); if (err) A.toast(err, 'bad'); }
-  if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
+  if ((s.dataset.act === 'teamUp' || s.dataset.act === 'keyPerson' || s.dataset.act === 'workshare') && s.value) doAction(s.dataset.act, s.dataset.id + '|' + s.value);
   if (s.dataset.act === 'reqf') { HIRE_FORM[s.dataset.id] = s.dataset.id === 'salary' ? +s.value : s.value; }
   if (s.dataset.act === 'lead') { const [k, id] = s.dataset.id.split('|'); const err = A.setLead(k, id, s.value); if (err) A.toast(err, 'bad'); }
   if (s.dataset.act === 'rule') A.setBidRule(s.dataset.id, s.type === 'checkbox' ? s.checked : +s.value);
@@ -1088,7 +1088,7 @@ function capPlan(o) {
     ${o.stage === 'sources' || o.rfiDone ? step(o.rfiDone, 'Answer the sources sought') : ''}
     ${step(o.compKnown, o.compKnown ? `Competition mapped: ${f.n} bidders${f.rival ? `, ${esc(f.rival)} is the incumbent` : ', no incumbent'}` : 'Map the competition', btn('Research ' + cost('compIntel'), 'compIntel', o.id, 'sm ghost'))}
     ${step(!!o.lastSolution, f.rival && o.compKnown ? 'Solution and price-to-win that ghosts the incumbent' : 'Solution and price-to-win')}
-    ${step(!!o.team, o.team ? `Teamed with ${esc(o.team)}` : 'Line up a teaming partner', teamSel)}
+    ${step(!!o.team, o.team ? `Teamed with ${esc(o.team)}` : 'Line up a teaming partner', teamSel)}${o.team ? `<li class="ok"><i></i><span>Workshare: ${esc(o.team)} does ${Math.round((o.ws ?? 0.3) * 100)}% of the work. A bigger share makes the team stronger with evaluators; a smaller one leaves you more seats and margin.</span><select data-act="workshare" data-id="${o.id}" aria-label="Partner workshare"><option value="">Change</option>${[20, 25, 30, 35, 40, 49].map(v => `<option value="${v}">${v}% to them</option>`).join('')}</select></li>` : ''}
     ${step(!!kp, kp ? `Key personnel: ${esc(kp.name)}` : 'Name key personnel', kpSel)}
   </ul>`;
 }

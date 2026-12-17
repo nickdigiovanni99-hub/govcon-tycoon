@@ -316,8 +316,14 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (prel(co) < 35) return `${co} won't team with you yet (relationship ${Math.round(prel(co))} of 35). Take their people to lunch first.`;
     if (o.prime === co) return `${co} is the prime on this one.`;
     const e = spend(A.teamUp.e, A.teamUp.h); if (e) return e;
-    o.team = co; o.tracked = true; addPrel(co, 2);
-    log(`${co} signed a teaming agreement with you for ${o.title}. Their past performance now backs your bid.`, 'good'); return '';
+    o.team = co; o.ws = 0.3; o.tracked = true; addPrel(co, 2);
+    log(`${co} signed a teaming agreement with you for ${o.title}: they take 30% of the work if you win. Their past performance now backs your bid.`, 'good'); return '';
+  },
+  workshare: (arg) => {
+    const S: any = G.S, [oid, pct] = (arg || '').split('|'), o = S.opps.find((x: any) => x.id === oid); if (!o || !o.team) return 'No teaming partner on that pursuit.';
+    const ws = Math.max(0.15, Math.min(0.49, (+pct || 30) / 100)), need = ws < 0.3 ? 50 + (0.3 - ws) * 200 : 0;
+    if (need && prel(o.team) < need) return `${o.team} will not take less than 30% unless you are closer (relationship ${Math.round(prel(o.team))} of ${Math.round(need)}).`;
+    o.ws = ws; log(`Workshare with ${o.team} on ${o.title} set to ${Math.round(ws * 100)}% for them.`); return '';
   },
   keyPerson: (arg) => {
     const S = G.S, [oid, eid] = (arg || '').split('|'), o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';

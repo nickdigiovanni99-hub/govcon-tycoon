@@ -126,6 +126,7 @@ export function dailyFinance(day: number) {
     post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
     c.billedMonth = cents((c.billedMonth || 0) + rev);
     (S.arq ||= []).push({ due: day + (netDaysFor(c.office) || F.paymentDays) - billDays(), amt: rev, c: c.id, u: 1, d: day } as any); // title is looked up when it is paid
+    const ws = (c as any).ws; if (ws) { const sub = cents(rev * ws * (1 - B.finance.subMarkup)); post(S, { d: day, a: 'subs', pl: -sub, cash: -sub, c: c.id, m: `Workshare to ${(c as any).teamCo}, ${c.title}` }); }
     const fee = cents(rev * txFeeFor(c.office));
     if (fee) post(S, { d: day, a: 'fees', pl: -fee, cash: -fee, c: c.id, m: 'State e-procurement fee, ' + c.title });
   }
