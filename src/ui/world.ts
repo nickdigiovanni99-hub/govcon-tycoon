@@ -440,6 +440,13 @@ function interactables() {
     const f = p.foot, cx = clamp(G.S.px, f[0], f[2]), cy = clamp(G.S.py, f[1], f[3]);
     out.push({ dist: Math.hypot(cx - G.S.px, cy - G.S.py), r: 0.75, label: a.label, fn: a.fn, at: [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, 1.3] });
   }
+  // a meeting you accepted, starting now: walk up to the conference table to sit in
+  if (sc.id === 'office') {
+    const m = A.meetings().find(m => A.joinable(m) && A.MEETING[m.t] && !A.MEETING[m.t].ext), t = m && (sc.d.props || []).find(p => p.kind === 'conf_table' && p.foot);
+    if (t) { const f = t.foot, cx = clamp(G.S.px, f[0], f[2]), cy = clamp(G.S.py, f[1], f[3]);
+      out.push({ dist: Math.hypot(cx - G.S.px, cy - G.S.py) - 0.4, r: 1.2, label: `Sit in: ${A.MEETING[m.t].name}`, at: [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, 1.4],
+        fn: () => { const r = A.joinMeeting(m.id); A.toast(r || `You sat in on the ${A.MEETING[m.t].name.toLowerCase()}.`, r ? 'bad' : 'good'); } }); }
+  }
   sc.npcs.forEach(n => out.push({ at: [n.x, n.y, n.sit ? 1.75 : 2.25], dist: Math.hypot(n.x - G.S.px, n.y - G.S.py), r: n.r || 1.1, label: 'Talk to ' + n.name.split(' ')[0], fn: () => { const dd = n.talk(); showDialog({ name: n.name, role: n.role, text: dd.text, choices: dd.choices, look: n.look }); } }));
   return out;
 }
