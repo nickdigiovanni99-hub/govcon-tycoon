@@ -78,6 +78,9 @@ const STORIES: Record<string, string[]> = {
   sales: ['Sold cloud contracts to {ag} for eight years. Has the CIO on speed dial.', 'A channel partner manager who knows every prime\'s small business liaison.'],
   capture: ['Capture director at a big prime. Won a $400M recompete at {ag}.', 'Proposal manager with a 60% win rate and a color team checklist for everything.'],
 };
+// first names that read as one gender, so a co-founder's name matches their portrait (the rest of FIRST is either)
+const FIRST_F = ['Priya', 'Elena', 'Mei', 'Grace', 'Hannah', 'Sofia', 'Aisha', 'Chloe', 'Tessa', 'Nadia', 'Leah', 'Yuki', 'Imani', 'Zara', 'Rosa'];
+const FIRST_M = ['Marcus', 'Andre', 'Omar', 'Diego', 'Kwame', 'Liam', 'Noah', 'Raj', 'Victor', 'Ben', 'Hector', 'Owen', 'Caleb', 'Ethan'];
 // a small seeded generator so the setup screen can deal candidates before the game (and its rng) exists
 function prng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function cofEquityAsk(skill: number, capital: number, level: string) {
@@ -93,7 +96,8 @@ export function genCofCands(seed: number, n = 6, exclude: string[] = []): CofCan
     const capital = Math.round((r() < 0.3 ? 0 : 15000 + r() * (bg === 'finance' ? 220000 : 110000)) / 5000) * 5000;
     const fed = BUYERS.filter((b: any) => b.agency !== 'sled' && !b.city), offs = [pick(fed).id]; if (r() < 0.5) offs.push(pick(fed).id);
     const ag = (BUYERS.find((b: any) => b.id === offs[0]) as any).short;
-    out.push({ id: 'cf' + seed.toString(36) + i, name: pick(FIRST) + ' ' + pick(LAST), look: makeLook(r, { business: true }), bg, fn, level, skill, pers, capital,
+    const look = makeLook(r, { business: true }), fem = String((look as any).body || '').startsWith('f');
+    out.push({ id: 'cf' + seed.toString(36) + i, name: pick(FIRST.filter(n => !(fem ? FIRST_M : FIRST_F).includes(n))) + ' ' + pick(LAST), look, bg, fn, level, skill, pers, capital,
       equity: cofEquityAsk(skill, capital, level), clearance: bg === 'military' ? (r() < 0.5 ? 'TS/SCI' : 'Secret') : r() < 0.2 ? 'Secret' : 'None',
       offices: [...new Set(offs)], prime: bg === 'sales' || bg === 'capture' || r() < 0.25 ? pick(PRIMES) : undefined, story: pick(STORIES[bg]).replace('{ag}', ag) });
   }
@@ -135,7 +139,7 @@ export function applyStart(S: GameState, p: { city?: string; cofs?: CofCand[]; s
   S.cash = Math.round(S.cash + (1 - cs.col) * 20000);
   // who you know from your old job, and the buyers in your own town
   const st = BG_START[S.player.bg]; if (st) {
-    for (const [o, v] of st.offices) S.relations[o] = Math.max(S.relations[o] || 0, v * (city === 'dc' ? 1 : 0.8));
+    for (const [o, v] of st.offices) S.relations[o] = Math.max(S.relations[o] || 0, Math.round(v * (city === 'dc' ? 1 : 0.8)));
     s.partners ||= {}; for (const [co, v] of st.primes) s.partners[co] = { rel: v, last: S.day, met: 0 };
   }
   if (city !== 'dc') for (const b of localBuyers(city)) S.relations[b.id] = Math.max(S.relations[b.id] || 0, 12);

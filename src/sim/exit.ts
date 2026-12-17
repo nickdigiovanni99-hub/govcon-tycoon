@@ -36,7 +36,7 @@ export function companyValue(): Valuation {
   const margin = marginOf(S.months.slice(-12)), backlog = backlogValue(), growth = prev > 0 ? t / prev - 1 : 0;
   const d: Driver[] = [], add = (k: string, name: string, eff: number, detail: string) => d.push({ k, name, eff: Math.round(eff * 100) / 100, detail });
   const base = 0.75;
-  add('margin', 'Margin', Math.max(-0.35, Math.min(0.3, (margin - 0.08) * 2.5)), `${(margin * 100).toFixed(1)}% over the last year. Buyers pay up for profit above 8%.`);
+  add('margin', 'Margin', t > 0 ? Math.max(-0.35, Math.min(0.3, (margin - 0.08) * 2.5)) : 0, t > 0 ? `${(margin * 100).toFixed(1)}% over the last year. Buyers pay up for profit above 8%.` : 'No revenue yet, so no margin to show.');
   const by = t > 0 ? backlog / t : 0;
   add('backlog', 'Backlog', Math.min(0.35, by * 0.1), `${money(backlog)} of signed work left, ${by.toFixed(1)} years of revenue.`);
   add('growth', 'Growth', prev > 0 ? Math.max(-0.25, Math.min(0.25, growth * 0.4)) : 0, prev > 0 ? `${growth >= 0 ? '+' : ''}${Math.round(growth * 100)}% year over year.` : 'Not enough history to show growth yet.');
@@ -48,7 +48,7 @@ export function companyValue(): Valuation {
   add('fcl', 'Facility clearance', fcl ? 0.2 : 0, fcl ? 'Cleared facility with a security officer: classified work transfers to a buyer.' : 'No facility clearance. Buyers who do classified work pay less.');
   const leaders = S.employees.filter((e: any) => ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level));
   const lead = leaders.length ? Math.min(0.22, leaders.reduce((a: number, e: any) => a + ((e.skill - 5) * 0.012 + 0.012) * (e.level === 'manager' ? 0.5 : 1), 0)) : -0.12;
-  add('lead', 'Leadership team', lead, leaders.length ? `${leaders.length} managers and above. A buyer wants a company that runs without you.` : 'No one but you runs anything: key-person risk.');
+  add('lead', 'Leadership team', lead, leaders.length ? `${leaders.length} managers and above. A buyer wants a company that runs without you.` : 'No managers or directors: the company runs through you, and a buyer prices in that key-person risk.');
   add('brand', 'Brand', Math.max(-0.1, Math.min(0.15, (S.rep - 30) / 300)), `Reputation ${Math.round(S.rep)}.`);
   const byAg: Record<string, number> = {}; let tot = 0; for (const c of S.contracts.filter((c: any) => !c.terminated)) { byAg[c.agency] = (byAg[c.agency] || 0) + c.annual; tot += c.annual; }
   const top = Object.entries(byAg).sort((a, b) => b[1] - a[1])[0], share = top && tot ? top[1] / tot : 0;

@@ -126,7 +126,7 @@ export function showClosing() {
     <small class="xc-k">${x.kind === 'merge' ? 'Merger closed' : 'Sale closed'} · ${esc(A.dateLabel(x.day, { month: 'long', day: 'numeric', year: 'numeric' }))}</small>
     <h1>${esc(x.company)} ${x.kind === 'merge' ? 'merged into' : 'is now part of'} ${esc(x.buyer)}</h1>
     <p class="xc-lead">${x.years} years from a kitchen table to a ${moneyShort(x.price)} exit.</p>
-    <div class="xc-stats">${stat(moneyShort(x.price), 'Headline price')}${stat(moneyShort(x.peakRev), 'Peak yearly revenue')}${stat(x.wins, `Wins in ${x.bids} bids`)}${stat(x.heads, `People at close (${x.hires} hired)`)}${stat(x.mult + 'x', 'Revenue multiple')}</div>
+    <div class="xc-stats">${stat(moneyShort(x.price), 'Headline price')}${stat(moneyShort(x.peakRev), 'Peak yearly revenue')}${stat(x.wins, `Wins in ${x.bids} bids`)}${stat(x.heads, `People at close (${x.hires} hired)`)}${stat(x.ttm ? (x.price / x.ttm).toFixed(2) + 'x' : '-', 'Price to yearly revenue')}</div>
     <div class="xc-cols"><section><h3>The deal</h3><ul>
       <li><span>Cash at close</span><b>${money(x.cashAtClose)}</b></li>
       <li><span>Earnout (target ${moneyShort(x.earnTarget)} next year)</span><b>${money(x.earnPaid)} of ${money(x.earnout)}</b></li>

@@ -17,8 +17,9 @@ const fail = r => { if (r) UI.toast && UI.toast(r, 'bad'); UI.afterAction && UI.
 // ---------- shared: the cap table bar ----------
 const CAPC = ['var(--navy,#13284a)', '#5a86c9', '#2f9e8f', '#b0832a', '#8b6ae6', '#9aa5b4'];
 function capBar() {
-  const rows = A.capTable();
-  return `<div class="fx-cap">${rows.map((r, i) => `<span style="width:${Math.max(r.share * 100, 0.5)}%;background:${r.kind === 'investor' ? '#9aa5b4' : r.kind === 'former' ? '#c2a27a' : CAPC[i % 5]}" data-tip="${esc(r.who)}: ${pct(r.share)}">${r.share >= 0.09 ? esc(r.kind === 'you' ? 'You' : r.who.split(' ')[0]) + ' ' + pct(r.share) : ''}</span>`).join('')}</div>
+  const rows = A.capTable(), fn = r => r.who.split(' ')[0], dup = n => rows.filter(r => fn(r) === n).length > 1;
+  const short = r => r.kind === 'you' ? 'You' : r.kind === 'investor' ? 'Investors' : dup(fn(r)) ? `${fn(r)} ${(r.who.split(' ')[1] || '').charAt(0)}.` : fn(r);
+  return `<div class="fx-cap">${rows.map((r, i) => `<span style="width:${Math.max(r.share * 100, 0.5)}%;background:${r.kind === 'investor' ? '#9aa5b4' : r.kind === 'former' ? '#c2a27a' : CAPC[i % 5]}" data-tip="${esc(r.who)}: ${pct(r.share)}">${r.share >= 0.09 ? esc(short(r)) + ' ' + pct(r.share) : ''}</span>`).join('')}</div>
     <ul class="fx-capl">${rows.map((r, i) => `<li><i style="background:${r.kind === 'investor' ? '#9aa5b4' : r.kind === 'former' ? '#c2a27a' : CAPC[i % 5]}"></i>${esc(r.who)}${r.kind === 'former' ? ' (former co-founder)' : ''}<b>${pct(r.share)}</b></li>`).join('')}</ul>`;
 }
 function decisionCards(list) {
