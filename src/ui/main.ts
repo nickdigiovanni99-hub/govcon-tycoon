@@ -19,6 +19,7 @@ import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, us
 import { initHudTips } from './hudtips';
 import { osKey } from './os';
 import { gfxLevel, setGfx } from './c3/gfx';
+import { initStory, storyIntro, storyRefresh } from './story';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -172,7 +173,7 @@ $('#founderForm').onsubmit = e => {
   if (EDIT_LOOK) { closeWardrobe(true); return; }
   const name = $('#fname').value.trim() || 'Alex Morgan', company = $('#company').value.trim() || 'Potomac Solutions';
   A.newGame(setup.bg, { name, company, look: { ...setup.look }, certs: [...document.querySelectorAll('#certOpts input:checked')].map(i => i.value) });
-  A.save(); startGame(); showEvent('Day one', `It is ${dateLabel(1)}, 7:00 AM. You are sitting at your kitchen table with a laptop and ${money(G.S.cash)}. Nobody in government knows ${company} exists yet.\n\nTime runs on its own now: use the speed buttons at the top, or P to pause. Register in SAM, then pick a buying office under Customers and research its forecast. Bids you find cold on SAM almost never win. Press Tab to go out into the world and \` (the backquote key) to switch back and forth. Press ? for every keyboard shortcut.`);
+  A.startStory(); A.save(); startGame(); storyIntro(() => { storyRefresh(); });
 };
 
 // ---------- game shell ----------
@@ -199,7 +200,7 @@ function clockLoop(ts) {
 $('#speed').onclick = e => { const b = e.target.closest('[data-i]'); if (b) setSpeed(+b.dataset.i); };
 
 function startGame() {
-  titleRun = false; showScreen('s-game');
+  titleRun = false; showScreen('s-game'); storyRefresh();
   W.scene = null; enterScene(G.S.scene || 'apartment', G.S.px, G.S.py);
   renderHUD.av = 0; setMode("desk"); afterAction(); renderSpeed();
   if (!clockLoop.on) { clockLoop.on = 1; requestAnimationFrame(clockLoop); }
@@ -253,7 +254,7 @@ const TOAST_APPS: [RegExp, string, string][] = [
 function toastApp(text: string) { for (const [re, id, name] of TOAST_APPS) if (re.test(text)) return { id, name }; return null; }
 const KEYS: [string, string][][] = [
   [['Ctrl K or /', 'Jump to an app, person, contract or bid'], ['`', 'Switch between Desk and World'], ['H', 'Take out your phone (home screen)'], ['P', 'Pause or resume time'], ['Shift+1 to Shift+4', 'Pause, 1×, 5× or 20× speed'], ['Esc', 'Back, or close a pop-up'], ['?', 'Show this sheet']],
-  [['Tab or Shift+Tab', 'Move between controls'], ['Arrows', 'Move to the nearest app, card, row or button'], ['Enter or Space', 'Open or press'], ['1 to 9', 'Open dock app 1 to 9 (on the phone: Phone, Messages, Mail, Huddle, Calendar, Maps…)'], ['Esc', 'Back to the dock, or back to the home screen'], ['Page Up or Page Down', 'Phone: previous or next home screen page'], ['0 to 9', 'Phone keypad: dial']],
+  [['Tab or Shift+Tab', 'Move between controls'], ['Arrows', 'Move to the nearest app, card, row or button'], ['Enter or Space', 'Open or press'], ['1 to 9', 'Open the app in dock slot 1 to 9: Dashboard, Mail, Chat, CRM, Documents, Sheets, Slides, Finance, Files unless you re-pinned them (on the phone: Phone, Messages, Mail, Huddle, Calendar, Maps…)'], ['Right-click or Shift+F10', 'Menu for the icon, window, file or desktop under the pointer or focus'], ['Alt+`', 'Switch between open windows'], ['Alt+Shift+Left or Alt+Shift+Right', 'Snap the window to half the screen (Up maximizes, Down minimizes)'], ['Alt+Shift+D', 'Show the desktop. Settings, Keyboard lists and rebinds the rest'], ['Esc', 'Back to the dock, or back to the home screen'], ['Page Up or Page Down', 'Phone: previous or next home screen page'], ['0 to 9', 'Phone keypad: dial']],
   [['W A S D or arrows', 'Walk, or drive in the city'], ['Tab', 'Open your desk'], ['1 to 4', 'Pause, 1×, 5× or 20× speed'], ['E, Enter or Space', 'Talk, use or enter'], ['Space (driving)', 'Handbrake'], ['C (driving)', 'Camera: chase, far chase, hood, overhead'], ['T (driving)', 'Gearbox: automatic or manual'], ['E / Q (manual gearbox)', 'Shift up / down'], ['F', 'Get out of the car and walk, or back in'], ['Shift (on foot)', 'Run'], ['Q or R (on foot)', 'Turn the camera (or drag)'], ['1 to 3 (street events)', 'Answer a passer-by'], ['T (on foot)', 'Ask a passer-by what they do (recruit them)'], ['G', 'GPS: pick a destination'], ['M', 'Full city map (click a place for GPS)'], ['N', 'Minimize or restore the minimap'], ['+ and -', 'Zoom the city']],
 ];
 function toggleKeys() {
@@ -325,7 +326,7 @@ function doSleep() {
 $('#btnSleep').onclick = () => { if (G.S.hour >= 24) { doSleep(); return; } setMode('world'); confirmSleep(); };
 $('#tabDesk').onclick = () => setMode('desk');
 $('#tabWorld').onclick = () => setMode('world');
-initHudTips();
+initHudTips(); initStory();
 $('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
 const soundLabel = () => { $('#mSound').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
 soundLabel();
