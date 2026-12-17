@@ -18,7 +18,7 @@ import { adminTask, gainXP } from './actions';
 import { rebalanceStaff, marketPay } from './people';
 import { vendorOn, vendorCost, VENDORS } from './backoffice';
 import { leadPerson } from './leads';
-import { org, pt, h01, lvi, sendMail, mailRenderer, sender, type SimMail } from './reports';
+import { org, pt, h01, lvi, sendMail, mailRenderer, sender, monthDay, type SimMail } from './reports';
 import type { Person, Contract, Opp, Proposal } from '../core/state';
 
 export interface Meeting { id: string; t: string; d: number; h: number; by: string; st: 'inv' | 'acc' | 'dec' | 'del' | 'done' | 'miss' | 'staff'; w?: string[]; team?: string; tg?: string; del?: string; out?: string; n?: number; why?: string }
@@ -298,7 +298,7 @@ function newInvites() {
     const of = c.office || c.agency, by = 'o:' + of, last = c.cpars[c.cpars.length - 1];
     if (c.monthsDone === 0 && day - c.startDay <= 6) tryInv(by, 'ckick', { tg: c.id }, c.id, 'New contract: the customer wants a kickoff.');
     else if (last && last <= 2 && due('car' + c.id, 20)) tryInv(by, 'car', { tg: c.id, w: [] }, c.id, 'The last rating was below Satisfactory.');
-    else if (c.months >= 24 && 12 - (c.monthsDone % 12) === 2 && c.monthsDone < c.months - 2 && dm === 12) tryInv(by, 'option', { tg: c.id }, c.id, 'The option decision is two months out.');
+    else if (c.months >= 24 && 12 - (c.monthsDone % 12) === 2 && c.monthsDone < c.months - 2 && monthDay(12)) tryInv(by, 'option', { tg: c.id }, c.id, 'The option decision is two months out.');
     else if (due('cu' + c.id, Math.max(45, live.length * 6))) { const k = h01('ck' + c.id + day); tryInv(by, k < 0.5 ? 'checkin' : k < 0.8 ? 'ipr' : 'qbr', { tg: c.id, w: [] }, c.id, 'A routine review from the customer.'); }
   }
   // partners who know you
@@ -314,14 +314,14 @@ function newInvites() {
   // your leads
   const top = (ws: string) => O.lead.get(ws) || O.groups.get(ws)?.[0];
   const bd = top('bd'); if (bd && day % 14 === 2 && S.opps.filter((o: Opp) => o.tracked).length >= 2) tryInv('e:' + bd.id, 'pipeline', { team: 'bd' }, 'e:' + bd.id, 'Their regular pipeline review.');
-  const fin = top('finance'); if (fin && dm === 3 && S.months.length) tryInv('e:' + fin.id, 'close', { team: 'finance' }, 'e:' + fin.id, 'The month just closed.');
+  const fin = top('finance'); if (fin && monthDay(3) && S.months.length) tryInv('e:' + fin.id, 'close', { team: 'finance' }, 'e:' + fin.id, 'The month just closed.');
   const hr = top('hr'); if (hr) {
     const low = (S.employees as Person[]).filter(e => e.morale < 38 && e !== hr).sort((a, b) => a.morale - b.morale)[0];
     if (low && due('st' + low.id, 30)) tryInv('e:' + hr.id, 'stay', { w: [low.id] }, low.id, `${low.name}'s morale is ${Math.round(low.morale)}. HR asks you to talk to them.`);
-    if (dm === 15 && Math.floor((day - 1) / 30) % 3 === 0 && S.employees.length >= 8) tryInv('e:' + hr.id, 'allhands', {}, 'e:' + hr.id, 'HR suggests the quarterly all-hands.');
+    if (monthDay(15) && Math.floor((day - 1) / 30) % 3 === 0 && S.employees.length >= 8) tryInv('e:' + hr.id, 'allhands', {}, 'e:' + hr.id, 'HR suggests the quarterly all-hands.');
   }
   // program managers on your largest contracts ask for the monthly review
-  for (const c of live.slice().sort((a, b) => b.annual - a.annual).slice(0, 3)) { const pm = (O.groups.get('c:' + c.id) || []).find(e => e.fn === 'pm' && canDirect(e)); if (pm && dm === 10 + Math.floor(h01('pm' + c.id) * 8)) tryInv('e:' + pm.id, 'pmr', { tg: c.id, w: [pm.id] }, c.id, 'The monthly review with the customer.'); }
+  for (const c of live.slice().sort((a, b) => b.annual - a.annual).slice(0, 3)) { const pm = (O.groups.get('c:' + c.id) || []).find(e => e.fn === 'pm' && canDirect(e)); if (pm && monthDay(10 + Math.floor(h01('pm' + c.id) * 8))) tryInv('e:' + pm.id, 'pmr', { tg: c.id, w: [pm.id] }, c.id, 'The monthly review with the customer.'); }
   // direct reports ask for a one-on-one every five weeks or so
   for (const e of S.employees as Person[]) { if (room <= 0) break; if (!O.mgr.get(e.id) && due('one' + e.id, 35)) tryInv('e:' + e.id, 'one', { w: [e.id] }, e.id, 'They asked for time with you.'); }
 }

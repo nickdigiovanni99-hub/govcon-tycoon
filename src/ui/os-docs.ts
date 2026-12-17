@@ -50,7 +50,7 @@ function pageOf(d): Page | null {
       const secs: Sec[] = [
         { h: 'Headcount', dl: [['People', String(b.n)], ['Joined, last 30 days', String(b.h30)], ['Left, last 30 days', String(b.x30)], ['On the bench', String(b.bench)]] },
         { h: 'Attrition', dl: [['Left, last 12 months', String(b.x365)], ['Annual attrition', b.att + '%']], ul: b.why.length ? b.why.map(([w, n]) => `${w}: ${n}`) : ['No exits on record in the last year.'] },
-        { h: 'Hiring', dl: [['Open requisitions', `${b.reqs} for ${b.seats} seat${b.seats === 1 ? '' : 's'}`], ['Average age of open requisitions', b.reqs ? b.age + ' days' : 'none open'], ['Time to hire, application to start', b.ttf == null ? 'no recent hires' : b.ttf + ' days']] },
+        { h: 'Hiring', dl: [['Open requisitions', `${b.reqs} for ${b.seats} seat${b.seats === 1 ? '' : 's'}`], ['Average age of open requisitions', b.reqs ? b.age + ' days' : 'none open'], ['Time to hire, application to start', b.ttf == null ? 'no recent hires' : b.ttf + (b.ttf === 1 ? ' day' : ' days')]] },
         { h: 'Morale', dl: [['Average', String(b.mo)], ['Under 40', `${b.md[0]} (${pc(b.md[0])})`], ['40 to 69', `${b.md[1]} (${pc(b.md[1])})`], ['70 and over', `${b.md[2]} (${pc(b.md[2])})`], ['At risk of leaving', String(b.fl)]] },
       ];
       if (b.tm.length) secs.push({ h: 'Morale by team, lowest first', tb: { head: ['Team', 'Average morale', 'People'], rows: b.tm.map(r => r.map(String)) } });

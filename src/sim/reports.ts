@@ -140,6 +140,8 @@ function closeWeek() {
       const src = (w[e.id] || {}) as Rec, r: Rec = {};
       for (const k in src) { if (k === 'acts') continue; const v = src[k]; if (typeof v === 'number') { const x = k === 'pts' || k === 'cap' || k === 'mh' ? Math.round(v * 10) / 10 : Math.round(v); if (x) r[k] = x; } else if (v) r[k] = v; }
       for (const k of ['b', 'bn', 'nd', 'st', 'wk', 'pts', 'found', 'qualified', 'hires', 'mg']) add(k, (r[k] as number) || 0);
+      // why a proposal or BD person has no number this week
+      if (r.wk && a === 'prop' && !r.pts && !r.reviews && !r.submitted) r.y = S.props.some((p: any) => !p.submitted) ? 'crew' : 'noprop'; else if (r.wk && a === 'bd' && !r.found && !r.qualified && !r.cap && !r.meets && !r.rfi && !r.intro) r.y = S.opps.some((o: any) => o.tracked) ? 'nolead' : 'nopipe';
       // people with the same week share one record: most of a contract team billed five days and nothing else
       const key = JSON.stringify(r), q = same.get(key);
       if (q) q[1] += ' ' + e.id; else { const n: [Rec, string] = [r, e.id]; same.set(key, n); g.q.push(n); }
@@ -217,7 +219,7 @@ export function weekReport(W: Week, id: string): WeekReport | null {
     if (r.ch) did.push(`The team ${[...new Set(String(r.ch).split(''))].map(c => CH_NAME[c]).filter(Boolean).join(', ')}.`);
     if (n('issues')) did.push(`Handled ${plural(n('issues'), 'customer issue')} without you.`);
     if (did.length) { L.push(...did); short = did[0].replace(/[.,].*$/, '').replace(/^./, c => c.toLowerCase()); }
-    else { const role = e ? roleOf(e) : null; L.push(`Worked ${days(n('wk'))} in ${ws || 'my role'}${role ? ` as ${role.name.toLowerCase()}` : ''}. Nothing this week that I can put a number on.${role ? ' The job: ' + role.does : ''}`); short = `${days(n('wk'))} in ${ws || 'my role'}`; }
+    else { const role = e ? roleOf(e) : null, why = ({ noprop: ' No proposal was in writing, so there was nothing for me to write.', crew: ' I was not on the crew of any proposal in writing. Add me to one in Quill.', nolead: ' I do not lead a pursuit, so none of the capture work was mine. Make me capture lead on one.', nopipe: ' No pursuits are tracked. Qualify some leads in Beacon and I can work them.' } as any)[r.y] || ''; L.push(`Worked ${days(n('wk'))} in ${ws || 'my role'}${role ? ` as ${role.name.toLowerCase()}` : ''}. Nothing this week that I can put a number on.${why || (role ? ' The job: ' + role.does : '')}`); short = `${days(n('wk'))} in ${ws || 'my role'}`; }
     const T = W.t[a === 'bd' ? 'bd' : a === 'prop' ? 'prop' : a === 'recruit' ? 'recruit' : ''];
     if (isLead && T) { const tl = [T.found ? plural(T.found, 'lead') + ' found' : '', T.tracked ? T.tracked + ' qualified' : '', T.cap ? Math.round(T.cap) + ' capture points' : '', T.pts ? Math.round(T.pts) + ' points of proposal progress' : '', T.reviews ? plural(T.reviews, 'review') : '', T.submitted ? T.submitted + ' submitted' : '', T.apps ? plural(T.apps, 'applicant') : '', T.hires ? plural(T.hires, 'hire') : ''].filter(Boolean); if (tl.length) L.push(`The whole team: ${tl.join(', ')}.`); }
   }
@@ -463,6 +465,8 @@ function deliver(e: Person, folder: string, name: string, kind: Doc['kind'], bod
   sendMail({ t: 'del', f: 'e:' + e.id, doc: id, k: body.t, h });
   if (S.phone && h01('pg' + key) < 0.6) { const ph = S.phone, t = 'e:' + e.id, lines = PINGS[body.t] || []; if (lines.length) { (ph.names ||= {})[t] = e.name; (ph.msgs ||= []).push({ t, k: 'dl:' + key, from: 'them', text: lines[Math.floor(h01('pl' + key) * lines.length)], d: S.day, h: Math.min(18, h + 0.2) }); } }
 }
+/** True on the first working day on or after day t of the month, so a date that falls on a weekend moves to Monday. */
+export function monthDay(t: number, day = G.S.day): boolean { if (isWeekend(day)) return false; for (let k = 0; k < 3; k++) { if ((day - k - 1) % 30 + 1 === t) return true; if (!isWeekend(day - k - 1)) return false; } return false; }
 /** Each function's deliverable goes out on its own day of the month, when someone holds the role. */
 function deliverables() {
   const S = G.S as any, day = S.day, dm = (day - 1) % 30 + 1, mon = Math.floor((day - 1) / 30) + 1, when = dateLabel(day, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -471,13 +475,13 @@ function deliverables() {
   const bd = top('bd');
   if (bd && (bd.fn === 'bd' || bd.fn === 'mkt') && S.opps.some((o: any) => o.tracked)) {
     const weekly = !!roleOf(bd).lead;
-    if (weekly ? day % 7 === 1 : dm === 3) deliver(bd, 'del/bd', `Pipeline review, ${when}.deck`, 'slides', pipeSnap(bd), `pipe:${weekly ? Math.floor(day / 7) % 14 : 'm' + mon % 14}`);
+    if (weekly ? day % 7 === 1 : monthDay(3)) deliver(bd, 'del/bd', `Pipeline review, ${when}.deck`, 'slides', pipeSnap(bd), `pipe:${weekly ? Math.floor(day / 7) % 14 : 'm' + mon % 14}`);
   }
-  if (dm === 4) { const e = top('hr'); if (e && S.employees.length >= 3) deliver(e, 'del/hr', `HR stats pack, ${period()}.qdoc`, 'doc', hrSnap(e), `hr:${mon % 12}`); }
-  if (dm === 5) { const e = top('contracts'); if (e && S.contracts.length) deliver(e, 'del/contracts', `Contracts status, ${period()}.tab`, 'sheet', ctrSnap(e), `ctr:${mon % 6}`); }
-  if (dm === 2) { const e = top('finance'), b = e && finSnap(e); if (e && b) { deliver(e, 'del/finance', `Monthly close, month ${b.m}.tab`, 'sheet', b, `fin:${b.m % 12}`); } }
-  if (dm === 8) { const e = top('recruit'); if (e && (S.reqs.length || S.contracts.length)) deliver(e, 'del/recruit', `Hiring funnel, ${period()}.tab`, 'sheet', recSnap(e), `rec:${mon % 12}`); }
-  if (dm === 6 && S.contracts.length) {
+  if (monthDay(4)) { const e = top('hr'); if (e && S.employees.length >= 3) deliver(e, 'del/hr', `HR stats pack, ${period()}.qdoc`, 'doc', hrSnap(e), `hr:${mon % 12}`); }
+  if (monthDay(5)) { const e = top('contracts'); if (e && S.contracts.length) deliver(e, 'del/contracts', `Contracts status, ${period()}.tab`, 'sheet', ctrSnap(e), `ctr:${mon % 6}`); }
+  if (monthDay(2)) { const e = top('finance'), b = e && finSnap(e); if (e && b) { deliver(e, 'del/finance', `Monthly close, month ${b.m}.tab`, 'sheet', b, `fin:${b.m % 12}`); } }
+  if (monthDay(8)) { const e = top('recruit'); if (e && (S.reqs.length || S.contracts.length)) deliver(e, 'del/recruit', `Hiring funnel, ${period()}.tab`, 'sheet', recSnap(e), `rec:${mon % 12}`); }
+  if (monthDay(6) && S.contracts.length) {
     const O = org(), coo = S.employees.find((e: Person) => isCOO(e) && !e.assign.startsWith('c:'));
     if (coo) deliver(coo, 'del/delivery', `Delivery portfolio status, ${period()}.deck`, 'slides', portSnap(coo), `port:${mon % 12}`);
     // program managers on a contract send their own status; the five largest reach your inbox, the rest are filed
