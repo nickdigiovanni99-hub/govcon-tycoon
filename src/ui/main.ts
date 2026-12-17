@@ -25,6 +25,7 @@ import './founders'; // Co-founders, Company value and Legacy apps
 import './os-it';
 import './os-hr';
 import './os-matrix';
+import './os-programs';
 const { G, BACKGROUNDS, COMPANY_PREFIX, COMPANY_SUFFIX, money, moneyShort, dateLabel, clockLabel } = A;
 const hashStr = A.hash01;
 const pick = a => a[Math.floor(Math.random() * a.length)];

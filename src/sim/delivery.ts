@@ -9,6 +9,7 @@ import { teamLog, personTally, first } from './leads';
 import { tally } from './backoffice';
 import { issueOwner, teamStat } from './roles';
 import type { Person } from '../core/state';
+import { programsMonthContract, programsDaily, optionOdds } from './programs';
 
 export interface CEvent { id: string; cid: string; kind: 'mod' | 'escalation'; title: string; text: string; until: number; data: any; options: { label: string; note: string }[] }
 export const cevents = (): CEvent[] => ((G.S as any).cevents ||= []);
@@ -18,9 +19,10 @@ export const isStopped = (c: Contract) => ((c as any).stopUntil || 0) > G.S.day;
 // Called once a month per contract, after its CPARS rating.
 export function monthlyDelivery(c: Contract) {
   const S = G.S, rng = G.rng, x = c as any, off = c.office || c.agency;
+  programsMonthContract(c); // programs.ts: performance score, deliverables, delivery events
   // option years: long contracts are a base year plus options the government decides on each year
   if (c.months >= 24 && c.monthsDone > 0 && c.monthsDone % 12 === 0 && c.monthsDone < c.months) {
-    const p = Math.min(0.99, (c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45) + (hasCap('excel') ? 0.05 : 0));
+    const p = Math.min(0.99, (c.avgCpars >= 4 ? 0.97 : c.avgCpars >= 3 ? 0.85 : 0.45) + (hasCap('excel') ? 0.05 : 0) + optionOdds(c));
     if (rng.chance(p)) log(`${agency(c.agency).name} exercised option year ${c.monthsDone / 12} on ${c.title}.`, 'good');
     else { c.months = c.monthsDone; log(`${agency(c.agency).name} declined the next option on ${c.title}. It ends this month${c.avgCpars < 3 ? '; performance was the reason' : ', budget priorities changed'}.`, 'bad'); toast(`Option not exercised: ${c.title}`); return; }
   }
@@ -92,4 +94,5 @@ export function dailyDelivery() {
     }
     tally('pm', 'issues', 1); personTally(pm.id, 'issues');
   }
+  programsDaily();
 }

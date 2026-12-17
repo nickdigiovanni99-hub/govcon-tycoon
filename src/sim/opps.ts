@@ -21,6 +21,7 @@ import { STATES } from '../config/states';
 import { bdInsider } from './people';
 import { leadBonus } from './leads';
 import { teamWinLines, teamStat } from './roles';
+import { programWinLines } from './programs';
 
 export const agency = (id: string) => AGENCIES.find(a => a.id === id)!;
 export const buyer = (id: string) => BUYERS.find(b => b.id === id) || BUYERS.find(b => b.agency === id)!;
@@ -183,6 +184,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   if (ev === 'tech' && hasPerk('winThemes')) b.add('Win themes (founder perk)', 4);
   for (const [l, v] of credEffects(opp)) b.add(l, v);
   for (const [l, v] of intelEffects(opp)) b.add(l, v);
+  for (const [l, v] of programWinLines(opp)) b.add(l, v);
   if (hasCap('pricing') && !['micro', 'vehicle', 'sub'].includes(opp.tier)) b.add('Pricing desk', 2);
   if (hasPerk('rainmaker') && rel(opp.office) >= 50 && opp.tier !== 'vehicle') b.add('Rainmaker (founder perk)', 3);
   if (!['F&O', 'Micro', 'Sub', 'SB', 'Open'].includes(opp.setAside) && eligibleSetAside(opp.setAside)) b.add(opp.setAside + ' set-aside you qualify for', W.setAside);

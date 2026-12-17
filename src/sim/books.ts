@@ -14,6 +14,7 @@ import { loanBalance } from './loans';
 import { creditLimit, burn, coverage, ttm } from './derived';
 import { winChance } from './opps';
 import { monthlyAudits } from './audits';
+import { divOf, divName } from './divisions';
 
 /** Payroll is paid in arrears: the 1st to 15th on the 16th, the 16th to 30th on the 1st of next month. */
 export const isPayday = (day: number) => day % 30 === 1 || day % 30 === 16;
@@ -157,7 +158,7 @@ export function bsToday(): BS | null {
 }
 
 // ---------- waterfall ----------
-export type Drill = 'contract' | 'customer' | 'type' | 'function';
+export type Drill = 'contract' | 'customer' | 'type' | 'function' | 'division';
 /** Revenue down to net, with indirect costs spread on direct labor the way the rates do. Rows per drill key. */
 export function waterfall(p: Period, drill: Drill) {
   const is = incomeStatement(p), pools = poolsOf(p.months), meta = fin().cmeta || {}; // indirect rates spread on each row's direct labor
@@ -167,6 +168,7 @@ export function waterfall(p: Period, drill: Drill) {
     const c = S.contracts.find(x => x.id === id), mt = meta[id] || {};
     if (drill === 'contract') return [id, cname(id) || title.replace(/^(Month-end billing adjustment|Held billing released|SLA (incentive|penalty)[^:]*|Final indirect rate adjustment): /, '') || 'Ended contract'];
     if (drill === 'type') { const t = c ? ctypeOf(c) : mt.t || 'tm'; return [t, ({ ffp: 'Firm-fixed-price', tm: 'Time and materials', lh: 'Labor hour', cpff: 'Cost-plus-fixed-fee' } as any)[t]]; }
+    if (drill === 'division') { const d = c ? divOf(c) : null; return d ? [d.id, divName(d)] : ['none', 'No division']; }
     if (drill === 'customer') { const o = c ? c.office || c.agency : mt.o || 'other'; return [o, o]; }
     const fn = c?.lcats[0]?.fn || mt.f || 'other'; return [fn, fn];
   };

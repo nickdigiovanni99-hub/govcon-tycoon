@@ -90,4 +90,8 @@ export * from './sim/fcl';
 export * from './sim/staffmatrix';
 export * from './config/lcats';
 export * from './sim/legacy';
+export * from './sim/programs';
+export * from './sim/deliverables';
+export * from './sim/devents';
+export * from './sim/divisions';
 export * from './sim/founding';
