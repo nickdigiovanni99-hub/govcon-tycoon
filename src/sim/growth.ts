@@ -4,7 +4,7 @@
 // workstream (a mentor), the career paths program (engagement.ts), the learning library app, and being early
 // in your career. People near the top of the scale learn slowly. Called from time.ts after monthClose().
 import { G, log } from './ctx';
-import { staffChanged } from './derived';
+import { staffChanged, BOSS } from './derived';
 import { appBoost } from './apps';
 import { life, promoBlock, promote, hrTier, hrOrg } from './lifecycle';
 import type { Person } from '../core/state';
@@ -71,11 +71,12 @@ export function setMentor(eid: string, mid: string): string {
 export function spanCap(lead: Person) { const r = rank(lead); return r >= 4 ? 10 : r >= 3 ? 6 : 4; }
 export function updateSpans() {
   const O = org();
-  for (const e of G.S.employees) delete (e as any).span;
+  for (const e of G.S.employees) { delete (e as any).span; delete (e as any).boss; }
   for (const [a, g] of O.groups) {
     const l = O.lead.get(a); if (!l || a === 'bench' || g.length < 3) continue;
     const n = g.length - 1, cap = spanCap(l), v = n > cap * 1.6 ? -3 : n > cap ? -1.5 : rank(l) >= 4 ? 1 : 0;
     if (v) for (const e of g) if (e !== l) (e as any).span = v;
+    const bt = BOSS[traitOf(l)]; if (bt) for (const e of g) if (e !== l) (e as any).boss = traitOf(l);
   }
 }
 

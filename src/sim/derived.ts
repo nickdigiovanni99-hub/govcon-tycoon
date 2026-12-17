@@ -29,6 +29,10 @@ export const branchList = (): { city: string; seats: number; rent: number; opene
 export const branchSeats = () => branchList().reduce((a, b) => a + b.seats, 0);
 export const branchRent = () => branchList().reduce((a, b) => a + b.rent, 0);
 export const totalSeats = () => office().seats + branchSeats();
+// ---------- the lead's personality ----------
+/** How a team lead's trait (politics.ts; set monthly by growth.ts updateSpans) feels to the people under them, as a morale line in derived.ts. */
+export const BOSS: Record<string, [string, number]> = { mentor: ['Lead who invests in the team', 2], teamPlayer: ['Easygoing team lead', 1], hothead: ['Hotheaded team lead', -2.5], perfectionist: ['Exacting team lead', -1] };
+
 export function ttm() { return G.S.months.slice(-12).reduce((a, m) => a + (m.pl.revenue || 0), 0); }
 export function pastPerfCount() { const S = G.S; return S.pastPerf.filter(p => !p.bad).length + S.contracts.filter(c => c.monthsDone >= 3 && c.avgCpars >= 3).length; }
 export function hasCert(c: string) {
@@ -151,6 +155,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hrMoraleLine(hr, S.employees.length));
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
   { const x = e as any; if (x.mentor) b.add('Has a mentor', 2); if (x.mtees) b.add(`Mentoring ${x.mtees === 1 ? 'a colleague' : 'two colleagues'}`, 1 + x.mtees * 0.5); }
+  { const bt = (e as any).boss && BOSS[(e as any).boss]; if (bt) b.add(bt[0], bt[1]); }
   { const sp = (e as any).span; if (sp) b.add(sp > 0 ? 'Good manager with time for the team' : sp < -2 ? 'Team lead has far too many people' : 'Team lead stretched thin', sp); }
   { const ps = (e as any).passed; if (ps) b.add(ps > 1 ? 'Passed over for promotion (8+ months)' : 'Waiting on a promotion (4+ months)', ps > 1 ? -4 : -2); }
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
