@@ -6,7 +6,7 @@ import { appBoost, appCredit } from './apps';
 import { G, log, toast, money } from './ctx';
 import { BALANCE as B, FN_PAY_MULT, LEVELS } from '../config/balance';
 import { defaultTitle, titlesFor, fitLevel } from '../config/positions';
-import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT } from '../config/content';
+import { FIRST, LAST, FUNCTIONS, FN_IDS, ADJACENT, WORKSTREAMS } from '../config/content';
 import { makeLook, type Look } from '../config/looks';
 import type { Contract, Person, Req } from '../core/state';
 import { clamp } from '../core/modifiers';
@@ -28,6 +28,8 @@ import { typeAccept } from './comp';
 /** Offer acceptance from the benefits package and the position's pay type (benefits.ts, comp.ts). */
 const hrAccept = (r: Req, a: Person) => Math.max(-0.2, Math.min(0.12, benefitValue({ mode: r.mode, fn: r.fn, level: r.level }) * 0.012)) + typeAccept(r);
 import { candClearance, clrFit, reqClrFor, canSit } from './clearance';
+import { org } from './reports';
+import { spanCap } from './growth';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -327,6 +329,9 @@ export function attention() {
     else if (c.badMonths === 1) out.push({ kind: 'bad', text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: 'contracts' });
     else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: 'warn', text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: 'contracts' });
   }
+  { const big = [...org().groups.entries()].filter(([a, g]) => { const l = org().lead.get(a); return l && a !== 'bench' && g.length >= 3 && g.length - 1 > spanCap(l); });
+    if (big.length) { const nm = (a: string) => a.startsWith('c:') ? (S.contracts.find(c => 'c:' + c.id === a)?.title || 'a contract') : (WORKSTREAMS as any)[a]?.name || a;
+      out.push({ kind: 'warn', text: `${big.length === 1 ? 'One team has' : `${big.length} teams have`} more people than its lead can manage (${big.slice(0, 2).map(([a, g]) => `${nm(a)}: ${g.length - 1} under ${org().lead.get(a)!.name.split(' ')[0]}`).join('; ')}). Hire or promote a manager to lead it, or morale slips.`, app: 'roster' }); } }
   { const po = S.employees.filter(e => (e as any).passed); if (po.length) out.push({ kind: po.some(e => (e as any).passed > 1) ? 'bad' : 'warn', text: `${po.slice(0, 3).map(e => e.name.split(' ')[0]).join(', ')}${po.length > 3 ? ` and ${po.length - 3} more` : ''} ${po.length > 1 ? 'have' : 'has'} outgrown their level and ${po.length > 1 ? 'are' : 'is'} still waiting on a promotion. Promote them in HR, under Workflows.`, app: 'hr' }); }
   // juniors with nobody to direct them sit idle until you hand them a pursuit or proposal
   for (const k of ['prop', 'cap'] as const) {

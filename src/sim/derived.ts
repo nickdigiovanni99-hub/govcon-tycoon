@@ -151,6 +151,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   const b = new Breakdown('Morale target').add('Baseline', P.moraleBase).add('HR team', hrMoraleLine(hr, S.employees.length));
   if (hasPerk('mentor')) b.add('Your leadership (Mentor perk)', 4);
   { const x = e as any; if (x.mentor) b.add('Has a mentor', 2); if (x.mtees) b.add(`Mentoring ${x.mtees === 1 ? 'a colleague' : 'two colleagues'}`, 1 + x.mtees * 0.5); }
+  { const sp = (e as any).span; if (sp) b.add(sp > 0 ? 'Good manager with time for the team' : sp < -2 ? 'Team lead has far too many people' : 'Team lead stretched thin', sp); }
   { const ps = (e as any).passed; if (ps) b.add(ps > 1 ? 'Passed over for promotion (8+ months)' : 'Waiting on a promotion (4+ months)', ps > 1 ? -4 : -2); }
   { const dm = dressMorale(); if (dm) b.add('Dress code', dm); }
   for (const [l, v] of politicsMorale(e)) b.add(l, v);

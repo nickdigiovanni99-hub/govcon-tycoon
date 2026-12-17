@@ -9,6 +9,7 @@ import { appBoost } from './apps';
 import { life, promoBlock, promote, hrTier } from './lifecycle';
 import type { Person } from '../core/state';
 import { LEVELS } from '../config/balance';
+import { org } from './reports';
 
 const RANK: Record<string, number> = { intern: 0, junior: 1, mid: 2, senior: 3, manager: 4, director: 5, vp: 6, svp: 7, c: 8 };
 const rank = (e: Person) => RANK[e.level] ?? 2;
@@ -63,6 +64,20 @@ export function setMentor(eid: string, mid: string): string {
   return '';
 }
 
+// ---------- span of control ----------
+// Each team's lead manages the rest of it. A real manager handles about ten people, a senior about six, anyone
+// else about four. Past that, the team feels neglected; a manager-level lead within span makes it a good team.
+export function spanCap(lead: Person) { const r = rank(lead); return r >= 4 ? 10 : r >= 3 ? 6 : 4; }
+export function updateSpans() {
+  const O = org();
+  for (const e of G.S.employees) delete (e as any).span;
+  for (const [a, g] of O.groups) {
+    const l = O.lead.get(a); if (!l || a === 'bench' || g.length < 3) continue;
+    const n = g.length - 1, cap = spanCap(l), v = n > cap * 1.6 ? -3 : n > cap ? -1.5 : rank(l) >= 4 ? 1 : 0;
+    if (v) for (const e of g) if (e !== l) (e as any).span = v;
+  }
+}
+
 export function monthlyGrowth() {
   const S = G.S, ups: string[] = [], byTeam = new Map<string, Person[]>();
   for (const e of S.employees) { const x = e as any; if (x.mentor && !S.employees.some(o => o.id === x.mentor)) { log(`${e.name} lost their mentor when they left the company.`); delete x.mentor; } }
@@ -89,5 +104,6 @@ export function monthlyGrowth() {
     if (done.length) log(`HR's promotion cycle: ${done.slice(0, 4).join(', ')}${done.length > 4 ? ` and ${done.length - 4} more` : ''} moved up.`, 'good');
   }
   if (ready.length) log(`Ready for promotion: ${ready.slice(0, 4).join(', ')}${ready.length > 4 ? ` and ${ready.length - 4} more` : ''}. They have outgrown their level: promote them in HR before they feel passed over.`, 'good');
+  updateSpans();
   if (ups.length) { staffChanged(); log(`Grown on the job this month: ${ups.slice(0, 5).join(', ')}${ups.length > 5 ? ` and ${ups.length - 5} more` : ''}. Skill goes up one step; they are proud of it.`, 'good'); }
 }
