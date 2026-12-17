@@ -108,3 +108,13 @@ export function monthlyGrowth() {
   updateSpans();
   if (ups.length) { staffChanged(); log(`Grown on the job this month: ${ups.slice(0, 5).join(', ')}${ups.length > 5 ? ` and ${ups.length - 5} more` : ''}. Skill goes up one step; they are proud of it.`, 'good'); }
 }
+
+// ---------- talent summary for the Team app ----------
+export function talentSummary() {
+  const S = G.S, ppl = S.employees.filter(e => !(e as any).pre && !(e as any).cof);
+  const ready = ppl.filter(e => (e as any).ready != null), passed = ppl.filter(e => (e as any).passed);
+  const pairs = ppl.filter(e => (e as any).mentor).length, grew = ppl.reduce((a, e) => a + ((e as any).grew || 0), 0);
+  const pace = ppl.length ? ppl.reduce((a, e) => a + growthOf(e).pts, 0) / ppl.length : 0;
+  const lone = ppl.filter(e => ['intern', 'junior'].includes(e.level) && !(e as any).mentor && mentorChoices(e, 1).length).length;
+  return { n: ppl.length, ready: ready.length, passed: passed.length, pairs, grew, pace: Math.round(pace * 10) / 10, promos: (S as any).promos || 0, lone };
+}
