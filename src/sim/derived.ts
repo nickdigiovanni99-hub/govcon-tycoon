@@ -1,4 +1,6 @@
 import { politicsMorale, traitOf } from './politics';
+import { hrMorale, moraleWork } from './engagement';
+import { fringeRate } from './benefits';
 import { execOutMult, execMorale } from './execs';
 import { appBoost, softwareMonthly } from './apps';
 import { rapportMorale } from './hosting';
@@ -85,6 +87,7 @@ export function inOfficeMult(e: Person) {
   return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1));
 }
 export function wsShare(e: Person, ws: WsId) {
+  if ((e as any).pre) return 0; // hired, not started (src/sim/lifecycle.ts)
   let v = areasOf(e).includes(ws) ? personOutput(e) * wsFnCredit(e, ws) * focusShare(e) * inOfficeMult(e) * hoursOutputMult() * ((e as any).mtD === G.S.day ? Math.max(0.4, 1 - ((e as any).mtH || 0) / 8) : 1) * ((e as any).pu >= G.S.day ? 1.05 : 1) : 0;
   if (isCOO(e) && !e.assign.startsWith('c:') && OPS_WS.includes(ws) && e.assign !== ws) v += personOutput(e) * 0.5;
   return v;
@@ -130,12 +133,12 @@ export function coverage(c: Contract, byC?: Map<string, Person[]>) {
   let skill = c.selfDays ? (S.player.skills.tech + S.player.skills.lead) / 2 * have : 0, w = have;
   const staff = (byC || staffIndex()).get(c.id) || [];
   const pods = hasAmenity('pods');
-  for (const e of staff) { const m = inOfficeMult(e), f = timeShare(e) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))) * (1 + (m - 1) * 0.5); have += f; skill += Math.min(10, e.skill * m) * f; w += f; }
+  for (const e of staff) { if ((e as any).pre) continue; const mw = moraleWork(e), m = inOfficeMult(e), f = timeShare(e) * (0.5 + mw / 2) * (pods && e.mode !== 'remote' ? 1.05 : 1) * (e.level === 'intern' ? D.internCredit : 1) * Math.max(...fns.map(fn => fnCredit(e, fn))) * (1 + (m - 1) * 0.5); have += f; skill += Math.min(10, e.skill * m) * mw * f; w += f; }
   return { req, have, cov: Math.min(1, have / req), skill: w ? skill / w : 0, staff };
 }
 export function burn() {
   const S = G.S, P = B.people;
-  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + P.fringe) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) * (1 - upkeepDiscount()) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() + softwareMonthly();
+  return S.employees.reduce((a, e) => a + e.salary / 12, 0) * (1 + fringeRate()) + office().rent + branchRent() + loanPayments() + amenityList().reduce((a, x) => a + x.upkeep, 0) * (1 - upkeepDiscount()) + B.finance.baseMonthlyOverhead + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()) + (S.months[S.months.length - 1]?.pl.revenue || 0) * B.finance.gaRevenueShare * bureaucracy() + softwareMonthly();
 }
 export function monthlyBilling() { return G.S.contracts.reduce((a, c) => a + c.annual / 12 * coverage(c).cov, 0); }
 export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
@@ -160,6 +163,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);
   if (e.wantsMode !== 'any' && e.wantsMode !== e.mode && !(e.mode === 'remote' && e.wantsMode === 'onsite')) b.add('Not their preferred work mode', -4);
+  for (const [l, v] of hrMorale(e)) b.add(l, v); // benefits, pay, programs and incidents (src/sim/engagement.ts)
   return b;
 }
 

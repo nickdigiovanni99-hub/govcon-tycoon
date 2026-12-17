@@ -22,7 +22,9 @@ function wk(): Tally { const S = G.S as any; return (S.wk ||= {}); }
 export function tally(team: string, key: string, n = 1) { const t = wk(); (t[team] ||= {})[key] = (t[team][key] || 0) + n; const u = ((G.S as any).wtt ||= {}); (u[team] ||= {})[key] = (u[team][key] || 0) + n; }
 
 // ---------- chores ----------
-export interface ChoreDef { id: string; name: string; every: number; team: WsId; vendor: string; e: (n: number) => number; h: (n: number) => number; need: (n: number) => boolean; perCap: number; late: string }
+export interface ChoreDef { id: string; name: string; every: number; team: WsId; vendor: string; e: (n: number) => number; h: (n: number) => number; need: (n: number) => boolean; perCap: number; late: string; run?: (by: string) => void }
+/** Another module's chore (lifecycle.ts): run(by) does the work when someone covers it or you do it. */
+export function addChore(c: ChoreDef) { if (!CHORES.some(x => x.id === c.id)) CHORES.push(c); }
 // perCap: employees one full person on that team can cover for this chore
 export const CHORES: ChoreDef[] = [
   { id: 'payroll', name: 'Run payroll', every: 14, team: 'finance', vendor: 'payroll', e: n => 6 + n * 0.7, h: n => 1 + n * 0.04, need: n => n > 0, perCap: 60, late: 'Paychecks went out late. Morale took a hit and two people posted about it on Glassdoor.' },
@@ -65,7 +67,7 @@ export function doChore(id: string) {
   if (S.energy < cost) return `${c.name} takes ${cost} energy. You have ${Math.floor(S.energy)}. Hire for it or outsource it.`;
   S.energy -= cost;
   if (G.instant) S.hour += h; else S.busy = { label: c.name, from: S.hour, until: S.hour + h };
-  recordTask('chore', h); st.pend = false; st.late = 0; st.due = S.day + c.every;
+  recordTask('chore', h); c.run?.('you'); st.pend = false; st.late = 0; st.due = S.day + c.every;
   tally('you', c.id, 1); log(`You did it yourself: ${c.name.toLowerCase()} (${cost} energy, ${h} h).`); return '';
 }
 export function dailyChores() {
@@ -75,7 +77,7 @@ export function dailyChores() {
     if (!c.need(n)) { s.pend = false; s.due = Math.max(s.due, S.day + 1); continue; }
     if (S.day < s.due) continue;
     const cov = choreCover(c);
-    if (cov.by) { s.pend = false; s.late = 0; s.due = S.day + c.every; tally('chore:' + cov.by, c.id, 1); (S.wkChores ||= []).push([c.id, cov.by, cov.who]); continue; }
+    if (cov.by) { c.run?.(cov.by); s.pend = false; s.late = 0; s.due = S.day + c.every; tally('chore:' + cov.by, c.id, 1); (S.wkChores ||= []).push([c.id, cov.by, cov.who]); continue; }
     if (!s.pend) { s.pend = true; toast(`${c.name} is due. Do it yourself, staff it or outsource it.`); }
     const over = S.day - s.due;
     if (over > 0 && over % 3 === 0) {
@@ -141,7 +143,7 @@ export function teamWeek(): { team: string; text: string }[] {
   if (t.pm?.issues) add('Program management', `PMs handled ${t.pm.issues} customer issue${t.pm.issues > 1 ? 's' : ''}`);
   return out;
 }
-const CHORE_NAME: Record<string, string> = { payroll: 'payroll', books: 'the weekly books', hr: 'HR paperwork', benefits: 'benefits admin', admin: 'office admin' };
+const CHORE_NAME: Record<string, string> = { payroll: 'payroll', books: 'the weekly books', hr: 'HR paperwork', benefits: 'benefits admin', admin: 'office admin', life: 'onboarding and offboarding' };
 export function weeklyReport() {
   const S = G.S as any, t = wk(), sections: ReportSection[] = [];
   const teamSec = (ws: WsId, title: string, extra: string[] = []) => {

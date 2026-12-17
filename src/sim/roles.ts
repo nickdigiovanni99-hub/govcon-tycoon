@@ -55,7 +55,7 @@ function build() {
   for (const e of S.employees) if (!e.assign.startsWith('c:') && canDirect(e)) for (const ws of areasOf(e)) directed.add(ws);
   for (const e of S.employees) {
     const r = roleOf(e);
-    if ((e as any).leaveUntil > S.day) continue; // on leave: their work waits
+    if ((e as any).leaveUntil > S.day || (e as any).pre) continue; // on leave or not started: their work waits
     // delivery roles bill on contracts; their leaders' company-wide effects (oversight, technical direction, IT) count wherever they sit
     if (r.fn === 'delivery') { let v = 0; for (const [s, f] of Object.entries(r.fx)) { if (s === 'd.cpars' || s === 'd.staff') continue; v ||= personOutput(e); real[s] = (real[s] || 0) + v * f; shown[s] = (shown[s] || 0) + v * f; } continue; }
     if (e.assign.startsWith('c:')) continue;

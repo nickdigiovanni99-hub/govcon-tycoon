@@ -1,4 +1,6 @@
 import { monthlyVendors } from './backoffice';
+import { fringeOf } from './benefits';
+import { payMult } from './comp';
 import { monthlyDelivery, isStopped } from './delivery';
 import { monthlyTurnover } from './intel';
 import { quarterClose } from './quarter';
@@ -126,7 +128,7 @@ export function dailyFinance(day: number) {
   for (const [c, amt, m] of dailyTerms(day)) { invoice(c, amt, m, day); c.billedMonth = cents((c.billedMonth || 0) + amt); }
   // payroll, grouped per account and contract so the day reads like a bank statement
   const pay: Record<string, { a: any; c?: string; m: string; sal: number; fr: number; n: number }> = {};
-  for (const e of S.employees) for (const [ci, share] of ((e as any).split && e.assign.startsWith('c:') ? [[e.assign.slice(2), 0.5], [(e as any).split, 0.5]] : [[null, 1]]) as [string | null, number][]) {
+  for (const e of S.employees) if (!(e as any).pre) for (const [ci, share] of ((e as any).split && e.assign.startsWith('c:') ? [[e.assign.slice(2), 0.5], [(e as any).split, 0.5]] : [[null, 1]]) as [string | null, number][]) {
     let a: any = 'ga', c: string | undefined;
     if (e.assign.startsWith('c:')) { a = 'directLabor'; c = ci || e.assign.slice(2); }
     else if (e.assign === 'bench') a = 'bench';
@@ -135,7 +137,7 @@ export function dailyFinance(day: number) {
     else if (FUNCTIONS[e.fn].pool === 'overhead' || e.assign === 'ops') a = 'overhead';
     const k = a + '|' + (c || '');
     const g = (pay[k] ||= { a, c, m: c ? (S.contracts.find(x => x.id === c)?.title || 'Contract') : ({ ga: 'Overhead staff', bench: 'Bench (unbilled)', bp: 'Proposal team', bd: 'Business development', overhead: 'Operations staff' } as any)[a], sal: 0, fr: 0, n: 0 });
-    const sal = e.salary * perDay * share; g.sal += sal; g.fr += sal * P.fringe; g.n += share;
+    const sal = e.salary * perDay * share * payMult(e); g.sal += sal; g.fr += sal * fringeOf(e); g.n += share; // benefits.ts, comp.ts
   }
   // payroll and benefits accrue daily and are paid on the 15th and the last day of the month
   const F2 = fin(), lab = F2.lab, LK: Record<string, string> = { directLabor: 'dl', overhead: 'ovh', ga: 'ga', bp: 'bp', bd: 'bd', bench: 'bench' };

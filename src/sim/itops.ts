@@ -184,6 +184,15 @@ export function itLeave(e: Person) {
   if (addTicket('off', '', e.name, now() + 0.5) && hasITStaff()) schedule(true);
 }
 
+/** HR revoked a leaver's access (lifecycle.ts): closes their open offboarding ticket. */
+export function itRevoke(name: string) { const st = itState(), t = now(), x = st.q.find(q => q.k === 'off' && q.n === name && !(q.r != null && q.r <= t)); if (!x) return false; closeTicket(x, t, 'hr'); return true; }
+/** Is this leaver's offboarding ticket still open (their account still active)? */
+export function itAccessOpen(name: string) { const t = now(); return itState().q.some(q => q.k === 'off' && q.n === name && !(q.r != null && q.r <= t)); }
+/** Is this new hire's laptop and account setup still open? */
+export function itSetupOpen(eid: string) { const t = now(); return itState().q.some(q => q.k === 'on' && q.e === eid && !(q.r != null && q.r <= t)); }
+/** A late revocation was misused (lifecycle.ts rolls the chance for privileged accounts). */
+export function staleIncident(name: string) { const i = incStart('stale', 10 + G.rng.range(0, 6), 3, 0.02, `Someone signed in with ${name}'s account days after they left, and downloaded files from the contract share. Their access was never revoked.`); breach(i, 'stale', 0.5); return i; }
+
 // ---------- tickets ----------
 function addTicket(k: TicketKind, e: string, n: string, t: number, p?: number) {
   const st = itState(), D = TICKETS[k];

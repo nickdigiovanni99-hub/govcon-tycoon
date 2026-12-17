@@ -10,6 +10,7 @@ import { G } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import type { MonthSummary } from '../core/ledger';
 import { setBurdenSource } from './contracttypes';
+import { fringeRate } from './benefits';
 
 export interface Lab { dl: number; ovh: number; ga: number; bp: number; bd: number; bench: number }
 export const LAB0 = (): Lab => ({ dl: 0, ovh: 0, ga: 0, bp: 0, bd: 0, bench: 0 });
@@ -50,7 +51,7 @@ export function provisional(): { fr: number; ohr: number; gar: number; burden: n
 }
 export function setProvisional(m: number, how: string, fcst?: Pools) {
   const a = fcst || actual(12), ok = a.dl > 0 && a.months >= 3;
-  const fr = ok ? a.fr : B.people.fringe, ohr = ok ? Math.min(1.2, a.ohr) : 0.3, gar = ok ? Math.min(0.6, a.gar) : 0.18;
+  const fr = ok ? a.fr : fringeRate(), ohr = ok ? Math.min(1.2, a.ohr) : 0.3, gar = ok ? Math.min(0.6, a.gar) : 0.18;
   const burden = clampB((1 + fr + ohr) * (1 + gar));
   fin().prov = { fr, ohr, gar, burden, m, how };
 }

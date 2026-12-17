@@ -20,6 +20,12 @@ import { teamLog, personTally, leadLoads, leadPool, needsDirection } from './lea
 import { teamStat, decider, roleOf } from './roles';
 import { levelLock, execPayFactor, benchBoost, pullFromBench, isExecLevel, execHired } from './execs';
 import { itJoin, itLeave } from './itops';
+import { lifeJoin, lifeLeave } from './lifecycle';
+import { hrQuit } from './engagement';
+import { appealMult, benefitValue } from './benefits';
+import { typeAccept } from './comp';
+/** Offer acceptance from the benefits package and the position's pay type (benefits.ts, comp.ts). */
+const hrAccept = (r: Req, a: Person) => Math.max(-0.2, Math.min(0.12, benefitValue({ mode: r.mode, fn: r.fn, level: r.level }) * 0.012)) + typeAccept(r);
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -61,7 +67,7 @@ export function hireOffStreet(c: Person, contractId: string | null) {
   const ct = contractId ? S.contracts.find(x => x.id === contractId && !x.terminated) : null;
   c.mode = c.wantsMode === 'onsite' || c.wantsMode === 'hybrid' ? (seatsUsed() < totalSeats() ? c.wantsMode as any : 'remote') : 'remote';
   c.assign = ct ? 'c:' + ct.id : 'bench'; c.hiredDay = S.day; c.morale = 76; (c as any).street = true;
-  S.employees.push(c); S.stats.hires++; bringContacts(c); staffChanged(); itJoin(c);
+  S.employees.push(c); S.stats.hires++; bringContacts(c); staffChanged(); itJoin(c); lifeJoin(c);
   log(`You recruited ${c.name} off the street as ${titleOf(c)} at ${money(c.salary)}${ct ? `, starting on ${ct.title}` : ''}. No placement fee.`, 'good');
   return '';
 }
@@ -82,12 +88,12 @@ export function hire(cid: string, mode: Person['mode']) {
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Placement fee: ' + c.name });
   c.mode = mode; c.hiredDay = S.day; c.morale = c.wantsMode === mode || c.wantsMode === 'any' ? 78 : 62; execSeat(c);
   S.candidates = S.candidates.filter(x => x.id !== cid);
-  S.employees.push(c); S.stats.hires++; bringContacts(c); execHired(c); itJoin(c);
+  S.employees.push(c); S.stats.hires++; bringContacts(c); execHired(c); itJoin(c); lifeJoin(c);
   log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ''}.`, 'good');
 }
 export function fire(eid: string) {
   const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return;
-  S.employees = S.employees.filter(x => x.id !== eid); itLeave(e);
+  S.employees = S.employees.filter(x => x.id !== eid); itLeave(e); lifeLeave(e, 'fire');
   const sev = Math.round(e.salary / 52 * B.people.severanceWeeks);
   post(S, { d: S.day, a: 'severance', pl: -sev, cash: -sev, m: 'Severance: ' + e.name });
   S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
@@ -117,13 +123,14 @@ export function setMode(eid: string, m: Person['mode']) {
 export function dailyPeople() {
   const S = G.S, P = B.people, ctx = { hr: teamStat('h.morale'), ops: wsCount('ops') }, quitP = P.quitChance * (1 - Math.min(0.5, 0.15 * teamStat('h.retain'))) * (1 - appBoost('hr.quit'));
   for (const e of S.employees) {
+    if ((e as any).pre) continue; // hired, not started (lifecycle.ts)
     const target = moraleTarget(e, ctx).raw();
     e.morale = clamp(e.morale + (target - e.morale) * P.moraleDrift + G.rng.range(-1.5, 1.5), 0, 100);
     const ex = e as any;
     if (ex.flight && S.day > ex.flight) { delete ex.flight; ex.quit = true; S.stats.quits++; const xs: any[] = ((S as any).exits ||= []); xs.push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); if (xs.length > 60) xs.shift(); log(`${e.name} left for a competitor. Nobody countered.`, 'bad'); continue; }
     if (ex.flight) continue;
-    if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(quitP)) { counterIssue(e, rivalName()); continue; }
-    if (e.morale < P.quitBelow && G.rng.chance(quitP)) {
+    if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(quitP * hrQuit(e))) { counterIssue(e, rivalName()); continue; }
+    if (e.morale < P.quitBelow && G.rng.chance(quitP * hrQuit(e))) {
       (e as any).quit = true; S.stats.quits++;
       const worst = moraleTarget(e, ctx).parts.filter(p => p.kind === 'add' && p.value < 0).sort((a, b) => a.value - b.value)[0];
       const why = worst ? worst.label : 'Pay and growth elsewhere';
@@ -131,7 +138,7 @@ export function dailyPeople() {
       log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}. Exit interview: ${why.toLowerCase()}.`, 'bad');
     }
   }
-  for (const e of S.employees) if ((e as any).quit) itLeave(e);
+  for (const e of S.employees) if ((e as any).quit) { itLeave(e); lifeLeave(e, 'resign', ((S as any).exits || []).filter((x: any) => x.d === S.day && x.fn === e.fn).slice(-1)[0]?.why); }
   S.employees = S.employees.filter(e => !(e as any).quit);
 }
 
@@ -149,7 +156,7 @@ export function reqRate(r: Req) {
   const P = B.people, S = G.S;
   return P.reqBaseRate * Math.pow(r.salary / marketPay(r.fn, r.level, r.clearance), P.reqSalaryExp) * (1 + S.rep / P.reqRepDiv)
     * (1 + Math.min(P.reqRecruiterMax, teamStat('r.vol')) * P.reqRecruiter) * (1 + Math.min(0.3, 0.1 * teamStat('m.brand'))) * (hasPerk('magnet') ? 1.2 : 1) * (hasCap('brand') ? 1.2 : 1) * (r.posting === 'boards' ? P.reqBoards : r.posting === 'agency' ? P.reqAgency : 1)
-    * (P.reqClearance[r.clearance] ?? 1) * (r.clearance !== 'None' ? 1 + Math.min(1.5, 0.6 * teamStat('s.clear')) : 1) * (P.reqLevel[r.level] ?? 1) * (1 + benchBoost(r.fn));
+    * (P.reqClearance[r.clearance] ?? 1) * (r.clearance !== 'None' ? 1 + Math.min(1.5, 0.6 * teamStat('s.clear')) : 1) * (P.reqLevel[r.level] ?? 1) * (1 + benchBoost(r.fn)) * appealMult(r); // benefits.ts
 }
 /** New hires your own team can onboard in 30 days. Staffing-agency placements do not count against it. */
 export const hiringBandwidth = () => Math.floor((hasCap('onboard') ? 3 : 0) + B.people.onboardFounder + teamStat('r.onboard') * B.people.onboardRecruiter + teamStat('h.onboard') * B.people.onboardHr);
@@ -209,7 +216,7 @@ export function interview(rid: string, aid: string) {
 }
 export function acceptChance(r: Req, a: Person) {
   const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
-  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
+  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
 }
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;
@@ -223,7 +230,7 @@ export function offer(rid: string, aid: string) {
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); } else execSeat(a);
-  S.employees.push(a); S.stats.hires++; bringContacts(a); execHired(a); itJoin(a);
+  S.employees.push(a); S.stats.hires++; bringContacts(a); execHired(a); itJoin(a); lifeJoin(a);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
   r.seats--; if (r.seats <= 0) closeReq(r.id);
