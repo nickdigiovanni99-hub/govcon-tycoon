@@ -219,7 +219,9 @@ export class Interior3D {
       const sit = p.sit ? (p.act === 'typing' || p.sit === true || p.sit === 'desk' ? 'SitTable' : 'Sit') : null;
       if (sit !== b.sit) { b.sit = sit; b.mo.sit(sit); }
       b.mo.stance(p.act === 'talk' ? 'Talk' : p.act === 'phone' ? 'Phone' : 'Idle');
-      b.o.position.set(p.x, 0, -p.y); b.o.rotation.y = b.yaw; b.o.visible = true;
+      // seated clips put the hips forward of the origin: step back so the person lands on the chair
+      const back = b.sit ? SIT_BACK : 0;
+      b.o.position.set(p.x - Math.sin(b.yaw) * back, 0, -p.y - Math.cos(b.yaw) * back); b.o.rotation.y = b.yaw; b.o.visible = true;
       const dist = Math.hypot(p.x - me.x, p.y - me.y);
       b.mo.update(dt, p.moving ? Math.min(v, 3) : 0, 0, dist < 8 ? 0 : 1);
     }
@@ -260,6 +262,7 @@ export class Interior3D {
   dispose() { this.renderer.dispose(); }
 }
 
+const SIT_BACK = 0.2;
 const NIGHT_GLASS = new THREE.Color('#0d1626');
 let IV: Interior3D | null = null;
 export function interior3d(): Interior3D | null {
