@@ -140,14 +140,32 @@ export function mailParts(w) {
         ${older.length ? `<div class="ml-thr"><p class="oside-h">Earlier in this conversation</p>${older.map(x => `<section class="ml-msg open"><div class="ml-msg-h static">${face(x)}<span><b>${esc(x.from)}</b><small>${esc(text(x).subj)}</small></span><time>${stamp(x)}</time></div><div class="ml-msg-b">${oneMail(x, w, false)}</div></section>`).join('')}</div>` : ''}</article>`;
     }
   }
-  return { side, tool: `<label class="osrch">${ic(I.search)}<input data-os-input="q" placeholder="Search mail" aria-label="Search mail" autocomplete="off"></label><span class="osp"></span>${nfile ? `<button class="obtn" data-os="fileall">${ic(I.clip)}File all ${nfile}</button>` : ''}<button class="obtn" data-os="allread">${ic(I.check)}Mark all read</button>`,
+  if (w.sub.cmp) read = composeHTML(w);
+  return { side, tool: `<label class="osrch">${ic(I.search)}<input data-os-input="q" placeholder="Search mail" aria-label="Search mail" autocomplete="off"></label><button class="obtn pri" data-os="mnew">${ic(I.team)}New message</button><span class="osp"></span>${nfile ? `<button class="obtn" data-os="fileall">${ic(I.clip)}File all ${nfile}</button>` : ''}<button class="obtn" data-os="allread">${ic(I.check)}Mark all read</button>`,
     main: `<div class="ml"><div class="ml-list" data-keep="list">${rows || `<p class="sub" style="padding:16px">${q ? 'No mail matches.' : 'No messages.'}</p>`}${groups.length > 120 ? `<p class="sub" style="padding:12px 16px">Showing the newest 120 conversations. Search or pick a filter for older mail.</p>` : ''}</div><div class="ml-read" data-keep="read">${read}</div></div>`, cls: 'fill', sub: `${BOX_NAME[box] || box.slice(5)} · ${unread} unread` };
+}
+/** New message: pick someone on the team, then what to say. The same things you can say in Chat, sent as mail. */
+function composeHTML(w) {
+  const S = G.S, c = w.sub.cmp, q = (w.sub.cq || '').trim().toLowerCase(), to = c.to && S.employees.find(e => e.id === c.to);
+  if (!S.employees.length) return `<article class="ml-doc"><h1>New message</h1><p class="sub">There is nobody to write to yet. Hire someone first.</p><button class="obtn" data-os="mnew">Cancel</button></article>`;
+  if (!to) { const list = (q ? S.employees.filter(e => (e.name + ' ' + A.titleOf(e)).toLowerCase().includes(q)) : S.employees.slice().sort((a, b) => (b.level > a.level ? 1 : -1))).slice(0, 14);
+    return `<article class="ml-doc"><h1>New message</h1><label class="osrch">${ic(I.search)}<input data-os-input="cq" value="${esc(w.sub.cq || '')}" placeholder="To: type a name or title" aria-label="Recipient" autocomplete="off"></label>
+      <div class="ml-to">${list.map(e => `<button class="oside-i" data-os="mto" data-v="${e.id}">${avatar(e.name, e.id, 'sm')}<span><b>${esc(e.name)}</b><small>${esc(A.titleOf(e))}</small></span></button>`).join('') || '<p class="sub">Nobody matches.</p>'}</div>
+      <div class="ml-acts"><button class="obtn" data-os="mnew">Cancel</button></div></article>`; }
+  const opts = A.chatOptions('e:' + to.id), grps = [...new Set(opts.map(o => o.grp))];
+  return `<article class="ml-doc"><div class="ml-acts"><button class="obtn" data-os="mto" data-v="">Change recipient</button><button class="obtn" data-os="mmeet" data-v="${to.id}">${ic(I.cal)}Invite to a meeting</button><button class="obtn" data-os="mnew">Cancel</button></div>
+    <h1>To ${esc(to.name)}</h1><p class="sub">${esc(A.titleOf(to))}. Pick what to say. Their answer comes back in Chat.</p>
+    ${grps.map(g => `<p class="oside-h">${esc(g)}</p><div class="ml-opts">${opts.filter(o => o.grp === g).map(o => `<button class="ml-opt" data-os="msend" data-v="${to.id}|${o.id}|${esc(o.arg || '')}" ${o.dis ? 'disabled' : ''}><b>${esc(o.label)}</b><small>${esc(o.dis || o.note)}</small></button>`).join('')}</div>`).join('')}</article>`;
 }
 export function mailCmd(w, c, v) {
   const st = phoneStore(), ids = (th: string) => items().filter(it => it.th === th).map(it => it.id);
   ver++;
+  if (c === 'mnew') { w.sub.cmp = w.sub.cmp ? null : { to: '' }; w.sub.cq = ''; return true; }
+  if (c === 'mto') { w.sub.cmp = { to: v }; return true; }
+  if (c === 'mmeet') { w.sub.cmp = null; UI.osOpen('cal', { sub: { nm: { grp: A.MEETING_GROUPS[0], t: '', who: [v], tg: '', team: '', slot: '' } } }); return true; }
+  if (c === 'msend') { const [eid, id, arg] = v.split('|'), e = G.S.employees.find(x => x.id === eid); const r = A.sendChat('e:' + eid, id, arg || ''); if (r) A.toast(r, 'bad'); else { A.toast(`Sent to ${e ? e.name : 'them'}`); w.sub.cmp = null; UI.afterAction(); } return true; }
   if (c === 'box') { w.sub.box = v; w.sub.mail = ''; w.sub.one = ''; w.scrollTop = true; return true; }
-  if (c === 'mail') { if (w.sub.mail !== v) { w.sub.one = ''; w.sub.peek = ''; } w.sub.mail = v; return true; }
+  if (c === 'mail') { w.sub.cmp = null; if (w.sub.mail !== v) { w.sub.one = ''; w.sub.peek = ''; } w.sub.mail = v; return true; }
   if (c === 'one') { w.sub.one = w.sub.one === v ? '' : v; return true; }
   if (c === 'peek') { w.sub.peek = w.sub.peek === v ? '' : v; return true; }
   if (c === 'arch') { const l = ids(v), on = l.every(id => st.arch[id]); for (const id of l) { if (on) delete st.arch[id]; else { st.arch[id] = G.S.day; st.read[id] = 1; } } if (!on) UI.osNotify?.('Archived', '', null, true); w.sub.mail = ''; return true; }

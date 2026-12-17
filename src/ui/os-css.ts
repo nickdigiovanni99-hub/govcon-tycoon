@@ -172,6 +172,7 @@ export const OS_CSS = `
 .ml-read{overflow:auto;background:var(--os-wb);scrollbar-width:thin}
 .ml-doc{max-width:720px;padding:20px 30px 40px}
 .ml-acts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.ml-to{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px;margin:12px 0 16px}.ml-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-bottom:14px}.ml-opt{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid var(--os-bd);background:var(--card);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--ink);font:inherit}.ml-opt:hover:not(:disabled){border-color:var(--os-acc);background:var(--os-hov)}.ml-opt:disabled{opacity:.55;cursor:default}.ml-opt small{color:var(--os-mut);font-size:11.5px;line-height:1.35}
 .ml-doc h1{font:700 22px/1.25 var(--serif);margin:0 0 14px}
 .ml-from{display:flex;gap:12px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--os-bd);margin-bottom:16px}.ml-from small{display:block;color:var(--os-mut);font-size:12.5px}
 .ml-body p{margin:0 0 12px;line-height:1.6;font-size:14.5px}
