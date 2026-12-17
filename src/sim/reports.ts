@@ -63,7 +63,12 @@ export function org(): Org {
   const groups = new Map<string, Person[]>(), lead = new Map<string, Person>(), mgr = new Map<string, string>();
   for (const e of S.employees) { let g = groups.get(e.assign); if (!g) groups.set(e.assign, g = []); g.push(e); }
   const coo = S.employees.filter(e => isCOO(e) && !e.assign.startsWith('c:')).sort((a, b) => rank(b) - rank(a))[0];
-  for (const [a, g] of groups) { g.sort((x, y) => rank(y) - rank(x)); if (a !== 'bench' && g.length > 1) lead.set(a, g[0]); }
+  for (const [a, g] of groups) {
+    g.sort((x, y) => rank(y) - rank(x));
+    // on a contract, the program manager runs the team unless someone sits two levels above them
+    if (a.startsWith('c:')) { const pm = g.find(e => e.fn === 'pm'); if (pm && pm !== g[0] && lvi(pm) >= lvi(g[0]) - 1) { g.splice(g.indexOf(pm), 1); g.unshift(pm); } }
+    if (a !== 'bench' && g.length > 1) lead.set(a, g[0]);
+  }
   const hr = lead.get('hr') || groups.get('hr')?.[0];
   const cfns = new Map<string, Set<string>>(); for (const c of S.contracts) cfns.set('c:' + c.id, new Set(c.lcats.map(l => l.fn)));
   const execs: [Person, (a: string) => boolean][] = [];
