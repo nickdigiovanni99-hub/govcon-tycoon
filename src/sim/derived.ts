@@ -1,3 +1,4 @@
+import { hybridShare, workMorale, workPolicy, WORK } from './culture';
 import { politicsMorale, traitOf } from './politics';
 import { hrMorale, moraleWork } from './engagement';
 import { fringeRate } from './benefits';
@@ -84,7 +85,7 @@ export function isCOO(e: Person) { return e.level === 'c' && (e.fn === 'pm' || /
 /** Working in the office: collaboration and focus from the build-out lift output. Hybrid gets half. */
 export function inOfficeMult(e: Person) {
   if (e.mode === 'remote') return 1 + appBoost('del.remote');
-  const o = officeStats(), k = e.mode === 'onsite' ? 1 : 0.5;
+  const o = officeStats(), k = e.mode === 'onsite' ? 1 : hybridShare();
   return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1));
 }
 export function wsShare(e: Person, ws: WsId) {
@@ -164,6 +165,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (e.assign === 'bench') b.add('Sitting on the bench', P.moraleBench);
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);
   if (e.wantsMode !== 'any' && e.wantsMode !== e.mode && !(e.mode === 'remote' && e.wantsMode === 'onsite')) b.add('Not their preferred work mode', -4);
+  { const wm = workMorale(e.wantsMode || 'any', e.mode); if (wm) b.add(`Work policy: ${WORK[workPolicy()].name.toLowerCase()}`, wm); }
   for (const [l, v] of hrMorale(e)) b.add(l, v); // benefits, pay, programs and incidents (src/sim/engagement.ts)
   return b;
 }

@@ -54,7 +54,7 @@ export let APP = 'dash';
 // Away from your desk you only have your phone: a few apps, and nothing that needs the laptop.
 export const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'homes', 'ach', 'guide', 'log']);
 const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 'sole', 'write', 'review', 'submit', 'price', 'chore', 'sellprop', 'lease', 'stReg', 'stCert',
-  'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
+  'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'workpol', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
 export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
 const PHONE_NO = 'That needs your laptop. Head to your desk at home or at the office.';
 let PIPE_ALL = false, PIPE_ST = '', TEAM_F = 'all', TEAM_P = 0, CTR_F = 'all', CTR_P = 0, LOG_F = 'all', LOG_P = 0, PIPE_STG = '';
@@ -828,6 +828,7 @@ const VIEWS = {
       <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" class="offthumb" src="assets/scenes/${o.id === 'home' ? 'apartment' : 'office_' + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
         ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
       ${officeHoursCard()}
+      <section class="card dress"><h2>Work policy</h2><p class="sub">How often hybrid staff come in. More office days lift output from your build-out; looser policies make people happier.</p><div class="dopts">${Object.entries(A.WORK).map(([k, d]: [string, any]) => `<button class="btn ${A.workPolicy() === k ? 'gold' : ''}" data-act="workpol" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
       <section class="card dress"><h2>Dress code</h2><p class="sub">Sets what your staff wear at the office and in front of customers.</p><div class="dopts">${Object.entries(A.DRESS).map(([k, d]: [string, any]) => `<button class="btn ${A.dressCode() === k ? 'gold' : ''}" data-act="dress" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
       ${spacesCard()}
       ${(roleCss(), tidyCardHTML())}
@@ -1023,6 +1024,7 @@ export function onDeskClick(ev) {
     case 'hiredept': HIRE_DEPT = id; break;
     case 'quirk': UI.showQuirk && UI.showQuirk(); return;
     case 'dress': A.setDressCode(id); break;
+    case 'workpol': A.setWorkPolicy(id); break;
     case 'ohours': { const [f, d] = id.split('|'); A.setOfficeHours(f, +d); break; }
     case 'sched': { const [f, d] = id.split('|'); A.setSched(f, +d); break; }
     case 'pipeview': PIPE_VIEW = id; try { localStorage.setItem('govcon-pipeview', id); } catch {} break;
