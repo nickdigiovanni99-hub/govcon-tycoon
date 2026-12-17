@@ -13,5 +13,13 @@ Test folder: /tmp/mail6 (h.js helper, port 8772). Build: /tmp/mail6/build.sh.
 - P8 Dispatch in os-mail.ts (filters, avatars, threads, mark all read, inbox cap in pruneMail).
 - Wiring: os-apps.ts CUSTOM table + imports only. Styles in os-mail-css.ts.
 
-## In progress / to verify
-- See git log for the latest state. Remaining checks are listed at the bottom of this file by whoever stops.
+## Verified (final pass)
+- tsc and esbuild pass. OS sweep: state3 1366x768 151 views 0 problems; state8 1920x1080 141 views 0 problems.
+- Flow test /tmp/mail6/t4.js on state3 (1366x768) and state8 (1920x1080): file attachment, replies on outside / report / deliverable mail, accept / delegate / decline invitation, six meeting types from the composer, cooldown, Relay DM and channel, Bindery folders, Roster report blocks. No page errors.
+- Perf (state8, 581 people, 61 days): Friday median 7 ms per day (other weekdays 5-7, Monday 15-17). My state after 61 days about 219 KB.
+- Balance careful 5y: 3 seeds yr5 $3.8M / 5.4% before, $3.6M / 4.8% after; 10 seeds yr5 $4.5M / 5.4% before, $6.0M / 9.6% after.
+
+## Known gaps
+- "Propose new time" on an invitation is implemented but was not exercised in the flow test (never more than 3 invitations pending).
+- state8 has no finance staff and no COO, so the monthly close and the delivery portfolio are only sent after those roles exist (tested by creating them in the test).
+- Old mailParts / relayParts / binderyParts / calParts in os-apps.ts are dead code, left in place on purpose.
