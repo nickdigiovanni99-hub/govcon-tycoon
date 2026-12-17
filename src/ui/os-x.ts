@@ -183,7 +183,7 @@ function nearestFree(want: [number, number], used: Set<string>, cols: number, ro
   for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) if (!used.has(c + ',' + r)) { const d = (c - c0) ** 2 + (r - r0) ** 2; if (d < bd) { bd = d; best = [c, r]; } }
   return best || [c0, r0];
 }
-const iconHTML = (it: any, style = '', extra = '') => { const f = itemInfo(it); return `<button class="os-di ${X.sel.has(it.id) ? 'on' : ''} ${extra}" role="listitem" data-di="${esc(it.id)}" data-ctx-kind="${it.kind}" style="${style}" aria-label="${esc(f.label)}" ${P().labels ? '' : `data-tip="${esc(f.label)}"`}>${f.icon}${X.rename === it.id ? `<input class="os-dir" value="${esc(f.label)}" maxlength="40" aria-label="Name">` : `<span class="os-dil">${esc(f.label)}</span>`}</button>`; };
+const iconHTML = (it: any, style = '', extra = '') => { const f = itemInfo(it); return `<button class="os-di ${X.sel.has(it.id) ? 'on' : ''} ${extra}" role="listitem" data-di="${esc(it.id)}" data-ctx-kind="${it.kind}" style="${style}" aria-label="${esc(f.label)}" data-tip="${esc(f.label)}${it.kind === 'folder' ? '. Folder' : it.kind === 'app' ? '. App' : ''}">${f.icon}${X.rename === it.id ? `<input class="os-dir" value="${esc(f.label)}" maxlength="40" aria-label="Name">` : `<span class="os-dil">${esc(f.label)}</span>`}</button>`; };
 export function drawDesktop(force = false) {
   const el = q('.os-icons'); if (!el) return;
   const pr = P(), d = pr.desk;
@@ -426,7 +426,7 @@ function menuFor(t: HTMLElement, x: number, y: number, ev: any): any[] {
   let e: HTMLElement;
   if ((e = t.closest('.os-ctx'))) return null;
   if ((e = t.closest('.os-lock,.os-saver,.os-switch'))) return null;
-  if ((e = t.closest('.os-note'))) { const n = P().desk.notes.find(z => z.id === e.dataset.note); if (t.closest('textarea,input') && String((t as any).value).length) { const tm = textMenu(t); return [...tm, { sep: true }, { label: 'Delete note', icon: I.trash, danger: true, run: () => delNote(n.id) }]; }
+  if ((e = t.closest('.os-note'))) { const n = P().desk.notes.find(z => z.id === e.dataset.note); if (t.closest('textarea')) { const tm = textMenu(t); return [...tm, { sep: true }, { label: 'Delete note', icon: I.trash, danger: true, run: () => delNote(n.id) }]; }
     return [{ label: 'Rename', icon: I.edit, run: () => { const i = e.querySelector('input') as HTMLInputElement; i.focus(); i.select(); } }, { label: 'Color', icon: I.wall, sub: NOTE_COLORS.map(([k]) => ({ label: k[0].toUpperCase() + k.slice(1), checked: n.c === k, run: () => { n.c = k; K.save(); drawWidgets(true); } })) }, { label: 'New note', icon: I.note, run: () => newNote(n.x + 24, n.y + 24) }, { sep: true }, { label: 'Delete note', icon: I.trash, danger: true, run: () => delNote(n.id) }]; }
   if ((e = t.closest('.os-wg'))) { const w = WIDGETS.find(z => z.id === e.dataset.wg); return [w.open ? { label: `Open ${APP_BY[w.open]?.name}`, icon: I.open, run: () => K.osOpen(w.open) } : null, { label: 'Remove widget', icon: I.trash, danger: true, run: () => { wgState(w.id).on = false; K.save(); drawWidgets(true); K.paintApp('settings'); } }, { sep: true }, { label: 'Widget settings', icon: I.gear, run: () => K.osOpen('settings', { sub: { sec: 'widgets' } }) }].filter(Boolean); }
   if ((e = t.closest('.os-di'))) { const id = e.dataset.di; if (!X.sel.has(id)) { X.sel = new Set([id]); drawDesktop(true); } return iconMenu(id); }

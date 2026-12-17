@@ -99,6 +99,7 @@ export const OS_CSS2 = `
 .osw{border-radius:13px;border:1px solid light-dark(rgba(16,32,64,.16),rgba(255,255,255,.11));box-shadow:0 14px 34px -12px rgba(3,10,25,.42),0 2px 6px rgba(3,10,25,.14)}
 .osw.on{box-shadow:0 34px 80px -18px rgba(3,10,25,.66),0 6px 18px rgba(3,10,25,.24),0 0 0 1px light-dark(rgba(16,32,64,.08),rgba(255,255,255,.07))}
 .osw.max{border-radius:0}
+.osw-rz.ne,.osw-rz.nw,.osw-rz.se,.osw-rz.sw{width:20px;height:20px}
 .osw-tb{height:40px;padding:0 7px 0 12px;background:linear-gradient(180deg,light-dark(#fbfcfd,#1e2b40),var(--os-tb))}
 .osw-t{font-weight:700;letter-spacing:.005em}
 .osw-ctl button{width:32px;height:27px;border-radius:8px;transition:background .1s,color .1s}
