@@ -296,7 +296,7 @@ function toast (text, kind) {
   const box = $('#toasts'), last = box.lastElementChild;
   if (last && last.dataset.text === text && !last.classList.contains('out')) { last.dataset.n = String(+(last.dataset.n || 1) + 1); last.textContent = `${text} (×${last.dataset.n})`; return; }
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text; t.dataset.text = text;
-  if (kind === 'good') sfx('good'); else if (kind === 'bad') sfx('bad');
+  if (kind === 'good') sfx('good'); else if (kind === 'bad') sfx('bad'); else if (kind === 'trophy') sfx('trophy');
   // At a desk the computer shows its own notifications
   if (MODE === 'desk' && UI.osNotify && UI.osNotify(text, kind, toastApp(text))) { if (G.S) renderHUD(); return; }
   // Click a toast to open the app it is about; hovering keeps it on screen. Bad news stays up longer.
