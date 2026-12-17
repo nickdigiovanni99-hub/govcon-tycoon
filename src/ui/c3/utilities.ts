@@ -113,17 +113,20 @@ export class Utilities {
       lined.add(sd.e.id); this.poleLine(sd, other || null, r, wireMat, wireMatAl);
     }
     // ---------- cabinets, pad-mount transformers, water meters ----------
+    // keep boxes off the doorsteps of places you visit (you step out right there)
+    const doors: { x: number; y: number }[] = ((host as any).map?.places || []);
+    const byDoor = (x: number, z: number, r: number) => doors.some(q => (q.x - x) ** 2 + (q.y - z) ** 2 < r * r);
     for (const sd of all) {
       if (sd.mall) continue;
       const d = sd.dist;
       if ((d === 'residential' || d === 'poor' || d === 'downtown' || d === 'tourist') && r() < 0.3) {
         const s = r() < 0.5 ? sd.s0 + 6 + r() * 4 : sd.s1 - 6 - r() * 4;
         const kerb = sd.stoop(s), dd = kerb ? 1.3 : 3.45, zn = kerb ? 1 : 3;
-        if (sd.ok(s, dd, 0.7) && sd.free(s, 0.8, zn)) { const p = sd.spot(s, dd); sd.take(s, 0.9, zn); sc.add('cab', M4(p.x, p.y, p.z, yawOf(p.inx, p.inz) + (r() - 0.5) * 0.04)); net.addObstacle(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, -1, 1.6); }
+        if (sd.ok(s, dd, 0.7) && sd.free(s, 0.8, zn) && !byDoor(sd.spot(s, dd).x, sd.spot(s, dd).z, 6)) { const p = sd.spot(s, dd); sd.take(s, 0.9, zn); sc.add('cab', M4(p.x, p.y, p.z, yawOf(p.inx, p.inz) + (r() - 0.5) * 0.04)); net.addObstacle(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, -1, 1.6); }
       }
       if ((d === 'downtown' || d === 'federal' || d === 'luxury') && r() < 0.22) {
         const s = sd.s0 + 12 + r() * (sd.s1 - sd.s0 - 24);
-        if (sd.ok(s, 3.2, 1.1) && sd.free(s, 1.1, 3)) { const p = sd.spot(s, 3.2); sd.take(s, 1.2, 3); sc.add('pad', M4(p.x, p.y, p.z, yawOf(p.inx, p.inz))); net.addObstacle(p.x - 0.8, p.z - 0.8, p.x + 0.8, p.z + 0.8, -1, 1.5); }
+        if (sd.ok(s, 3.2, 1.1) && sd.free(s, 1.1, 3) && !byDoor(sd.spot(s, 3.2).x, sd.spot(s, 3.2).z, 10)) { const p = sd.spot(s, 3.2); sd.take(s, 1.2, 3); sc.add('pad', M4(p.x, p.y, p.z, yawOf(p.inx, p.inz))); net.addObstacle(p.x - 0.8, p.z - 0.8, p.x + 0.8, p.z + 0.8, -1, 1.5); }
       }
       if (d === 'residential' || d === 'poor' || d === 'luxury') {
         for (let s = sd.s0 + 4 + r() * 3; s < sd.s1 - 2; s += 6 + r() * 3) { if (!sd.ok(s, 3.55, 0.25)) continue; const p = sd.spot(s, 3.55); sc.add(r() < 0.8 ? 'meter' : 'valve', M4(p.x, p.y + 0.001, p.z, yawOf(p.dx, p.dz) + r() * 0.3)); }

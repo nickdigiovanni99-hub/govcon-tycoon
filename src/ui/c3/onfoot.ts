@@ -471,10 +471,13 @@ export class OnFoot {
     let d = this.dist;
     for (let t = 0.8; t <= this.dist; t += 0.4) {
       const px = head.x - fx * cp * t + rx * 0.55, pz = head.z - fz * cp * t + rz * 0.55;
-      if (this.c3.colliders.some(c => c.x1 - c.x0 > 3 && px > c.x0 - 0.3 && px < c.x1 + 0.3 && pz > c.z0 - 0.3 && pz < c.z1 + 0.3)) { d = Math.max(0.8, t - 0.4); break; }
+      if (this.c3.colliders.some(c => c.x1 - c.x0 > 3 && px > c.x0 - 0.7 && px < c.x1 + 0.7 && pz > c.z0 - 0.7 && pz < c.z1 + 0.7)) { d = Math.max(0.8, t - 0.4); break; }
     }
     const want = new THREE.Vector3(head.x - fx * cp * d + rx * 0.55, head.y + sp * d, head.z - fz * cp * d + rz * 0.55);
     want.y = Math.max(want.y, this.y + 0.4);
+    // pinned against a wall (leaving your front door, say): rise and look down over your shoulder instead of
+    // hugging the facade, so stoops and planters beside the camera stay out of the shot
+    const lift = d < this.dist * 0.7 ? (1 - d / this.dist) * 1.0 : 0; if (lift) want.y = Math.max(want.y, head.y + lift);
     // small street props (benches, kiosks, hydrants, planters) are not worth pulling the camera in for,
     // but the camera must not sit inside one: lift it over the prop instead (trees are hidden by treehide)
     for (const b of this.c3.colliders) {
@@ -482,10 +485,12 @@ export class OnFoot {
       if (w > 3 || dd > 3 || (w < 2.2 && Math.abs(w - dd) < 0.01)) continue;
       if (want.x > b.x0 - 0.45 && want.x < b.x1 + 0.45 && want.z > b.z0 - 0.45 && want.z < b.z1 + 0.45) { want.y = Math.max(want.y, this.y + 2.6); break; }
     }
-    const look = new THREE.Vector3(head.x + fx * 4 + rx * 0.3, head.y - 0.15, head.z + fz * 4 + rz * 0.3);
+    const ahead = 4 - lift * 0.8; // raised camera: aim nearer and lower so you stay in the shot
+    const look = new THREE.Vector3(head.x + fx * ahead + rx * 0.3, head.y - 0.15 - lift * 0.6, head.z + fz * ahead + rz * 0.3);
     if (!this.camInit) { this.camP.copy(c.position); this.camL.copy(look); this.camInit = true; }
     const k = 1 - Math.exp(-dt * 9); this.camP.lerp(want, k); this.camL.lerp(look, k);
     c.position.copy(this.camP); c.lookAt(this.camL);
+    if (c.near !== 0.15) { c.near = 0.15; c.updateProjectionMatrix(); } // close to walls and stoops on foot: a short near plane stops props being sliced open
     clearTreesFor(this.camP.x, this.camP.z, this.x, this.z);
     // a soft fill from the shop windows and street lamps so you are not a silhouette after dark
     const nk = (this.c3 as any).nightK || 0;
