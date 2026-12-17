@@ -169,6 +169,7 @@ function liveTexts(): Live[] {
     out.push({ key: 'w:mom', t: 'mom', name: 'Mom', text: MOM_LINES[2] });
   }
   if (S.story && (UI as any).storyTexts) out.push(...(UI as any).storyTexts());
+  if ((UI as any).itTexts) out.push(...(UI as any).itTexts());
   if ((S.wb?.burn || 0) >= 60) out.push({ key: 'burn:' + wk, t: 'friend', name: friendName(), text: 'You have gone quiet. Everything ok? Do not let the company eat you alive.' });
   return out;
 }

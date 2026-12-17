@@ -78,6 +78,7 @@ export interface ITState {
   inc: Incident[]; m: ITMonth; hist: ITMonth[]; stale: number; pen: number; dl: [number, number][];
   mail: number; dcsa: number; br: number; svc: number; ov: number;
 }
+const lc = (t: string) => t[0].toLowerCase() + t.slice(1);
 const monthOf = (d: number) => Math.floor((d - 1) / B.time.monthDays);
 const newMonth = (m: number): ITMonth => ({ m, t: 0, ok: 0, ms: 0, y: 0, lh: 0, lb: 0, c: 0, i: 0 });
 export function itState(): ITState {
@@ -146,15 +147,15 @@ export const hasProc = (id: string) => itState().pr[id] != null;
 let postKey = '', postCache: { score: number; parts: [string, number][]; next: [string, number, string][] } | null = null;
 /** Security posture 0 to 100, as named parts, plus the best things to do next. Cached per day. */
 export function itPosture() {
-  const S = G.S, st = itState(), k = `${S.day}|${S.employees.length}|${Object.keys(st.tl).join()}|${Object.keys(st.pr).join()}|${st.tr}|${st.tt}|${st.stale}|${appOwned('bulwark')}`;
+  const S = G.S, st = itState(), k = `${S.day}|${S.employees.length}|${Object.keys(st.tl).join()}|${Object.keys(st.pr).join()}|${st.tr}|${st.tt}|${st.stale}|${st.br}|${appOwned('bulwark')}`;
   if (k === postKey && postCache) return postCache;
   const T = itTeam(), parts: [string, number][] = [], next: [string, number, string][] = [];
   for (const t of IT_TOOLS) if (t.posture) {
     let v = t.posture;
     if (t.id === 'siem' && hasTool('siem') && T.sec + T.t3 < 0.5) v = Math.round(v / 2);
-    if (hasTool(t.id)) parts.push([t.name + (t.id === 'siem' && v < t.posture ? ' (nobody watching it full time)' : ''), v]); else next.push([`Buy ${t.name.toLowerCase()}`, t.posture, 'tool:' + t.id]);
+    if (hasTool(t.id)) parts.push([t.name + (t.id === 'siem' && v < t.posture ? ' (nobody watching it full time)' : ''), v]); else next.push([`Roll out ${lc(t.name)}`, t.posture, 'tool:' + t.id]);
   }
-  for (const p of IT_PROCS) if (p.posture) { if (hasProc(p.id)) parts.push([p.name, p.posture]); else next.push([`Set up ${p.name.toLowerCase()}`, p.posture, 'proc:' + p.id]); }
+  for (const p of IT_PROCS) if (p.posture) { if (hasProc(p.id)) parts.push([p.name, p.posture]); else next.push([`Set up ${lc(p.name)}`, p.posture, 'proc:' + p.id]); }
   const tl = trainLevel(); if (tl > 0) parts.push([`Security awareness training (${Math.round(tl * 100)}% fresh)`, Math.round(10 * tl)]); if (tl < 0.6) next.push(['Run security awareness training', Math.round(10 * (1 - tl)), 'train']);
   const team = Math.min(15, Math.round(T.sec * 7.5)); if (team) parts.push(['Security team', team]); else next.push(['Put a cybersecurity analyst on the Operations team', 8, 'hire']);
   if (T.ciso) parts.push([`${titleOf(T.ciso)}: ${T.ciso.name}`, 5]);
@@ -359,7 +360,7 @@ export function phish(force: boolean) {
   const hit = Math.max(3, Math.round(n * rng.range(0.3, 0.9))), clickRate = 0.12 * (1 - 0.6 * tl), clicked = Math.max(1, Math.round(hit * clickRate * rng.range(0.6, 1.4)));
   const stop = 1 - (1 - (hasTool('mfa') ? 0.75 : 0)) * (1 - (hasTool('edr') ? 0.35 : 0)) * (1 - 0.3 * tl) * (1 - (hasTool('siem') ? 0.25 : 0));
   const comp = force || !rng.chance(stop);
-  const i = incStart('phish', rng.range(9, 15), comp ? 6 : 1, comp ? 0.01 : 0.003, `A phishing email posing as a customer invoice reached ${hit} inboxes and ${clicked} ${clicked === 1 ? 'person' : 'people'} clicked. ${comp ? 'One mailbox was taken over and used to send more phishing to customers.' : hasTool('mfa') ? 'Multi-factor sign-in stopped the stolen passwords. Nothing was lost.' : 'The links were blocked before anyone typed a password.'}`);
+  const i = incStart('phish', rng.range(9, 15), comp ? 6 : 1, comp ? 0.01 : 0.003, `A phishing email posing as a customer's document-signing request reached ${hit} inboxes and ${clicked} ${clicked === 1 ? 'person' : 'people'} clicked. ${comp ? 'One mailbox was taken over and used to send more phishing to customers.' : hasTool('mfa') ? 'Multi-factor sign-in stopped the stolen passwords. Nothing was lost.' : 'The links were blocked before anyone typed a password.'}`);
   if (comp) breach(i, 'phish', 0.6); else log(`Phishing attempt: ${clicked} of ${hit} people clicked, nothing was lost.${tl < 0.3 ? ' Security training would cut the clicks.' : ''}`);
   return i;
 }
@@ -461,9 +462,9 @@ export function buyTool(id: string): string {
   const b = toolBlock(t); if (b) return b;
   st.tl[id] = G.S.day; const c = Math.round(toolMonthly(t) / 2);
   if (c) { post(G.S, { d: G.S.day, a: 'software', pl: -c, cash: -c, m: `${t.name}: setup and first half month` }); st.m.c += c; }
-  log(`You rolled out ${t.name.toLowerCase()} for ${money(toolMonthly(t))} a month.`, 'good'); postKey = ''; changed(); return '';
+  log(`You rolled out ${lc(t.name)} for ${money(toolMonthly(t))} a month.`, 'good'); postKey = ''; changed(); return '';
 }
-export function cancelTool(id: string): string { const st = itState(); if (st.tl[id] == null) return ''; delete st.tl[id]; postKey = ''; log(`You cancelled ${IT_TOOLS.find(x => x.id === id)?.name.toLowerCase()}.`); changed(); return ''; }
+export function cancelTool(id: string): string { const st = itState(); if (st.tl[id] == null) return ''; delete st.tl[id]; postKey = ''; log(`You cancelled ${lc(IT_TOOLS.find(x => x.id === id)!.name)}.`); changed(); return ''; }
 export function procBlock(p: ProcDef): string {
   const st = itState(), T = itTeam(), mt = itMaturity(), it = T.people.filter(x => x.tier !== 'Security');
   if (st.pr[p.id] != null) return '';
