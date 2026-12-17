@@ -54,9 +54,9 @@ const agencyName = (b) => (AGENCIES.find(a => a.id === b.agency) || {}).name || 
 // ---------- scene logic: which props do what, and who is standing where ----------
 const workout = { label: 'Treadmill and workout', fn: () => UI.openGym('gym', 'tread') };
 const LOGIC = {
-  apartment: () => ({
+  apartment: (d) => ({
     acts: { bed: { label: 'Sleep until morning', fn: () => confirmSleep() }, desk: { label: 'Open your laptop', fn: () => setMode('desk') }, chair: { label: 'Open your laptop', fn: () => setMode('desk') }, shelf: { label: 'Change clothes', fn: () => (UI as any).openWardrobe() } },
-    npcs: [],
+    npcs: homeFolks(d),
   }),
   gym: (d) => {
     const npcs = [{ name: 'Coach Dre', role: 'Trainer', spot: 'coach', look: { skin: '#5e3a24', hair: 'Buzz', hairColor: '#1c1a19', outfit: 'Polo', outfitColor: '#6b2d3a' },
@@ -231,6 +231,29 @@ function socialChoices(e) {
 }
 
 // ---------- entering scenes ----------
+// Your partner and kids are home in the evenings and on weekends (sim/life.ts): walk up and spend time.
+function homeFolks(d) {
+  const S = G.S as any, h = S.hour, dow = A.gameDate(S.day).getDay(), wk = dow === 0 || dow === 6;
+  const homeTime = A.founderOnLeave() || (wk ? h >= 9 && h < 23 : h >= 18 && h < 23);
+  if (!d || !homeTime) return [];
+  const ppl = A.myLife().ppl.filter(p => p.rel === 'partner' || (p.rel === 'kid' && S.day - (p.born ?? -9999) >= 365 * 2));
+  const seats = (d.props || []).filter(p => /sofa|couch|sectional|loveseat|armchair|dining|table/i.test((p.kind || '') + ' ' + (p.id || '')));
+  const sp = d.spots?.spawn || { x: d.w / 2, y: d.d / 2 };
+  return ppl.slice(0, 3).map((p, k) => {
+    const seat = seats[k], at = seat ? { x: seat.x + 0.6, y: seat.y + 0.4 } : { x: sp.x + 1 + k * 0.7, y: sp.y + 0.8 };
+    const seed = [...p.name].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const first = p.name.split(' ')[0], kid = p.rel === 'kid', mood = A.bondWord(p.bond);
+    const LINES = kid ? ['Can we go to the park? Please? Please?', 'I drew the office! That is you, that is your desk, that is the coffee.', 'Is the government your boss?']
+      : p.bond >= 70 ? ['There you are. How was the day? The real version.', 'I saved you some dinner. It is mostly intact.', 'Phone down for an hour? Deal?']
+      : p.bond >= 40 ? ['Oh, you are home. Long one?', 'We should do something this weekend. Just us.', 'You have that look. Was it the proposal again?']
+      : ['We need to talk. Not now. Soon.', 'Your dinner is in the microwave. Again.', 'Do you even remember the last time we went out?'];
+    const choices = kid ? [{ label: 'Play together (2.5h)', fn: () => doAction('life', p.id + '|park') }]
+      : [{ label: 'Catch up (30 min)', fn: () => doAction('life', p.id + '|call') }, { label: 'Date night out (3h, $260)', fn: () => doAction('life', p.id + '|date') }, ...(wk && h <= 10 ? [{ label: 'Weekend away ($2,400)', fn: () => doAction('life', p.id + '|trip') }] : [])];
+    return { name: p.name, role: kid ? 'Your kid' : `${A.STATUS_NAME[A.lifeStatus()]} · ${mood.toLowerCase()}`, at, look: randomLookSeed(seed),
+      talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices }) };
+  });
+}
+
 function sceneKey(id) { return id === 'office' ? 'office_' + G.S.office : id === 'apartment' ? A.homeKey() : id; }
 // An office shows only the workstations you have people for, plus two spares: it fills up as you hire.
 function staffedOffice(d) {
