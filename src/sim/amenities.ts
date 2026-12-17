@@ -11,7 +11,7 @@ export const AMENITIES: Amenity[] = [
   { id: 'coffee', name: 'Espresso bar', cost: 6000, upkeep: 350, min: 'suite', text: 'Morale +2 for people who come in. Your coffee is free and gives +4 more energy.' },
   { id: 'lounge', name: 'Break room and game lounge', cost: 18000, upkeep: 500, min: 'suite', text: 'Morale +3 for people who come in. A place to unwind.' },
   { id: 'pods', name: 'Focus pods', cost: 24000, upkeep: 400, min: 'suite', text: 'Quiet rooms for deep work. Contract delivery counts 5% more staff on site.' },
-  { id: 'war', name: 'Proposal war room', cost: 30000, upkeep: 600, min: 'suite', text: 'Your proposal team writes 15% faster with +4 quality. Your own sessions get +3 quality.' },
+  { id: 'war', name: 'Proposal war room', cost: 30000, upkeep: 600, min: 'suite', text: 'Your proposal team writes 15% faster with +4 quality. Pages you write get +3 quality.' },
   { id: 'gym', name: 'Fitness center', cost: 55000, upkeep: 1200, min: 'floor', text: 'Morale +3 for people who come in. Your own workouts build 10% more fitness.' },
   { id: 'train', name: 'Training classroom', cost: 40000, upkeep: 700, min: 'floor', text: 'Cross-training takes half as long. Morale +1 for everyone.' },
   { id: 'scif', name: 'Accredited SCIF', cost: 350000, upkeep: 6000, min: 'floor', text: 'A secure room for classified work. +5 on bids that need cleared staff.' },

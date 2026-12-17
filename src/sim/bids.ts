@@ -18,35 +18,28 @@ import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead
 import type { Person } from '../core/state';
 import { mastery, buffActive } from './minigames';
 import { assignCrews, propTeam, crewComply, ptwKnown, marginBoost, decider, judgment, teamWinLines as teamWinLinesOf } from './roles';
+import { pageCount, pagesOf, pageCost, pageQuality, staffWork, requality, libFor, onSubmitProp, onResultProp, priceFactor, clearPriceSheet, dailyLibrary } from './propwork';
 
 /** A line for the Dashboard team feed without a second log entry (the log already has the long version). */
 const feedOnly = (text: string, who?: Person | null) => teamLog(text, who, '', false);
 
 // Preview is side-effect free (no randomness), so the UI can show it any time.
+// Writing is by the page now: each page you write adds one page of progress. Skill and perks make a page take less time.
 export function proposalSessionPreview(p: Proposal) {
-  const S = G.S, P = B.proposal, sk = S.player.skills.prop;
-  const progress = new Breakdown('Progress per session').add('Base effort', P.sessionPower).mul(`Your Proposals skill (${sk})`, 1 + sk * P.skillMult);
-  if (S.player.bg === 'capture') progress.mul('Capture background', P.capturePerk);
-  if (mastery('sprint')) progress.mul(`Proposal sprint mastery ${mastery('sprint')}`, 1 + 0.02 * mastery('sprint'));
-  if (buffActive('zone')) progress.mul('In the zone', 1.15);
-  if (hasPerk('colorTeams')) progress.mul('Color team reviews perk', 1.15);
-  if (hasCap('library')) progress.mul('Proposal library', 1.1);
-  progress.mul(`Size of this proposal (${Math.round(p.opp.effort)} effort points)`, 100 / p.opp.effort);
-  return { progress };
+  const n = pageCount(p);
+  const progress = new Breakdown('Progress per page').add(`One page of ${n}`, 100 / n);
+  return { progress, speed: pageCost(p).speed };
 }
 export function proposalSession(p: Proposal) {
-  const S = G.S, P = B.proposal, sk = S.player.skills.prop;
   const { progress } = proposalSessionPreview(p);
-  const quality = new Breakdown('Session quality').add('Base', P.qualityBase).add('Your Proposals skill', sk * P.qualityPerSkill).add('Good day or bad day', G.rng.range(-P.qualityNoise, P.qualityNoise));
-  if (mastery('pitch')) quality.add(`Orals pitch mastery ${mastery('pitch')}`, 0.5 * mastery('pitch'));
-  if (buffActive('poised')) quality.add('Poised', 5);
-  if (hasAmenity('war')) quality.add('Proposal war room', 3);
-  return { progress, quality };
+  return { progress, quality: pageQuality(p) };
 }
+/** Progress from outside the page flow (older callers): counts as team drafting at the given quality. */
 export function addPropWork(p: Proposal, prog: number, qual: number) {
-  p.progress = Math.min(100, p.progress + prog);
-  p.sessions++; qual += G.S.library;
-  p.quality = Math.round(clamp(p.quality + (qual - p.quality) / Math.min(p.sessions, 4), 0, 100));
+  const pg = pagesOf(p), n = pageCount(p);
+  p.progress = Math.min(100, p.progress + prog); p.sessions++;
+  while (pg.length < Math.min(n, Math.floor(p.progress / 100 * n + 1e-6))) pg.push({ by: 'team', n: 'Your proposal team', q: Math.round(clamp(qual, 0, 100)), k: 'staff', d: G.S.day });
+  requality(p);
 }
 /** Shipley color team reviews: each is done once, at its point in the writing. */
 export const REVIEWS: Record<string, { name: string; at: number; win: number; blurb: string }> = {
@@ -87,10 +80,11 @@ export function pursue(oid: string, quiet = false) {
 }
 function doSubmit(p: Proposal, how: string) {
   { const t = propTeam(p, true); (p as any).priceCrew = Math.round((t.stats['p.price'] || 0) * 100) / 100; (p as any).teamLines = teamWinLinesOf(p); }
+  requality(p);
   p.submitted = true;
   if (['sb', 'socio', 'fo'].includes(p.opp.tier) && p.opp.value >= 3e6) { (p as any).orals = { day: p.opp.due + 1 }; how += ` The panel wants oral presentations on ${dateLabel(p.opp.due + 1, { month: 'short', day: 'numeric' })}.`; }
   if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
-  log(how, 'good'); checkAchievements();
+  log(how, 'good'); onSubmitProp(p); checkAchievements();
 }
 /** Orals: a panel presentation between the due date and the award. The founder presents with the Orals pitch game. */
 export function oralsOpen(p: Proposal) { const o = (p as any).orals; return !!o && !o.done && G.S.day >= o.day && G.S.day < p.awardDay; }
@@ -106,19 +100,20 @@ export function submitProp(pid: string) {
   doSubmit(p, `You submitted ${p.opp.title}. Award expected ${dateLabel(p.awardDay, { month: 'short', day: 'numeric' })}.`);
 }
 export function dropProp(pid: string) { G.S.props = G.S.props.filter(x => x.id !== pid); }
-export function setPrice(pid: string, v: Proposal['price']) { const p = G.S.props.find(x => x.id === pid); if (p) p.price = v; }
+export function setPrice(pid: string, v: Proposal['price']) { const p = G.S.props.find(x => x.id === pid); if (p) { p.price = v; clearPriceSheet(p); } }
 
 function award(p: Proposal) {
   const S = G.S, o = p.opp;
   // no pink team on a big bid: sometimes the contracting officer finds it non-compliant and never scores it
   const noncompliant = complianceRisk(p) > 0 && G.rng.chance(complianceRisk(p));
   const win = !noncompliant && G.rng.next() * 100 < (p.chance || 0);
-  if (noncompliant) { S.stats.losses++; log(`${o.title} was rejected as non-compliant before evaluation: a page limit and a missing form in Volume II. A pink team review would have caught it.`, 'bad'); modal('Rejected as non-compliant', `${buyer(o.office).short} set aside your proposal for ${o.title} without scoring it: it broke a Section L instruction. On big bids, a pink team review checks the outline against the RFP before the heavy writing.`); return; }
-  S.library = Math.min(B.proposal.libraryMax, S.library + 1);
+  if (noncompliant) { S.stats.losses++; log(`${o.title} was rejected as non-compliant before evaluation: a page limit and a missing form in Volume II. A pink team review would have caught it.`, 'bad'); modal('Rejected as non-compliant', `${buyer(o.office).short} set aside your proposal for ${o.title} without scoring it: it broke a Section L instruction. On big bids, a pink team review checks the outline against the RFP before the heavy writing.`); onResultProp(p, 'rejected', 'Broke a Section L instruction: a page limit and a missing form.'); return; }
   if (o.tier === 'vehicle') {
     const v = vehicle(o.vehicle!);
     if (win) { S.vehicles[v.id] = { status: 'held', day: S.day }; addRep(5); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
       modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}\n\nTask orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true); }
+    onResultProp(p, win ? 'won' : 'lost', win ? '' : 'Past performance, CPARS and reputation carry the most weight on vehicles');
+    if (win) return;
     else { delete S.vehicles[v.id]; S.stats.losses++; log(`Not selected for ${v.name}. ${v.how === 'apply' ? 'GSA rejected the offer; fix the gaps and reapply.' : 'Wait for the next on-ramp.'}`, 'bad');
       modal('Not selected', `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`); }
     return;
@@ -129,18 +124,18 @@ function award(p: Proposal) {
     const rv = recordLoss(o, o.value);
     const worst = winBreakdown(o, p).parts.filter(i => i.kind === 'add' && i.value < 0).sort((a, b) => a.value - b.value)[0];
     const why = worst ? `the evaluators marked you down most for: ${worst.label.toLowerCase()}` : `your ${G.rng.pick(['price was a little high', 'technical approach was generic', 'management plan was thin'])}`;
-    log(`Lost: ${o.title} went to ${rv.name}. In the debrief, ${why}.`, 'bad');
-    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the content goes into your proposal library (+1 quality on every future proposal).`);
+    log(`Lost: ${o.title} went to ${rv.name}. In the debrief, ${why}.`, 'bad'); onResultProp(p, 'lost', why, rv.name);
+    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the sections you wrote stay in your proposal library for the next bid.`);
     return;
   }
   S.stats.wins++; recordWin(o); careerWin(o.value);
-  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * (p.price === 'aggressive' && hasPerk('rates') ? 0.985 : B.pricing[p.price]) * (1 + marginBoost(p))), months: o.months, monthsDone: 0,
+  const c = { id: G.rng.id(), title: o.title, agency: o.agency, tier: o.tier, annual: Math.round(o.value * priceFactor(p) * (1 + marginBoost(p))), months: o.months, monthsDone: 0,
     lcats: o.lcats, selfDays: 0, cpars: [], avgCpars: 0, prime: o.prime, setAside: o.setAside, startDay: S.day, badMonths: 0, office: o.office, vehicle: o.vehicle };
   S.contracts.push(c);
   // a win builds your name in proportion to how big it is for you: a small sub barely registers for a large firm
   addRep((o.tier === 'micro' ? 2 : o.tier === 'sub' ? 4 : 8) * Math.max(B.rep.minWinShare, Math.min(1, c.annual / Math.max(1, ttm() * B.rep.bigWinShare))));
   addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
-  log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? 's' : ''}.`, 'big');
+  log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? 's' : ''}.`, 'big'); onResultProp(p, 'won');
   const firstWin = S.stats.wins === 1;
   modal(firstWin ? 'Your first contract!' : 'You won!', `${firstWin ? `Every firm inside the Beltway started with one award, and this is yours. Frame the award letter. Call your mother. Then staff it.\n\n` : ''}${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
 }
@@ -165,15 +160,17 @@ export function dailyBids() {
   const pw = wsPeople('prop');
   assignLeads('prop'); assignCrews(true);
   const open = S.props.filter(p => !p.submitted);
-  if (pw.length && open.length) {
-    tally('prop', 'days', 1);
+  for (const p of open) requality(p);
+  dailyLibrary();
+  if (open.length) {
+    if (pw.length) tally('prop', 'days', 1);
     for (const p of open) {
       const e = leadPerson(p, 'prop'), t = propTeam(p);
       if (t.perDay <= 0) continue; // the founder leads it alone, or nobody has room: it waits for you
       const w = t.perDay;
       tally('prop', 'pts', Math.min(w, 100 - p.progress));
       for (const m of t.members) personTally(m.e.id, 'pts', Math.min(w, 100 - p.progress) * m.share / Math.max(0.01, t.members.reduce((a, x) => a + x.share, 0)));
-      addPropWork(p, w, t.qualTarget + G.rng.range(-t.noise, t.noise));
+      staffWork(p, t, w * (1 + 0.1 * libFor(p.opp).bonus / B.proposal.libraryMax));
       const who = e ? e.name + "'s" : 'Your proposal team\'s', comply = (t.stats['p.comply'] || 0) >= 0.45;
       // pink needs someone who owns compliance; red any crew; gold a crew of two or more
       for (const k of ['pink', 'red', 'gold']) if (reviewReady(p, k) && (k !== 'pink' || comply) && (k !== 'gold' || t.members.length >= 2)) { runReview(p, k, who); tally('prop', 'reviews', 1); if (e) personTally(e.id, 'reviews'); feedOnly(`${REVIEWS[k].name} done on ${p.opp.title}.`, e); }
@@ -183,12 +180,12 @@ export function dailyBids() {
 }
 
 // Price build-up for a bid: direct labor at market pay, fringe and overhead, then fee.
-export function priceBuild(o: Opp, price: Proposal['price']) {
+export function priceBuild(o: Opp, price: Proposal['price'], factor?: number) {
   const fte = o.lcats.reduce((a, l) => a + l.n, 0) || 1;
   const clr = o.reqClear ? 'Secret' : 'None';
   const labor = o.lcats.reduce((a, l) => a + l.n * marketPay(l.fn, 'mid', clr), 0);
   const P = B.people as any, fringe = labor * P.fringe, ovh = fte * P.otherOverheadPerHead * 12 * bureaucracy();
-  const cost = labor + fringe + ovh, bid = o.value * B.pricing[price];
+  const cost = labor + fringe + ovh, bid = o.value * (factor ?? B.pricing[price]);
   return { bid, labor, cost, fte, wrap: bid / Math.max(1, labor), fee: (bid - cost) / bid };
 }
 // What the capture work says the customer will pay for. Only known after a solution workshop.
@@ -214,7 +211,7 @@ export function bidLimit() { const r = bidRules(), cap = Math.max(1, totalSlots(
 /** Days the team would need to write this one if the person with the most room took it. */
 export function daysToWrite(o: Opp) {
   const e = nextLead('prop'); if (!e) return Infinity;
-  const per = leadOutput(e, 'prop', (leadLoads('prop').get(e.id)?.length || 0) + 1) * B.proposal.sessionPower / o.effort * 100 * (hasAmenity('war') ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1);
+  const per = leadOutput(e, 'prop', (leadLoads('prop').get(e.id)?.length || 0) + 1) * B.proposal.sessionPower / o.effort * 100 * (hasAmenity('war') ? 1.15 : 1) * (hasCap('library') ? 1.1 : 1) * (1 + 0.1 * libFor(o).bonus / B.proposal.libraryMax);
   return per > 0 ? Math.ceil(100 / per) : Infinity;
 }
 /** The price the bid rules would pick: the price to win if capture found it, else what the evaluation method rewards. */

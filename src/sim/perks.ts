@@ -8,7 +8,7 @@ export const PERKS: Perk[] = [
   { id: 'rainmaker', skill: 'bd', at: 6, name: 'Rainmaker', text: '+3 win chance at buying offices where your relationship is 50 or more.' },
   { id: 'shaper', skill: 'bd', at: 9, name: 'Requirement shaper', text: 'With a good relationship, your sources-sought answers always convince the CO to set work aside for you.' },
   { id: 'boilerplate', skill: 'prop', at: 3, name: 'Boilerplate library', text: 'Every proposal starts 3 points of quality higher.' },
-  { id: 'colorTeams', skill: 'prop', at: 6, name: 'Color team reviews', text: 'Writing sessions make 15% more progress.' },
+  { id: 'colorTeams', skill: 'prop', at: 6, name: 'Color team reviews', text: 'You write proposal pages 15% faster.' },
   { id: 'winThemes', skill: 'prop', at: 9, name: 'Win themes', text: '+4 win chance on bids judged on technical merit.' },
   { id: 'architect', skill: 'tech', at: 3, name: 'Solution architect', text: 'Solution workshops build 25% more capture.' },
   { id: 'founderKP', skill: 'tech', at: 6, name: 'Founder as key personnel', text: 'You stand in as key personnel, so bids never lose points for naming nobody.' },

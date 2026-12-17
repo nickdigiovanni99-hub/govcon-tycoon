@@ -107,7 +107,7 @@ type Def = { id: string; key: string; text: (n: number) => string; n: () => numb
 const counter = (k: string) => () => (car().cnt[k] || 0);
 const DEFS: Def[] = [
   { id: 'meet', key: 'c:meet', text: n => `Hold ${n} customer meetings or lunches`, n: () => 2 + G.rng.int(0, 2), xp: 90 },
-  { id: 'write', key: 'c:write', text: n => `Put in ${n} proposal writing sessions`, n: () => 2 + G.rng.int(0, 2), xp: 80, ok: () => G.S.props.some(p => !p.submitted) || G.S.opps.some(o => o.stage === 'rfp') },
+  { id: 'write', key: 'c:write', text: n => `Write ${n} proposal pages`, n: () => 2 + G.rng.int(0, 2), xp: 80, ok: () => G.S.props.some(p => !p.submitted) || G.S.opps.some(o => o.stage === 'rfp') },
   { id: 'bid', key: 's:bids', text: n => `Submit ${n} proposal${n > 1 ? 's' : ''}`, n: () => G.S.employees.length >= 8 ? 2 : 1, xp: 120, ok: () => G.S.registered },
   { id: 'win', key: 's:wins', text: () => 'Win a contract', n: () => 1, xp: 200, ok: () => G.S.props.some(p => p.submitted) },
   { id: 'gym', key: 'c:gym', text: n => `Work out ${n} times`, n: () => 2 + G.rng.int(0, 1), xp: 60 },

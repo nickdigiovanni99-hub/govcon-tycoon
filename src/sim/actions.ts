@@ -21,7 +21,8 @@ import { BUYERS } from '../config/content';
 import { CAR_MODELS } from '../config/city';
 import { payPersonal, personal } from './money';
 import { baseEnergy, fitnessBonus, nextEnergyTier, hasCert, addRep } from './derived';
-import { addPropWork, proposalSession, reviewReady, runReview, REVIEWS, qaReady, askQuestions } from './bids';
+import { reviewReady, runReview, REVIEWS, qaReady, askQuestions } from './bids';
+import { writePage, pageCost, pagesOf, pageCount } from './propwork';
 import { checkAchievements } from './achievements';
 import { sleep } from './time';
 import { addPrel, partnerOuting, prel } from './partners';
@@ -159,13 +160,15 @@ export const ACTIONS: Record<string, ActionFn> = {
     const intel = G.rng.chance(0.5) ? learnIntel(b.id) : '';
     gainXP('bd', 4); log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}${intel}`, found || intel ? 'good' : ''); return '';
   },
-  writeProp: (pid) => {
+  writeProp: (arg) => {
+    const [pid, acc, wpm] = (arg || '').split('|');
     const S = G.S, p = S.props.find(x => x.id === pid); if (!p) return 'No proposal.';
     if (p.submitted) return 'Already submitted.';
-    const e = spend(A.writeProp.e, A.writeProp.h); if (e) return e;
-    const s = proposalSession(p);
-    addPropWork(p, s.progress.raw(), s.quality.raw());
-    gainXP('prop', 8); return '';
+    if (p.progress >= 100 || pagesOf(p).length >= pageCount(p)) return 'Every page is written. Submit it.';
+    const c = pageCost(p), e = spend(c.e, c.h); if (e) return e;
+    // typed pages pass their accuracy and speed after the id; a bare id is a quick draft
+    writePage(p, acc ? Math.max(0, Math.min(1, +acc)) : undefined, +wpm || 0);
+    gainXP('prop', acc ? 5 : 3); return '';
   },
   qa: (pid) => {
     const p = G.S.props.find(x => x.id === pid); if (!p || !qaReady(p)) return 'The questions period is closed.';
