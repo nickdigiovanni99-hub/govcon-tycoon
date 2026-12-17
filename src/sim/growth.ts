@@ -6,10 +6,10 @@
 import { G, log } from './ctx';
 import { staffChanged } from './derived';
 import { appBoost } from './apps';
-import { life, promoBlock, promote, hrTier } from './lifecycle';
+import { life, promoBlock, promote, hrTier, hrOrg } from './lifecycle';
 import type { Person } from '../core/state';
 import { LEVELS } from '../config/balance';
-import { org } from './reports';
+import { org, sendMail } from './reports';
 import { traitOf } from './politics';
 
 const RANK: Record<string, number> = { intern: 0, junior: 1, mid: 2, senior: 3, manager: 4, director: 5, vp: 6, svp: 7, c: 8 };
@@ -107,6 +107,29 @@ export function monthlyGrowth() {
   if (ready.length) log(`Ready for promotion: ${ready.slice(0, 4).join(', ')}${ready.length > 4 ? ` and ${ready.length - 4} more` : ''}. They have outgrown their level: promote them in HR before they feel passed over.`, 'good');
   updateSpans();
   if (ups.length) { staffChanged(); log(`Grown on the job this month: ${ups.slice(0, 5).join(', ')}${ups.length > 5 ? ` and ${ups.length - 5} more` : ''}. Skill goes up one step; they are proud of it.`, 'good'); }
+  talentReport(ups, ready);
+}
+
+const list = (a: string[], n = 6) => a.length > n ? `${a.slice(0, n).join(', ')} and ${a.length - n} more` : a.join(', ');
+/** With HR staff, the HR lead mails a short talent note at the start of each month: who grew, who is ready, who feels passed over, where teams are too big, and who could use a mentor. */
+function talentReport(ups: string[], ready: string[]) {
+  const S = G.S as any, h = hrOrg(); if (!h.tier || !h.lead || S.employees.length < 6) return;
+  const ppl = S.employees.filter((e: any) => !e.pre && !e.cof) as Person[];
+  const passed = ppl.filter(e => (e as any).passed).sort((a, b) => (b as any).passed - (a as any).passed || (a as any).ready - (b as any).ready);
+  const waiting = ppl.filter(e => (e as any).ready != null && !(e as any).passed && (e as any).ready !== S.day);
+  const big = new Set<string>(); for (const e of ppl) if (((e as any).span || 0) < 0) big.add(e.assign);
+  const lone = ppl.filter(e => ['intern', 'junior'].includes(e.level) && !(e as any).mentor && mentorChoices(e, 1).length);
+  const promos = (S.promos || 0) - (S.promosRep ?? (S.promos || 0)); S.promosRep = S.promos || 0;
+  if (!ups.length && !ready.length && !passed.length && !big.size && !lone.length && !promos) return;
+  const b: string[] = [`Here is where our people stand this month.`];
+  if (ups.length) b.push(`Grew a skill step: ${list(ups)}.`);
+  if (promos > 0) b.push(`Promotions since my last note: ${promos}.`);
+  if (ready.length) b.push(`Newly ready for promotion: ${list(ready)}. They have outgrown their level.`);
+  if (waiting.length) b.push(`Still waiting on a promotion: ${waiting.length}.${h.tier >= 2 ? ' Our monthly promotion cycle moves the longest waiting up after two months.' : ' I can flag them, but you approve promotions in HR.'}`);
+  if (passed.length) b.push(`Feeling passed over: ${list(passed.map(e => `${e.name} (${Math.round((S.day - (e as any).ready) / 30)} mo)`), 5)}. Morale drops the longer they wait, and they are the ones rivals call.`);
+  if (big.size) b.push(`${big.size} team${big.size > 1 ? 's are' : ' is'} too big for one lead. Add a manager or split the work (Team, Org chart).`);
+  if (lone.length) b.push(`${lone.length} junior${lone.length > 1 ? 's' : ''} or intern${lone.length > 1 ? 's' : ''} could have a mentor and don't: ${list(lone.map(e => e.name), 4)}. A mentor roughly doubles how fast they grow (Team, skill column).`);
+  sendMail({ t: 'note', f: 'e:' + h.lead.id, s: `Talent report: ${passed.length ? `${passed.length} passed over` : ready.length ? `${ready.length} ready to move up` : ups.length ? `${ups.length} grew this month` : 'all steady'}`, h: 9.2, b: b.join('\n\n') + `\n\n${h.lead.name}` });
 }
 
 // ---------- talent summary for the Team app ----------
