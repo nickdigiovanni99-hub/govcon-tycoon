@@ -159,6 +159,12 @@ export function audioTick(where, info) {
     const want = Math.min(4, Math.ceil(info.people / 4));
     while (L.typists.length < want) L.typists.push({ pan: Math.random() * 1.4 - 0.7, vol: 0.18 + Math.random() * 0.25, next: t + Math.random() * 3, left: 0, cps: 5 + Math.random() * 4 });
     L.typists.length = Math.min(L.typists.length, want);
+    // the coffee shop's espresso machine steams milk every so often
+    if (where === 'coffee') { if (!L.steam) L.steam = t + 8 + Math.random() * 15;
+      else if (t > L.steam) { L.steam = t + 25 + Math.random() * 35; const n = noiseSrc(), f = filt('highpass', 2500), g = gain(0); n.connect(f); f.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.3); g.gain.setValueAtTime(0.035, t + 2.4); g.gain.linearRampToValueAtTime(0, t + 3); n.stop(t + 3.1); } }
+    // now and then a desk phone rings somewhere across the room (a soft two-tone trill, twice), then someone picks up
+    if (where === 'office' && info.people >= 4) { if (!L.ring) L.ring = t + 20 + Math.random() * 40;
+      else if (t > L.ring) { L.ring = t + 35 + Math.random() * 70; for (let r = 0; r < 2; r++) for (let i = 0; i < 10; i++) tone(i % 2 ? 1180 : 940, t + r * 1.6 + i * 0.05, 0.06, 'sine', 0.012); } }
     for (const p of L.typists) {
       if (t < p.next) continue;
       if (p.left <= 0) { p.left = 6 + Math.floor(Math.random() * 30); p.next = t + 1.5 + Math.random() * 6; continue; }
