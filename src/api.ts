@@ -64,4 +64,5 @@ export * from './sim/career';
 export * from './sim/docs';
 export * from './sim/reports';
 export * from './sim/meetings';
+export * from './sim/talk';
 export { MEETINGS, MEETING, MEETING_GROUPS } from './config/meetings';

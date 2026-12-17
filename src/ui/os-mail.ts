@@ -81,7 +81,14 @@ function attachCard(it: Item, open: boolean) {
 function oneMail(it: Item, w, head = true) {
   const t = text(it), m = it.sim, mt = m && (m.t === 'inv' || m.t === 'invr') ? A.meetingById(m.inv) : null;
   return `${head ? `<div class="ml-from">${face(it, 'lg')}<span><b>${esc(it.from)}</b>${chip(it.cat)}<small>${esc([it.title, it.kind !== 'team' ? it.org : ''].filter(Boolean).join(', '))}</small><small>To ${esc(G.S.player.name)} · ${dateLabel(it.d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${it.sys ? '' : ', ' + clockLabel(Math.round(it.h * 4) / 4)}</small></span></div>` : ''}
-    <div class="ml-body">${paras(t.body)}</div>${attachCard(it, w.sub.peek === it.id)}${mt && m.t === 'inv' ? meetingCard(mt, 'mail') : ''}`;
+    <div class="ml-body">${paras(t.body)}</div>${attachCard(it, w.sub.peek === it.id)}${mt && m.t === 'inv' ? meetingCard(mt, 'mail', w.sub.dpick) : ''}${replyBlock(it)}`;
+}
+/** What you already answered, and the replies still on offer. */
+function replyBlock(it: Item) {
+  const m = it.sim; if (!m) return '';
+  const sent = (m.rp || []).map(r => `<div class="ml-sent"><b>You replied</b><time>${r[1] === G.S.day ? clockLabel(r[2]) : day(r[1])}</time><p>${esc(A.replyText(m, r[0]))}</p>${r[3] ? `<small>${esc(r[3])}</small>` : ''}</div>`).join('');
+  const opts = A.mailReplies(m);
+  return sent + (opts.length ? `<div class="ml-reply"><p>${(m.rp || []).length ? 'Say one more thing' : 'Reply'}</p><div class="rl-replies">${opts.map(o => `<button class="rl-chip" data-os="mreply" data-v="${m.id}|${o.id}" ${o.dis ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}${(m.rp || []).length ? '' : `<button class="rl-chip" data-os="archone" data-v="${m.id}">No reply needed<small>Archive it.</small></button>`}</div></div>` : '');
 }
 
 export function mailParts(w) {
@@ -103,7 +110,7 @@ export function mailParts(w) {
   const rows = groups.slice(0, 120).map(g => {
     const it = g.its[0], t = wk(g) ? null : text(it), u = g.its.some(x => !st.read[x.id]), n = g.its.length;
     const who = wk(g) ? 'Your team' : n > 1 ? [...new Set(g.its.map(x => x.from.split(' ')[0]))].slice(0, 3).join(', ') : it.from;
-    const subj = wk(g) ? `Weekly reports, week ending ${day(it.sim.w)}` : t.subj, pre = wk(g) ? `${n} reports from the people who answer to you. ${g.its.filter(x => !st.read[x.id]).length} unread.` : t.body.slice(0, 120);
+    const subj = wk(g) ? `Weekly reports, week ending ${day(it.sim.w)}` : t.subj, pre = wk(g) ? `${n} reports from the people who answer to you. ${g.its.filter(x => !st.read[x.id]).length} unread.` : t.body.split('\n\n')[0].replace(/\n/g, ': ').slice(0, 130);
     return `<button class="ml-row ${u ? 'unread' : ''} ${sel && sel.th === g.th ? 'on' : ''}" data-os="mail" data-v="${esc(g.th)}">${wk(g) ? `<span class="oav grp">${ic(I.report)}</span>` : face(it)}<span class="ml-m"><span class="ml-top"><b>${esc(who)}${n > 1 ? `<i class="ml-n">${n}</i>` : ''}</b><time>${stamp(it)}</time></span><span class="ml-subj">${it.sim?.att ? `<i class="ml-clip" title="Attachment waiting to be filed">${ic(I.clip)}</i>` : ''}${esc(subj)}</span><small>${esc(pre)}</small></span></button>`;
   }).join('');
   let read = empty(list.length ? 'Pick a message to read it.' : box === 'inbox' ? 'Inbox zero. Enjoy it while it lasts.' : box === 'tofile' ? 'Nothing is waiting to be filed.' : 'Nothing here.', I.unread);
@@ -141,6 +148,13 @@ export function mailCmd(w, c, v) {
   if (c === 'allread') { const box = w.sub.box || 'inbox'; for (const it of items()) if (inBox(it, box, st)) st.read[it.id] = 1; return true; }
   if (c === 'filemail') { const m = A.mailById(v), f = m?.att?.f; if (A.fileAttachment(v)) { A.toast(`Filed in Bindery > ${A.folderPath(f)}`); UI.afterAction?.(); } return true; }
   if (c === 'fileall') { let n = 0; for (const m of A.unfiled()) if (A.fileAttachment(m.id)) n++; if (n) { A.toast(`${n} attachment${n === 1 ? '' : 's'} filed in Bindery`); UI.afterAction?.(); } return true; }
+  if (c === 'archone') { st.arch[v] = G.S.day; st.read[v] = 1; if (w.sub.one === v) w.sub.one = ''; else w.sub.mail = ''; UI.osNotify?.('Archived', '', null, true); return true; }
+  if (c === 'mreply') {
+    const [id, oid] = v.split('|'), m = A.mailById(id), o = m && A.mailReplies(m).find(x => x.id === oid); if (!o) return true;
+    if (o.go) { UI.osOpen('cal', { sub: { nm: { grp: A.MEETING[o.go.t].grp, t: o.go.t, who: o.go.who || [], tg: o.go.tg || '', team: o.go.team || '', slot: '' }, pq: '', meet: '' } }); return true; }
+    const err = A.sendReply(id, oid); if (err) A.toast(err, 'bad'); else { const r = m.rp?.[m.rp.length - 1]; if (r?.[3]) A.toast(r[3]); UI.afterAction?.(); }
+    return true;
+  }
   if (c === 'opendoc') { openDoc(v); return true; }
   if (c === 'reveal') { const d = A.docById(v); if (d) UI.osOpen('bindery', { sub: { folder: d.folder, file: d.id, q: '' } }); return true; }
   if (c === 'openfolder') { UI.osOpen('bindery', { sub: { folder: v, file: '', q: '' } }); return true; }

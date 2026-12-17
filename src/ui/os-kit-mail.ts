@@ -41,3 +41,11 @@ export function openDoc(id: string) {
 /** Jump to one person in Roster. */
 export function openPerson(eid: string) { const e = G.S.employees.find(x => x.id === eid); if (!e) { A.toast('They no longer work here.', 'bad'); return; } const j = jumpItems().find(i => i.k === 'Person' && i.label === e.name); if (j) j.go(); }
 export const fromLine = (code: string, role = '') => { const s = A.sender(code, role); return { ...s, av: avatar(s.name, s.eid || '') }; };
+
+// Links from desk views (Roster profiles) into Dispatch, Relay, Calendar and Bindery: data-mgo="app|key|value".
+if (typeof document !== 'undefined') document.addEventListener('click', ev => {
+  const t = (ev.target as HTMLElement).closest?.('[data-mgo]') as HTMLElement; if (!t) return;
+  const [app, k, v] = t.dataset.mgo.split('|'); ev.preventDefault(); ev.stopPropagation();
+  if (k === 'meet1') UI.osOpen('cal', { sub: { nm: { grp: 'One-on-one', t: 'one', who: [v], tg: '', team: '', slot: '' }, pq: '', meet: '' } });
+  else UI.osOpen(app, { sub: { [k]: v, file: '', q: '' } });
+});

@@ -26,6 +26,7 @@ import { dailyChores, weeklyReport, dailySeat } from './backoffice';
 import { dailyRoles } from './roles';
 import { dailyReports } from './reports';
 import { dailyMeetings } from './meetings';
+import { pruneTalk } from './talk';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -41,7 +42,7 @@ function dailyTick() {
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
   dailyPeople(); dailyCreds();
-  dailyMeetings(); dailyReports();
+  dailyMeetings(); dailyReports(); pruneTalk();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
   if (S.lastWorkout != null && S.day - S.lastWorkout > 1) S.streak = 0;

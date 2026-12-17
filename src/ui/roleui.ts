@@ -3,6 +3,7 @@
 // Team, the proposal crew on each proposal card, and the office upkeep card. Styles are injected here so the
 // shell's stylesheet stays untouched.
 import * as A from '../api';
+import { UI } from './hooks';
 const { G, money, moneyShort, LEVELS, FUNCTIONS } = A as any;
 const lc1 = t => t ? t[0].toLowerCase() + t.slice(1) : t;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -97,7 +98,7 @@ export function personRoleHTML(e) {
   const r = A.roleOf(e), on = A.selfDirected(e), def = A.autoDefault(e);
   const b = A.brief(e.fn, e.level, e.title, e);
   return `<span class="roleline"><i class="rtag role">${esc(r.name)}</i>${lvTag(e.level)}<button class="autot ${on ? 'on' : 'off'}" data-act="autonomy" data-id="${e.id}|${on ? 0 : 1}" aria-pressed="${on}" title="${on ? 'Self-directed: runs their own work and makes their role\'s calls. Click to make them wait for direction.' : 'Needs direction: only works on what you or a team lead hand them. Click to let them run their own work.'}${on === def ? '' : ' (changed from the default for their level)'}">${on ? 'Self-directed' : 'Needs direction'}</button>${A.canDirect(e) && r.fn !== 'delivery' ? dlTag : ''}</span>
-    <details class="rolebrief"><summary>What they do</summary><p>${esc(b.does)}</p><ul>${b.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${b.decides.length ? `<p>${on ? 'Decides' : 'Would decide, if self-directed'}: ${esc(b.decides.map(lc1).join('; '))}.</p>` : ''}${b.target ? `<p>${esc(b.target)}.</p>` : ''}</details>`;
+    <details class="rolebrief"><summary>What they do</summary><p>${esc(b.does)}</p><ul>${b.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${b.decides.length ? `<p>${on ? 'Decides' : 'Would decide, if self-directed'}: ${esc(b.decides.map(lc1).join('; '))}.</p>` : ''}${b.target ? `<p>${esc(b.target)}.</p>` : ''}</details>${UI.personReports ? UI.personReports(e) : ''}`;
 }
 
 const DIM_W = [1, 0.8, 0.65, 0.5], DIM = [1, 0.5, 0.25, 0.15];

@@ -45,7 +45,7 @@ function sit(e: Person, h: number) {
 }
 /** A temporary lift to a contract's next ratings from reviews held on it. Used by cparsBreakdown. */
 export function meetCpars(c: Contract) { const b = (c as any).mb; return b && b[0] >= G.S.day ? b[1] : 0; }
-function liftCpars(c: Contract, v: number) { const cur = meetCpars(c); (c as any).mb = [G.S.day + 30, Math.round(Math.min(0.5, cur + v) * 1000) / 1000]; }
+export function liftCpars(c: Contract, v: number) { const cur = meetCpars(c); (c as any).mb = [G.S.day + 30, Math.round(Math.min(0.5, cur + v) * 1000) / 1000]; }
 
 // ---------- who and what a meeting is about ----------
 const emp = (id: string) => G.S.employees.find(e => e.id === id) || null;
@@ -247,7 +247,8 @@ export function respondInvite(id: string, how: 'acc' | 'dec' | 'prop' | 'del', e
   changed(); return '';
 }
 export function cancelMeeting(id: string): string {
-  const m = meetingById(id); if (!m || m.by !== 'you' || m.st !== 'acc') return 'Nothing to cancel.';
+  const m = meetingById(id); if (!m || m.by !== 'you' || (m.st !== 'acc' && m.st !== 'del')) return 'Nothing to cancel.';
+  delete m.del;
   m.st = 'dec'; m.out = 'You cancelled it.'; changed(); return '';
 }
 /** Resolve what the clock has passed: delegated meetings are held by the person you sent; accepted ones you skipped are missed. */
@@ -381,7 +382,7 @@ export const STATUS_TEXT: Record<string, string> = { inv: 'Waiting for your answ
 mailRenderer('inv', (m: SimMail) => {
   const x = meetingById(m.inv); if (!x) return { subj: 'Invitation (expired)', body: 'This invitation is no longer on the calendar.', cat: 'invites' };
   const T = MEETING[x.t], n = attendees(x).length;
-  return { subj: `Invitation: ${title(x)}`, cat: 'invites', body: `${x.why || 'Can you make this?'}\n\nWhen\n${when(x)}, ${T.h} hour${T.h === 1 ? '' : 's'}.\n\nWho\n${[sender(x.by).name, n ? `${n} of your people` : '', 'you'].filter(Boolean).join(', ')}.\n\nIf you attend\n${T.e} energy. ${effectLines(T).join('; ')}.` + (x.out ? `\n\nOutcome\n${x.out}` : '') };
+  return { subj: `Invitation: ${title(x)}`, cat: 'invites', body: `${x.why || 'Can you make this?'}\n\nWhen\n${when(x)}, ${T.h} hour${T.h === 1 ? '' : 's'}.\n\nWho\n${[sender(x.by).name, n ? `${n} of your people` : '', 'you'].filter(Boolean).join(', ')}.\n\nIf you attend\nCosts ${T.e} energy. Effects: ${effectLines(T).join('; ')}.` + (x.out ? `\n\nOutcome\n${x.out}` : '') };
 });
 mailRenderer('invr', (m: SimMail) => {
   const x = meetingById(m.inv); if (!x) return { subj: 'Meeting update', body: 'This meeting is no longer on the calendar.', cat: 'invites' };

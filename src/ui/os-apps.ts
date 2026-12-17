@@ -8,6 +8,10 @@ import { UI } from './hooks';
 import { APPS as DESK_APPS, viewHTML, appBadge, comingUpEvents, btn, cost, leadSel, bdHTML, chanceCls, oppTags, quarterCard, deskState, officeHoursCard, scheduleCard } from './desk';
 import { mails, threads, phoneStore, liveTexts, huddle, CHANNELS, members, chanUnread, ingest, msgUnread, mailUnread, phoneWhen, replyText, giveKudos } from './phone';
 import { PLACES } from '../config/city';
+import { mailParts as dispatchParts, mailCmd as dispatchCmd } from './os-mail';
+import { binderyParts as repoParts, binderyCmd as repoCmd, docQuillParts, docGridParts, docPodiumParts, docCmd, isRepo } from './os-docs';
+import { calParts as calendarParts, calCmd as calendarCmd } from './os-calendar';
+import { relayParts as chatParts, relayCmd as chatCmd } from './os-chat';
 const { G, money, moneyShort, dateLabel, clockLabel, buyer, agency, vehicle, winChance, rel, FUNCTIONS, CPARS, hasCert, pastPerfCount, ttm } = A as any;
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
@@ -59,7 +63,7 @@ const sumBadge = (...ids: string[]) => () => { let n = 0, hot = false; for (cons
 
 export const OSAPPS: OSApp[] = [
   { id: 'overview', name: 'Overview', what: 'Company dashboard', glyph: GL.overview, c: ['#2b4f8a', '#13284a'], w: 1080, h: 760, grp: 'Work', desk: 'dash' },
-  { id: 'mail', name: 'Dispatch', what: 'Mail', glyph: GL.mail, c: ['#3d86f0', '#1d55b8'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = mailUnread(); return { n, hot: n > 0 }; } },
+  { id: 'mail', name: 'Dispatch', what: 'Mail', glyph: GL.mail, c: ['#3d86f0', '#1d55b8'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = mailUnread() + (UI.simUnread?.() || 0); return { n, hot: n > 0 }; } },
   { id: 'relay', name: 'Relay', what: 'Texts and team chat', glyph: GL.relay, c: ['#2fbf7f', '#11855a'], w: 920, h: 640, grp: 'Work', badge: () => { const n = msgUnread(); return { n, hot: n > 0 }; } },
   { id: 'crm', name: 'Beacon', what: 'CRM: pipeline, accounts, partners', glyph: GL.crm, c: ['#e7b54a', '#b07d18'], w: 1120, h: 760, grp: 'Work', badge: sumBadge('pipe', 'partners'),
     tabs: [['home', 'Overview', ''], ['pipe', 'Pipeline', 'pipe'], ['offices', 'Accounts', 'offices'], ['partners', 'Partners', 'partners'], ['rivals', 'Competitors', 'rivals'], ['sled', 'State and local', 'sled'], ['vehicles', 'Contract vehicles', 'vehicles']] },
@@ -71,7 +75,7 @@ export const OSAPPS: OSApp[] = [
   { id: 'bindery', name: 'Bindery', what: 'Document hub', glyph: GL.bindery, c: ['#8b6ae6', '#5a3fb0'], w: 1040, h: 680, grp: 'Office' },
   { id: 'roster', name: 'Roster', what: 'People: team, org chart, hiring', glyph: GL.roster, c: ['#ec6a8f', '#b8365e'], w: 1120, h: 760, grp: 'Company', badge: sumBadge('hire', 'team'),
     tabs: [['team', 'Team', 'team'], ['org', 'Org chart', 'org'], ['hire', 'Hiring', 'hire']] },
-  { id: 'cal', name: 'Calendar', what: 'Deadlines and your day', glyph: GL.cal, c: ['#ffffff', '#e9edf3'], w: 980, h: 640, grp: 'Work' },
+  { id: 'cal', name: 'Calendar', what: 'Meetings, invitations and deadlines', glyph: GL.cal, c: ['#ffffff', '#e9edf3'], w: 1080, h: 680, grp: 'Work', badge: () => { const n = A.meetings().filter(m => m.st === 'inv').length; return { n, hot: n > 0 }; } },
   deskApp('contracts', 'Contracts', 'Contract delivery and CPARS', ['#3c6fb4', '#234a85'], 'Company'),
   deskApp('caps', 'Capabilities', 'Company skill tree', ['#5a86c9', '#2f5a99'], 'Company', 940, 660),
   deskApp('creds', 'Certifications', 'Set-asides and credentials', ['#4b9a6e', '#2b6b48'], 'Company', 920, 660),
@@ -231,7 +235,7 @@ function pastBids() {
   for (const l of S.log) { const m = /\b(You won|won the|awarded)\b/i.test(l.text) ? 'Won' : /\b(lost|not selected|unsuccessful)\b/i.test(l.text) ? 'Lost' : ''; if (m && /\b(bid|proposal|award|contract|won|lost)\b/i.test(l.text)) out.push({ l, m }); if (out.length >= 40) break; }
   return out;
 }
-function folderFiles(f: string): File[] {
+export function folderFiles(f: string): File[] {
   const S = G.S;
   if (f === 'pp') {
     const out: File[] = [];
@@ -549,8 +553,9 @@ function settingsCmd(w, c, v) {
 
 // ---------- dispatch ----------
 const CUSTOM: Record<string, [(w) => Parts, ((w, c, v, el) => boolean)?]> = {
-  mail: [mailParts, mailCmd], relay: [relayParts, relayCmd], bindery: [binderyParts, binderyCmd], quill: [quillParts, quillCmd], grid: [gridParts, gridCmd],
-  podium: [podiumParts, podiumCmd], cal: [calParts, calCmd], atlas: [atlasParts, atlasCmd], settings: [settingsParts, settingsCmd],
+  mail: [dispatchParts, dispatchCmd], relay: [chatParts, chatCmd], bindery: [repoParts, repoCmd],
+  quill: [w => isRepo(w.sub.doc) ? docQuillParts(w) : quillParts(w), (w, c, v) => quillCmd(w, c, v) || docCmd(w, c, v)], grid: [w => isRepo(w.sub.sheet) ? docGridParts(w) : gridParts(w), (w, c, v) => gridCmd(w, c, v) || docCmd(w, c, v)],
+  podium: [w => isRepo(w.sub.deck) ? docPodiumParts(w) : podiumParts(w), (w, c, v) => podiumCmd(w, c, v) || docCmd(w, c, v)], cal: [calendarParts, calendarCmd], atlas: [atlasParts, atlasCmd], settings: [settingsParts, settingsCmd],
 };
 export function appRender(w): Parts { const c = CUSTOM[w.id]; return c ? c[0](w) : deskParts(w); }
 export function appCmd(w, c: string, v: string, el: HTMLElement): boolean {

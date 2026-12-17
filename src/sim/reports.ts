@@ -292,7 +292,7 @@ export function sendMail(m: Partial<SimMail> & { t: string; f: string }): SimMai
 }
 export const mailById = (id: string) => mailStore().find(m => m.id === id) || null;
 /** Mail that has arrived: a message sent for later today shows up when the clock gets there. */
-export function simMails(): SimMail[] { const S = G.S, out: SimMail[] = []; for (const m of mailStore()) if (m.d < S.day || m.h <= S.hour + 0.001) out.push(m); return out; }
+export function simMails(): SimMail[] { const S = G.S, out: SimMail[] = []; for (const m of mailStore()) if (m.d < S.day || (m.d === S.day && m.h <= S.hour + 0.001)) out.push(m); return out; }
 const CONTACT_TITLES = ['Contracting Officer\'s Representative', 'Program Manager', 'Contracting Officer', 'Branch Chief'];
 /** The person behind a sender code: e:<employee>, o:<buying office>, p:<partner company>, x:<name>|<title>. */
 export function sender(code: string, role = ''): { name: string; title: string; org: string; kind: 'team' | 'customer' | 'partner' | 'outside'; eid?: string } {
@@ -359,6 +359,8 @@ function pruneMail() {
   const keep = list.filter(m => m.att && day - m.d < 120 || day - m.d <= (m.t === 'wr' ? 20 : m.t === 'inv' ? 21 : 60));
   if (keep.length > 320) keep.splice(0, keep.length - 320);
   if (keep.length !== list.length) { const ids = new Set(keep.map(m => m.id)); if (ph) for (const m of list) if (!ids.has(m.id)) { if (ph.read) delete ph.read[m.id]; if (ph.arch) delete ph.arch[m.id]; } S.mail = keep; }
+  // the inbox holds 120 messages; past that the oldest are archived for you
+  { const p2 = (S.phone ||= {}); p2.arch ||= {}; p2.read ||= {}; const inbox = S.mail.filter((m: SimMail) => !p2.arch[m.id] && !m.att); for (const m of inbox.slice(0, Math.max(0, inbox.length - 120))) { p2.arch[m.id] = day; p2.read[m.id] = 1; } }
   // read mail older than two weeks leaves the inbox
   if (ph?.read) { ph.arch ||= {}; for (const m of keep) if (ph.read[m.id] && !ph.arch[m.id] && !m.att && day - m.d > 14) ph.arch[m.id] = day; }
 }

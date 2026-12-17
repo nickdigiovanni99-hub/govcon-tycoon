@@ -86,7 +86,7 @@ function pageOf(d): Page | null {
   }
   return null;
 }
-function pageHTML(d) {
+export function pageHTML(d) {
   const p = pageOf(d); if (!p) return `<header class="q-title"><h1>${esc(d.name)}</h1><p>This file can no longer be rendered: what it described is gone.</p></header>`;
   return `<header class="q-title"><small>${esc(p.small)}</small><h1>${esc(p.title)}</h1><p>${esc(p.sub)}</p>${p.stamp ? `<i class="q-stamp">${esc(p.stamp)}</i>` : ''}</header>${p.secs.map(s => `<section class="q-sec done">${s.h ? `<h3>${esc(s.h)}</h3>` : ''}${(s.p || []).map(t => `<p>${esc(t)}</p>`).join('')}${s.dl ? `<dl class="odl">${s.dl.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${s.ul ? `<ul>${s.ul.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${s.tb ? `<table class="dtbl"><thead><tr>${s.tb.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.tb.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}${s.note ? `<p class="dnote">${esc(s.note)}</p>` : ''}</section>`).join('')}`;
 }
@@ -278,6 +278,35 @@ export function binderyCmd(w, c, v) {
 export function personReportsHTML(e) {
   const ws = A.personWeeks(e.id); if (!ws.length) return '';
   const last = ws[0];
-  return `<details class="rolebrief wkrep"><summary>Weekly reports (${ws.length} on file)${last.rep.idle ? ' · <b class="bad">idle last week</b>' : ''}</summary>${ws.slice(0, 4).map(x => `<p><b>Week ending ${day(x.d)}.</b> ${esc(x.rep.lines.join(' '))}</p>`).join('')}<p><button class="linkbtn" data-os="open" data-v="bindery:people/${e.id}">Open their folder in Bindery</button></p></details>`;
+  return `<details class="rolebrief wkrep"><summary>Weekly reports (${ws.length} on file)${last.rep.idle ? ' · <b class="bad">idle last week</b>' : ''}</summary>${ws.slice(0, 4).map(x => `<p><b>Week ending ${day(x.d)}.</b> ${esc(x.rep.lines.join(' '))}</p>`).join('')}<p><button class="linkbtn" data-mgo="bindery|folder|people/${e.id}">Open their folder in Bindery</button> · <button class="linkbtn" data-mgo="relay|t|t:e:${e.id}">Message in Relay</button> · <button class="linkbtn" data-mgo="cal|meet1|${e.id}">Set up a meeting</button></p></details>`;
 }
 UI.personReports = personReportsHTML;
+
+// ---------- Tabula and Podium: open a repository file ----------
+const COLS = 'ABCDEFGHIJKLMNOP';
+function sheetHTML(w, rows: Cell[][], ncol: number, widths: number[]) {
+  const sel = w.sub.cell || 'A1', cm = /^([A-Z])(\d+)$/.exec(sel), sc = cm ? COLS.indexOf(cm[1]) : 0, sr = cm ? +cm[2] - 1 : 0;
+  const at = rows[sr]?.[sc] || {}, shown = at.f || at.v || '';
+  const colg = `<colgroup><col style="width:44px">${widths.map(x => `<col style="width:${x}px">`).join('')}</colgroup>`;
+  const head = `<tr><th class="sh-corner"></th>${Array.from({ length: ncol }, (_, i) => `<th class="${i === sc ? 'on' : ''}">${COLS[i]}</th>`).join('')}</tr>`;
+  const body = rows.map((r, ri) => { let ci = 0, out = `<tr><th class="${ri === sr ? 'on' : ''}">${ri + 1}</th>`; while (ci < ncol) { const c = r[ci] || {}, id = COLS[ci] + (ri + 1); out += `<td class="${c.c || ''} ${id === sel ? 'sel' : ''}" ${c.span ? `colspan="${c.span}"` : ''} data-os="cell" data-v="${id}">${esc(c.v ?? '')}</td>`; ci += c.span || 1; } return out + '</tr>'; }).join('');
+  return `<div class="sh"><div class="sh-fx"><b>${sel}</b><i>fx</i><span>${esc(shown)}</span></div><div class="sh-scroll" data-keep="sheet"><table class="sh-t">${colg}<thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+}
+export const isRepo = (v) => String(v || '').startsWith('d:');
+export function docGridParts(w) {
+  css();
+  const id = String(w.sub.sheet).slice(2), d = A.docById(id), sh = d && docSheet(id), tabs = docSheets(w.sub.sheet);
+  const s = d?.from ? A.sender(d.from) : null;
+  const tool = `<span class="q-file">${ic(I.sheet)}<b>${esc(d ? d.name : 'Missing sheet')}</b><small>Read only${s ? ` · from ${esc(s.name)}` : ''}${d?.body?.t === 'dstat' ? ' · live from company records' : d ? ' · numbers as of ' + long(d.day) : ''}</small></span><span class="osp"></span>${d ? `<button class="obtn" data-os="reveal" data-v="${esc(d.id)}">${ic(I.folder)}Show in Bindery</button>` : ''}<button class="obtn" data-os="sheet" data-v="">${ic(I.left)}Pricing and statements</button>`;
+  const foot = `<div class="sh-tabs">${tabs.map(([k, n]) => `<button class="${k === w.sub.sheet ? 'on' : ''}" data-os="sheet" data-v="${esc(k)}">${esc(n)}</button>`).join('')}</div>`;
+  return { tool, main: sh ? sheetHTML(w, sh.rows, sh.ncol, sh.widths) : empty('That sheet is no longer in the repository.', I.sheet), foot, cls: 'fill', sub: d ? docSheetName(id) : 'Missing sheet' };
+}
+export function docPodiumParts(w) {
+  css();
+  const id = String(w.sub.deck).slice(2), d = A.docById(id), ds = docDecks(w.sub.deck);
+  const sl = docSlides(id), i = Math.max(0, Math.min(sl.length - 1, w.sub.slide || 0)); w.sub.slide = i;
+  const side = `<label class="pd-deck"><span>Deck</span><select data-os-change="deck" aria-label="Deck">${ds.map(([k, n]) => `<option value="${esc(k)}" ${k === w.sub.deck ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="qbr">Quarterly business review</option><option value="co">Company overview</option></select></label>${sl.map((s, j) => `<button class="pd-th ${j === i ? 'on' : ''}" data-os="slide" data-v="${j}"><span>${j + 1}</span><div class="pd-mini"><div class="slide ${s.k || ''}"><div class="sl-in">${s.h}</div></div></div></button>`).join('')}`;
+  const cur = sl[i], s = d?.from ? A.sender(d.from) : null;
+  return { side, tool: `<span class="q-file">${ic(I.deck)}<b>${esc(d ? d.name : 'Missing deck')}</b><small>${sl.length} slides${s ? ` · from ${esc(s.name)}` : ''}</small></span><span class="osp"></span>${d ? `<button class="obtn" data-os="reveal" data-v="${esc(d.id)}">${ic(I.folder)}Show in Bindery</button>` : ''}<button class="obtn" data-os="slide" data-v="${i - 1}" ${i === 0 ? 'disabled' : ''} aria-label="Previous slide">${ic(I.left)}</button><button class="obtn" data-os="slide" data-v="${i + 1}" ${i >= sl.length - 1 ? 'disabled' : ''} aria-label="Next slide">${ic(I.right)}</button><button class="obtn pri" data-os="present">${w.sub.present ? 'Stop presenting' : 'Present'}</button>`,
+    main: `<div class="pd-stage ${w.sub.present ? 'live' : ''}"><div class="slide big ${cur?.k || ''}"><div class="sl-in">${cur ? cur.h : ''}</div></div></div>`, cls: 'fill' + (w.sub.present ? ' present' : ''), sub: `Slide ${i + 1} of ${sl.length}`, foot: `<span>Slide ${i + 1} of ${sl.length}</span><span>${esc(cur?.t || '')}</span><span class="osp"></span><span>${d ? esc(A.folderPath(d.folder)) : ''}</span>` };
+}
