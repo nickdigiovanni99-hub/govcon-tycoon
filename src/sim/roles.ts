@@ -310,7 +310,7 @@ export function brief(fn: FnId, level: string, title?: string, e?: Person): Brie
   if (fx['p.mentor']) lines.push(`Coaching: +${rng2(2 * Math.min(2, fx['p.mentor'] * lo), 2 * Math.min(2, fx['p.mentor'] * hi))} quality on every proposal`);
   if (fx['c.find'] || fx['c.cap']) { const f = (fx['c.find'] || 0) + 0.4 * (fx['c.cap'] || 0); lines.push(`Leads: about ${rng2(f * lo * B.capture.bdForecastChance * 30, f * hi * B.capture.bdForecastChance * 30, 1)} new opportunities a month off agency forecasts`); }
   if (fx['c.cap']) lines.push(`Capture: about ${rng2(fx['c.cap'] * lo * B.capture.bdDailyCapture * 30 / 2, fx['c.cap'] * hi * B.capture.bdDailyCapture * 30 / 2)} capture points a month on each pursuit they lead (with two)`);
-  if (fx['c.rel']) lines.push(`Relationships: warms up agency offices about ${rng2(fx['c.rel'] * lo * 9, fx['c.rel'] * hi * 9)} points a month`);
+  if (fx['c.rel']) lines.push(`Relationships: warms up agency offices about ${rng2(fx['c.rel'] * lo * 9 * B.capture.bdRelMult, fx['c.rel'] * hi * 9 * B.capture.bdRelMult)} points a month`);
   if (fx['c.sol']) lines.push('Solutioning: runs solution workshops on tracked pursuits (+4 starting quality, price to win, ghosting the incumbent)');
   if (fx['c.ptw'] || fx['k.ptw']) lines.push('Price to win: known on every tracked pursuit once your pricing people add up to one full person');
   if (fx['c.ci']) lines.push('Competition: maps the field and the incumbent on tracked pursuits');

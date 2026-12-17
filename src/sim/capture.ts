@@ -55,7 +55,7 @@ export function dailyCapture() {
   if (bd > 0) {
     const pool = leadPool('cap');
     const find = teamStat('c.find') + 0.4 * teamStat('c.cap');
-    if (rng.chance(Math.min(0.9, C.bdForecastChance * find))) {
+    const exp = C.bdForecastChance * find; for (let nf = Math.min(6, Math.floor(exp) + (rng.chance(exp - Math.floor(exp)) ? 1 : 0)); nf > 0; nf--) {
       // they look for work you can actually bid: a few tries to skip set-asides you no longer qualify for
       let o = genOpp({ stage: rng.chance(0.6) ? 'forecast' : 'sources', seen: 'forecast' });
       for (let k = 0; k < 3 && !biddable(o); k++) o = genOpp({ stage: o.stage, seen: 'forecast' });
@@ -101,8 +101,8 @@ export function dailyCapture() {
       }
     }
     const relOut = teamStat('c.rel') + 0.3 * teamStat('c.cap');
-    if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * relOut); else addRel(rng.pick(BUYERS).id, 0.6 * relOut);
-    tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * relOut);
+    if (tracked.length) addRel(rng.pick(tracked).office, 0.3 * relOut * C.bdRelMult); else addRel(rng.pick(BUYERS).id, 0.6 * relOut * C.bdRelMult);
+    tally('bd', 'rel', (tracked.length ? 0.3 : 0.6) * relOut * C.bdRelMult);
   }
   // vehicles: on-ramps open, held vehicles issue task orders
   for (const v of VEHICLES) {
