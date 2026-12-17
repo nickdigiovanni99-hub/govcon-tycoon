@@ -156,8 +156,11 @@ const QUIPS_FN = {
 export function pickQuip(n) { const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
 
 // Per-frame update for office staff.
-export function tickOfficeLife(sc, dt, hour) {
+export function tickOfficeLife(sc, dt, hour, party = null) {
   if (!sc.grid) return;
+  const partyNow = !!party && hour >= party.from && hour < party.until;
+  if (partyNow && !sc.partyOn) startParty(sc, party);
+  if (!partyNow && sc.partyOn) sc.partyOn = false;
   for (const n of sc.npcs) {
     if (!n.office) continue;
     n.t += dt;
@@ -183,6 +186,9 @@ export function tickOfficeLife(sc, dt, hour) {
       if (dist <= sp) { n.x = p.x; n.y = p.y; n.pi++; if (n.pi >= n.path.length) arrive(sc, n); }
       else { n.x += dx / dist * sp; n.y += dy / dist * sp; n.dir = dirOf(dx, dy); }
       n.moving = n.state === 'walk';
+    } else if (n.state === 'party') {
+      n.moving = false;
+      if (!sc.partyOn) { n.state = 'lounge'; n.timer = Math.random() * 4; n.act = 'chat'; }
     } else if (n.state === 'lounge') {
       n.moving = false; n.timer -= dt;
       if (n.timer <= 0 && n.seat) {
@@ -196,7 +202,10 @@ export function tickOfficeLife(sc, dt, hour) {
 }
 function arrive(sc, n) {
   n.walking = false; n.moving = false; n.path = null;
-  if (n.next === 'lounge') {
+  if (n.next === 'party') {
+    n.state = 'party'; n.dir = dirOf(sc.partyAt.x - n.x, sc.partyAt.y - n.y); n.laim = [sc.partyAt.x, sc.partyAt.y];
+    n.act = n.emp === sc.partyFor ? 'cake' : Math.random() < 0.5 ? 'cake' : 'chat';
+  } else if (n.next === 'lounge') {
     const s = sc.lounge[n.loungeI]; n.state = 'lounge'; n.timer = 10 + Math.random() * 18;
     if (s) { n.dir = dirOf(s.fx - s.x, s.fy - s.y); n.laim = [s.fx, s.fy]; }
     n.act = Math.random() < 0.6 ? 'coffee' : 'chat';
@@ -204,6 +213,26 @@ function arrive(sc, n) {
     n.state = 'seat'; n.sit = true; n.dir = n.seat.face || 'se'; n.timer = 30 + Math.random() * 60;
     n.act = pickActivity(Math.random()); n.actT = 6 + Math.random() * 10;
   }
+}
+
+// ---------- birthday gatherings ----------
+/** Everyone on the floor walks over to a ring around a spot in front of the coffee bar, the birthday person in the middle. */
+function startParty(sc, party) {
+  sc.partyOn = true; sc.partyFor = party.eid;
+  const bar = sc.lounge[0], c = bar ? { x: bar.x, y: bar.y } : { x: sc.d.w / 2, y: sc.d.d / 2 };
+  sc.partyAt = c;
+  const base = bar ? Math.atan2(bar.y - bar.fy, bar.x - bar.fx) : 0;
+  const ppl = sc.npcs.filter(n => n.office).sort((a, b) => (b.emp === party.eid ? 1 : 0) - (a.emp === party.eid ? 1 : 0)).slice(0, 14);
+  ppl.forEach((n, i) => {
+    releaseLounge(sc, n);
+    let tx = c.x, ty = c.y;
+    if (i > 0) { // an open arc facing away from the counter, so nobody stands inside it
+      const inner = i <= 5, ring = inner ? 1.05 : 1.85, k = inner ? i - 1 : i - 6, m = inner ? 5 : 9;
+      const a = base + (-1.75 + 3.5 * (k + 0.5) / m); tx = c.x + Math.cos(a) * ring; ty = c.y + Math.sin(a) * ring;
+    }
+    const path = findPath(sc.grid, n.x, n.y, tx, ty);
+    if (path) { n.path = path; n.pi = 1; n.state = 'walk'; n.sit = false; n.next = 'party'; n.walking = true; }
+  });
 }
 
 // A small bubble over a person's head showing what they're doing.
@@ -237,6 +266,9 @@ export function drawActivity(ctx, n, x, y, t) {
     ctx.font = '700 13px "Public Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', bx, by + 5);
   } else if (a === 'idea') {
     ctx.fillStyle = '#e0a526'; ctx.beginPath(); ctx.arc(bx, by - 2, 5, 0, 7); ctx.fill(); ctx.fillRect(bx - 2.5, by + 3, 5, 3);
+  } else if (a === 'cake') {
+    ctx.fillStyle = '#f2b8c6'; ctx.fillRect(bx - 8, by - 1, 16, 7); ctx.fillStyle = '#fff'; ctx.fillRect(bx - 8, by - 3, 16, 3);
+    ctx.fillStyle = '#4a8fd6'; ctx.fillRect(bx - 1, by - 9, 2, 6); ctx.fillStyle = '#f0b43c'; ctx.beginPath(); ctx.arc(bx, by - 11 + Math.sin(t * 9) * 0.6, 2, 0, 7); ctx.fill();
   } else if (a === 'coffee') {
     ctx.strokeRect(bx - 6, by - 4, 9, 9); ctx.beginPath(); ctx.arc(bx + 4, by + 0.5, 3, -1.4, 1.4); ctx.stroke();
     ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(bx - 3, by - 6); ctx.quadraticCurveTo(bx - 1 + Math.sin(t * 3) * 2, by - 9, bx - 2, by - 12); ctx.stroke(); ctx.globalAlpha = 1;

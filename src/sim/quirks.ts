@@ -10,6 +10,8 @@ import { addPrel, profileOf } from './partners';
 import { BUYERS, PRIMES } from '../config/content';
 import { rivals } from './rivals';
 import { markFun } from './achievements';
+/** Everyone in the office gathers by the coffee bar for a bit: at 3 PM, or right away if it is later. */
+function officeParty(e: any) { const S = G.S as any, from = Math.max(S.hour, 15); if (from < 19) S.party = { day: S.day, eid: e && e.id, from, until: from + 0.75 }; }
 import { away } from './travel';
 import type { Person } from '../core/state';
 import { myLife, lifeBump, lifeMeet, lifeFind, startLeave, type LifeRel } from './life';
@@ -74,8 +76,8 @@ const QUIRKS: QuirkDef[] = [
   { id: 'cake', need: 'emp', title: c => `It is ${first(c.e)}'s birthday`,
     text: c => `It is ${c.e!.name}'s birthday and nobody got a cake. They have walked past the break room four times, casually.`,
     choices: [
-      { label: 'Buy a sheet cake', note: '$60. Grocery store, extra frosting.', go: c => { spend(60, 'Birthday cake'); moraleOf(c.e, 8); moraleAll(1); return `${first(c.e)} pretended to be surprised. Everyone got a corner piece. Their morale +8.`; } },
-      { label: 'Lead the team in song', note: 'Free, loud, off-key.', go: c => { moraleOf(c.e, 4); return 'It was not good singing. It was good, though. Their morale +4.'; } },
+      { label: 'Buy a sheet cake', note: '$60. Grocery store, extra frosting.', go: c => { spend(60, 'Birthday cake'); moraleOf(c.e, 8); moraleAll(1); officeParty(c.e); return `${first(c.e)} pretended to be surprised. Everyone got a corner piece. Their morale +8.`; } },
+      { label: 'Lead the team in song', note: 'Free, loud, off-key.', go: c => { moraleOf(c.e, 4); officeParty(c.e); return 'It was not good singing. It was good, though. Their morale +4.'; } },
       { label: 'Next week, promise', note: 'You will forget.', go: c => { moraleOf(c.e, -5); return `You forgot. ${first(c.e)} noticed. Their morale -5.`; } },
     ] },
   { id: 'swag', need: 'staff', title: () => 'The stress balls are here',
