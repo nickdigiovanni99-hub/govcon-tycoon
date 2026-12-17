@@ -37,7 +37,7 @@ export function myLife(): Life {
   if (h(14) < 0.7) add('sib', `${pick(SIBS, 15)} ${last()}`, 'sibling', 60, 16);
   add('friend', FRIENDS[Math.floor(h(17) * FRIENDS.length)], 'friend', 72, 18);
   // grads are mostly single; military and executive backgrounds are more often married
-  const pMarried = bg === 'grad' ? 0.05 : bg === 'military' || bg === 'exec' ? 0.45 : 0.3, pDating = bg === 'grad' ? 0.35 : 0.2, r = h(19);
+  const pMarried = bg === 'grad' ? 0.05 : bg === 'military' || bg === 'co' ? 0.45 : 0.3, pDating = bg === 'grad' ? 0.35 : 0.2, r = h(19);
   let status: LifeStatus = 'single';
   if (r < pMarried) status = 'married'; else if (r < pMarried + pDating) status = 'serious';
   if (status !== 'single') add('partner', pick(PARTNERS, 20), 'partner', status === 'married' ? 70 : 66, 21);
@@ -227,3 +227,7 @@ function birth() {
 }
 /** Something else you did counted as time with these people (dinner at your place, a game night). */
 export function lifeSaw(rels: LifeRel[], n: number) { const S = S_(); for (const p of myLife().ppl) if (rels.includes(p.rel)) { bump(p, n); p.seen = S.day; } }
+/** Raise or lower the bond with everyone of these kinds (quirks and other moments). */
+export function lifeBump(rels: LifeRel[], n: number) { for (const p of myLife().ppl) if (rels.includes(p.rel)) bump(p, n); }
+export function lifeMeet(where: string) { meet(where); }
+export function lifeFind(rel: LifeRel) { return myLife().ppl.find(p => p.rel === rel); }

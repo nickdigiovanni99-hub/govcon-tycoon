@@ -12,6 +12,8 @@ import { rivals } from './rivals';
 import { markFun } from './achievements';
 import { away } from './travel';
 import type { Person } from '../core/state';
+import { myLife, lifeBump, lifeMeet, lifeFind, type LifeRel } from './life';
+import { payPersonal } from './money';
 
 interface Ctx { e?: Person; e2?: Person; office?: string; co?: string; c?: any; p?: any; rival?: string }
 interface Choice { label: string; note: string; go: (c: Ctx) => string }
@@ -228,7 +230,54 @@ const CULTURE: QuirkDef[] = [
       { label: 'Pass', note: 'Hoodies are not a strategy.', go: () => 'The mockup lives on as everyone\'s desktop background.' },
     ] },
 ];
-QUIRKS.push(...MORE, ...ROAD, ...CULTURE);
+// Personal life (sim/life.ts): the people outside the company want some of you too.
+const nm = (r: LifeRel) => { const p = lifeFind(r); return !p ? 'them' : r === 'mom' || r === 'dad' ? 'your ' + p.name.toLowerCase() : p.name.split(' ')[0]; };
+const kidOld = () => myLife().ppl.find(p => p.rel === 'kid' && S_().day - (p.born ?? -9999) >= 365 * 4);
+const burnBy = (n: number) => { const wb = S_().wb; if (wb) wb.burn = Math.max(0, Math.min(100, wb.burn + n)); };
+const LIFE_Q: QuirkDef[] = [
+  { id: 'recital', when: () => !!kidOld(), title: () => `${kidOld()?.name.split(' ')[0] || 'Your kid'}'s school play`,
+    text: () => `${kidOld()?.name.split(' ')[0] || 'Your kid'} is a tree in the school play at 2 PM. It is a speaking tree. The pink team review is also at 2 PM.`,
+    choices: [
+      { label: 'Go to the play', note: 'The team runs the review without you.', go: () => { lifeBump(['kid'], 15); lifeBump(['partner'], 5); burnBy(-5); S_().energy = Math.max(0, S_().energy - 5); return 'Best tree in the history of trees. You cried a little. The review went fine without you.'; } },
+      { label: 'Watch on a video call between slides', note: 'Half there, half here.', go: () => { lifeBump(['kid'], 4); return 'The camera pointed at the ceiling for most of it. You heard the line, though.'; } },
+      { label: 'Stay for the review', note: 'Proposals do not write themselves.', go: () => { lifeBump(['kid'], -12); lifeBump(['partner'], -6); return 'You got a video later. The tree looked for you in the audience.'; } },
+    ] },
+  { id: 'anniv', when: () => ['serious', 'married'].includes(myLife().status) && !!lifeFind('partner'), title: () => 'You forgot something',
+    text: () => `It is 4 PM and you just remembered: today is your anniversary with ${nm('partner')}. Nothing is planned. Nothing is bought.`,
+    choices: [
+      { label: 'Book the fancy place', note: 'About $400 from your own account.', go: () => { payPersonal(400, 'Anniversary dinner'); lifeBump(['partner'], 14); burnBy(-6); return `You got the last table. ${nm('partner')} never found out you forgot. Bond +14.`; } },
+      { label: 'Gas station flowers', note: '$15. Bold.', go: () => { payPersonal(15, 'Flowers'); const ok = coin(0.4); lifeBump(['partner'], ok ? 3 : -4); return ok ? 'They thought it was sweet and a little funny. You got away with it.' : 'The price sticker was still on. They noticed.'; } },
+      { label: 'Admit you forgot', note: 'Honest. Painful.', go: () => { lifeBump(['partner'], -8); return `${nm('partner')} appreciated the honesty and did not appreciate the rest. Bond -8.`; } },
+    ] },
+  { id: 'momvisit', when: () => !!lifeFind('mom') && S_().office !== 'home', title: () => 'Your mom wants to see the office',
+    text: () => 'Your mom is in town and wants to see "the office". She has baked something. She will tell every person she meets that you were a very shy child.',
+    choices: [
+      { label: 'Give her the tour', note: 'An hour of your day. Unknown stories will be told.', go: () => { lifeBump(['mom'], 16); moraleAll(2); S_().energy = Math.max(0, S_().energy - 8); return 'She brought cookies for everyone and told the shy-child story four times. The team adores her. Morale +2.'; } },
+      { label: 'Lunch near the office', note: 'About $60.', go: () => { payPersonal(60, 'Lunch with Mom'); lifeBump(['mom'], 10); burnBy(-3); return 'She asked if you are eating enough. You are not. Bond +10.'; } },
+      { label: 'Say you are slammed', note: 'You are slammed.', go: () => { lifeBump(['mom'], -10); return 'She said "I understand" in the voice that means she does not.'; } },
+    ] },
+  { id: 'bestperson', when: () => (lifeFind('friend')?.bond || 0) >= 45, title: () => `${nm('friend')} is getting married`,
+    text: () => `${nm('friend')} is getting married in Austin next month and wants you standing up there with them. That means a bachelor weekend, a speech and three days away.`,
+    choices: [
+      { label: 'Say yes to all of it', note: 'About $1,800 and three days. Worth it.', go: () => { payPersonal(1800, 'Friend\'s wedding in Austin'); lifeBump(['friend'], 22); burnBy(-10); return 'Your speech made both grandmothers cry in the good way. Bond +22, burnout -10.'; } },
+      { label: 'Go as a guest', note: 'About $900. You will be at the table near the kitchen.', go: () => { payPersonal(900, 'Friend\'s wedding'); lifeBump(['friend'], 8); burnBy(-4); return 'You danced badly and stayed late. Bond +8.'; } },
+      { label: 'Send a nice gift', note: 'About $250. The company needs you that week.', go: () => { payPersonal(250, 'Wedding gift'); lifeBump(['friend'], -6); return 'They thanked you for the gift. They did not mention the empty seat. Bond -6.'; } },
+    ] },
+  { id: 'foodtruck', when: () => !!lifeFind('sibling'), title: () => `${nm('sibling')} has a business idea`,
+    text: () => `${nm('sibling')} wants to borrow $5,000 to start a food truck that only sells soup. "You started a company. How hard can it be?"`,
+    choices: [
+      { label: 'Lend the money', note: '$5,000 from your own account. You may see it again.', go: () => { payPersonal(5000, 'Loan to your sibling'); lifeBump(['sibling'], 15); if (coin(0.4)) { S_().personal = (S_().personal || 0) + 5500; return 'The soup truck worked. They paid you back with interest and free soup for life.'; } return 'The soup truck is "pivoting". Bond +15, though.'; } },
+      { label: 'Offer advice instead', note: 'An hour on the phone. You know things now.', go: () => { lifeBump(['sibling'], 4); S_().energy = Math.max(0, S_().energy - 4); return 'You walked them through cash flow and break-even. They are rethinking the all-soup part.'; } },
+      { label: 'Say no', note: 'Family and money.', go: () => { lifeBump(['sibling'], -10); return 'Thanksgiving is going to be a little awkward.'; } },
+    ] },
+  { id: 'setup', when: () => myLife().status === 'single' && !myLife().crush, title: () => 'A setup',
+    text: () => 'A partner exec you golf with has a cousin who is "also very busy and very single". They want to set you up this Friday.',
+    choices: [
+      { label: 'Go on the date', note: 'Dinner Friday. Who knows.', go: () => { lifeMeet('a setup from a partner exec'); return 'Easy conversation, good wine, a second date penciled in. Ask them out properly from the Founder app.'; } },
+      { label: 'Politely decline', note: 'Not now.', go: () => 'They said the cousin is "very understanding". You are not sure that was a compliment.' },
+    ] },
+];
+QUIRKS.push(...MORE, ...ROAD, ...CULTURE, ...LIFE_Q);
 function misspell(name: string) { const w = name.split(''); const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2))); [w[i], w[i + 1]] = [w[i + 1], w[i]]; return w.join(''); }
 
 export interface Quirk { id: string; day: number; ctx: { e?: string; e2?: string; office?: string; co?: string } }
@@ -241,7 +290,7 @@ export function quirkView() {
 }
 const valid = (d: QuirkDef, c: Ctx) => !((d.need === 'emp' && !c.e) || (d.need === 'two' && (!c.e || !c.e2)) || ((d.need === 'contract' || d.need === 'win') && !c.c) || (d.need === 'prop' && (!c.p || c.p.done || c.p.submitted === false)));
 export function answerQuirk(i: number) {
-  const q = pendingQuirk(); if (!q) return ''; const d = QUIRKS.find(x => x.id === q.id); S_().quirk = null; if (!d || !valid(d, ctxOf(q))) return '';
+  const q = pendingQuirk(); if (!q) return ''; const d = QUIRKS.find(x => x.id === q.id); S_().quirk = null; if (!d || !valid(d, ctxOf(q)) || (LIFE_Q.includes(d) && d.when && !d.when())) return '';
   const ci = Math.max(0, Math.min(d.choices.length - 1, i)), ch = d.choices[ci], r = ch.go(ctxOf(q));
   if (i !== 99) { markFun('q:' + d.id); markFun(`c:${d.id}:${ci}`); }
   log(`${d.title(ctxOf(q))}: ${r}`); if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`); bus.emit({ type: 'changed' }); return r;

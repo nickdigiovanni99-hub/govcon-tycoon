@@ -10,7 +10,7 @@ say('people: ' + L.ppl.map(p => `${p.name} (${p.rel} ${Math.round(p.bond)})`).jo
 for (let i = 0; i < 12 && !L.crush; i++) { eve(); const r = A.doAction('lifeStep', 'setup'); if (r) say('setup: ' + r); day(15); }
 say('crush ' + JSON.stringify(L.crush)); eve(); say('ask out: ' + (A.doAction('lifeStep', 'askOut') || 'ok'));
 const p = () => A.partnerOf();
-for (let w = 0; w < 120 && L.status !== 'married'; w++) {
+for (let w = 0; w < 120 && (L.status as string) !== 'married'; w++) {
   eve(); if (p()) A.doAction('life', 'partner|date');
   const st = A.nextStep(); if (st?.ok && st.act) { eve(); say(`${st.label}: ${A.doAction('lifeStep', st.act) || 'ok'}`); }
   if (!p() && !L.crush) { eve(); A.doAction('lifeStep', 'setup'); } else if (L.crush) { eve(); A.doAction('lifeStep', 'askOut'); }
