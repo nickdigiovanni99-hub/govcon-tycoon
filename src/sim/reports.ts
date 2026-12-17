@@ -361,8 +361,8 @@ function pruneMail() {
   const keep = list.filter(m => m.att && day - m.d < 120 || day - m.d <= (m.t === 'wr' ? 20 : m.t === 'inv' ? 21 : 60));
   if (keep.length > 320) keep.splice(0, keep.length - 320);
   if (keep.length !== list.length) { const ids = new Set(keep.map(m => m.id)); if (ph) for (const m of list) if (!ids.has(m.id)) { if (ph.read) delete ph.read[m.id]; if (ph.arch) delete ph.arch[m.id]; } S.mail = keep; }
-  // the inbox holds 120 messages; past that the oldest are archived for you
-  { const p2 = (S.phone ||= {}); p2.arch ||= {}; p2.read ||= {}; const inbox = S.mail.filter((m: SimMail) => !p2.arch[m.id] && !m.att); for (const m of inbox.slice(0, Math.max(0, inbox.length - 120))) { p2.arch[m.id] = day; p2.read[m.id] = 1; } }
+  // the inbox holds 120 messages; past that last week's reports go first (they are all in Bindery), then the oldest
+  { const p2 = (S.phone ||= {}); p2.arch ||= {}; p2.read ||= {}; let inbox = S.mail.filter((m: SimMail) => !p2.arch[m.id] && !m.att); if (inbox.length > 120) { for (const m of inbox) if (m.t === 'wr' && day - m.d >= 8) { p2.arch[m.id] = day; p2.read[m.id] = 1; } inbox = inbox.filter((m: SimMail) => !p2.arch[m.id]); } for (const m of inbox.slice(0, Math.max(0, inbox.length - 120))) { p2.arch[m.id] = day; p2.read[m.id] = 1; } }
   // read mail older than two weeks leaves the inbox
   if (ph?.read) { ph.arch ||= {}; for (const m of keep) if (ph.read[m.id] && !ph.arch[m.id] && !m.att && day - m.d > 14) ph.arch[m.id] = day; }
 }

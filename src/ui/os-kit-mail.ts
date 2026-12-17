@@ -4,6 +4,7 @@ import * as A from '../api';
 import { UI } from './hooks';
 import { jumpItems } from './desk';
 import { MAIL_CSS } from './os-mail-css';
+import { portrait } from './people';
 const { G, dateLabel } = A as any;
 
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,3 +50,11 @@ if (typeof document !== 'undefined') document.addEventListener('click', ev => {
   if (k === 'meet1') UI.osOpen('cal', { sub: { nm: { grp: 'One-on-one', t: 'one', who: [v], tg: '', team: '', slot: '' }, pq: '', meet: '' } });
   else UI.osOpen(app, { sub: { [k]: v, file: '', q: '' } });
 });
+
+/** Faces in an app's side list: the shell paints only the main pane, so paint these once they are in the page. */
+let sideQ = false;
+export function paintSide() {
+  if (sideQ || typeof requestAnimationFrame === 'undefined') return; sideQ = true;
+  requestAnimationFrame(() => { sideQ = false; let by = null;
+    document.querySelectorAll('.osw-side canvas[data-look]:not([data-pt])').forEach((cv: any) => { by ||= new Map(G.S.employees.map(e => [e.id, e])); const e = by.get(cv.dataset.look); cv.dataset.pt = '1'; if (e) portrait(cv, e.look); }); });
+}

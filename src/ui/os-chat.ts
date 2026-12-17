@@ -3,7 +3,7 @@
 import * as A from '../api';
 import { UI } from './hooks';
 import { threads, phoneStore, huddle, CHANNELS, members, chanUnread, ingest, phoneWhen, replyText, giveKudos } from './phone';
-import { esc, ic, avatar, I, cnt, empty, css, openPerson } from './os-kit-mail';
+import { esc, ic, avatar, I, cnt, empty, css, openPerson, paintSide } from './os-kit-mail';
 const { G, clockLabel } = A as any;
 const HASH = 'M5 9h15M4 15h15M10 3L8 21M16 3l-2 18';
 const bare = (n: string) => String(n).replace(/ \(.*\)$/, '');
@@ -17,7 +17,7 @@ function composer(w, target: string) {
     <div class="rl-replies">${opts.filter(o => o.grp === g).map(o => `<button class="rl-chip" data-os="say" data-v="${esc(target)}|${o.id}|${esc(o.arg || '')}" ${o.dis ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.dis || o.note)}</small></button>`).join('')}</div></div>`;
 }
 export function relayParts(w) {
-  css();
+  css(); paintSide();
   const S = G.S, st = phoneStore(), live = ingest(), th = threads(), h = S.employees.length ? huddle() : {};
   let t = w.sub.t || (th[0] ? 't:' + th[0].t : S.employees.length ? 'c:general' : '');
   const pq = (w.sub.pq || '').trim().toLowerCase();

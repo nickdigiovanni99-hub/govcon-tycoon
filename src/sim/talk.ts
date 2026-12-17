@@ -62,7 +62,7 @@ function praiseHook(e: Person): string {
   if (r.reviews) return 'running the color team';
   if (r.b >= 3) return 'keeping the customer happy on the contract';
   const W = lastWeek(), rep = W && weekReport(W, e.id);
-  if (rep && !rep.idle && rep.short && !/nothing|bench/.test(rep.short)) return `last week: ${rep.short}`;
+  if (rep && !rep.idle && rep.short && !/nothing|bench/.test(rep.short)) return 'the week you just had';
   if (r.wk >= 2 || r.b >= 1) return 'the steady work this week';
   return '';
 }
@@ -138,7 +138,7 @@ export function chatOptions(target: string): ChatOpt[] {
   if (target.startsWith('e:')) {
     const e = emp(target.slice(2)); if (!e) return [];
     const hook = praiseHook(e), f = first(e.name);
-    out.push({ id: 'praise', grp: 'Praise', label: hook ? `Nice work on ${hook.replace(/^last week: /, '')}` : 'Nice work lately', note: peek('p', e.id, 'pr', 7) ? (hook ? E1 + 'Morale +1.5. Once a week.' : E1 + `${f} has done nothing you can point to. It will ring hollow.`) : `You praised ${f} this week already. No effect.` });
+    out.push({ id: 'praise', grp: 'Praise', label: hook ? `Nice work on ${hook}` : 'Nice work lately', note: peek('p', e.id, 'pr', 7) ? (hook ? E1 + 'Morale +1.5. Once a week.' : E1 + `${f} has done nothing you can point to. It will ring hollow.`) : `You praised ${f} this week already. No effect.` });
     out.push({ id: 'checkin', grp: 'Praise', label: 'How are you doing, really?', note: peek('p', e.id, 'ci', 7) ? E1 + `${f} tells you what is weighing on them. Morale +0.5.` : `You asked this week. ${f} will tell you again, with no lift.` });
     out.push({ id: 'status', grp: 'Work', label: 'Where do things stand?', note: 'Free. A truthful status from this week\'s record.' });
     out.push({ id: 'nudge', grp: 'Work', label: 'I need this moving faster', note: peek('p', e.id, 'nu', 14) ? E1 + 'Their output +5% for five days. Morale -1, more for a hothead.' : 'You leaned on them within two weeks. Morale -1.5 and no extra output.' });
@@ -188,7 +188,7 @@ export function sendChat(target: string, id: string, arg = ''): string {
     const e = emp(target.slice(2)); if (!e) return 'They no longer work here.';
     if (cost) { const err = adminTask('Message', cost, 0); if (err) return err; }
     const f = first(e.name), tr = traitOf(e);
-    if (id === 'praise') { const hook = praiseHook(e); dm(e, 'me', hook ? `Nice work on ${hook.replace(/^last week: /, '')}, ${f}. I noticed.` : `Nice work lately, ${f}.`);
+    if (id === 'praise') { const hook = praiseHook(e); dm(e, 'me', hook ? `Nice work on ${hook}, ${f}. I noticed.` : `Nice work lately, ${f}.`);
       if (!hook) dm(e, 'them', pickLine('praiseNo', e), 0.05);
       else if (fresh('p', e.id, 'pr', 7)) { lift(e, 1.5); dm(e, 'them', pickLine('praise', e), 0.05); } else dm(e, 'them', pickLine('praiseAgain', e), 0.05); }
     else if (id === 'checkin') { dm(e, 'me', `How are you doing, ${f}? Really.`); if (fresh('p', e.id, 'ci', 7)) lift(e, 0.5); dm(e, 'them', topGripe(e), 0.08); }
@@ -207,7 +207,7 @@ export function sendChat(target: string, id: string, arg = ''): string {
   const ch = target.slice(2), m = channelMembers(ch); if (!m.length) return 'Nobody is in that channel.';
   if (cost) { const err = adminTask('Message', cost, 0); if (err) return err; }
   const me = S.player.name, say = (text: string) => post(ch, me, text, true);
-  const answer = (k: string, n: number, extra = '') => voices(ch, n, k + arg).forEach((e, i) => post(ch, e.name, (i === 0 && extra ? extra + ' ' : '') + pickLine(k, e, arg), false, 0.05 + i * 0.07, e.id));
+  const answer = (k: string, n: number, extra = '') => { const used = new Set<string>(); voices(ch, n, k + arg).forEach((e, i) => { const a = LINES[k][traitOf(e)]; let ln = pickLine(k, e, arg); if (used.has(ln)) ln = a.find(x => !used.has(x)) || ''; if (!ln) return; used.add(ln); post(ch, e.name, (i === 0 && extra ? extra + ' ' : '') + ln, false, 0.05 + i * 0.07, e.id); }); };
   if (id === 'win') { const c = S.contracts.find(x => x.id === arg); if (!c || store().w[c.id]) return 'Already announced.'; store().w[c.id] = 1;
     say(`We won ${c.title}${buyer(c.office || c.agency) ? ' at ' + buyer(c.office || c.agency)!.short : ''}. Thank you to everyone who worked the capture and the proposal.`); for (const e of m) lift(e, 1); answer('win', Math.min(3, m.length)); log(`You announced the ${c.title} win in #${ch}. Morale +1 for ${m.length}.`, 'good'); }
   else if (id === 'status') { say('Status check: where are we this week?'); const l = org().lead.get(CH_WS[ch]) || voices(ch, 1, 'st')[0]; if (l) post(ch, l.name, channelStatus(ch), false, 0.06, l.id); }
@@ -310,7 +310,7 @@ function detailFrom(m: SimMail, x: Ctx): string {
   const c = x.c; if (!c) return 'Nothing further on my side.';
   const cv = coverage(c), comp = (S.wr?.w || []).reduce((a: number, W: any) => a + (W.c?.[c.id]?.comp || 0), 0);
   if (m.k === 'mod') return `The modification brings the contract to ${cv.req} seats. You have ${cv.have.toFixed(1)} filled today (${Math.round(cv.cov * 100)}%). I expect the new seats staffed within 30 days. Empty seats will show in the next rating.`;
-  return `What I see from here: ${Math.round(cv.cov * 100)}% of seats filled (${cv.have.toFixed(1)} of ${cv.req}), ${comp ? pl(comp, 'complaint') + ' in the last two months' : 'no complaints on file in the last two months'}, month ${c.monthsDone} of ${c.months}. ${cv.cov < 0.9 ? 'Staffing is what is holding the rating down.' : c.avgCpars >= 4 ? 'Keep doing what you are doing.' : 'Deliverable quality and responsiveness are what move it from here.'}`;
+  return `What I see from here: ${Math.min(100, Math.round(cv.cov * 100))}% of seats filled, ${comp ? pl(comp, 'complaint') + ' in the last two months' : 'no complaints on file in the last two months'}, month ${c.monthsDone} of ${c.months}. ${cv.cov < 0.9 ? 'Staffing is what is holding the rating down.' : c.avgCpars >= 4 ? 'Keep doing what you are doing.' : 'Deliverable quality and responsiveness are what move it from here.'}`;
 }
 /** Send one of the replies a message offers. Returns an error or ''. */
 export function sendReply(mailId: string, id: string): string {

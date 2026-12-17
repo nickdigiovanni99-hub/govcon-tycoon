@@ -77,6 +77,7 @@ function officeOf(m: Pick, T: MeetingType): string { const c = contractOf(m, T),
 const partnerOf = (m: Pick, T: MeetingType) => T.about === 'partner' ? m.tg || '' : T.ext === 'partner' ? oppOf(m, T)?.team || '' : '';
 /** The outside party in the room, as a sender code. */
 export function externalOf(m: Pick): string { const T = MEETING[m.t]; if (!T) return ''; if (T.ext === 'customer') { const o = officeOf(m, T); return o ? 'o:' + o : ''; } if (T.ext === 'partner') { const co = partnerOf(m, T); return co ? 'p:' + co : ''; } return ''; }
+const whoOf = (m: any): string[] => m.w || m.who || [];
 /** The employees in the room. */
 export function attendees(m: Pick): Person[] {
   const S = G.S, T = MEETING[m.t]; if (!T) return [];
@@ -84,9 +85,9 @@ export function attendees(m: Pick): Person[] {
   if (T.who === 'new') return S.employees.filter(e => e.hiredDay != null && S.day - e.hiredDay <= 30);
   if (T.who === 'leads') { const O = org(); return S.employees.filter(e => !O.mgr.get(e.id)).sort((a, b) => lvi(b) * 10 + b.skill - lvi(a) * 10 - a.skill).slice(0, 16); }
   if (T.who === 'team') { const key = m.team || (T.about === 'contract' && m.tg ? 'c:' + m.tg : T.req?.ws || ''); return S.employees.filter(e => e.assign === key || ((e as any).areas || []).includes(key)); }
-  return (m.who || []).map(emp).filter(Boolean) as Person[];
+  return whoOf(m).map(emp).filter(Boolean) as Person[];
 }
-const cdKey = (m: Pick, T: MeetingType) => `${T.id}|${m.tg || m.team || (T.who === 'one' || T.who === 'some' ? (m.who || []).slice().sort().join(',').slice(0, 40) : '')}`;
+const cdKey = (m: Pick, T: MeetingType) => `${T.id}|${m.tg || m.team || (T.who === 'one' || T.who === 'some' ? whoOf(m).slice().sort().join(',').slice(0, 40) : '')}`;
 /** 1 when the cooldown has fully passed, ramping up from 0 right after the last one. */
 export function freshness(m: Pick) { const T = MEETING[m.t], last = store().cd[cdKey(m, T)]; if (last == null) return 1; const f = clamp((G.S.day - last) / T.cd, 0, 1); return Math.round(f * f * 100) / 100; }
 
