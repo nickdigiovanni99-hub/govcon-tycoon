@@ -160,6 +160,7 @@ export function tickOfficeLife(sc, dt, hour, party = null, meet = null) {
   if (!sc.grid) return;
   if (meet && sc.meetId !== meet.id) startMeet(sc, meet);
   if (!meet && sc.meetId) sc.meetId = null;
+  if (sc.npcs.some(n => n.gone)) sc.npcs = sc.npcs.filter(n => !n.gone);
   const partyNow = !!party && hour >= party.from && hour < party.until;
   if (partyNow && !sc.partyOn) startParty(sc, party);
   if (!partyNow && sc.partyOn) sc.partyOn = false;
@@ -207,6 +208,7 @@ export function tickOfficeLife(sc, dt, hour, party = null, meet = null) {
 }
 function arrive(sc, n) {
   n.walking = false; n.moving = false; n.path = null;
+  if (n.next === 'leave') { n.gone = true; return; }
   if (n.next === 'meet') {
     const q = n.mseat; n.x = q.x; n.y = q.y; n.state = 'meet'; n.sit = true; n.laim = [q.cx, q.cy]; n.dir = dirOf(q.cx - q.x, q.cy - q.y);
     n.act = Math.random() < 0.5 ? 'chat' : 'think';
@@ -221,6 +223,15 @@ function arrive(sc, n) {
     n.state = 'seat'; n.sit = true; n.dir = n.seat.face || 'se'; n.timer = 30 + Math.random() * 60;
     n.act = pickActivity(Math.random()); n.actT = 6 + Math.random() * 10;
   }
+}
+
+/** Send someone walking to a spot; `next` says what they do on arrival ('seat', 'lounge', 'leave'). */
+export function walkTo(sc, n, x, y, next) {
+  if (!sc.grid) return;
+  releaseLounge(sc, n);
+  const path = findPath(sc.grid, n.x, n.y, x, y);
+  if (path) { n.path = path; n.pi = 1; n.state = 'walk'; n.sit = false; n.next = next; n.walking = true; }
+  else if (next === 'leave') n.gone = true;
 }
 
 // ---------- meetings ----------

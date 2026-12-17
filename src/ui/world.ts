@@ -7,7 +7,7 @@ import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { RB_DRESS } from '../config/rboutfits';
 import { sfx, audioTick, footstep } from './audio';
 import { drawWeather, weatherLabel } from './weather';
-import { initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
+import { walkTo, initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d, cityKeysHint, drawCityMap, use3d } from './city';
 import { interior3d, showRoom3d } from './interior3d';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
@@ -115,7 +115,7 @@ const LOGIC = {
   office: (d) => {
     const seats = d.spots.seats || [];
     const day = gameDate(G.S.day).getDay();
-    const present = weekend() || !A.officeOpen(G.S.hour) ? [] : G.S.employees.filter(e => e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)));
+    const present = officeHere();
     // Assigned people sit at their own desk or office; everyone else takes a free seat.
     const byKey = new Map(seats.filter(st => st.key).map(st => [st.key, st])), taken = new Set(), mine = new Map();
     for (const e of present) { const k = A.seatOf(e.id); if (k && byKey.has(k)) { mine.set(e.id, byKey.get(k)); taken.add(k); } }
@@ -378,6 +378,34 @@ function layoutActs(id, d, mydeskU) {
   }
   return acts;
 }
+/** Who is at the office right now. Everyone keeps their own hours: in between 8:30 and 9:30, out between 4:45 and 6. */
+function officeHere() {
+  const S = G.S, day = gameDate(S.day).getDay(), oh = A.officeHours(); if (weekend()) return [];
+  return S.employees.filter(e => {
+    if (!(e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)))) return false;
+    let k = 0; for (let i = 0; i < e.id.length; i++) k = (k * 31 + e.id.charCodeAt(i)) % 100003;
+    const inH = oh.start - 0.5 + hash01(k + S.day * 0.37) * 1.0, outH = oh.end - 0.25 + hash01(k * 1.7 + S.day * 0.11) * 1.25;
+    return S.hour >= inH && S.hour < outH;
+  });
+}
+/** Keep the office in step with the clock: people walk in from the door when they arrive and walk out when they leave. */
+function officeSync(sc) {
+  const want = new Set(officeHere().map(e => e.id)), olds = sc.npcs.filter(n => n.office && !n.leaving), have = new Set(olds.map(n => n.emp));
+  if (want.size === have.size && [...want].every(id => have.has(id))) return;
+  const keep = [G.S.px, G.S.py], fresh = buildScene('office'); G.S.px = keep[0]; G.S.py = keep[1];
+  const door = sc.d.spots.spawn || { x: 1, y: 1 }, byEmp = new Map(sc.npcs.filter(n => n.office).map(n => [n.emp, n]));
+  const npcs = fresh.npcs.filter(n => !n.office);
+  for (const n of fresh.npcs.filter(n => n.office)) {
+    const old = byEmp.get(n.emp);
+    if (old && !old.leaving) { npcs.push(old); continue; }
+    n.x = door.x; n.y = door.y; n.sit = false; npcs.push(n);
+    const used = new Set(npcs.filter(o => o !== n && o.seat).map(o => o.seat.x.toFixed(2) + ',' + o.seat.y.toFixed(2)));
+    if (n.seat && used.has(n.seat.x.toFixed(2) + ',' + n.seat.y.toFixed(2))) n.seat = (fresh.d.spots.seats || []).find(st => !used.has(st.x.toFixed(2) + ',' + st.y.toFixed(2)) && !(st.key && A.seatHolder(st.key) && A.seatHolder(st.key) !== n.emp)) || null;
+    if (n.seat) walkTo(fresh, n, n.seat.x, n.seat.y, 'seat'); else { n.state = 'lounge'; n.timer = 30; }
+  }
+  for (const n of sc.npcs.filter(n => n.office && !want.has(n.emp))) { if (!n.leaving) { n.leaving = true; n.sit = false; walkTo(fresh, n, door.x, door.y, 'leave'); } npcs.push(n); }
+  fresh.npcs = npcs; W.scene = fresh;
+}
 function buildScene(id) {
   let d = W.data[sceneKey(id)], mydeskU = null;
   const lay = isLayoutScene(id);
@@ -485,6 +513,7 @@ function updateWorld(dt) {
     }
   }
   if (W.scene.id === 'office' && W.scene.npcs.some(n => n.guest && G.S.hour >= n.guest + 0.05)) { refreshScene(); if (!W.scene) return; }
+  if (W.scene.id === 'office' && (W.syncT = (W.syncT || 0) - dt) <= 0) { W.syncT = 0.5; officeSync(W.scene); }
   tickOfficeLife(W.scene, dt, G.S.hour, G.S.party && G.S.party.day === G.S.day ? G.S.party : null, meetNow());
   audioTick(W.scene.id, { hour: G.S.hour, people: W.scene.npcs.filter(n => n.office).length });
   for (const n of W.scene.npcs) {
