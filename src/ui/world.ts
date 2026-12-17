@@ -155,10 +155,16 @@ function empDialog(e) {
     perfectionist: ['I rewrote the status report. Twice. It needed it.', 'Someone used Comic Sans in a deliverable. I handled it.'],
   }[tr] || [];
   // what is going on in their career comes first when it is on their mind
-  const CAR = e.passed ? ['I have been doing the next level\'s job for months. Is a promotion coming, or should I stop waiting?', 'Honestly? I feel passed over. I do more than my title says.'] : e.ready != null ? ['I think I have outgrown my role. Can we talk about what is next for me?', 'I have been taking on more. I would love a title that matches.'] : e.eotmD != null && G.S.day - e.eotmD < 30 ? ['Employee of the month! My mom framed the email.', 'Thanks again for the shout-out. It meant a lot.'] : e.annMiss != null && G.S.day - e.annMiss < 30 ? ['My work anniversary was last week. Nobody said anything. It is fine. It is fine.', 'Another year here. Quietly. Very quietly.'] : e.annD != null && G.S.day - e.annD < 21 ? ['Thanks for remembering my anniversary. Hard to believe it has been that long.', 'Another year down. Still like it here, which says something.'] : e.mentor ? [`${(G.S.employees.find(o => o.id === e.mentor) || {}).name?.split(' ')[0] || 'My mentor'} has been teaching me a ton. Thanks for setting that up.`] : [];
-  const say = CAR.length && Math.random() < 0.6 ? pick(CAR) : Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
+  const newbie = e.hiredDay != null && G.S.day - e.hiredDay <= 7 && !e.cof;
+  const NEW = newbie ? (e.welcomed ? ['Thanks again for showing me around. I know where the good coffee is now.', 'Still learning everyone\'s names. Getting there.'] : ['First week! Still figuring out where everything is.', 'Is there a trick to the printer, or does it just hate everyone?', 'Everyone has been nice. I have about forty logins to set up.']) : [];
+  const CAR = NEW.length ? NEW : e.passed ? ['I have been doing the next level\'s job for months. Is a promotion coming, or should I stop waiting?', 'Honestly? I feel passed over. I do more than my title says.'] : e.ready != null ? ['I think I have outgrown my role. Can we talk about what is next for me?', 'I have been taking on more. I would love a title that matches.'] : e.eotmD != null && G.S.day - e.eotmD < 30 ? ['Employee of the month! My mom framed the email.', 'Thanks again for the shout-out. It meant a lot.'] : e.annMiss != null && G.S.day - e.annMiss < 30 ? ['My work anniversary was last week. Nobody said anything. It is fine. It is fine.', 'Another year here. Quietly. Very quietly.'] : e.annD != null && G.S.day - e.annD < 21 ? ['Thanks for remembering my anniversary. Hard to believe it has been that long.', 'Another year down. Still like it here, which says something.'] : e.mentor ? [`${(G.S.employees.find(o => o.id === e.mentor) || {}).name?.split(' ')[0] || 'My mentor'} has been teaching me a ton. Thanks for setting that up.`] : [];
+  const say = NEW.length && Math.random() < 0.85 ? pick(NEW) : CAR.length && Math.random() < 0.6 ? pick(CAR) : Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
   const tk = G.S.day + ':' + e.id, joked = (W.joked ||= {})[tk];
   const choices = [{ label: 'Check in', fn: () => doAction('talk', e.id) }, ...socialChoices(e)];
+  if (newbie && !e.welcomed) choices.unshift({ label: 'Show them around', fn: () => {
+    e.welcomed = G.S.day; e.morale = clamp(e.morale + 4, 0, 100); if (e.rap != null) e.rap += 1; A.changed && A.changed();
+    UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: `You walked ${e.name.split(' ')[0]} around the floor: who sits where, which conference room has the working TV, and where the good coffee is.\n\nThey look a lot less lost. Morale +4.`, choices: [] });
+  } });
   if (e.ready != null && !e.cof && !A.promoBlock(e)) choices.unshift({ label: 'Promote them', fn: () => { const r = A.promote(e.id); UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: r || `They are now ${titleOf(e)}. They look like they might cry. In a good way.` }); } });
   if (!joked) choices.push({ label: 'Tell a dad joke', fn: () => {
     W.joked[tk] = 1; const J = ['Why did the contracting officer bring a ladder? To reach the ceiling price.', 'I would tell you a joke about the FAR, but it has 53 parts.', 'What do you call a proposal with no win themes? A Tuesday.', 'Why do program managers love trains? Critical path.'];
@@ -641,7 +647,7 @@ function drawWorld(ctx, cw, ch, dpr) {
   sc.npcs.forEach(n => {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) return;
     const [x, y] = P(d, n.x, n.y, 1.95); const ee = n.emp && G.S.employees.find(e => e.id === n.emp) as any, star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
-    const t = star ? '★ ' + n.name + ' · Employee of the month' : n.name, tw = ctx.measureText(t).width + 14;
+    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : n.name, tw = ctx.measureText(t).width + 14;
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 22, tw, 20, 4); ctx.fill();
     ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, x, y - 8);
   });
@@ -722,7 +728,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) continue;
     const q = P3(n.x, n.y, n.sit ? 1.5 : 2.05); if (!q) continue;
     const ee = n.emp && G.S.employees.find(e => e.id === n.emp), star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
-    const t = star ? '★ ' + n.name + ' · Employee of the month' : n.name, tw = ctx.measureText(t).width + 14;
+    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : n.name, tw = ctx.measureText(t).width + 14;
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, q[1] - 22, tw, 20, 4); ctx.fill();
     ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, q[0], q[1] - 8);
   }
