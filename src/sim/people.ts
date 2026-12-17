@@ -327,6 +327,7 @@ export function attention() {
     else if (c.badMonths === 1) out.push({ kind: 'bad', text: `Letter of concern on ${c.title}: ${Math.round(k.cov * 100)}% staffed. One more bad month brings a cure notice.`, app: 'contracts' });
     else if (c.monthsDone >= 1 && k.cov < 0.7) out.push({ kind: 'warn', text: `${c.title} is only ${Math.round(k.cov * 100)}% staffed. CPARS will suffer.`, app: 'contracts' });
   }
+  { const po = S.employees.filter(e => (e as any).passed); if (po.length) out.push({ kind: po.some(e => (e as any).passed > 1) ? 'bad' : 'warn', text: `${po.slice(0, 3).map(e => e.name.split(' ')[0]).join(', ')}${po.length > 3 ? ` and ${po.length - 3} more` : ''} ${po.length > 1 ? 'have' : 'has'} outgrown their level and ${po.length > 1 ? 'are' : 'is'} still waiting on a promotion. Promote them in HR, under Workflows.`, app: 'hr' }); }
   // juniors with nobody to direct them sit idle until you hand them a pursuit or proposal
   for (const k of ['prop', 'cap'] as const) {
     const loads = leadLoads(k), idle = leadPool(k).filter(e => needsDirection(e, k) && !loads.get(e.id)?.length);

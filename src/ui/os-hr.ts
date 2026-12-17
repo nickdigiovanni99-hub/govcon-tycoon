@@ -225,12 +225,13 @@ function flowView(w) {
   // transfers and promotions
   const live = S.employees.filter(e => !e.pre && !e.cof), dests = [...Object.entries(A.WORKSTREAMS).map(([k, v]) => [k, v.name]), ...S.contracts.filter(c => !c.terminated).map(c => ['c:' + c.id, 'Contract: ' + c.title])];
   const trs = L.cases.filter(c => c.k === 'tr' && c.done == null);
-  const elig = live.filter(e => !A.promoBlock(e)).sort((a, b) => b.skill - a.skill).slice(0, 8);
+  const elig = live.filter(e => !A.promoBlock(e)).sort((a, b) => ((b.passed || 0) - (a.passed || 0)) || ((b.ready != null ? 1 : 0) - (a.ready != null ? 1 : 0)) || ((a.ready ?? 1e9) - (b.ready ?? 1e9)) || b.skill - a.skill).slice(0, 10);
+  const waitTag = e => e.passed ? `<i class="otag bad">Feels passed over · ${Math.round((S.day - e.ready) / 30)} mo</i>` : e.ready != null ? `<i class="otag good">Outgrown the role</i>` : '';
   h += `<div class="ocols2"><section class="ocard"><h2>Transfers</h2><p class="sub">Move someone to another team or contract. They keep their old work through a short handoff, so the old seat is not dropped mid-week.</p>
     <div class="hr-form"><select data-os-change="hrtrp" aria-label="Person"><option value="">Who</option>${live.slice(0, 300).map(e => `<option value="${e.id}" ${w.sub.trp === e.id ? 'selected' : ''}>${esc(e.name)}, ${esc(A.titleOf(e))}</option>`).join('')}</select><select data-os-change="hrtrd" aria-label="Where to"><option value="">To</option>${dests.map(([k, n]) => `<option value="${k}" ${w.sub.trd === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button class="obtn pri" data-os="hrtransfer" ${w.sub.trp && w.sub.trd ? '' : 'disabled'}>Start transfer</button></div>
     ${trs.length ? `<div class="hr-parts">${trs.map(c => `<div><span>${esc(c.name)} to ${esc(A.placeName(c.to))}</span><small style="color:var(--os-mut)">${c.due ? `moves ${day(c.due)}` : 'paperwork waiting'}</small></div>`).join('')}</div>` : ''}</section>
-    <section class="ocard"><h2>Ready for promotion</h2><p class="sub">Ten months in, no promotion this year, and the skill for the next level. A promotion is a new title, at least 95% of the new market pay, and a big morale lift.</p>
-    ${elig.length ? `<div class="hr-parts">${elig.map(e => `<div><span><b>${esc(e.name)}</b> <small style="color:var(--os-mut)">${esc(A.titleOf(e))}, skill ${e.skill}</small></span><button class="obtn" data-os="hrpromote" data-v="${e.id}">Promote</button></div>`).join('')}</div>` : '<p class="sub">Nobody yet.</p>'}</section></div>`;
+    <section class="ocard"><h2>Ready for promotion</h2><p class="sub">Ten months in, no promotion this year, and the skill for the next level. A promotion is a new title, at least 95% of the new market pay, and a big morale lift. People whose skill has outgrown their level come first: leave them waiting four months and they feel passed over.</p>
+    ${elig.length ? `<div class="hr-parts">${elig.map(e => `<div><span><b>${esc(e.name)}</b> <small style="color:var(--os-mut)">${esc(A.titleOf(e))}, skill ${e.skill}</small> ${waitTag(e)}</span><button class="obtn" data-os="hrpromote" data-v="${e.id}">Promote</button></div>`).join('')}</div>` : '<p class="sub">Nobody yet.</p>'}</section></div>`;
   return h;
 }
 
