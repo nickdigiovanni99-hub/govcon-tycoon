@@ -60,6 +60,7 @@ canvas.av.mav.sm{width:26px;height:26px}canvas.av.mav.lg{width:40px;height:40px}
 .cl-mrow{display:grid;grid-template-columns:52px 1fr;gap:6px;width:100%;border:0;background:none;text-align:left;padding:6px;border-radius:7px;cursor:pointer;font-size:12px;color:var(--ink);border-left:3px solid transparent}
 .cl-mrow:hover{background:var(--os-hov)}.cl-mrow.on{background:var(--os-sel)}.cl-mrow time{color:var(--os-mut);font-weight:600}.cl-mrow b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cl-mrow small{display:block;color:var(--os-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cl-mrow>span{min-width:0}
 .cl-mrow.st-inv{border-left-color:#e07a3f}.cl-mrow.st-miss b{color:var(--red)}
+.cl-mrow.nmeet{grid-template-columns:52px 1fr auto;align-items:center;cursor:default;border-left-color:#2f7de1}.cl-mrow.nmeet span{min-width:0}.cl-ev.a-net{border-left-color:#2f7de1;background:color-mix(in srgb,#2f7de1 10%,var(--os-wb))}
 .oside-h .ocnt{margin-left:6px;vertical-align:1px}
 .mt-card{border:1px solid var(--os-bd);border-radius:12px;background:var(--os-wb);padding:12px 14px;margin:12px 0}
 .mt-card.st-inv{border-color:color-mix(in srgb,#e07a3f 60%,var(--os-bd))}

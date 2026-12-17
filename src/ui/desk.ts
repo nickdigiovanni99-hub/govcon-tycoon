@@ -766,7 +766,7 @@ const VIEWS = {
         ${shown.length ? shown.map((e, i) => card(e, i === 0 && ps.length > 1)).join('') : '<p class="sub drop">Drop someone here</p>'}${ps.length > shown.length ? `<p class="sub">and ${ps.length - shown.length} more</p>` : ''}</section>`; };
     return `<header class="ph"><div><h1>Org chart</h1><p>Your whole company at a glance. The most senior person on each team leads it. Drag a person onto another team to reassign them. Contracts under 90% staffed are outlined in red.</p></div></header>
       <div class="ceo"><canvas width="72" height="72" data-look="me" class="av"></canvas><span><b>${esc(S.player.name)}</b><small>Founder and CEO${UI.ownerLine ? UI.ownerLine() : ''} · ${S.employees.length} people</small></span></div>
-      ${S.employees.length ? `<div class="orgrid">${groups.filter(g => g.kind !== 'corp' || by.get(g.id)).map(col).join('')}</div><h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter(g => g.kind === 'corp' && !by.get(g.id)).map(col).join('')}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
+      ${S.employees.length ? orgBody(groups, by, col) + `<h3 class="mini">Corporate teams you have not staffed</h3><div class="orgrid small">${groups.filter(g => g.kind === 'corp' && !by.get(g.id)).map(col).join('')}</div>` : '<p class="empty big">No one to organize yet. Hire someone first.</p>'}`;
   },
   caps() {
     const pts = A.capPoints();
@@ -1238,3 +1238,15 @@ export function jumpOpen() { if (osOn()) return !!(UI as any).osLauncherOpen(); 
 // Building blocks the OS apps (src/ui/os*.ts) reuse, so each action keeps one source of truth.
 export { staffPlan, btn, cost, leadSel, bdHTML, chanceCls, oppTags, sendSel, capPlan, quarterCard, reportCard, valOf, kpi, tag, esc as escHTML, STAGES, stageLine, careerCard, wellCard, todayStrip, newsCard, officeHoursCard, scheduleCard };
 export const deskState = { get fin() { return FIN; }, set fin(v) { FIN = v; }, get pipe() { return PIPE; }, set pipe(v) { PIPE = v; } };
+
+/** Org chart body: with divisions, contract teams sit under their division's banner. */
+function orgBody(groups: any[], by: Map<string, any[]>, col: (g: any) => string): string {
+  const shown = groups.filter(g => g.kind !== 'corp' || by.get(g.id)), dv = A.divs();
+  if (!dv.length) return `<div class="orgrid">${shown.map(col).join('')}</div>`;
+  const corp = shown.filter(g => g.kind !== 'contract'), ctr = shown.filter(g => g.kind === 'contract');
+  const ofC = (g: any) => { const c = G.S.contracts.find(x => 'c:' + x.id === g.id); return c ? A.divOf(c) : null; };
+  const band = (d: any) => { const gs = ctr.filter(g => (ofC(g)?.id || null) === (d ? d.id : null)); if (!gs.length) return '';
+    const lead = d ? A.divLead(d) : null, heads = gs.reduce((a, g) => a + (by.get(g.id) || []).length, 0);
+    return `<section class="odiv"><header><b>${d ? esc(A.divName(d)) + ' division' : 'Contracts outside a division'}</b><small>${lead ? 'Led by ' + esc(lead.name) + ' · ' : ''}${gs.length} contract${gs.length === 1 ? '' : 's'} · ${heads} ${heads === 1 ? 'person' : 'people'}</small></header><div class="orgrid">${gs.map(col).join('')}</div></section>`; };
+  return `${dv.map(band).join('')}${band(null)}<h3 class="mini">Corporate and bench</h3><div class="orgrid">${corp.map(col).join('')}</div>`;
+}

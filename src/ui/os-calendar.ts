@@ -122,13 +122,14 @@ export function calParts(w) {
   const ev = comingUpEvents(), wk = w.sub.wk || 0, g0 = A.gameDate(S.day), dow = g0.getDay(), start = S.day - dow + wk * 7;
   const days = Array.from({ length: 7 }, (_, i) => start + i), s = A.sched();
   const byDay = d => ev.filter(e => e.d === d);
+  const nms = A.netMeetings(), nmBy = (d: number) => nms.filter(x => x.until === d);
   const H0 = 6, H1 = 24, hh = Array.from({ length: H1 - H0 }, (_, i) => H0 + i), oh = A.officeHours();
   const timed = (d: number) => { const out = []; if (d === S.day) { if (S.busy) out.push({ a: S.busy.from, b: S.busy.until, t: S.busy.label, c: 'busy' }); } out.push({ a: s.wake, b: s.wake + 0.5, t: 'Wake up', c: 'me' }); if (!A.isWeekend(d)) out.push({ a: oh.start, b: oh.end, t: 'Office hours', c: 'oh' }); out.push({ a: s.bed, b: Math.min(24, s.bed + 0.5), t: 'Bedtime', c: 'me' }); return out; };
   const pos = (a, b) => `top:${(Math.max(H0, a) - H0) / (H1 - H0) * 100}%;height:${Math.max(2.2, (Math.min(H1, b) - Math.max(H0, a)) / (H1 - H0) * 100)}%`;
   const cols = days.map(d => {
     const g = A.gameDate(d), es = byDay(d), ms = A.meetingsOn(d), mine = ms.filter(m => m.st !== 'staff'), staff = ms.filter(m => m.st === 'staff' || (m.st === 'done' && m.team && !m.w && m.by.startsWith('e:') && !m.tg));
     const own = mine.filter(m => !staff.includes(m));
-    return `<div class="cl-col ${d === S.day ? 'now' : ''} ${d < S.day ? 'past' : ''}"><header><small>${g.toLocaleDateString('en-US', { weekday: 'short' })}</small><b>${g.getDate()}</b></header><div class="cl-all">${es.map(e => `<button class="cl-ev ${e.hot ? 'hot' : ''} a-${e.app}" data-os="open" data-v="${e.app}" title="${esc(e.title)}"><b>${esc(e.k)}</b><small>${esc(e.title)}</small></button>`).join('')}${staff.length ? `<button class="cl-ev team" data-os="meet" data-v="${staff[0].id}" title="Meetings your leads run themselves"><b>${staff.length} team meeting${staff.length === 1 ? '' : 's'}</b><small>Run by your leads</small></button>` : ''}</div>
+    return `<div class="cl-col ${d === S.day ? 'now' : ''} ${d < S.day ? 'past' : ''}"><header><small>${g.toLocaleDateString('en-US', { weekday: 'short' })}</small><b>${g.getDate()}</b></header><div class="cl-all">${es.map(e => `<button class="cl-ev ${e.hot ? 'hot' : ''} a-${e.app}" data-os="open" data-v="${e.app}" title="${esc(e.title)}"><b>${esc(e.k)}</b><small>${esc(e.title)}</small></button>`).join('')}${nmBy(d).map(x => `<button class="cl-ev a-net" data-os="nmeet" data-v="${x.id}" title="${esc(x.p.name)} agreed to meet. Last day to hold it. Click to meet now."><b>Meet ${esc(x.p.name.split(' ')[0])}</b><small>Last day</small></button>`).join('')}${staff.length ? `<button class="cl-ev team" data-os="meet" data-v="${staff[0].id}" title="Meetings your leads run themselves"><b>${staff.length} team meeting${staff.length === 1 ? '' : 's'}</b><small>Run by your leads</small></button>` : ''}</div>
       <div class="cl-day">${timed(d).filter(x => x.b > H0).map(x => `<i class="cl-blk ${x.c}" style="${pos(x.a, x.b)}"><span>${esc(x.t)}</span></i>`).join('')}${own.map(m => { const T = A.MEETING[m.t]; return `<button class="cl-mt st-${ST_CLS[m.st]} ${w.sub.meet === m.id ? 'on' : ''}" style="${pos(m.h, m.h + Math.max(0.75, T.h))}" data-os="meet" data-v="${m.id}" title="${esc(A.meetingTitle(m))}, ${clockLabel(m.h)}. ${esc(A.STATUS_TEXT[m.st])}"><b>${esc(T.name)}</b><small>${clockLabel(m.h)}</small></button>`; }).join('')}${d === S.day ? `<i class="cl-now" style="top:${(Math.max(H0, Math.min(H1, S.hour)) - H0) / (H1 - H0) * 100}%"></i>` : ''}</div></div>`;
   }).join('');
   const grid = `<div class="cl"><div class="cl-hrs"><div class="cl-hsp"></div><div class="cl-hl">${hh.filter(h => h % 2 === 0).map(h => `<span style="top:${(h - H0) / (H1 - H0) * 100}%">${A.fmtHour(h).replace(':00', '')}</span>`).join('')}</div></div>${cols}</div>`;
@@ -152,10 +153,12 @@ function sideHTML(w) {
   const mini = `<div class="cl-mini"><b>${g0.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b><div class="cl-mg">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<i>${x}</i>`).join('')}${'<span></span>'.repeat(mDow)}${Array.from({ length: dim }, (_, i) => { const d = mStart + i; return `<span class="${d === S.day ? 'today' : ''} ${has.has(d) || ev.some(e => e.d === d) ? 'has' : ''} ${d >= start && d < start + 7 ? 'wk' : ''}">${i + 1}</span>`; }).join('')}</div></div>`;
   const row = (m) => { const T = A.MEETING[m.t]; return `<button class="cl-mrow st-${ST_CLS[m.st]} ${w.sub.meet === m.id ? 'on' : ''}" data-os="meet" data-v="${m.id}"><time>${m.d === S.day ? clockLabel(m.h) : day(m.d)}</time><span><b>${esc(A.meetingTitle(m))}</b><small>${esc(m.by === 'you' ? 'You called it' : A.sender(m.by).name)}${m.st === 'del' ? ' · ' + esc(A.personName(m.del).name) + ' goes' : ''}</small></span></button>`; };
   const inv = all.filter(m => m.st === 'inv').sort((a, b) => a.d - b.d || a.h - b.h), up = all.filter(m => (m.st === 'acc' || m.st === 'del') && m.d >= S.day).sort((a, b) => a.d - b.d || a.h - b.h);
+  const nm = A.netMeetings().sort((a, b) => a.until - b.until);
   const past = all.filter(m => (m.st === 'done' || m.st === 'miss') && (m.w || m.tg || m.by === 'you' || !m.team) && S.day - m.d <= 10).sort((a, b) => b.d - a.d || b.h - a.h).slice(0, 5);
   return `${mini}${inv.length ? `<p class="oside-h">Waiting for your answer ${cnt(inv.length, true)}</p>${inv.map(row).join('')}` : ''}
     <p class="oside-h">Your meetings</p>${up.length ? up.slice(0, 10).map(row).join('') : '<p class="oside-e">Nothing on the calendar. Call one with New meeting.</p>'}
     ${past.length ? `<p class="oside-h">Recently held</p>${past.map(row).join('')}` : ''}
+    ${nm.length ? `<p class="oside-h">Said yes to meeting you ${cnt(nm.length, true)}</p>${nm.slice(0, 8).map(x => `<div class="cl-mrow nmeet"><time title="Last day to meet">${day(x.until)}</time><span><b>${esc(x.p.name)}</b><small>${esc(x.p.headline || x.p.org || '')}</small></span><button class="obtn pri sm" data-os="nmeet" data-v="${x.id}" title="${A.MEET.e} energy, ${A.MEET.h} hours">Meet</button></div>`).join('')}` : ''}
     <p class="oside-h">Deadlines, next two weeks</p><ul class="cl-up">${ev.slice(0, 10).map(e => `<li class="${e.hot ? 'hot' : ''}" data-os="open" data-v="${e.app}"><time>${day(e.d)}</time><span><b>${esc(e.k)}</b><small>${esc(e.title)}</small></span></li>`).join('') || '<li class="none">Nothing scheduled.</li>'}</ul>`;
 }
 export function calCmd(w, c, v) {
@@ -163,5 +166,6 @@ export function calCmd(w, c, v) {
   if (c === 'meet') { w.sub.meet = w.sub.meet === v ? '' : v; w.sub.dpick = ''; const m = v && A.meetingById(v); if (m && !w.sub.nm) { const g0 = A.gameDate(G.S.day); w.sub.wk = Math.floor((m.d - (G.S.day - g0.getDay())) / 7); } w.sub.nm = null; return true; }
   if (c === 'nmopen') { w.sub.nm = { grp: A.MEETING_GROUPS[0], t: '', who: v ? [v] : [], tg: '', team: '', slot: '' }; w.sub.pq = ''; return true; }
   if (c === 'person') { openPerson(v); return true; }
+  if (c === 'nmeet') { const r = A.netHoldMeeting(v); if (r) A.toast(r, 'bad'); UI.afterAction(); return true; }
   return composerCmd(w, c, v) || meetingCmd(w, c, v);
 }

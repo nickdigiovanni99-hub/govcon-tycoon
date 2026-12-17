@@ -10,7 +10,7 @@ import { pageHTML } from './os-docs';
 import { meetingCard, meetingCmd, meetSig } from './os-calendar';
 const { G, dateLabel, clockLabel } = A as any;
 
-type Item = { id: string; d: number; h: number; from: string; title: string; org: string; eid: string; kind: string; cat: string; th: string; sim?: any; sys?: any };
+type Item = { id: string; d: number; h: number; from: string; title: string; org: string; eid: string; kind: string; cat: string; th: string; sim?: any; sys?: any; net?: any };
 const SYS_LABELS: [string, string][] = [['Contracting Officer', '#c0392b'], ['Contract Opportunities', '#1f5fae'], ['Proposal center', '#6475ef'], ['Partner desk', '#c9a23a'], ['HR', '#d24c74'], ['Finance', '#11706f'], ['Operations', '#5b6878'], ['Back office', '#8a6a3a']];
 const CAT_OF = { wr: 'reports', del: 'deliverables', inv: 'invites', invr: 'invites', att: 'outside' };
 const CAT_LABEL = { reports: ['Report', '#6475ef'], deliverables: ['Deliverable', '#0f7a5a'], invites: ['Invite', '#c4532b'], outside: ['Outside', '#b07d18'], team: ['Team', '#2b6cb0'], sys: ['Notice', '#5b6878'] };
@@ -22,19 +22,26 @@ const textC = new Map<string, { k: string; v: { subj: string; body: string } }>(
 /** Everything that has arrived, newest first. */
 function items(): Item[] {
   const S = G.S, sys = sysMails(), sim = A.simMails();
-  const k = `${S.day}|${sim.length}|${S.mailN || 0}|${sys.length}|${sys[0]?.id}|${ver}|${S.employees.length}`;
+  const k = `${S.day}|${sim.length}|${S.mailN || 0}|${sys.length}|${sys[0]?.id}|${ver}|${S.employees.length}|${(S as any).net?.seq || 0}|${Object.values((S as any).net?.msgs || {}).reduce((a: number, t: any) => a + t.length, 0)}`;
   if (itemsC && itemsC.k === k && itemsC.sys === sys) return itemsC.v;
   const who = new Map<string, any>(), out: Item[] = [];
   for (const m of sim) {
     const key = m.f + '|' + (m.r || ''); let s = who.get(key); if (!s) who.set(key, s = A.sender(m.f, m.r === 'co' ? 'co' : ''));
     out.push({ id: m.id, d: m.d, h: m.h, from: s.name, title: s.title, org: s.org, eid: s.eid || '', kind: s.kind, cat: CAT_OF[m.t] || (s.kind === 'team' ? 'team' : 'outside'), th: m.th || m.id, sim: m });
   }
+  // messages people sent you on Rolodeck land here too, so nothing waits unseen in the browser
+  const nt = (S as any).net?.msgs || {};
+  for (const pid of Object.keys(nt)) { const th = nt[pid], p = A.netProfile(pid); if (!p) continue;
+    th.forEach((m, i) => { if (m.me) return; const prev = th.slice(0, i).reverse().find(x => x.me);
+      out.push({ id: `n:${pid}:${i}`, d: m.d, h: 9 + (i % 8), from: p.name, title: p.headline || '', org: p.org || '', eid: '', kind: 'net', cat: 'outside', th: 'n:' + pid,
+        net: { pid, subj: prev ? `Re: ${prev.t.split(/[.!?]/)[0].slice(0, 60)}` : `${p.name.split(' ')[0]} sent you a message on Rolodeck`, body: `${m.t}\n\n${p.name}\n${p.headline || ''}${p.org && !(p.headline || '').includes(p.org) ? '\n' + p.org : ''}\n\nSent through Rolodeck. Reply there to keep the conversation going.` } }); }); }
   for (const m of sys) out.push({ id: m.id, d: m.d, h: 8, from: m.from, title: '', org: '', eid: '', kind: 'sys', cat: 'sys', th: m.id, sys: m });
   out.sort((a, b) => b.d - a.d || b.h - a.h);
   itemsC = { k, v: out, sys } as any; return out;
 }
 function text(it: Item): { subj: string; body: string } {
   if (it.sys) return it.sys;
+  if (it.net) return it.net;
   const k = `${G.S.day}|${ver}|${A.docsVersion()}|${meetSig()}`, c = textC.get(it.id);
   if (c && c.k === k) return c.v;
   if (textC.size > 700) textC.clear();
@@ -45,7 +52,7 @@ const inBox = (it: Item, box: string, st) => {
   if (box === 'arch') return ar; if (ar) return false;
   switch (box) {
     case 'inbox': return true; case 'unread': return !st.read[it.id]; case 'tofile': return !!it.sim?.att; case 'sys': return !!it.sys;
-    case 'team': return it.kind === 'team'; case 'outside': return !!it.sim && it.kind !== 'team';
+    case 'team': return it.kind === 'team'; case 'outside': return (!!it.sim || !!it.net) && it.kind !== 'team';
     default: return box.startsWith('from:') ? it.from === box.slice(5) : it.cat === box;
   }
 };
@@ -116,7 +123,7 @@ export function mailParts(w) {
   let read = empty(list.length ? 'Pick a message to read it.' : box === 'inbox' ? 'Inbox zero. Enjoy it while it lasts.' : box === 'tofile' ? 'Nothing is waiting to be filed.' : 'Nothing here.', I.unread);
   if (sel) {
     const its = sel.its, top = its[0], ar = its.every(x => st.arch[x.id]);
-    const acts = `<div class="ml-acts"><button class="obtn" data-os="arch" data-v="${esc(sel.th)}">${ic(I.archive)}${ar ? 'Move to inbox' : 'Archive'}</button><button class="obtn" data-os="unread" data-v="${esc(sel.th)}">${ic(I.unread)}Mark unread</button>${top.sys?.app ? `<button class="obtn pri" data-os="open" data-v="${top.sys.app}">Open in ${esc(UI.appNameForDesk?.(top.sys.app) || 'the app')}</button>` : ''}${top.sim && (top.sim.t === 'inv' || top.sim.t === 'invr') ? `<button class="obtn" data-os="open" data-v="cal">${ic(I.cal)}Open Calendar</button>` : ''}</div>`;
+    const acts = `<div class="ml-acts"><button class="obtn" data-os="arch" data-v="${esc(sel.th)}">${ic(I.archive)}${ar ? 'Move to inbox' : 'Archive'}</button><button class="obtn" data-os="unread" data-v="${esc(sel.th)}">${ic(I.unread)}Mark unread</button>${top.net ? `<button class="obtn pri" data-os="netgo" data-v="${esc(top.net.pid)}">Reply on Rolodeck</button>` : ''}${top.sys?.app ? `<button class="obtn pri" data-os="open" data-v="${top.sys.app}">Open in ${esc(UI.appNameForDesk?.(top.sys.app) || 'the app')}</button>` : ''}${top.sim && (top.sim.t === 'inv' || top.sim.t === 'invr') ? `<button class="obtn" data-os="open" data-v="cal">${ic(I.cal)}Open Calendar</button>` : ''}</div>`;
     if (wk(sel)) {
       const open = w.sub.one || '';
       for (const x of its) if (x.id === open) st.read[x.id] = 1;
@@ -159,6 +166,7 @@ export function mailCmd(w, c, v) {
   if (c === 'reveal') { const d = A.docById(v); if (d) UI.osOpen('bindery', { sub: { folder: d.folder, file: d.id, q: '' } }); return true; }
   if (c === 'openfolder') { UI.osOpen('bindery', { sub: { folder: v, file: '', q: '' } }); return true; }
   if (c === 'person') { openPerson(v); return true; }
+  if (c === 'netgo') { UI.osOpen('web', { go: 'rolodeck.web/msg/' + v }); return true; }
   return meetingCmd(w, c, v);
 }
 UI.simUnread = () => { const st = phoneStore(); let n = 0; for (const it of items()) if (it.sim && !st.read[it.id] && !st.arch[it.id]) n++; return n; };
