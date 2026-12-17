@@ -1196,7 +1196,7 @@ function wellCard() {
   const state = b >= 85 ? 'Burned out' : b >= 60 ? 'Running on fumes' : b >= 30 ? 'Stretched' : 'Fresh';
   const tips = [];
   if (!d.lunch && S.hour < 15) tips.push('take a lunch break (11 AM to 3 PM)');
-  if (!d.rec) tips.push('do something for yourself: coffee, the gym, golf, a night out');
+  if (!d.rec) tips.push('do something for yourself: coffee, golf, a night out');
   if (S.lastWorkout !== S.day) tips.push(A.hasHomeGym() ? 'work out, at the gym or on your home gym' : 'get to the gym');
   { const low = A.myLife().ppl.filter(p => p.bond < 40); if (low.length) tips.push(`reconnect with ${low.slice(0, 2).map(p => p.rel === 'mom' || p.rel === 'dad' ? 'your ' + p.name.toLowerCase() : p.name.split(' ')[0]).join(' and ')} (Founder app)`); }
   if (S.hour > 21) tips.push('get to bed before 11 PM');
