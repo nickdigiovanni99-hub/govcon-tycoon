@@ -4,23 +4,32 @@ export const GAME_START = new Date(2027, 0, 4); // Monday, Jan 4 2027
 export type SkillId = 'bd' | 'prop' | 'tech' | 'fin' | 'lead';
 export const SKILL_NAMES: Record<SkillId, string> = { bd: 'Business development', prop: 'Proposals', tech: 'Technical', fin: 'Finance', lead: 'Leadership' };
 
-export interface Background { id: string; name: string; sub: string; cash: number; rep: number; contacts: number; skills: Record<SkillId, number>; perk: string; blurb: string; }
+export interface Background { id: string; name: string; sub: string; cash: number; rep: number; contacts: number; skills: Record<SkillId, number>; perk: string; blurb: string; weak?: string; main?: boolean }
 export const BACKGROUNDS: Background[] = [
-  { id: 'finance', name: 'Finance', sub: 'Ex-investment banker', cash: 250000, rep: 5, contacts: 2,
+  { id: 'finance', name: 'Finance', sub: 'Ex-investment banker', cash: 250000, rep: 5, contacts: 2, main: true,
     skills: { bd: 2, prop: 1, tech: 1, fin: 5, lead: 3 }, perk: 'Lower indirect rates and cheaper acquisitions',
+    weak: 'No one in government knows you. Weak at proposals and delivery.',
     blurb: 'You left a bank with a fat savings account and a spreadsheet for everything. You know money. You know nobody in government.' },
   { id: 'capture', name: 'Capture and proposals', sub: 'Proposal manager at a big prime', cash: 60000, rep: 15, contacts: 6,
     skills: { bd: 4, prop: 5, tech: 2, fin: 1, lead: 2 }, perk: 'Proposals progress 40% faster',
     blurb: 'You have written a hundred winning volumes for someone else. Time to write them for yourself.' },
-  { id: 'co', name: 'Contracting officer', sub: 'Former federal CO', cash: 80000, rep: 20, contacts: 10,
+  { id: 'co', name: 'Government contracting', sub: 'Former federal contracting officer', main: true, weak: 'Little money saved and no technical depth. You have never sold anything.', cash: 80000, rep: 20, contacts: 10,
     skills: { bd: 2, prop: 3, tech: 1, fin: 2, lead: 2 }, perk: '+8% win chance, you know the FAR cold',
     blurb: 'Twelve years on the government side of the table. You know exactly how evaluators read a proposal.' },
-  { id: 'military', name: 'Military officer', sub: 'Service-disabled veteran', cash: 70000, rep: 15, contacts: 8,
+  { id: 'military', name: 'Military or intelligence', sub: 'Service-disabled veteran officer', main: true, weak: 'Business writing and pricing are new to you. Your contacts are all in defense.', cash: 70000, rep: 15, contacts: 8,
     skills: { bd: 2, prop: 1, tech: 2, fin: 1, lead: 5 }, perk: 'Secret clearance and SDVOSB set-aside eligibility',
     blurb: 'Twenty years leading soldiers. You hold a clearance and qualify for SDVOSB set-asides.' },
-  { id: 'engineer', name: 'Software engineer', sub: 'Senior dev at a tech firm', cash: 120000, rep: 5, contacts: 3,
+  { id: 'engineer', name: 'Technical', sub: 'Senior engineer at a tech firm', main: true, weak: 'Few contacts, and capture and proposals are a foreign language.', cash: 120000, rep: 5, contacts: 3,
     skills: { bd: 1, prop: 1, tech: 5, fin: 1, lead: 2 }, perk: 'Delivers technical work at double speed',
     blurb: 'You can build anything. Convincing a contracting officer to let you is the hard part.' },
+  { id: 'consulting', name: 'Consulting', sub: 'Manager at a strategy firm', cash: 140000, rep: 10, contacts: 5, main: true,
+    skills: { bd: 3, prop: 3, tech: 1, fin: 3, lead: 3 }, perk: 'Starts warm with two civilian agencies',
+    weak: 'A generalist: good at everything, great at nothing. No clearance.',
+    blurb: 'You ran engagements for cabinet agencies as a subcontractor to a big firm. Now you want your own name on the contract.' },
+  { id: 'sales', name: 'Sales', sub: 'Enterprise sales director', cash: 90000, rep: 8, contacts: 8, main: true,
+    skills: { bd: 5, prop: 2, tech: 1, fin: 2, lead: 3 }, perk: 'Starts warm with three buying offices and two primes',
+    weak: 'You can open any door, then need someone to deliver what you sold.',
+    blurb: 'You sold software into federal agencies for a decade. You know who buys, and when.' },
   { id: 'grad', name: 'Fresh graduate', sub: 'Hard mode', cash: 15000, rep: 0, contacts: 1,
     skills: { bd: 1, prop: 1, tech: 1, fin: 1, lead: 1 }, perk: '120 max energy and skills grow twice as fast',
     blurb: 'A degree, a laptop and boundless energy. Nothing else.' },

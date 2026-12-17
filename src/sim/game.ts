@@ -10,11 +10,13 @@ import { SAVE_VERSION, type GameState } from '../core/state';
 import { genOpp } from './opps';
 import { scheduleOnramps } from './capture';
 import { BUYERS } from '../config/content';
+import { applyStart, applyFounding, type CofCand, type Sandbox } from './setup';
+import { applyLegacy } from './legacy';
 
 export const SAVE_KEY = 'govcon-tycoon-save';
 const OLD_KEY = 'govcon-tycoon-save-v1';
 
-export function newGame(bgId: string, player: { name: string; company: string; look: Look; wosb?: boolean; certs?: string[] }, seed?: number) {
+export function newGame(bgId: string, player: { name: string; company: string; look: Look; wosb?: boolean; certs?: string[] }, seed?: number, opts?: { city?: string; cofs?: CofCand[]; sandbox?: Sandbox; rating?: number; label?: string }) {
   const bg = BACKGROUNDS.find(b => b.id === bgId)!;
   const energy = bgId === 'grad' ? B.energy.grad : B.energy.base;
   const S: GameState = {
@@ -28,13 +30,22 @@ export function newGame(bgId: string, player: { name: string; company: string; l
     scene: 'apartment', px: 5.5, py: 5.5, gameOver: false,
   };
   setState(S); (S as any).home = { id: 'studio', own: false, since: 1 };
+  applyStart(S, opts || {}); // home city, co-founders, sandbox, starting contacts (sim/setup.ts)
+  if (opts?.rating) Object.assign((S as any).founding, { rating: opts.rating, label: opts.label });
   for (let i = 0; i < 4; i++) S.opps.push(genOpp({ tier: i < 2 ? 'micro' : undefined }));
   S.opps.push(genOpp({ tier: 'micro', stage: 'forecast', seen: 'forecast' }));
   scheduleOnramps();
   log(`${player.company} is founded. You have ${money(S.cash)} in the bank and a lot to prove.`, 'big');
   log('Tip: blue-bird bids you find cold on SAM almost never win. Research buying offices, read their forecasts, and work capture before the RFP drops.');
-  syncSeed();
+  syncSeed(); applyFounding();
   return S;
+}
+/** After an exit: the same founder starts a new company with the proceeds, contacts and fame (sim/legacy.ts). */
+export function nextCompany(player: { company: string; look?: Look; certs?: string[] }, opts: { city?: string; cofs?: CofCand[]; sandbox?: Sandbox; rating?: number; label?: string }) {
+  const old: any = G.S, L = old?.legacy, c = L?.carry; if (!c) return null;
+  newGame(c.bg, { name: c.name, company: player.company, look: player.look || c.look, certs: player.certs }, undefined, opts);
+  applyLegacy(G.S, L); applyFounding(); syncSeed();
+  return G.S;
 }
 
 // v0.1 saves had no ledger, seed or version. Convert them so nobody loses a game.
@@ -99,7 +110,7 @@ export function hasSave() { try { return !!(localStorage.getItem(SAVE_KEY) || lo
 export function load() {
   try {
     const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY); if (!t) return false;
-    setState(migrate(JSON.parse(t))); scheduleOnramps(); G.S.busy = undefined; return true;
+    setState(migrate(JSON.parse(t))); scheduleOnramps(); G.S.busy = undefined; applyFounding(); return true;
   } catch { return false; }
 }
 
@@ -123,5 +134,5 @@ export function saveSlot(n: number) {
   } catch { return false; }
 }
 export function loadSlot(n: number) {
-  try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(t).state)); scheduleOnramps(); G.S.busy = undefined; save(); return true; } catch { return false; }
+  try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(t).state)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); save(); return true; } catch { return false; }
 }

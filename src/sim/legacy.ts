@@ -1,0 +1,94 @@
+// The founder's legacy: every company you sold, what it sold for, and what you learned. After an exit you start
+// over with the same founder (older, more famous), the proceeds as starting capital, and the relationships you
+// built (customers, partners, the people you met on the professional network) at a reduced but warm level.
+// Contracts, staff, certifications and the facility clearance stay with the buyer. The non-compete in the deal
+// keeps you from bidding against the buyer at its agencies for a few years. Former key people turn up later.
+import { G, log, toast, money, gameDate } from './ctx';
+import { AGENCIES, BACKGROUNDS } from '../config/content';
+import type { GameState, Person } from '../core/state';
+
+export interface LegacyRec { gen: number; company: string; buyer: string; kind: string; foundedYear: number; years: number; price: number; proceeds: number; peakRev: number; wins: number; heads: number; cofs: string[]; lesson: string[] }
+export interface Alumnus { name: string; look: any; fn: any; level: string; title?: string; skill: number; clearance: string; was: string; company: string }
+export interface Legacy {
+  gen: number; fame: number; age: number; companies: LegacyRec[]; alumni: Alumnus[];
+  carry?: { rel: Record<string, number>; prel: Record<string, number>; net: Record<string, number>; rep: number; personal: number; skills: any; xp: any; clearance: string; look: any; name: string; bg: string; proceeds: number; ownedYears: number; epoch: number };
+  nonCompete?: { buyer: string; agencies: string[]; until: number; years: number };
+}
+const yearOf = (day: number) => gameDate(day).getFullYear();
+export const legacy = (): Legacy | undefined => (G.S as any)?.legacy;
+export const fameLevel = (f: number) => f >= 120 ? 'A household name in the industry' : f >= 70 ? 'Well known in federal contracting' : f >= 35 ? 'Known around the Beltway' : f > 0 ? 'A founder people have heard of' : 'Unknown';
+
+function lessons(sum: any, S: any): string[] {
+  const out: string[] = [];
+  const bidRate = sum.bids ? sum.wins / sum.bids : 0;
+  if (sum.bids >= 5) out.push(bidRate >= 0.4 ? `You won ${Math.round(bidRate * 100)}% of your bids: capture before the RFP worked.` : `You won ${Math.round(bidRate * 100)}% of your bids. Fewer, warmer pursuits would have saved a lot of nights.`);
+  const conc = (sum as any).conc; void conc;
+  const byAg: Record<string, number> = {}; let tot = 0; for (const c of S.contracts) { byAg[c.agency] = (byAg[c.agency] || 0) + c.annual; tot += c.annual; }
+  const top = Object.entries(byAg).sort((a, b) => b[1] - a[1])[0];
+  if (top && tot && top[1] / tot > 0.5) out.push(`${Math.round(top[1] / tot * 100)}% of the work came from ${AGENCIES.find(a => a.id === top[0])?.name || top[0]}. The buyer priced in that risk.`);
+  if (sum.earnout > 0) out.push(sum.earnPaid >= sum.earnout ? 'The earnout paid in full: the backlog carried it.' : `Only ${money(sum.earnPaid)} of the ${money(sum.earnout)} earnout paid. Cash at close is worth more than a promise.`);
+  if (sum.mult >= 1.2) out.push(`A ${sum.mult}x revenue multiple: margins, backlog and a real leadership team are what buyers pay for.`);
+  else out.push(`A ${sum.mult}x revenue multiple. Leaders who run things without you, and a facility clearance, would have raised it.`);
+  if (sum.cofs?.length) out.push(`${sum.cofs.join(' and ')} shared the ride and the payout.`);
+  return out.slice(0, 4);
+}
+
+/** Called from exit.ts when a deal closes: update fame, write the record, and pack what carries over. */
+export function recordExit(sum: any) {
+  const S: any = G.S;
+  const L: Legacy = S.legacy ||= { gen: 0, fame: 0, age: 0, companies: [], alumni: [] };
+  L.gen = (L.gen || 0) + 1; L.age = (L.age || 38) + Math.round(sum.years);
+  L.fame = Math.round((L.fame || 0) + Math.max(5, Math.log10(Math.max(1, sum.price) / 1e5 + 1) * 22));
+  L.companies.push({ gen: L.gen, company: sum.company, buyer: sum.buyer, kind: sum.kind, foundedYear: yearOf(S.founding?.day || 1), years: sum.years, price: sum.price, proceeds: sum.proceeds, peakRev: sum.peakRev, wins: sum.wins, heads: sum.heads, cofs: sum.cofs, lesson: lessons(sum, S) });
+  const net = S.net?.conn || {}, keepNet: Record<string, number> = {};
+  for (const id of Object.keys(net)) if (!id.startsWith('p:')) keepNet[id] = net[id];
+  const prel: Record<string, number> = {}; for (const [co, p] of Object.entries<any>(S.partners || {})) if (p.rel > 0) prel[co] = p.rel;
+  L.carry = { rel: { ...S.relations }, prel, net: keepNet, rep: S.rep, personal: S.personal || 0, skills: { ...S.player.skills }, xp: { ...S.player.xp }, clearance: S.player.clearance, look: S.player.look, name: S.player.name, bg: S.player.bg, proceeds: sum.proceeds, ownedYears: sum.years, epoch: (S.epoch || 0) + Math.ceil(S.day / 364) * 364 };
+  // the people you would hire again
+  const keep = (S.employees as Person[]).filter(e => !(e as any).cof && ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level) && e.skill >= 6).sort((a, b) => b.skill - a.skill).slice(0, 6);
+  L.alumni = [...(L.alumni || []), ...keep.map(e => ({ name: e.name, look: e.look, fn: e.fn, level: e.level, title: e.title, skill: e.skill, clearance: e.clearance, was: e.title || e.fn, company: sum.company }))].slice(-12);
+  L.nonCompete = { buyer: sum.buyer, agencies: sum.agencies || [], until: 0, years: sum.nonCompete || 3 };
+}
+
+/** The new company: apply what carries over. Call right after newGame() for the next company. */
+export function applyLegacy(S: GameState, L: Legacy) {
+  const s: any = S, c = L.carry; s.legacy = { ...L, carry: undefined };
+  if (!c) return;
+  s.epoch = c.epoch || 0;
+  // the proceeds replace the savings you started the first company with
+  const savings = BACKGROUNDS.find(b => b.id === S.player.bg)?.cash || 0;
+  S.cash = Math.round(Math.max(10000, S.cash - savings + Math.max(0, c.proceeds)));
+  s.personal = c.personal;
+  S.player.skills = { ...c.skills }; S.player.xp = { ...c.xp }; if (c.clearance && c.clearance !== 'None') S.player.clearance = c.clearance;
+  for (const [o, v] of Object.entries(c.rel)) if (v > 0) S.relations[o] = Math.max(S.relations[o] || 0, Math.round(v * 0.4)); else if (v < 0) S.relations[o] = Math.round(v * 0.5);
+  s.partners ||= {}; for (const [co, v] of Object.entries(c.prel)) s.partners[co] = { rel: Math.max(s.partners[co]?.rel || 0, Math.round(v * 0.5)), last: S.day, met: 0 };
+  // standing carries forward, good or bad, plus the press that comes with an exit
+  S.rep = Math.max(0, Math.round(S.rep + (c.rep - 20) * 0.3 + L.fame / 5));
+  const net = (s.net ||= {}); net.conn = { ...(net.conn || {}), ...c.net };
+  if (L.nonCompete) s.legacy.nonCompete = { ...L.nonCompete, until: S.day + L.nonCompete.years * 360 };
+  s.legacy.alumniSeen = {};
+  log(`You start ${S.player.company} with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
+}
+
+/** Win/bid hook (opps.ts canBid): the deal's non-compete blocks bidding at the buyer's agencies until it runs out. */
+export function nonCompeteBlock(agency: string, prime?: string | null): string {
+  const L: any = legacy(), nc = L?.nonCompete; if (!nc || !nc.until || G.S.day >= nc.until || !nc.agencies.includes(agency) || prime === nc.buyer) return '';
+  return `Your non-compete with ${nc.buyer} covers ${AGENCIES.find(a => a.id === agency)?.name || agency} until ${yearOf(nc.until)}.`;
+}
+export function dailyLegacy() {
+  const S: any = G.S, L: any = legacy(); if (!L) return;
+  const nc = L.nonCompete; if (nc?.until && S.day === nc.until) { log(`Your non-compete with ${nc.buyer} ended. Every agency is open to you again.`, 'good'); toast('Non-compete over'); }
+  // people from your last company look you up
+  if (S.day > 30 && L.alumni?.length && G.rng.chance(1 / 75)) {
+    L.alumniSeen ||= {}; const a = L.alumni.find((x: Alumnus) => !L.alumniSeen[x.name]); if (!a) return; L.alumniSeen[a.name] = S.day;
+    const p: any = { id: G.rng.id(), name: a.name, fn: a.fn, level: a.level, title: a.title, skill: a.skill, salary: 0, clearance: a.clearance, look: a.look, morale: 80, mode: 'hybrid', assign: '', wantsMode: 'any', met: true, known: true, alum: a.company };
+    const lv = ({ manager: 155000, director: 190000, vp: 230000, svp: 275000, c: 340000 } as any)[a.level] || 150000; p.salary = Math.round(lv * 0.95 / 1000) * 1000; p.ask = p.salary;
+    S.candidates.unshift(p);
+    log(`${a.name}, who was ${a.was} at ${a.company}, heard about your new company and wants to talk. They are in your candidates list.`, 'big'); toast(`${a.name} wants to work with you again`);
+  }
+}
+/** Past companies as jobs on your professional network profile (network.ts meProfile). */
+export function legacyJobs(): { title: string; org: string; from: number; to: number | null }[] {
+  const L = legacy(); if (!L?.companies?.length) return [];
+  return L.companies.slice().reverse().map(r => ({ title: 'Founder and CEO', org: `${r.company} (sold to ${r.buyer})`, from: r.foundedYear, to: Math.round(r.foundedYear + r.years) }));
+}

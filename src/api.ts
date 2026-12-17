@@ -71,3 +71,8 @@ export * from './sim/apps';
 export * from './sim/web';
 export * from './sim/network';
 export * from './sim/story';
+export * from './sim/setup';
+export * from './sim/cofounders';
+export * from './sim/exit';
+export * from './sim/legacy';
+export * from './sim/founding';

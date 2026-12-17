@@ -30,6 +30,7 @@ import { pruneTalk } from './talk';
 import { dailyApps } from './apps';
 import { dailyWeb } from './web';
 import { dailyNet } from './network';
+import { dailyFounding } from './founding';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -47,6 +48,7 @@ function dailyTick() {
   dailyPeople(); dailyCreds();
   dailyMeetings(); dailyReports(); pruneTalk();
   dailyAcq();
+  dailyFounding(); // co-founders, exit offers, legacy (src/sim/founding.ts)
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));
   if (S.lastWorkout != null && S.day - S.lastWorkout > 1) S.streak = 0;
   updateMaxEnergy();

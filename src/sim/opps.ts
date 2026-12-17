@@ -25,6 +25,8 @@ export const buyer = (id: string) => BUYERS.find(b => b.id === id) || BUYERS.fin
 export const vehicle = (id: string) => VEHICLES.find(v => v.id === id)!;
 export const officesOf = (ag: string) => BUYERS.filter(b => b.agency === ag);
 /** Relationship with one buying office (0 to 100). */
+import { remoteHQPenalty } from './setup';
+import { nonCompeteBlock } from './legacy';
 export const rel = (office: string) => G.S.relations[office] || 0;
 export function addRel(office: string, d: number) {
   if (d > 0) d *= (1 + 0.03 * mastery('golf')) * (buffActive('rapport') ? 1.25 : 1);
@@ -146,8 +148,10 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
   const bc = buyer(opp.office)?.city;
   if (bc && bc !== 'dc') {
     if ((S as any).branches?.[bc]) b.add(`Local office in ${cityOf(bc).name}`, W.localOffice);
+    else if ((S as any).homeCity === bc) b.add(`Based in ${cityOf(bc).name}`, W.localOffice);
     else if (opp.agency === 'sled') b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W.noLocalSled);
   }
+  { const hq = remoteHQPenalty(opp.office); if (hq) b.add(hq[0], hq[1]); } // founder based outside D.C. (sim/setup.ts)
   if (opp.tier !== 'vehicle' && !opp.sole) {
     const f = field(opp);
     if (f.n > W.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W.fieldMax, (f.n - W.fieldPivot) * W.fieldEach));
@@ -232,6 +236,7 @@ export function canBid(opp: Opp) {
   const S = G.S;
   if (opp.stage !== 'rfp') return opp.stage === 'forecast' ? 'Still a forecast. Do capture work until the RFP drops.' : 'Sources sought stage. Answer the RFI; the RFP comes later.';
   const sb = sledBlock(opp); if (sb) return sb;
+  const nc = nonCompeteBlock(opp.agency, opp.prime); if (nc) return nc; // non-compete from selling your last company (sim/legacy.ts)
   if (opp.tier === 'vehicle') {
     const v = vehicle(opp.vehicle!);
     if (S.vehicles[v.id]) return S.vehicles[v.id].status === 'held' ? 'You already hold this vehicle.' : 'Your offer is under review.';
