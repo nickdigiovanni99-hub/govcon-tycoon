@@ -326,7 +326,7 @@ export class Sky {
     const hemi = c3.hemi;
     lerpC(hemi.color, P.skyDay, P.skyGold, warmth * sunUp); hemi.color.lerp(P.skyNight, night); hemi.color.lerp(P.grey, dark * 0.6 * (1 - night)).multiply(grade);
     lerpC(hemi.groundColor, P.gndDay, P.gndNight, night);
-    this.baseHemi = (1.15 * sunUp + 0.6 * twi + 0.75 * night) * (1 - dark * 0.3) + dark * 0.3 * sunUp;
+    this.baseHemi = (1.15 * sunUp + 0.6 * twi + 0.6 * night) * (1 - dark * 0.3) + dark * 0.3 * sunUp;
     // sky colours
     const U = this.mat.uniforms, zen = U.uZen.value as THREE.Color, hor = U.uHor.value as THREE.Color;
     lerpC(zen, P.zenDay, P.zenGold, warmth * sunUp); zen.lerp(P.zenTwi, twi); zen.lerp(P.zenNight, night);
@@ -350,7 +350,7 @@ export class Sky {
     if (mist > 0) { const m = mist * (0.55 + 0.45 * nearRiver); near = near * (1 - m) + 15 * m; far = far * (1 - m) + 260 * m; fc.lerp(new THREE.Color('#c8ccd0').multiply(hor.clone().lerp(new THREE.Color(1, 1, 1), 0.6)), m * 0.7); }
     this.fog.color.copy(fc); this.fog.near = near; this.fog.far = Math.max(near + 80, far);
     // exposure and image-based light
-    this.baseExposure = 1.0 + night * 0.22 + dark * 0.08;
+    this.baseExposure = 1.0 + night * 0.16 + dark * 0.08;
     c3.renderer.toneMappingExposure = this.baseExposure;
     (c3.scene as any).environmentIntensity = 0.3 * sunUp + 0.15 * twi + 0.1 * night;
     this.updateEnv(h, cloud);

@@ -10,6 +10,7 @@ import { life, promoBlock, promote, hrTier } from './lifecycle';
 import type { Person } from '../core/state';
 import { LEVELS } from '../config/balance';
 import { org } from './reports';
+import { traitOf } from './politics';
 
 const RANK: Record<string, number> = { intern: 0, junior: 1, mid: 2, senior: 3, manager: 4, director: 5, vp: 6, svp: 7, c: 8 };
 const rank = (e: Person) => RANK[e.level] ?? 2;
@@ -25,7 +26,7 @@ export function growthOf(e: Person, byTeam?: Map<string, Person[]>): Growth {
   const team = byTeam?.get(e.assign) || G.S.employees.filter(o => o.assign === e.assign);
   const named = mentorOf(e);
   const mentor = named ? null : team.find(o => o !== e && o.fn === e.fn && (rank(o) > rank(e) || o.skill >= e.skill + 2));
-  if (named) parts.push([`Mentored by ${named.name.split(' ')[0]}`, 1.1]);
+  if (named) { parts.push([`Mentored by ${named.name.split(' ')[0]}`, 1.1]); if (traitOf(named) === 'mentor') parts.push([`${named.name.split(' ')[0]} loves teaching`, 0.4]); }
   else if (mentor) parts.push([`Learning from ${mentor.name.split(' ')[0]}`, 0.6]);
   else if (team.some(o => o !== e && o.skill >= e.skill + 2)) parts.push(['Stronger teammates', 0.3]);
   const P = life().prog; if (P.career) parts.push(['Career paths program', 0.5]);
@@ -50,7 +51,7 @@ export const menteesOf = (m: Person) => G.S.employees.filter(o => (o as any).men
 export function mentorChoices(e: Person, max = 8): Person[] {
   const cur = (e as any).mentor;
   return G.S.employees.filter(o => o !== e && !(o as any).pre && o.fn === e.fn && (o.skill >= e.skill + 2 || rank(o) >= rank(e) + 2) && o.skill >= 5 && (o.id === cur || ((o as any).mtees || 0) < MAX_MENTEES))
-    .sort((a, b) => b.skill - a.skill || ((a as any).mtees || 0) - ((b as any).mtees || 0)).slice(0, max);
+    .sort((a, b) => (traitOf(b) === 'mentor' ? 1 : 0) - (traitOf(a) === 'mentor' ? 1 : 0) || b.skill - a.skill || ((a as any).mtees || 0) - ((b as any).mtees || 0)).slice(0, max);
 }
 function recount() { const n: Record<string, number> = {}; for (const e of G.S.employees) { const m = (e as any).mentor; if (m) n[m] = (n[m] || 0) + 1; } for (const e of G.S.employees) { const x = e as any; if (n[e.id]) x.mtees = n[e.id]; else delete x.mtees; } staffChanged(); }
 export function setMentor(eid: string, mid: string): string {
