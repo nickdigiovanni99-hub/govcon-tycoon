@@ -40,6 +40,7 @@ export function politicsMorale(e: Person): [string, number][] {
   const t = ties(e.id), out: [string, number][] = [];
   if (t.f.length) out.push([`Friends at work (${t.f.length})`, Math.min(6, t.f.length * 2)]);
   if (t.r.length) out.push([`Rivals at work (${t.r.length})`, -Math.min(9, t.r.length * 3)]);
+  { const l = (e as any).lost; if (l && G.S.day - l.d < 45) out.push([`Misses ${l.n}, who left`, -2]); }
   return out;
 }
 /** Push two coworkers' bond toward friendship (team socials and the like). */
@@ -55,6 +56,13 @@ const nameOf = (id: string) => G.S.employees.find(x => x.id === id)?.name || 'so
 export function weeklyPolitics() {
   const S = G.S, rng = G.rng, E = S.employees;
   const alive = new Set(E.map(e => e.id));
+  // friends feel it when someone they were close to leaves
+  { const gone = (S as any).gone || {}, sad: string[] = [];
+    for (const b of bonds()) { if (b.v < 40 || alive.has(b.a) === alive.has(b.b)) continue;
+      const stay = E.find(e => e.id === (alive.has(b.a) ? b.a : b.b)), left = alive.has(b.a) ? b.b : b.a; if (!stay) continue;
+      (stay as any).lost = { n: gone[left] || 'a close friend', d: S.day }; stay.morale = Math.max(0, stay.morale - 5); sad.push(stay.name.split(' ')[0]); }
+    if (sad.length) log(`${sad.slice(0, 3).join(', ')}${sad.length > 3 ? ` and ${sad.length - 3} more` : ''} lost a close friend at work this week, and it shows. A check-in helps.`); }
+  (S as any).gone = Object.fromEntries(E.map(e => [e.id, e.name.split(' ')[0]]));
   (S as any).bonds = bonds().filter(b => alive.has(b.a) && alive.has(b.b));
   // issues nobody answered lapse (openIssues hides them); drop them so they do not pile up in the save
   (S as any).issues = issues().filter(i => i.until >= S.day);
