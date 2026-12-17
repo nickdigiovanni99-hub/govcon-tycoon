@@ -55,7 +55,7 @@ export const UNLOCK = {
   capital: () => { const t = finTeam(); return !!t.cfo.length; },
 };
 export const UNLOCK_NEEDS: Record<keyof typeof UNLOCK, string> = {
-  statements: 'an accountant, a controller, the outsourced bookkeeper, or a founder with a finance background',
+  statements: 'an accountant, a controller or the outsourced bookkeeper',
   aging: 'a billing specialist, project accountant or accountant',
   scenarios: 'a financial analyst',
   variance: 'an FP&A manager or director of finance',

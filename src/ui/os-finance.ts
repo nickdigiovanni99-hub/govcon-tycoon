@@ -46,7 +46,7 @@ const CSS = `
 let cssDone = false;
 const css = () => { if (cssDone) return; cssDone = true; const st = document.createElement('style'); st.id = 'os-finance-css'; st.textContent = CSS; document.head.appendChild(st); };
 const LOCK = 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3';
-const locked = (k: string, what: string) => `<div class="fx-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LOCK}"/></svg><span><b>${esc(what)}</b> unlocks when you hire ${esc(A.UNLOCK_NEEDS[k])}.</span></div>`;
+const locked = (k: string, what: string) => `<div class="fx-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LOCK}"/></svg><span><b>${esc(what)}:</b> hire ${esc(A.UNLOCK_NEEDS[k])} to unlock.</span></div>`;
 const seg = (key: string, cur: string, opts: [string, string, boolean?][]) => `<div class="oseg" role="group">${opts.map(([v, l, dis]) => `<button class="${cur === v ? 'on' : ''}" data-os="fx" data-v="${key}|${v}" ${dis ? 'disabled ' + tip('Locked: needs ' + A.UNLOCK_NEEDS.statements) : ''}>${l}</button>`).join('')}</div>`;
 const hero = (h: string, p: string, act = '') => `<div class="ohero"><div><h1>${h}</h1><p>${p}</p></div>${act ? `<div class="ohero-act">${act}</div>` : ''}</div>`;
 const kpi = (l, v, s = '', cls = '') => `<div class="okpi ${cls}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
@@ -197,10 +197,10 @@ function pricing(w) {
 // ---------- forecast ----------
 function forecast(w) {
   const S = G.S, bl = A.backlog(), pw = A.pipelineWeighted(), u = A.utilization(), rw = A.runway(), dso = A.dso();
-  let out = hero('Forecast', 'Backlog, pipeline and cash for the next twelve months.')
-    + `<div class="okpis">${kpi('Backlog', moneyShort(bl.total), `${moneyShort(bl.funded)} funded, ${moneyShort(bl.next12)} in the next 12 months`)}${kpi('Pipeline, weighted', moneyShort(pw.total), `${moneyShort(pw.submitted)} submitted, ${moneyShort(pw.writing)} in writing`)}${kpi('Utilization', pc(u.rate, 0), `${u.bill} of ${u.n} billable`)}${kpi('Bench cost', moneyShort(u.benchCost), `${u.bench} people, a month`)}${kpi('Cash runway', rw.months === Infinity ? 'Cash positive' : rw.months.toFixed(1) + ' mo', `${moneyShort(rw.net)} a month net`)}${kpi('DSO', dso + ' days', 'Receivables over daily revenue')}</div>`;
   const sc = A.UNLOCK.scenarios(), win = sc ? +(w.sub.win ?? 100) / 100 : 1, hires = sc ? +(w.sub.hi ?? 0) : 0, ind = sc ? +(w.sub.ind ?? 0) : 0;
-  const pr = A.project({ win, hires, ind });
+  const pr = A.project({ win, hires, ind }), neg = pr.find(x => x.cash < 0);
+  let out = hero('Forecast', 'Backlog, pipeline and cash for the next twelve months.')
+    + `<div class="okpis">${kpi('Backlog', moneyShort(bl.total), `${moneyShort(bl.funded)} funded, ${moneyShort(bl.next12)} in the next 12 months`)}${kpi('Pipeline, weighted', moneyShort(pw.total), `${moneyShort(pw.submitted)} submitted, ${moneyShort(pw.writing)} in writing`)}${kpi('Utilization', pc(u.rate, 0), `${u.bill} of ${u.n} billable`)}${kpi('Bench cost', moneyShort(u.benchCost), `${u.bench} people, a month`)}${kpi('Cash runway', rw.months === Infinity ? 'Cash positive' : rw.months.toFixed(1) + ' mo', `${moneyShort(rw.net)} a month net today${neg ? `; cash dips below zero in month ${neg.i} of the projection` : ''}`, neg ? 'neg' : '')}${kpi('DSO', dso + ' days', 'Receivables over daily revenue')}</div>`;
   out += `<section class="ocard"><h2>Twelve-month projection</h2>${sc ? `<div class="fx-sl"><label>Win rate against the pipeline <input type="range" min="25" max="175" step="5" value="${win * 100}" data-os-input="win"><output>${Math.round(win * 100)}%</output></label><label>Billable hires a month <input type="range" min="0" max="15" step="1" value="${hires}" data-os-input="hi"><output>${hires}</output></label><label>Corporate hires a month <input type="range" min="0" max="5" step="1" value="${ind}" data-os-input="ind"><output>${ind}</output></label></div>` : ''}${projChart(pr)}</section>`;
   if (!sc) out += locked('scenarios', 'Scenario sliders and sensitivity tables');
   else {
@@ -228,7 +228,7 @@ function projChart(pr) {
 // ---------- contracts ----------
 function contracts(w) {
   const S = G.S;
-  const rows = S.contracts.map(c => { const T = A.terms(c), ceil = A.ceilingOf(c); return `<tr><td>${esc(c.title)}<small style="display:block;color:var(--os-mut);font-size:11.5px">${esc(buyer(c.office || c.agency)?.short || '')}${T.sla ? ' · SLA: ' + esc(T.sla.metric.toLowerCase()) : ''}</small></td><td>${ctTag(T.t)}</td><td>${usd(c.annual)}</td><td>${usd(T.billed)}</td><td><div class="fx-mtr ${T.billed / ceil > 0.95 ? 'b' : T.billed / ceil > 0.85 ? 'w' : ''}" ${tip(`${pc(T.billed / ceil, 0)} of ${money(ceil)}`)}><i style="width:${Math.min(100, T.billed / ceil * 100)}%"></i></div></td><td>${usd(Math.max(0, T.funded - T.billed))}</td><td class="${T.held > 1 ? 'neg' : ''}">${T.held > 1 ? usd(T.held) : '–'}</td><td>${T.t === 'cpff' ? pc(T.fee, 0) + ' fee' : T.sla ? (T.slaLast == null ? 'SLA ±' + pc(T.sla.pool, 0) : T.slaLast > 0 ? '<i class="otag good">Incentive</i>' : T.slaLast < 0 ? '<i class="otag bad">Penalty</i>' : '<i class="otag">Met</i>') : ''}</td></tr>`; }).join('');
+  const rows = S.contracts.map(c => { const T = A.terms(c), ceil = A.ceilingOf(c); return `<tr><td>${esc(c.title)}<small style="display:block;color:var(--os-mut);font-size:11.5px">${esc(buyer(c.office || c.agency)?.short || '')}${T.sla ? ' · SLA: ' + esc(T.sla.metric.toLowerCase()) : ''}</small></td><td>${ctTag(T.t)}</td><td>${usd(c.annual)}</td><td>${usd(T.billed)}</td><td><div class="fx-mtr ${T.billed / ceil > 0.95 ? 'b' : T.billed / ceil > 0.85 ? 'w' : ''}" ${tip(`${pc(T.billed / ceil, 0)} of ${money(ceil)}`)}><i style="width:${Math.min(100, T.billed / ceil * 100)}%"></i></div></td><td>${usd(Math.max(0, T.funded - T.billed))}</td><td class="${T.held > 1 ? 'neg' : ''}">${T.held > 1 ? usd(T.held) : '–'}</td><td>${T.t === 'cpff' ? pc(T.fee, 0) + ' fee' : T.sla ? (T.slaLast == null ? 'SLA ±' + pc(T.sla.pool, 0) : T.slaLast > 0 ? '<i class="otag good">Incentive</i>' : T.slaLast < 0 ? '<i class="otag bad">Penalty</i>' : '<i class="otag">Met</i>') : '–'}</td></tr>`; }).join('');
   return hero('Contract billing', 'Type, ceiling, funding and SLA on every contract. Work past funding waits to be billed; work past the ceiling is not paid.')
     + `<section class="ocard"><h2>Contract mix</h2>${mixTable()}</section>`
     + `<section class="ocard fx-scroll"><table class="fx-st"><thead><tr><th>Contract</th><th>Type</th><th>Annual</th><th>Billed to date</th><th>Ceiling used</th><th>Funded, unbilled</th><th>Held</th><th>Terms</th></tr></thead><tbody>${rows || '<tr><td colspan="8">No contracts yet.</td></tr>'}</tbody></table></section>`
@@ -243,13 +243,14 @@ export function ctrTermsHTML(c) {
 
 // ---------- invoices and receivables ----------
 function invoicesX(w, base) {
-  if (!A.UNLOCK.aging()) return locked('aging', 'Receivables aging and invoice cycle detail') + base;
+  const cut = base.indexOf('</header>') + 9, head = cut > 8 ? base.slice(0, cut) : '', rest = cut > 8 ? base.slice(cut) : base;
+  if (!A.UNLOCK.aging()) return head + locked('aging', 'Receivables aging and invoice cycle detail') + rest;
   const S = G.S, q = S.arq || [], b = { unb: 0, a0: 0, a15: 0, a30: 0, late: 0 };
   for (const x of q) { if (x.u) b.unb += x.amt; else if (x.due < S.day) b.late += x.amt; else if (x.due - S.day <= 15) b.a0 += x.amt; else if (x.due - S.day <= 30) b.a15 += x.amt; else b.a30 += x.amt; }
   const errs = ((S.fin || {}).errs || []).slice().reverse().slice(0, 12);
-  return `<section class="ocard"><h2>Receivables aging</h2><div class="okpis">${kpi('Unbilled', moneyShort(b.unb), 'Goes out on the 3rd or 18th')}${kpi('Due in 15 days', moneyShort(b.a0))}${kpi('Due in 16 to 30 days', moneyShort(b.a15))}${kpi('Due later', moneyShort(b.a30))}${kpi('Past due', moneyShort(b.late), '', b.late > 0 ? 'bad' : '')}</div>
+  return head + `<section class="ocard"><h2>Receivables aging</h2><div class="okpis">${kpi('Unbilled', moneyShort(b.unb), 'Goes out on the 3rd or 18th')}${kpi('Due in 15 days', moneyShort(b.a0))}${kpi('Due in 16 to 30 days', moneyShort(b.a15))}${kpi('Due later', moneyShort(b.a30))}${kpi('Past due', moneyShort(b.late), '', b.late > 0 ? 'bad' : '')}</div>
     <p class="sub">Invoice error risk this cycle: ${pc(A.billErrRate(), 1)} per contract. Late run risk: ${pc(A.lateRunRate(), 0)}. Billing staff, an accountant and a controller each bring these down.</p>
-    ${errs.length ? `<table class="otbl"><thead><tr><th>Date</th><th>Problem</th><th class="num">Delay</th></tr></thead><tbody>${errs.map(e => `<tr><td>${day(e.d)}</td><td>${e.k === 'late' ? 'Invoice run went out late' : 'Rejected invoice: ' + esc(S.contracts.find(c => c.id === e.c)?.title || 'ended contract')}</td><td class="num">${e.days} days</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No invoice problems on record.</p>'}</section>` + base;
+    ${errs.length ? `<table class="otbl"><thead><tr><th>Date</th><th>Problem</th><th class="num">Delay</th></tr></thead><tbody>${errs.map(e => `<tr><td>${day(e.d)}</td><td>${e.k === 'late' ? 'Invoice run went out late' : 'Rejected invoice: ' + esc(S.contracts.find(c => c.id === e.c)?.title || 'ended contract')}</td><td class="num">${e.days} days</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No invoice problems on record.</p>'}</section>` + rest;
 }
 
 // ---------- compliance ----------
