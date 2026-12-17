@@ -231,6 +231,7 @@ function flowView(w) {
     <div class="hr-form"><select data-os-change="hrtrp" aria-label="Person"><option value="">Who</option>${live.slice(0, 300).map(e => `<option value="${e.id}" ${w.sub.trp === e.id ? 'selected' : ''}>${esc(e.name)}, ${esc(A.titleOf(e))}</option>`).join('')}</select><select data-os-change="hrtrd" aria-label="Where to"><option value="">To</option>${dests.map(([k, n]) => `<option value="${k}" ${w.sub.trd === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button class="obtn pri" data-os="hrtransfer" ${w.sub.trp && w.sub.trd ? '' : 'disabled'}>Start transfer</button></div>
     ${trs.length ? `<div class="hr-parts">${trs.map(c => `<div><span>${esc(c.name)} to ${esc(A.placeName(c.to))}</span><small style="color:var(--os-mut)">${c.due ? `moves ${day(c.due)}` : 'paperwork waiting'}</small></div>`).join('')}</div>` : ''}</section>
     <section class="ocard"><h2>Ready for promotion</h2><p class="sub">Ten months in, no promotion this year, and the skill for the next level. A promotion is a new title, at least 95% of the new market pay, and a big morale lift. People whose skill has outgrown their level come first: leave them waiting four months and they feel passed over.</p>
+    ${(() => { const rd = live.filter(e => e.ready != null && !A.promoBlock(e)); return rd.length >= 2 ? `<div class="hr-form"><button class="obtn pri" data-os="hrpromoteall">Promote all ${rd.length} who outgrew their role</button><small style="color:var(--os-mut)">Each gets the next title and at least 95% of its market pay.</small></div>` : ''; })()}
     ${elig.length ? `<div class="hr-parts">${elig.map(e => `<div><span><b>${esc(e.name)}</b> <small style="color:var(--os-mut)">${esc(A.titleOf(e))}, skill ${e.skill}</small> ${waitTag(e)}</span><button class="obtn" data-os="hrpromote" data-v="${e.id}">Promote</button></div>`).join('')}</div>` : '<p class="sub">Nobody yet.</p>'}</section></div>`;
   return h;
 }
@@ -314,6 +315,7 @@ function hrCmd(w, c, v, el) {
     case 'hrtrd': w.sub.trd = v; return true;
     case 'hrtransfer': { const r = A.transferTo(w.sub.trp, w.sub.trd); if (!r) { w.sub.trp = ''; w.sub.trd = ''; } return run(r); }
     case 'hrpromote': return run(A.promote(v));
+    case 'hrpromoteall': { const rd = G.S.employees.filter((e: any) => e.ready != null && !e.cof && !A.promoBlock(e)); let n = 0; for (const e of rd) if (!A.promote(e.id, true)) n++; if (n) A.log(`You promoted ${n} ${n > 1 ? 'people' : 'person'} who had outgrown their role.`, 'good'); return run(''); }
     case 'hrstay': return run(A.setStay(v === '1'));
     case 'hrrec': return run(A.setRecognition(+v));
     case 'hrcareer': return run(A.setCareer(v === '1'));
