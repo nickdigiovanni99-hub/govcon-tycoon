@@ -12,7 +12,7 @@ import { scheduleOnramps } from './capture';
 import { BUYERS } from '../config/content';
 import { applyStart, applyFounding, type CofCand, type Sandbox } from './setup';
 import { applyLegacy } from './legacy';
-import { weeklyChallenges } from './career';
+import { weeklyChallenges, challenges } from './career';
 
 export const SAVE_KEY = 'govcon-tycoon-save';
 const OLD_KEY = 'govcon-tycoon-save-v1';
@@ -114,7 +114,7 @@ export function hasSave() { try { return !!(localStorage.getItem(SAVE_KEY) || lo
 export function load() {
   try {
     const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY); if (!t) return false;
-    setState(migrate(JSON.parse(t))); scheduleOnramps(); G.S.busy = undefined; applyFounding(); return true;
+    setState(migrate(JSON.parse(t))); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); return true;
   } catch { return false; }
 }
 
@@ -138,5 +138,5 @@ export function saveSlot(n: number) {
   } catch { return false; }
 }
 export function loadSlot(n: number) {
-  try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(t).state)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); save(); return true; } catch { return false; }
+  try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(t).state)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); save(); return true; } catch { return false; }
 }
