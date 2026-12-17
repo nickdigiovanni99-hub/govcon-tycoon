@@ -1,0 +1,272 @@
+// 3D interiors: the rooms you walk around (home, office, gym, coffee shop, federal center) drawn in real 3D, with the
+// same Rocketbox people as the 3D city. The 2D game logic in world.ts stays in charge (positions in metres, NPCs,
+// exits, interactions); this module only draws it.
+//
+// - Rooms come from art/export3d.py: assets/scene3d/<scene>.json holds the room shell ('shell') and each fixed prop
+//   ('p:<id>'); catalog.json holds every build-mode piece, placed here from the layout the player owns.
+// - Scene coordinates: x right, y back, metres. In three.js that is (x, height, -y). A piece turned r degrees in the
+//   game turns r degrees about +Y here (Blender's z-up export keeps the sense of rotation).
+// - Exported materials are flat colours tagged by kind in their names ('planks:', 'wood:', 'fabric:', ...); a
+//   triplanar detail texture (drawn on a canvas) brings back plank seams, wood grain, weave and grout.
+// - Camera: a Sims-style view from the open corner of the room. Drag to swing it (within the cutaway), wheel to zoom.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { makePerson, clipPack, Motion } from './c3/people3d';
+import { rbOf, rbDonor } from './sprites';
+import { rbBody } from '../config/rboutfits';
+import { gfx } from './c3/gfx';
+
+const BASE = 'assets/scene3d/';
+const files = new Map<string, Promise<THREE.Group>>();
+function loadGlb(name: string): Promise<THREE.Group> {
+  let p = files.get(name);
+  if (!p) {
+    p = (async () => {
+      const r = await fetch(BASE + name + '.json'); if (!r.ok) throw new Error(name + ' ' + r.status);
+      const j = await r.json(), bin = atob(j.glb), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
+      const g = await ld.parseAsync(u8.buffer, '');
+      prepMaterials(g.scene);
+      return g.scene as THREE.Group;
+    })();
+    p.catch(() => files.delete(name));
+    files.set(name, p);
+  }
+  return p;
+}
+
+// ---------- detail textures ----------
+type Kind = 'planks' | 'tiles' | 'wood' | 'fabric' | 'brick' | 'marble' | 'leather';
+const SCALE: Record<Kind, number> = { planks: 1 / 1.2, tiles: 1, wood: 1 / 0.7, fabric: 1 / 0.12, brick: 1 / 0.9, marble: 1 / 1.6, leather: 1 / 0.3 };
+const texCache = new Map<Kind, THREE.Texture>();
+function rnd(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function detailTex(kind: Kind): THREE.Texture {
+  let t = texCache.get(kind); if (t) return t;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const c = cv.getContext('2d')!, R = rnd(kind.length * 977 + 13);
+  const g = (v: number) => { const x = Math.max(0, Math.min(255, Math.round(v * 255))); return `rgb(${x},${x},${x})`; };
+  c.fillStyle = g(0.5); c.fillRect(0, 0, N, N);
+  const streaks = (n: number, amp: number, horiz = true) => { for (let i = 0; i < n; i++) { c.fillStyle = g(0.5 + (R() - 0.5) * amp); const p = R() * N, w = 0.5 + R() * 2; if (horiz) c.fillRect(0, p, N, w); else c.fillRect(p, 0, w, N); } };
+  if (kind === 'planks') {
+    const rows = 6, h = N / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = R() * N; let x = -off;
+      while (x < N) { const len = N * (0.5 + R() * 0.5); c.fillStyle = g(0.5 + (R() - 0.5) * 0.18); c.fillRect(x, r * h, len, h); c.fillRect(x + N, r * h, len, h);
+        c.fillStyle = g(0.3); c.fillRect(x, r * h, 1.2, h); c.fillRect(x + N, r * h, 1.2, h); x += len; }
+      for (let i = 0; i < 9; i++) { c.fillStyle = g(0.5 + (R() - 0.5) * 0.22); c.globalAlpha = 0.5; c.fillRect(0, r * h + R() * h, N, 0.6 + R()); c.globalAlpha = 1; }
+      c.fillStyle = g(0.32); c.fillRect(0, r * h, N, 1.2);
+    }
+  } else if (kind === 'tiles' || kind === 'marble') {
+    if (kind === 'marble') { for (let i = 0; i < 7; i++) { c.strokeStyle = g(0.42 + R() * 0.06); c.lineWidth = 0.6 + R() * 1.4; c.beginPath(); let x = R() * N, y = 0; c.moveTo(x, y); while (y < N) { x += (R() - 0.5) * 30; y += 10 + R() * 20; c.lineTo(x, y); } c.stroke(); } }
+    const n = 2, s = N / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { c.fillStyle = g(0.5 + (R() - 0.5) * 0.08); c.globalAlpha = 0.5; c.fillRect(i * s, j * s, s, s); c.globalAlpha = 1; }
+    c.fillStyle = g(0.34); for (let i = 0; i <= n; i++) { c.fillRect(i * s - 1, 0, 2, N); c.fillRect(0, i * s - 1, N, 2); }
+  } else if (kind === 'wood') {
+    streaks(70, 0.25); c.globalAlpha = 0.35; streaks(20, 0.4); c.globalAlpha = 1;
+  } else if (kind === 'fabric' || kind === 'leather') {
+    const im = c.getImageData(0, 0, N, N), d = im.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const weave = kind === 'fabric' ? ((x >> 1) + (y >> 1)) % 2 ? 0.06 : -0.06 : 0;
+      const v = 0.5 + weave + (R() - 0.5) * (kind === 'fabric' ? 0.12 : 0.08); const k = (y * N + x) * 4; d[k] = d[k + 1] = d[k + 2] = Math.round(v * 255); d[k + 3] = 255;
+    }
+    c.putImageData(im, 0, 0);
+  } else if (kind === 'brick') {
+    const rows = 8, h = N / rows, w = N / 3;
+    for (let r = 0; r < rows; r++) for (let i = -1; i < 4; i++) { c.fillStyle = g(0.5 + (R() - 0.5) * 0.25); c.fillRect(i * w + (r % 2) * w / 2 + 1.5, r * h + 1.5, w - 3, h - 3); }
+    c.fillStyle = g(0.68); for (let r = 0; r <= rows; r++) c.fillRect(0, r * h - 1.5, N, 3);
+  }
+  t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true;
+  texCache.set(kind, t); return t;
+}
+/** Triplanar detail: the texture (mean 0.5) multiplies the flat colour by 0.6..1.4, projected in world space. */
+function triplanar(m: THREE.MeshStandardMaterial, kind: Kind) {
+  const tex = detailTex(kind), sc = SCALE[kind];
+  m.onBeforeCompile = sh => {
+    sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: sc };
+    sh.vertexShader = 'varying vec3 vTpPos; varying vec3 vTpN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform sampler2D tpMap; uniform float tpScale; varying vec3 vTpPos; varying vec3 vTpN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 bw = pow(abs(normalize(vTpN)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+        float tx = texture2D(tpMap, vTpPos.zy * tpScale).r, ty = texture2D(tpMap, vTpPos.xz * tpScale).r, tz = texture2D(tpMap, vTpPos.xy * tpScale).r;
+        diffuseColor.rgb *= 0.6 + 0.8 * (tx * bw.x + ty * bw.y + tz * bw.z); }`);
+  };
+  m.customProgramCacheKey = () => 'tp-' + kind;
+}
+function prepMaterials(root: THREE.Object3D) {
+  const seen = new Set<THREE.Material>();
+  root.traverse((o: any) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    for (const m of [].concat(o.material) as THREE.MeshStandardMaterial[]) {
+      if (!m || seen.has(m)) continue; seen.add(m);
+      const k = (m.name.split(':')[0] || '') as Kind;
+      if (SCALE[k]) triplanar(m, k);
+      if (m.transparent) { m.depthWrite = false; o.castShadow = false; }
+      if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05) m.userData.glow = m.emissiveIntensity || 1;
+    }
+  });
+}
+
+// ---------- people ----------
+interface Body { key: string; o: THREE.Object3D | null; mo: Motion | null; yaw: number; x: number; y: number; seen: number; loading: boolean; sit: string | null }
+const DIR: Record<string, [number, number]> = { se: [1, 0], nw: [-1, 0], ne: [0, 1], sw: [0, -1], e: [1, 0], w: [-1, 0], n: [0, 1], s: [0, -1] };
+/** Yaw (three.js, a person faces +Z at 0) for moving along scene direction (dx, dy). */
+const yawOf = (dx: number, dy: number) => Math.atan2(dx, -dy);
+function avatarOf(look: any): [string, string, string] {
+  const a: any = rbOf(look), g = a ? a.g : String((look && look.body) || 'm')[0] === 'f' ? 'f' : 'm';
+  const id = a ? a.id : g === 'f' ? 'Business_Female_01' : 'Business_Male_01';
+  let body = id;
+  try { const d = rbDonor(look, a); body = d ? (typeof d === 'string' ? d : d.id || id) : rbBody(id, look && look.rbo); } catch { body = id; }
+  return [id, g, body];
+}
+
+// ---------- the view ----------
+export interface Overlay { x: number; y: number; z: number }
+export class Interior3D {
+  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+  sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fill: THREE.PointLight;
+  room = new THREE.Group(); key = ''; sig = ''; ready = false; failed = false;
+  bodies = new Map<string, Body>(); w = 8; d = 6;
+  yawOff = 0; zoom = 1; tgt = new THREE.Vector3(); doors: THREE.Mesh[] = []; glows: THREE.MeshStandardMaterial[] = []; glass: THREE.MeshStandardMaterial[] = [];
+  canvas: HTMLCanvasElement;
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1));
+    r.shadowMap.enabled = gfx().shadowMap > 0; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
+    try { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (this.scene as any).environmentIntensity = 0.45; pm.dispose(); } catch { /* no env */ }
+    this.scene.background = new THREE.Color('#141b24');
+    this.hemi = new THREE.HemisphereLight('#f4f1ea', '#5d5850', 1.15); this.scene.add(this.hemi);
+    const s = this.sun = new THREE.DirectionalLight('#fff0d8', 2.4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
+    s.shadow.bias = -0.0005; s.shadow.normalBias = 0.03; this.scene.add(s, s.target);
+    this.fill = new THREE.PointLight('#ffe2b8', 0, 14, 1.6); this.scene.add(this.fill);
+    this.scene.add(this.room);
+  }
+  /** Rebuild the room when the scene, its layout or its props change. */
+  async setScene(key: string, d: any) {
+    const sig = key + '|' + d.props.map((p: any) => p.id + (p.cat ? `@${p.x.toFixed(2)},${p.y.toFixed(2)},${p.r}` : '')).join(';');
+    if (sig === this.sig) return; this.sig = sig;
+    const first = this.key !== key; this.key = key; this.w = d.w; this.d = d.d;
+    if (first) { this.ready = false; this.yawOff = 0; this.zoom = 1; }
+    try {
+      const [shell, cat] = await Promise.all([loadGlb(key), d.layout ? loadGlb('catalog') : Promise.resolve(null)]);
+      if (this.sig !== sig) return;
+      this.room.clear(); this.doors = []; this.glows = []; this.glass = [];
+      const keep = new Set(d.props.filter((p: any) => !p.cat).map((p: any) => THREE.PropertyBinding.sanitizeNodeName('p:' + p.id)));
+      for (const ch of shell.children) {
+        if (ch.name === 'shell' || (!d.layout && keep.has(ch.name))) this.room.add(ch.clone());
+      }
+      if (cat) for (const p of d.props) {
+        if (!p.cat || !p.s) continue;
+        const r = ((Math.round(p.r) % 360) + 360) % 360;
+        const face = cat.getObjectByName(p.s + '_' + r), node = face || cat.getObjectByName(p.s);
+        if (!node) continue;
+        const o = node.clone(); o.position.set(p.x, p.flat ? 0.002 : 0, -p.y); o.rotation.set(0, face ? 0 : r * Math.PI / 180, 0);
+        o.userData.u = p.u; this.room.add(o);
+      }
+      // doorways glow on the floor so exits are easy to find
+      for (const e of d.exits || []) {
+        const r = e.rect, y0 = 0, y1 = 0.55, m = new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.35, depthWrite: false });
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(r[2] - r[0], y1 - y0), m); q.rotation.x = -Math.PI / 2; q.position.set((r[0] + r[2]) / 2, 0.01, -(y0 + y1) / 2); this.room.add(q); this.doors.push(q);
+      }
+      this.room.traverse((o: any) => { if (o.isMesh) for (const m of [].concat(o.material) as any[]) { if (m && m.userData && m.userData.glow) this.glows.push(m); if (m && /glass/i.test(m.name) && m.transparent && !this.glass.includes(m)) { m.userData.day ||= m.color.clone(); this.glass.push(m); } } });
+      // light box fitted to the room
+      const s = this.sun, R = Math.max(d.w, d.d) * 0.75 + 1, sc = s.shadow.camera;
+      sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = 60; sc.updateProjectionMatrix();
+      s.position.set(d.w / 2 - 9, 14, -d.d / 2 - 7); s.target.position.set(d.w / 2, 0, -d.d / 2);
+      this.fill.position.set(d.w / 2, 2.4, -d.d / 2); this.fill.distance = Math.max(d.w, d.d) * 1.6;
+      this.ready = true;
+    } catch (e) { console.warn('3D room unavailable', key, e); this.failed = true; }
+  }
+  // ---------- people ----------
+  private body(id: string, look: any): Body {
+    const [head, g, bodyId] = avatarOf(look), key = head + '/' + bodyId;
+    let b = this.bodies.get(id);
+    if (b && b.key === key) return b;
+    if (b && b.o) b.o.removeFromParent();
+    b = { key, o: null, mo: null, yaw: 0, x: NaN, y: NaN, seen: 0, loading: true, sit: null }; this.bodies.set(id, b);
+    const bb = b;
+    (async () => {
+      let p; try { p = await makePerson('assets/car3d/', head, bodyId); } catch { p = await makePerson('assets/car3d/', head, head); }
+      const pack = await clipPack('assets/car3d/', p.g || g);
+      if (this.bodies.get(id) !== bb) return;
+      bb.o = p.o; bb.mo = new Motion(p.o, pack, 1, Math.random()); bb.loading = false;
+      p.o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      this.scene.add(p.o);
+    })().catch(e => { console.warn('3D person failed', e); bb.loading = false; });
+    return b;
+  }
+  /** Draw a frame. people: everyone in the room (id, look, x, y, dir, moving, sit). */
+  frame(dt: number, me: { x: number; y: number }, people: { id: string; look: any; x: number; y: number; dir: string; moving: boolean; sit?: any; act?: string }[], hour: number, cw: number, ch: number) {
+    const r = this.renderer;
+    const pr = Math.min(gfx().pixelRatio, window.devicePixelRatio || 1);
+    if (r.getPixelRatio() !== pr) r.setPixelRatio(pr);
+    const sz = r.getSize(new THREE.Vector2()); if (sz.x !== cw || sz.y !== ch) { r.setSize(cw, ch, false); this.cam.aspect = cw / Math.max(1, ch); this.cam.updateProjectionMatrix(); }
+    // people
+    const live = new Set<string>(); const now = performance.now();
+    const near = [...people].sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, 36);
+    for (const p of near) {
+      live.add(p.id); const b = this.body(p.id, p.look); b.seen = now;
+      if (!b.o || !b.mo) continue;
+      const first = !isFinite(b.x), dx = first ? 0 : p.x - b.x, dy = first ? 0 : p.y - b.y, v = dt > 0 ? Math.hypot(dx, dy) / dt : 0;
+      let want = b.yaw;
+      if (v > 0.05) want = yawOf(dx, dy); else { const dd = DIR[p.dir]; if (dd) want = yawOf(dd[0], dd[1]); }
+      if (first) b.yaw = want; else { let dlt = want - b.yaw; while (dlt > Math.PI) dlt -= 2 * Math.PI; while (dlt < -Math.PI) dlt += 2 * Math.PI; b.yaw += dlt * Math.min(1, dt * 10); }
+      b.x = p.x; b.y = p.y;
+      const sit = p.sit ? (p.act === 'typing' || p.sit === true || p.sit === 'desk' ? 'SitTable' : 'Sit') : null;
+      if (sit !== b.sit) { b.sit = sit; b.mo.sit(sit); }
+      b.mo.stance(p.act === 'talk' ? 'Talk' : p.act === 'phone' ? 'Phone' : 'Idle');
+      b.o.position.set(p.x, 0, -p.y); b.o.rotation.y = b.yaw; b.o.visible = true;
+      const dist = Math.hypot(p.x - me.x, p.y - me.y);
+      b.mo.update(dt, p.moving ? Math.min(v, 3) : 0, 0, dist < 8 ? 0 : 1);
+    }
+    for (const [id, b] of this.bodies) if (!live.has(id)) { if (b.o) b.o.visible = false; if (now - b.seen > 60000) { if (b.o) b.o.removeFromParent(); this.bodies.delete(id); } }
+    // light by the hour: daylight through the windows, warm lamps after dark
+    const day = hour >= 7 && hour <= 18 ? 1 : hour > 18 && hour < 20 ? 1 - (hour - 18) / 2 : hour > 5 && hour < 7 ? (hour - 5) / 2 : 0;
+    this.sun.intensity = 0.12 + 2.3 * day; this.sun.color.set(day > 0.5 ? '#fff0d8' : day > 0.05 ? '#ffb877' : '#8fa6d0');
+    this.hemi.intensity = 0.28 + 0.87 * day; this.hemi.color.set(day > 0.3 ? '#f4f1ea' : '#a9b4c8'); this.fill.intensity = (1 - day) * 16;
+    (this.scene as any).environmentIntensity = 0.15 + 0.3 * day;
+    for (const m of this.glass) { m.color.copy(m.userData.day).lerp(NIGHT_GLASS, 1 - day); m.opacity = 0.28 + (1 - day) * 0.6; }
+    for (const m of this.glows) m.emissiveIntensity = (m.userData.glow || 1) * (0.6 + (1 - day) * 1.6);
+    const pulse = 0.25 + 0.15 * Math.sin(now / 1000 * 2.4); for (const q of this.doors) (q.material as THREE.MeshBasicMaterial).opacity = pulse;
+    // camera: from the open corner, a little above eye level, following you
+    const span = Math.max(this.w, this.d), dist = Math.max(6.5, Math.min(18, span * 0.95)) * this.zoom;
+    const yaw = -Math.PI / 4 + this.yawOff, pitch = 0.62;
+    const tx = Math.max(0.5, Math.min(this.w - 0.5, me.x)), ty = Math.max(0.5, Math.min(this.d - 0.5, me.y));
+    const want = new THREE.Vector3(tx + (this.w / 2 - tx) * 0.35, 0.9, -(ty + (this.d / 2 - ty) * 0.35));
+    if (this.tgt.lengthSq() === 0) this.tgt.copy(want); else this.tgt.lerp(want, Math.min(1, dt * 4));
+    // the camera sits out past the open (front and right) sides: +x, -y in scene terms
+    const cx = Math.cos(yaw) * Math.cos(pitch), cz = -Math.sin(yaw) * Math.cos(pitch);
+    this.cam.position.set(this.tgt.x + cx * dist, this.tgt.y + Math.sin(pitch) * dist, this.tgt.z + cz * dist);
+    this.cam.lookAt(this.tgt);
+    r.render(this.scene, this.cam);
+  }
+  /** Floor directions for the keys: screen right and screen up, in scene (x, y). */
+  basis() {
+    const yaw = -Math.PI / 4 + this.yawOff;
+    // camera looks along -(cos yaw, -sin yaw) in (x, z); in scene (x, y = -z): forward = (-cos yaw, -sin yaw)
+    const fx = -Math.cos(yaw), fy = -Math.sin(yaw);
+    return { rx: fy, ry: -fx, fx, fy };
+  }
+  /** Scene point (x, y, height) to CSS pixels on the canvas, or null when behind the camera. */
+  project(x: number, y: number, z: number, cw: number, ch: number): [number, number] | null {
+    const v = new THREE.Vector3(x, z, -y).project(this.cam);
+    if (v.z > 1) return null;
+    return [(v.x + 1) / 2 * cw, (1 - v.y) / 2 * ch];
+  }
+  dispose() { this.renderer.dispose(); }
+}
+
+const NIGHT_GLASS = new THREE.Color('#0d1626');
+let IV: Interior3D | null = null;
+export function interior3d(): Interior3D | null {
+  if (IV) return IV;
+  let cv = document.getElementById('room3d') as HTMLCanvasElement | null;
+  if (!cv) { cv = document.createElement('canvas'); cv.id = 'room3d'; const w = document.getElementById('world')!; w.parentNode!.insertBefore(cv, w); }
+  try { IV = new Interior3D(cv); (window as any).__room3d = IV; } catch (e) { console.warn('no WebGL for rooms', e); return null; }
+  return IV;
+}
+export function showRoom3d(on: boolean) { const cv = document.getElementById('room3d'); if (cv) cv.style.display = on ? 'block' : 'none'; }

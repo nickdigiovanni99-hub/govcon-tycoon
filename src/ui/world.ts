@@ -8,7 +8,8 @@ import { RB_DRESS } from '../config/rboutfits';
 import { sfx, audioTick, footstep } from './audio';
 import { drawWeather, weatherLabel } from './weather';
 import { initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
-import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d, cityKeysHint, drawCityMap } from './city';
+import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d, cityKeysHint, drawCityMap, use3d } from './city';
+import { interior3d, showRoom3d } from './interior3d';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
 const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -293,7 +294,7 @@ export function itemProps(d, it) {
     const [ox, oy] = rot(pt.dx || 0, pt.dy || 0, it.r), x = it.x + ox, y = it.y + oy;
     const key = catKey(pt.s, it.r + (pt.dr || 0)); if (!key) return null;
     const m = W.cat[key], [sx, sy] = P(d, x, y, 0);
-    return { id: it.u + ':' + k, u: it.u, f: f.id, x, y, cat: true, a: m.a, px: [sx + m.off[0], sy + m.off[1]], foot: [x + m.foot[0], y + m.foot[1], x + m.foot[2], y + m.foot[3]],
+    return { id: it.u + ':' + k, u: it.u, f: f.id, x, y, s: pt.s, r: it.r + (pt.dr || 0), cat: true, a: m.a, px: [sx + m.off[0], sy + m.off[1]], foot: [x + m.foot[0], y + m.foot[1], x + m.foot[2], y + m.foot[3]],
       ai: m.i || 0, solid: pt.solid !== false && !f.flat, flat: !!f.flat, kind: k === 0 ? kindOf(f) : undefined, walls: k === 0 ? roomWalls(f.id, x, y, it.r) : undefined };
   }).filter(Boolean);
 }
@@ -442,6 +443,7 @@ function updateWorld(dt) {
   if (W.moving) {
     // screen right = (+x,+y), screen down = (+x,-y); vertical screen moves are foreshortened 2:1
     let vx = sx * S2 + sy * S2 * 1.4, vy = sx * S2 - sy * S2 * 1.4;
+    if (W.basis3d) { const b = W.basis3d; vx = sx * b.rx - sy * b.fx; vy = sx * b.ry - sy * b.fy; }
     const len = Math.hypot(vx, vy), sp = 2.5 * dt; vx = vx / len * sp; vy = vy / len * sp;
     W.dir = Math.abs(vx) >= Math.abs(vy) ? (vx > 0 ? 'se' : 'nw') : (vy > 0 ? 'ne' : 'sw');
     if (canStand(G.S.px + vx, G.S.py)) G.S.px += vx;
@@ -625,6 +627,56 @@ function drawWorld(ctx, cw, ch, dpr) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   dayTint(ctx, cw, ch, d.exterior);
 }
+// ---------- 3D rooms (src/ui/interior3d.ts) ----------
+// On when the 3D setting is on (menu: 3D on). Build mode and the street scene stay 2D.
+function room3dWanted() { return use3d() && !BUILD.on && W.scene && !W.scene.d.exterior && !W.room3dFail; }
+const npcIds = new WeakMap(); let npcSeq = 0;
+function npcId(n) { if (n.emp) return 'e:' + n.emp; let id = npcIds.get(n); if (!id) { id = 'n' + (++npcSeq) + ':' + (n.name || ''); npcIds.set(n, id); } return id; }
+function drawWorld3d(ctx, cw, ch, dpr, dt) {
+  hookRoom3d(); const iv = interior3d(); if (!iv) { W.room3dFail = true; return false; }
+  const sc = W.scene, d = sc.d;
+  iv.setScene(sceneKey(sc.id), d);
+  if (iv.failed) { W.room3dFail = true; return false; }
+  if (!iv.ready) return false; // the 2D room shows while the 3D one loads
+  showRoom3d(true);
+  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
+  people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
+  iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
+  W.basis3d = iv.basis();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+  const P3 = (x, y, z) => iv.project(x, y, z, cw, ch);
+  // exit signs over the doorways
+  for (const e of d.exits) {
+    const r = e.rect, q = P3((r[0] + r[2]) / 2, 0.3, 0.9); if (!q) continue;
+    const t = 'EXIT  ' + e.label; ctx.font = '700 14px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+    const tw = ctx.measureText(t).width + 22;
+    ctx.fillStyle = 'rgba(19,40,74,0.92)'; ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, q[1] - 13, tw, 26, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd76a'; ctx.fillText(t, q[0], q[1] + 5);
+  }
+  // what the staff are up to, and names for people close by
+  for (const n of sc.npcs) { const q = P3(n.x, n.y, n.sit ? 1.45 : 1.95); if (q) drawActivity(ctx, n, q[0], q[1], W.t); }
+  ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+  for (const n of sc.npcs) {
+    if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) continue;
+    const q = P3(n.x, n.y, n.sit ? 1.5 : 2.05); if (!q) continue;
+    const ee = n.emp && G.S.employees.find(e => e.id === n.emp), star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
+    const t = star ? '★ ' + n.name + ' · Employee of the month' : n.name, tw = ctx.measureText(t).width + 14;
+    ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, q[1] - 22, tw, 20, 4); ctx.fill();
+    ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, q[0], q[1] - 8);
+  }
+  return true;
+}
+// drag to swing the room camera, wheel to zoom
+let room3dHooked = false;
+export function hookRoom3d() {
+  if (room3dHooked) return; const cv = document.getElementById('world'); if (!cv) return; room3dHooked = true;
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { if (!W.basis3d || BUILD.on) return; drag = { x: e.clientX, yaw: (window as any).__room3d?.yawOff || 0 }; });
+  addEventListener('pointermove', e => { if (!drag) return; const iv = (window as any).__room3d; if (iv) iv.yawOff = clamp(drag.yaw - (e.clientX - drag.x) * 0.006, -0.75, 0.75); });
+  addEventListener('pointerup', () => { drag = null; });
+  cv.addEventListener('wheel', e => { if (!W.basis3d || BUILD.on || (G.S && G.S.scene === 'city')) return; e.preventDefault(); const iv = (window as any).__room3d; if (iv) iv.zoom = clamp(iv.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.45, 1.6); }, { passive: false });
+}
 function cityWeather(ctx, cw, ch, dt) {
   const vx = W.wox == null ? 0 : C.ox - W.wox, vy = W.woy == null ? 0 : C.oy - W.woy; W.wox = C.ox; W.woy = C.oy;
   const big = Math.abs(vx) > 200 || Math.abs(vy) > 200;
@@ -682,7 +734,8 @@ function worldFrame(ts) {
   const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
   const kh = document.getElementById('keysHint'); if (kh) { const t = G.S && G.S.scene === 'city' ? cityKeysHint() : 'WASD to walk · E to interact · Tab for desk · P to pause · ? all keys'; if (kh.textContent !== t) kh.textContent = t; }
+  if (G.S && G.S.scene === 'city') { showRoom3d(false); W.basis3d = null; }
   if (G.S && G.S.scene === 'city' && C.car) { tickCity(dt); updateCity(dt); drawCity(ctx, cw, ch, dpr); if (!city3dOn() || C.loading) { dayTint(ctx, cw, ch, 'city'); drawCityLights(ctx, cw, ch); } cityWeather(ctx, cw, ch, dt); drawCityMap(ctx, cw, ch, dpr); }
-  else if (hide3d() || W.scene) { updateWorld(dt); if (W.scene) drawWorld(ctx, cw, ch, dpr); }
+  else if (hide3d() || W.scene) { updateWorld(dt); if (W.scene) { if (!(room3dWanted() && drawWorld3d(ctx, cw, ch, dpr, dt))) { showRoom3d(false); W.basis3d = null; drawWorld(ctx, cw, ch, dpr); } } }
   else { ctx.fillStyle = '#17202b'; ctx.fillRect(0, 0, cv.width, cv.height); }
 }

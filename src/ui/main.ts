@@ -359,7 +359,7 @@ $('#btnMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; };
 const soundLabel = () => { $('#mSound').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
 soundLabel();
 $('#mSound').onclick = () => { setSound(!soundOn()); soundLabel(); };
-const c3Label = () => { $('#m3d').textContent = use3d() ? 'City: 3D' : 'City: classic 2D'; };
+const c3Label = () => { $('#m3d').textContent = use3d() ? '3D graphics: on' : '3D graphics: off (classic 2D)'; };
 $('#m3d').onclick = () => { set3d(!use3d()); c3Label(); if (G.S?.scene === 'city') enterScene('city'); }; c3Label();
 // graphics preset for the 3D city (Low / Medium / High), saved in localStorage 'govcon-gfx'; the city applies it live
 $('#mGfx').value = gfxLevel(); $('#mGfx').onchange = (e) => setGfx(e.target.value);
