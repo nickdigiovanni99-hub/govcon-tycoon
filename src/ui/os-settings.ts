@@ -42,7 +42,7 @@ function settingsParts(w) {
   let main = '';
   if (sec === 'look') {
     main = `<h1 class="st-h">Appearance</h1>${card(
-      row('Theme', 'System follows your device. By game time turns dark from 7 PM to 6:30 AM on the game clock.', seg('theme', pr.theme, [['auto', 'System'], ['time', 'By game time'], ['light', 'Light'], ['dark', 'Dark']])) +
+      row('Theme', 'System follows your device. Game clock turns dark from 7 PM to 6:30 AM on the game clock.', seg('theme', pr.theme, [['auto', 'System'], ['time', 'Game clock'], ['light', 'Light'], ['dark', 'Dark']])) +
       row('Accent color', 'Buttons, selections and highlights.', `<div class="st-acc">${ACCENTS.map(([k, n, c]) => `<button class="${pr.accent === k ? 'on' : ''}" style="--c:${c}" data-os="pref" data-v="accent|${k}" aria-label="${n}" aria-pressed="${pr.accent === k}" data-tip="${n}"></button>`).join('')}</div>`) +
       row('Text size', 'Text inside app windows.', seg('font', pr.font, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])) +
       row('Window transparency', 'Lets the wallpaper show through title bars, sidebars and windows in the background.', range('glass', 0, 40, 5, 'Window transparency', '%')) +

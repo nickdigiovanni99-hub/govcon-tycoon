@@ -263,4 +263,5 @@ export const OS_CSS2 = `
 .os-cc-row2 .obtn{flex:1;justify-content:center}
 .os-ti.os-sd svg{width:15px;height:15px}
 @media (prefers-reduced-motion:reduce){.os-bgfx::before,.os-bgfx::after{animation:none!important}}
+.oseg button{white-space:nowrap}
 `;
