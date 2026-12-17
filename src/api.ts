@@ -23,6 +23,7 @@ export * from './sim/rivals';
 export * from './sim/perks';
 export * from './sim/politics';
 export * from './sim/credentials';
+export * from './sim/itops';
 export * from './sim/delivery';
 export * from './sim/goals';
 export * from './config/states';

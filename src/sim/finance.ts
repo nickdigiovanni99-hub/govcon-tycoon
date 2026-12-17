@@ -21,6 +21,7 @@ import { netDaysFor, txFeeFor } from './sled';
 import { agency, buyer, addRel, genOpp } from './opps';
 import { teamStat, deliveryLines } from './roles';
 import { monthlyApps, appCparsLine, appBoost } from './apps';
+import { itBillMult, itMonthLoss } from './itops';
 /** Days sooner agencies pay when billing staff get clean invoices out fast. */
 const billDays = () => Math.round(Math.min(12, 4 * teamStat('f.billing')));
 
@@ -50,7 +51,7 @@ function processContracts(day: number) {
   for (const c of S.contracts) {
     const k = coverage(c, byC);
     // month-end true-up: work the founder or staff did late in the month still gets billed
-    const owed = cents(c.annual / 12 * k.cov * (1 - Math.min(30, (c as any).stopDays || 0) / 30)), adj = cents(owed - (c.billedMonth || 0));
+    const owed = cents(c.annual / 12 * k.cov * (1 - Math.min(30, ((c as any).stopDays || 0) + itMonthLoss()) / 30)), adj = cents(owed - (c.billedMonth || 0));
     if (adj > 0.005) { post(S, { d: day, a: 'revenue', pl: adj, cash: 0, c: c.id, m: 'Month-end billing adjustment: ' + c.title }); (S.arq ||= []).push({ due: day + B.finance.paymentDays - billDays(), amt: adj, c: c.id, m: c.title }); S.ar = cents(S.ar + adj); }
     billed += Math.max(owed, c.billedMonth || 0); c.billedMonth = 0;
     if (c.monthsDone === 0 && c.months > 2) { c.monthsDone++; c.selfDays = 0; continue; } // transition month, no rating yet
@@ -102,7 +103,7 @@ export function dailyFinance(day: number) {
   for (const c of S.contracts) {
     if (isStopped(c)) { (c as any).stopDays = ((c as any).stopDays || 0) + 1; continue; }
     const k = coverage(c);
-    const rev = cents(c.annual * perDay * k.cov);
+    const rev = cents(c.annual * perDay * k.cov * itBillMult(day));
     if (!rev) continue;
     post(S, { d: day, a: 'revenue', pl: rev, cash: 0, c: c.id, m: c.title });
     c.billedMonth = cents((c.billedMonth || 0) + rev);

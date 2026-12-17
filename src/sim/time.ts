@@ -30,6 +30,7 @@ import { pruneTalk } from './talk';
 import { dailyApps } from './apps';
 import { dailyWeb } from './web';
 import { dailyNet } from './network';
+import { dailyIT } from './itops';
 
 function dailyTick() {
   if ((G.S as any).auto) (G.S as any).auto.on = false; // the founder autopilot was retired: hire people instead
@@ -44,7 +45,7 @@ function dailyTick() {
   dailyCareer();
   if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
-  dailyPeople(); dailyCreds();
+  dailyPeople(); dailyCreds(); dailyIT();
   dailyMeetings(); dailyReports(); pruneTalk();
   dailyAcq();
   if (S.lastWorkout == null || S.day - S.lastWorkout > E.decayAfterDays) S.fitness = Math.max(0, +(S.fitness - E.decayPerDay).toFixed(2));

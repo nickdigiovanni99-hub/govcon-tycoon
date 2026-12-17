@@ -18,6 +18,7 @@ import { RIVALS, BUYERS } from '../config/content';
 import { tally } from './backoffice';
 import { teamLog, personTally, leadLoads, leadPool, needsDirection } from './leads';
 import { teamStat, decider } from './roles';
+import { itJoin, itLeave } from './itops';
 const rivalName = () => { const r: any = G.rng.pick(RIVALS as any); return r.name || r; };
 
 export function randomLook(): Look { return makeLook(() => G.rng.next()); }
@@ -59,7 +60,7 @@ export function hireOffStreet(c: Person, contractId: string | null) {
   const ct = contractId ? S.contracts.find(x => x.id === contractId && !x.terminated) : null;
   c.mode = c.wantsMode === 'onsite' || c.wantsMode === 'hybrid' ? (seatsUsed() < totalSeats() ? c.wantsMode as any : 'remote') : 'remote';
   c.assign = ct ? 'c:' + ct.id : 'bench'; c.hiredDay = S.day; c.morale = 76; (c as any).street = true;
-  S.employees.push(c); S.stats.hires++; bringContacts(c); staffChanged();
+  S.employees.push(c); S.stats.hires++; bringContacts(c); staffChanged(); itJoin(c);
   log(`You recruited ${c.name} off the street as ${titleOf(c)} at ${money(c.salary)}${ct ? `, starting on ${ct.title}` : ''}. No placement fee.`, 'good');
   return '';
 }
@@ -81,12 +82,12 @@ export function hire(cid: string, mode: Person['mode']) {
   if (fee) post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Placement fee: ' + c.name });
   c.mode = mode; c.hiredDay = S.day; c.morale = c.wantsMode === mode || c.wantsMode === 'any' ? 78 : 62;
   S.candidates = S.candidates.filter(x => x.id !== cid);
-  S.employees.push(c); S.stats.hires++; bringContacts(c);
+  S.employees.push(c); S.stats.hires++; bringContacts(c); itJoin(c);
   log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ''}.`, 'good');
 }
 export function fire(eid: string) {
   const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return;
-  S.employees = S.employees.filter(x => x.id !== eid);
+  S.employees = S.employees.filter(x => x.id !== eid); itLeave(e);
   const sev = Math.round(e.salary / 52 * B.people.severanceWeeks);
   post(S, { d: S.day, a: 'severance', pl: -sev, cash: -sev, m: 'Severance: ' + e.name });
   S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
@@ -130,6 +131,7 @@ export function dailyPeople() {
       log(`${e.name} (${titleOf(e)}) resigned. Morale was ${Math.round(e.morale)}. Exit interview: ${why.toLowerCase()}.`, 'bad');
     }
   }
+  for (const e of S.employees) if ((e as any).quit) itLeave(e);
   S.employees = S.employees.filter(e => !(e as any).quit);
 }
 
@@ -214,7 +216,7 @@ export function offer(rid: string, aid: string) {
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
   a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); }
-  S.employees.push(a); S.stats.hires++; bringContacts(a);
+  S.employees.push(a); S.stats.hires++; bringContacts(a); itJoin(a);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
   r.seats--; if (r.seats <= 0) closeReq(r.id);
