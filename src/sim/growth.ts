@@ -132,6 +132,9 @@ function talentReport(ups: string[], ready: string[]) {
   if (waiting.length) b.push(`Still waiting on a promotion: ${waiting.length}.${h.tier >= 2 ? ' Our monthly promotion cycle moves the longest waiting up after two months.' : ' I can flag them, but you approve promotions in HR.'}`);
   if (passed.length) b.push(`Feeling passed over: ${list(passed.map(e => `${e.name} (${Math.round((S.day - (e as any).ready) / 30)} mo)`), 5)}. Morale drops the longer they wait, and they are the ones rivals call.`);
   if (big.size) b.push(`${big.size} team${big.size > 1 ? 's are' : ' is'} too big for one lead. Add a manager or split the work (Team, Org chart).`);
+  const hot: string[] = []; { const O = org(); for (const [a, g] of O.groups) { const l = O.lead.get(a); if (l && a !== 'bench' && g.length >= 3 && traitOf(l) === 'hothead') hot.push(l.name); } }
+  const me = hot.indexOf(h.lead.name); if (me >= 0) hot.splice(me, 1);
+  if (hot.length || me >= 0) b.push(`${hot.length ? `Hotheaded team leads: ${list(hot, 4)}.${me >= 0 ? ' I am told I am one of them.' : ''}` : 'I am told I am a hotheaded team lead.'} Their teams feel it. A few one-on-ones, a week apart, usually cool them down.`);
   if (gone.length) b.push(`Left in the last 30 days: ${gone.length}. Most common reason in exit interviews: ${top[0].toLowerCase()}${top[1] > 1 ? ` (${top[1]})` : ''}.`);
   if (lone.length) b.push(`${lone.length} junior${lone.length > 1 ? 's' : ''} or intern${lone.length > 1 ? 's' : ''} could have a mentor and don't: ${list(lone.map(e => e.name), 4)}. A mentor roughly doubles how fast they grow (Team, skill column).`);
   sendMail({ t: 'note', f: 'e:' + h.lead.id, s: `Talent report: ${passed.length ? `${passed.length} passed over` : ready.length ? `${ready.length} ready to move up` : ups.length ? `${ups.length} grew this month` : 'all steady'}`, h: 9.2, b: b.join('\n\n') + `\n\n${h.lead.name}` });
