@@ -41,6 +41,9 @@ function typeFns() {
   if (H.type === 'proposal') { const p = S.props.find(x => x.id === H.prop && !x.submitted); return p ? [...new Set(p.opp.lcats.map(l => l.fn))] : []; }
   return null;
 }
+/** Short forms people search by: CFO, CISO, SVP, VP, GC, PM. */
+const SMALL = new Set(['of', 'and', 'the', 'for', 'to', 'in']);
+const acro = (title, q) => { if (!/^[a-z]{2,5}$/.test(q)) return false; const a = title.split(/[\s-]+/).filter(w => w && !SMALL.has(w.toLowerCase())).map(w => w[0].toLowerCase()).join(''); return a === q || (q.length >= 3 && a.startsWith(q)) || (q.length >= 2 && a.includes(q) && /^s?vp$/.test(q)); };
 function positions() {
   const q = H.q.trim().toLowerCase(), fns = typeFns(), D = A.DEPARTMENTS.find(d => d.id === H.dept);
   return A.POSITIONS.filter(p => {
@@ -50,7 +53,7 @@ function positions() {
     if (H.lv && p.level !== H.lv) return false;
     if (H.own && !ownWork(p.level)) return false;
     if (H.remote && !remoteOk(p)) return false;
-    if (q) { const r = A.ROLE[A.roleIdFor(p.fn, p.level, p.title)]; if (!(p.title.toLowerCase().includes(q) || FUNCTIONS[p.fn].name.toLowerCase().includes(q) || (r && (r.name.toLowerCase().includes(q) || r.does.toLowerCase().includes(q))))) return false; }
+    if (q) { const r = A.ROLE[A.roleIdFor(p.fn, p.level, p.title)]; if (!(p.title.toLowerCase().includes(q) || acro(p.title, q) || FUNCTIONS[p.fn].name.toLowerCase().includes(q) || (r && (r.name.toLowerCase().includes(q) || r.does.toLowerCase().includes(q))))) return false; }
     return true;
   });
 }
@@ -115,7 +118,7 @@ function listHTML() {
   const ps = positions(), fns = typeFns();
   if (fns && !fns.length) return `<p class="empty">${H.type === 'contract' ? 'Pick a contract to see its seats.' : 'Pick a proposal to see the people it needs.'}</p>`;
   if (!ps.length) return `<p class="empty">Nothing matches. Clear the search or filters.</p>`;
-  const head = H.q ? `<p class="hx-res">${ps.length} position${ps.length === 1 ? '' : 's'} match "${esc(H.q)}" across every department.</p>` : fns ? `<p class="hx-res">${H.type === 'contract' ? 'Seats this contract needs' : 'People this bid needs'}: ${fns.map(f => esc(FUNCTIONS[f].name)).join(', ')}.</p>` : '';
+  const head = H.q ? `<p class="hx-res">${ps.length} position${ps.length === 1 ? ' matches' : 's match'} "${esc(H.q)}" across every department.</p>` : fns ? `<p class="hx-res">${H.type === 'contract' ? 'Seats this contract needs' : 'People this bid needs'}: ${fns.map(f => esc(FUNCTIONS[f].name)).join(', ')}.</p>` : '';
   return head + TIERS.map(t => { const rows = ps.filter(p => t.lv.includes(p.level)); if (!rows.length) return '';
     return `<section class="hx-tier"><h3>${t.name}<small>${t.what} ${rows.length} title${rows.length === 1 ? '' : 's'}.</small></h3>${rows.map(rowHTML).join('')}</section>`; }).join('');
 }

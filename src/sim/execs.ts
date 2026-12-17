@@ -395,6 +395,8 @@ export function dailyExecs() {
     }
     if (t.leave && day >= t.leave) { log(`${e.name} (${titleOf(e)}) left for a competitor.`, 'bad'); const ids = execOrg(e.id).slice(); S.employees = S.employees.filter((x: Person) => x !== e); S.stats.quits++; ((S.exits ||= []) as any[]).push({ d: day, why: 'Took a bigger job elsewhere', fn: e.fn }); roster.delete(e.id); staffChanged(); poach(e, ids, false); continue; }
   }
+  // decisions nobody made by the deadline: the last option happens on its own
+  for (const d of execDecisions().slice()) if (day > d.until) decideExec(d.id, d.opts.length - 1);
   if (isWeekend(day) || day % 3) return;
   // at most one new story moment every two weeks, picked from what this group of executives would actually do
   if (day - (S.xdLast || 0) < 14 || execDecisions().length >= 3) return;
