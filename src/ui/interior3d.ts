@@ -131,6 +131,7 @@ export class Interior3D {
   bodies = new Map<string, Body>(); w = 8; d = 6;
   yawOff = 0; zoom = 1; tgt = new THREE.Vector3(); doors: THREE.Mesh[] = []; glows: THREE.MeshStandardMaterial[] = []; glass: THREE.MeshStandardMaterial[] = [];
   canvas: HTMLCanvasElement;
+  panelPx = 0; offPx = -1; cat: THREE.Group | null = null; ghost = new THREE.Group(); ghostSig = ''; hideU: string | null = null; ray = new THREE.Raycaster();
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -143,7 +144,7 @@ export class Interior3D {
     const s = this.sun = new THREE.DirectionalLight('#fff0d8', 2.4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     s.shadow.bias = -0.0005; s.shadow.normalBias = 0.03; this.scene.add(s, s.target);
     this.fill = new THREE.PointLight('#ffe2b8', 0, 14, 1.6); this.scene.add(this.fill);
-    this.scene.add(this.room);
+    this.scene.add(this.room, this.ghost);
   }
   /** Rebuild the room when the scene, its layout or its props change. */
   async setScene(key: string, d: any) {
@@ -154,6 +155,7 @@ export class Interior3D {
     try {
       const [shell, cat] = await Promise.all([loadGlb(key), d.layout ? loadGlb('catalog') : Promise.resolve(null)]);
       if (this.sig !== sig) return;
+      if (cat) this.cat = cat;
       this.room.clear(); this.doors = []; this.glows = []; this.glass = [];
       const keep = new Set(d.props.filter((p: any) => !p.cat).map((p: any) => THREE.PropertyBinding.sanitizeNodeName('p:' + p.id)));
       for (const ch of shell.children) {
@@ -226,6 +228,7 @@ export class Interior3D {
       b.mo.update(dt, p.moving ? Math.min(v, 3) : 0, 0, dist < 8 ? 0 : 1);
     }
     for (const [id, b] of this.bodies) if (!live.has(id)) { if (b.o) b.o.visible = false; if (now - b.seen > 60000) { if (b.o) b.o.removeFromParent(); this.bodies.delete(id); } }
+    for (const o of this.room.children) if (o.userData.u) o.visible = o.userData.u !== this.hideU;
     // light by the hour: daylight through the windows, warm lamps after dark
     const day = hour >= 7 && hour <= 18 ? 1 : hour > 18 && hour < 20 ? 1 - (hour - 18) / 2 : hour > 5 && hour < 7 ? (hour - 5) / 2 : 0;
     this.sun.intensity = 0.12 + 2.3 * day; this.sun.color.set(day > 0.5 ? '#fff0d8' : day > 0.05 ? '#ffb877' : '#8fa6d0');
@@ -244,7 +247,37 @@ export class Interior3D {
     const cx = Math.cos(yaw) * Math.cos(pitch), cz = -Math.sin(yaw) * Math.cos(pitch);
     this.cam.position.set(this.tgt.x + cx * dist, this.tgt.y + Math.sin(pitch) * dist, this.tgt.z + cz * dist);
     this.cam.lookAt(this.tgt);
+    // keep the room clear of the build panel on the right
+    if (this.offPx !== this.panelPx || sz.x !== cw) { this.offPx = this.panelPx; if (this.panelPx) this.cam.setViewOffset(cw, ch, this.panelPx / 2, 0, cw, ch); else this.cam.clearViewOffset(); }
     r.render(this.scene, this.cam);
+  }
+  // ---------- build mode ----------
+  private ndc(mx: number, my: number, cw: number, ch: number) { return new THREE.Vector2(mx / cw * 2 - 1, -(my / ch) * 2 + 1); }
+  /** Screen point (CSS px) to the floor, in scene metres. */
+  floorAt(mx: number, my: number, cw: number, ch: number): [number, number] | null {
+    this.ray.setFromCamera(this.ndc(mx, my, cw, ch), this.cam);
+    const hit = new THREE.Vector3(); if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return null;
+    return [hit.x, -hit.z];
+  }
+  /** The placed piece (its layout id) under a screen point. */
+  pickU(mx: number, my: number, cw: number, ch: number): string | null {
+    this.ray.setFromCamera(this.ndc(mx, my, cw, ch), this.cam);
+    const hits = this.ray.intersectObjects(this.room.children.filter(o => o.userData.u && o.visible), true);
+    for (const h of hits) { let o: THREE.Object3D | null = h.object; while (o && !o.userData.u) o = o.parent; if (o) return o.userData.u; }
+    return null;
+  }
+  /** The piece being placed, as a see-through green (fits) or red (does not) model. */
+  setGhost(parts: { s: string; r: number; x: number; y: number }[] | null, ok: boolean) {
+    const sig = parts ? parts.map(p => `${p.s}@${p.x.toFixed(2)},${p.y.toFixed(2)},${p.r}`).join(';') + (ok ? '+' : '-') : '';
+    if (sig === this.ghostSig) return; this.ghostSig = sig;
+    this.ghost.clear(); if (!parts || !this.cat) return;
+    const m = ok ? GHOST_OK : GHOST_BAD;
+    for (const p of parts) {
+      const r = ((Math.round(p.r) % 360) + 360) % 360, face = this.cat.getObjectByName(p.s + '_' + r), node = face || this.cat.getObjectByName(p.s); if (!node) continue;
+      const o = node.clone(); o.position.set(p.x, 0.01, -p.y); o.rotation.set(0, face ? 0 : r * Math.PI / 180, 0);
+      o.traverse((x: any) => { if (x.isMesh) { x.material = m; x.castShadow = false; x.receiveShadow = false; } });
+      this.ghost.add(o);
+    }
   }
   /** Floor directions for the keys: screen right and screen up, in scene (x, y). */
   basis() {
@@ -263,6 +296,8 @@ export class Interior3D {
 }
 
 const SIT_BACK = 0.2;
+const GHOST_OK = new THREE.MeshStandardMaterial({ color: '#46be78', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#1d5a35', emissiveIntensity: 0.4 });
+const GHOST_BAD = new THREE.MeshStandardMaterial({ color: '#dc463c', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#5a1d1d', emissiveIntensity: 0.4 });
 const NIGHT_GLASS = new THREE.Color('#0d1626');
 let IV: Interior3D | null = null;
 export function interior3d(): Interior3D | null {

@@ -235,11 +235,13 @@ function toFloor(mx, my) {
   const a = m[0][0], b = m[0][1], c = m[1][0], e = m[1][1], u = sx - m[0][3], v = sy - m[1][3], det = a * e - b * c;
   return [(u * e - b * v) / det, (a * v - c * u) / det];
 }
+const room3d = () => W.basis3d ? (window as any).__room3d : null;
 function onMove(ev) {
   if (!BUILD.on || !W.scene) return;
-  const r = ev.currentTarget.getBoundingClientRect(), p = toFloor(ev.clientX - r.left, ev.clientY - r.top); if (!p) return;
+  const r = ev.currentTarget.getBoundingClientRect(), iv = room3d(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const p = iv ? iv.floorAt(mx, my, r.width, r.height) : toFloor(mx, my); if (!p) return;
   B.mx = p[0]; B.my = p[1];
-  if (!cur()) { const sp = scenePx(ev), h = sp && pickAt(sp[0], sp[1]); BUILD.hover = h ? h.u : null; ev.currentTarget.style.cursor = h ? 'grab' : ''; return; }
+  if (!cur()) { const sp = iv ? null : scenePx(ev), h = iv ? { u: iv.pickU(mx, my, r.width, r.height) } : sp && pickAt(sp[0], sp[1]); BUILD.hover = h && h.u ? h.u : null; ev.currentTarget.style.cursor = BUILD.hover ? 'grab' : ''; return; }
   ev.currentTarget.style.cursor = 'grabbing';
   const nx = Math.round(p[0] / GRID) * GRID, ny = Math.round(p[1] / GRID) * GRID;
   if (nx !== B.x || ny !== B.y) { B.x = nx; B.y = ny; const was = B.why; check(); if (was !== B.why) renderPanel(); }
@@ -257,7 +259,8 @@ function onClick(ev) {
     refreshScene(); check(); renderPanel(); return;
   }
   // pick up the piece you clicked on: its visible pixels, front-most first
-  const sp = scenePx(ev); const hit = sp && pickAt(sp[0], sp[1]);
+  const iv = room3d(), rr = ev.currentTarget.getBoundingClientRect(); let hit;
+  if (iv) { const u = iv.pickU(ev.clientX - rr.left, ev.clientY - rr.top, rr.width, rr.height); hit = u ? { u } : null; } else { const sp = scenePx(ev); hit = sp && pickAt(sp[0], sp[1]); }
   if (!hit) return;
   BUILD.hover = null;
   const it = A.roomItems(B.key).find(i => i.u === hit.u); if (!it) return;
@@ -272,7 +275,7 @@ export function buildKey(e) {
   return false;
 }
 // the ghost of what you are placing, tinted green where it fits and red where it does not
-BUILD.draw = (ctx, d, P) => {
+BUILD.draw = (ctx, d, P, iv = null) => {
   if (BUILD.hover && !cur()) {
     for (const p of d.props) if (p.u === BUILD.hover) {
       const f = p.foot, q = [P(d, f[0], f[1]), P(d, f[2], f[1]), P(d, f[2], f[3]), P(d, f[0], f[3])];
@@ -280,12 +283,13 @@ BUILD.draw = (ctx, d, P) => {
       ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   }
-  const gp = ghost(); if (!gp.length) return;
+  const gp = ghost(); if (iv) iv.setGhost(gp.length ? gp.map(p => ({ s: p.s, r: p.r, x: p.x, y: p.y })) : null, B.ok); if (!gp.length) return;
   for (const p of gp) {
     const f = p.foot, q = [P(d, f[0], f[1]), P(d, f[2], f[1]), P(d, f[2], f[3]), P(d, f[0], f[3])];
     ctx.fillStyle = B.ok ? 'rgba(70,190,120,0.30)' : 'rgba(220,70,60,0.34)'; ctx.strokeStyle = B.ok ? '#3fbf78' : '#e0483c'; ctx.lineWidth = 2;
     ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  if (iv) return; // the 3D room shows the ghost as a model
   ctx.globalAlpha = 0.78;
   for (const p of gp) { const im = catImg(p.ai || 0); if (im.complete && im.naturalWidth) ctx.drawImage(im, p.a[0], p.a[1], p.a[2], p.a[3], p.px[0], p.px[1], p.a[2], p.a[3]); }
   ctx.globalAlpha = 1;

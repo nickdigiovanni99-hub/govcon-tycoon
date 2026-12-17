@@ -628,23 +628,25 @@ function drawWorld(ctx, cw, ch, dpr) {
   dayTint(ctx, cw, ch, d.exterior);
 }
 // ---------- 3D rooms (src/ui/interior3d.ts) ----------
-// On when the 3D setting is on (menu: 3D on). Build mode and the street scene stay 2D.
-function room3dWanted() { return use3d() && !BUILD.on && W.scene && !W.scene.d.exterior && !W.room3dFail; }
+// On when the 3D setting is on (menu: 3D graphics). The street scene stays 2D. Build mode works in 3D too (build.ts asks room3d for picks).
+function room3dWanted() { return use3d() && W.scene && !W.scene.d.exterior && !W.room3dFail; }
 const npcIds = new WeakMap(); let npcSeq = 0;
 function npcId(n) { if (n.emp) return 'e:' + n.emp; let id = npcIds.get(n); if (!id) { id = 'n' + (++npcSeq) + ':' + (n.name || ''); npcIds.set(n, id); } return id; }
 function drawWorld3d(ctx, cw, ch, dpr, dt) {
   hookRoom3d(); const iv = interior3d(); if (!iv) { W.room3dFail = true; return false; }
   const sc = W.scene, d = sc.d;
-  iv.setScene(sceneKey(sc.id), d);
+  iv.setScene(sceneKey(sc.id), d); iv.panelPx = BUILD.on ? Math.min(420, (document.getElementById('build') as HTMLElement)?.offsetWidth || 420) : 0;
   if (iv.failed) { W.room3dFail = true; return false; }
   if (!iv.ready) return false; // the 2D room shows while the 3D one loads
   showRoom3d(true);
   const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
-  W.basis3d = iv.basis();
+  W.basis3d = iv.basis(); W.cw = cw; W.ch = ch;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
   const P3 = (x, y, z) => iv.project(x, y, z, cw, ch);
+  iv.hideU = BUILD.on ? BUILD.hide : null;
+  if (BUILD.on) { BUILD.draw(ctx, d, (_d, x, y, z = 0) => P3(x, y, z) || [-9999, -9999], iv); return true; } else iv.setGhost(null, false);
   // exit signs over the doorways
   for (const e of d.exits) {
     const r = e.rect, q = P3((r[0] + r[2]) / 2, 0.3, 0.9); if (!q) continue;
