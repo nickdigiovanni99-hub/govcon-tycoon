@@ -614,9 +614,10 @@ function drawWorld(ctx, cw, ch, dpr) {
   ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
   sc.npcs.forEach(n => {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) return;
-    const [x, y] = P(d, n.x, n.y, 1.95); const t = n.name, tw = ctx.measureText(t).width + 14;
+    const [x, y] = P(d, n.x, n.y, 1.95); const ee = n.emp && G.S.employees.find(e => e.id === n.emp) as any, star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
+    const t = star ? '★ ' + n.name + ' · Employee of the month' : n.name, tw = ctx.measureText(t).width + 14;
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 22, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(t, x, y - 8);
+    ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, x, y - 8);
   });
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   dayTint(ctx, cw, ch, d.exterior);
