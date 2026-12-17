@@ -34,5 +34,6 @@ export function dateLabel(day: number, opts?: Intl.DateTimeFormatOptions) {
   if (v === undefined) { if (DL.size > 4000) DL.clear(); v = gameDate(day).toLocaleDateString('en-US', opts || { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); DL.set(k, v); }
   return v;
 }
-export function clockLabel(h: number) { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); const h12 = ((hh + 11) % 12) + 1; return `${h12}:${String(mm).padStart(2, '0')} ${hh % 24 < 12 ? 'AM' : 'PM'}`; }
+/** Floors to the minute, so it never shows 7:60. */
+export function clockLabel(h: number) { const t = Math.floor(h * 60 + 1e-6), hh = Math.floor(t / 60), mm = t % 60; const h12 = ((hh + 11) % 12) + 1; return `${h12}:${String(mm).padStart(2, '0')} ${hh % 24 < 12 ? 'AM' : 'PM'}`; }
 export function isWeekend(day: number) { const d = gameDate(day).getDay(); return d === 0 || d === 6; }
