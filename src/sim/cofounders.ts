@@ -11,7 +11,7 @@ import { dropProp } from './bids';
 import { profileOf, prel } from './partners';
 import { FUNCTIONS, PRIMES } from '../config/content';
 import { nextLevel } from '../config/positions';
-import { PERS, cofPerson, genCofCands, marketSalary, type Pers, type CofCand } from './setup';
+import { PERS, cofPerson, genCofCands, marketSalary, dayRoll, type Pers, type CofCand } from './setup';
 import { companyValue } from './exit';
 import type { Person } from '../core/state';
 
@@ -55,7 +55,7 @@ export function dailyCofounders() {
     e.morale = Math.max(e.morale, 40 + e.cof.trust * 0.5);
     // the salary steps up once the company can afford it
     // pay follows the company: equity only until revenue arrives, a reduced salary, then a real one at $3M
-    const t = ttm(), step = t >= 3e6 ? 2 : t >= 250000 ? 1 : 0, pay = [0, 0.35, 0.65][step];
+    const t = ttm(), step = t >= 3e6 ? 2 : t >= 750000 ? 1 : 0, pay = [0, 0.35, 0.65][step];
     if (step > (e.cof.step || 0) && !e.cof.raised) { e.cof.step = step; const ns = Math.round(e.cof.market * pay / 1000) * 1000; if (ns > e.salary) { e.salary = ns; log(`${e.name} now draws ${money(ns)} a year${step === 2 ? ', a real salary now that revenue passed $3M' : ', now that money is coming in'}.`, 'good'); note(`${first(e)} started drawing ${step === 2 ? 'a real' : 'a reduced'} salary.`); } if (step === 2) e.cof.raised = true; }
   }
   // a co-founder does not sit on the bench while a contract is short: they take a seat themselves
@@ -138,12 +138,12 @@ function leaveCard(e: any): CofDecision {
 }
 
 // ---------- someone new wants in ----------
-function joinCheck() {
+function joinCheck(force = '') {
   const S: any = G.S, s = st();
-  if (S.day < 240 || (s.lastJoin && S.day - s.lastJoin < 500) || cofs().length >= 4 || !G.rng.chance(1 / 700)) return;
+  if (!force && (S.day < 240 || (s.lastJoin && S.day - s.lastJoin < 500) || cofs().length >= 4 || !dayRoll('join', 1 / 700))) return;
   s.lastJoin = S.day;
   const warm = PRIMES.filter(c => prel(c) >= 30), key = S.employees.filter((e: any) => !e.cof && (['vp', 'svp', 'c'].includes(e.level) || e.skill >= 8) && S.day - (e.hiredDay ?? 0) > 270);
-  if (key.length && (!warm.length || G.rng.chance(0.5))) {
+  if (key.length && force !== 'buyin' && (force === 'askequity' || !warm.length || G.rng.chance(0.5))) {
     const e: any = G.rng.pick(key), eq = Math.round(Math.min(0.08, Math.max(0.03, 0.02 + e.skill * 0.006)) * 100) / 100;
     push({ id: G.rng.id(), eid: undefined, kind: 'askequity', until: S.day + 12, title: `${e.name} asks for equity`, data: { hid: e.id, eq },
       text: `${e.name}, your ${titleOf(e)}, asked for ${Math.round(eq * 100)}% of the company: "I have been acting like a founder. I would like to own like one." Say yes and they become a co-founder.`,
@@ -244,7 +244,7 @@ export const cofPersText = (p: Pers) => PERS[p];
 /** Test and debug hook: bring on a co-founder event now ('buyin', 'askequity', 'leave', 'arc'). */
 export function forceCofEvent(kind: string) {
   const S: any = G.S, s = st();
-  if (kind === 'buyin' || kind === 'askequity') { const keep = { day: S.day, lj: s.lastJoin }; s.lastJoin = undefined; const ch = G.rng.chance; (G.rng as any).chance = () => true; const d0 = S.day; if (S.day < 240) S.day = 240; try { joinCheck(); } finally { (G.rng as any).chance = ch; S.day = d0; } void keep; }
+  if (kind === 'buyin' || kind === 'askequity') joinCheck(kind);
   else if (kind === 'leave') { const e: any = cofs()[0]; if (e) { e.cof.trust = 10; push(leaveCard(e)); } }
   else if (kind === 'arc') { const e: any = cofs()[0]; if (e) { const j = e.cof.joined; e.cof.joined = S.day - 1000; const b = arcBeat(e); e.cof.joined = j; if (b) { e.cof.beats++; push(b); } } }
   changed();

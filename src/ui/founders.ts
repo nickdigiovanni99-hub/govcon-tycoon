@@ -36,7 +36,7 @@ function cofParts(w) {
       <p class="fx-story">${esc(c.story)}</p>
       <span class="fx-tags"><i class="p-${c.pers}" data-tip="${esc(p.text)}">${p.name}</i>${c.late === 'buyin' ? '<i>Bought in</i>' : c.late === 'equity' ? '<i>Earned a stake</i>' : '<i>Founding team</i>'}${e.clearance !== 'None' ? `<i>${e.clearance}</i>` : ''}</span>
       <dl class="odl"><dt>Owns</dt><dd><b>${pct(c.equity)}</b>, worth about ${moneyShort(c.equity * A.companyValue().value)} today</dd>
-        <dt>Put in</dt><dd>${c.capital ? money(c.capital) : 'Time, no cash'}</dd><dt>Salary</dt><dd>${e.salary ? money(e.salary) : 'None yet, working for equity'}${c.raised ? '' : e.salary ? ' (reduced until $3M in revenue)' : ' (a reduced salary starts at $250k in revenue)'}</dd>
+        <dt>Put in</dt><dd>${c.capital ? money(c.capital) : 'Time, no cash'}</dd><dt>Salary</dt><dd>${e.salary ? money(e.salary) : 'None yet, working for equity'}${c.raised ? '' : e.salary ? ' (reduced until $3M in revenue)' : ' (a reduced salary starts at $750k in revenue)'}</dd>
         <dt>Skill</dt><dd>${e.skill} of 10 in ${esc(A.FUNCTIONS[e.fn].name.toLowerCase())}</dd><dt>Since</dt><dd>${day(c.joined)}</dd></dl>
       <div class="fx-trust"><span>Trust</span><i><b style="width:${tr}%;background:${tr < 30 ? 'var(--red)' : tr < 55 ? 'var(--amber)' : 'var(--green)'}"></b></i><em>${Math.round(tr)}</em></div>
       <div class="fx-acts">${btn(`Buy out their stake (${moneyShort(cost)})`, 'cfbuy', e.id, '', S.cash < cost, S.cash < cost ? `You need ${money(cost)} in company cash.` : `${e.name.split(' ')[0]} leaves; their ${pct(c.equity)} comes back to you.`)}</div></div></section>`;
@@ -61,11 +61,11 @@ function valueParts(w) {
   const max = Math.max(0.2, ...v.drivers.map(d => Math.abs(d.eff)));
   const drv = v.drivers.map(d => `<tr><td><b>${esc(d.name)}</b><small>${esc(d.detail)}</small></td><td class="fx-eff"><span class="fx-db"><i class="${d.eff >= 0 ? 'up' : 'dn'}" style="width:${Math.abs(d.eff) / max * 50}%;${d.eff >= 0 ? 'left:50%' : `right:50%`}"></i></span></td><td class="num ${d.eff > 0 ? 'up' : d.eff < 0 ? 'dn' : ''}">${d.eff > 0 ? '+' : ''}${d.eff.toFixed(2)}x</td></tr>`).join('');
   const offer = o => `<section class="ocard fx-off"><div class="fx-offh"><div><small>${o.via === 'banker' ? 'Bid from the sale process' : 'Unsolicited offer'} · expires ${day(o.until)}</small><h2>${esc(o.buyer)} · ${moneyShort(o.price)}</h2><p>${esc(o.note)}</p></div><b class="fx-mult">${v.ttm ? (o.price / v.ttm).toFixed(2) + 'x' : ''}<small>revenue</small></b></div>
-    <dl class="odl"><dt>Cash at close</dt><dd>${money(o.price * o.cashPct)} (${pct(o.cashPct)})</dd>
+    <dl class="odl"><dt>Cash at close</dt><dd>${money(o.price - o.earnout)} (${pct(o.cashPct)})</dd>
       <dt>Earnout</dt><dd>${o.earnout ? `${money(o.earnout)} if next year's revenue reaches ${moneyShort(o.earnTarget)}` : 'None'}</dd>
       <dt>Retention</dt><dd>${o.retain.length ? esc(o.retain.join(', ')) : 'Key staff'} stay ${o.retention} months</dd>
       <dt>Non-compete</dt><dd>${o.nonCompete} years${o.agencies.length ? ` at ${esc(o.agencies.map(a => A.AGENCIES.find(x => x.id === a)?.name || a).join(', '))}` : ''}</dd>
-      <dt>Your share</dt><dd><b>${money(o.price * o.cashPct * mine)}</b> at close${o.earnout ? `, up to ${money(o.earnout * mine)} more` : ''}${o.via === 'banker' ? `, before the banker's ${A.BANKER.success * 100}% fee` : ''}</dd></dl>
+      <dt>Your share</dt><dd><b>${money((o.price - o.earnout) * mine)}</b> at close${o.earnout ? `, up to ${money(o.earnout * mine)} more` : ''}${o.via === 'banker' ? `, before the banker's ${A.BANKER.success * 100}% fee` : ''}</dd></dl>
     <div class="fx-acts">${btn('Accept and sell', 'xacc', o.id, 'pri')}${o.countered ? '' : btn('Ask for more cash at close', 'xcnt', o.id + '|cash') + btn('Ask for a higher price', 'xcnt', o.id + '|price') + btn('Ask for a shorter non-compete', 'xcnt', o.id + '|noncompete')}${btn('Decline', 'xdec', o.id)}</div></section>`;
   const sell = S.sold ? '' : `<section class="ocard"><h2>Selling the company</h2>
     ${offers.length ? offers.map(offer).join('') : `<p class="sub">${v.ttm >= A.EXIT_MIN_TTM ? 'No offers on the table. Larger firms call now and then; a banker can run a sale process and bring several bids.' : `Buyers start calling once yearly revenue passes ${moneyShort(A.EXIT_MIN_TTM)}. A banker will take you on at ${moneyShort(A.BANKER.minTtm)}.`}</p>`}

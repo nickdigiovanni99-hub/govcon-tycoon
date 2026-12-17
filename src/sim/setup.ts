@@ -103,6 +103,13 @@ export function genCofCands(seed: number, n = 6, exclude: string[] = []): CofCan
   }
   return out;
 }
+/** A daily chance roll that does not draw from the game's main random stream, so rare founder events (a buy-in offer,
+ *  an inbound acquirer, an old colleague calling) leave the rest of the simulation unchanged on days they do not fire. */
+export function dayRoll(salt: string, p: number) {
+  const S: any = G.S; let h = ((S.seed >>> 0) ^ Math.imul(S.day + 1, 0x9e3779b1)) >>> 0;
+  for (let i = 0; i < salt.length; i++) h = Math.imul(h ^ salt.charCodeAt(i), 0x01000193) >>> 0;
+  return prng(h)() < p;
+}
 export const bgName = (id: string) => BACKGROUNDS.find(b => b.id === id)?.name || id;
 
 // ---------- difficulty ----------

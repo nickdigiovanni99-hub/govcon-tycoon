@@ -7,6 +7,7 @@ import { G, log, toast, money, gameDate } from './ctx';
 import { AGENCIES, BACKGROUNDS } from '../config/content';
 import type { GameState, Person } from '../core/state';
 import { netState } from './network';
+import { dayRoll } from './setup';
 
 export interface LegacyRec { gen: number; company: string; buyer: string; kind: string; foundedYear: number; years: number; price: number; proceeds: number; peakRev: number; wins: number; heads: number; cofs: string[]; lesson: string[] }
 export interface Alumnus { name: string; look: any; fn: any; level: string; title?: string; skill: number; clearance: string; was: string; company: string }
@@ -82,7 +83,7 @@ export function dailyLegacy() {
   const S: any = G.S, L: any = legacy(); if (!L) return;
   const nc = L.nonCompete; if (nc?.until && S.day === nc.until) { log(`Your non-compete with ${nc.buyer} ended. Every agency is open to you again.`, 'good'); toast('Non-compete over'); }
   // people from your last company look you up
-  if (S.day > 30 && L.alumni?.length && G.rng.chance(1 / 75)) {
+  if (S.day > 30 && L.alumni?.length && dayRoll('alum', 1 / 75)) {
     L.alumniSeen ||= {}; const a = L.alumni.find((x: Alumnus) => !L.alumniSeen[x.name]); if (!a) return; L.alumniSeen[a.name] = S.day;
     const p: any = { id: G.rng.id(), name: a.name, fn: a.fn, level: a.level, title: a.title, skill: a.skill, salary: 0, clearance: a.clearance, look: a.look, morale: 80, mode: 'hybrid', assign: '', wantsMode: 'any', met: true, known: true, alum: a.company };
     const lv = ({ manager: 155000, director: 190000, vp: 230000, svp: 275000, c: 340000 } as any)[a.level] || 150000; p.salary = Math.round(lv * 0.95 / 1000) * 1000; p.ask = p.salary;

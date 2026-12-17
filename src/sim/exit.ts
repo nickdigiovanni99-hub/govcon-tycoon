@@ -13,6 +13,7 @@ import { rivals } from './rivals';
 import { PRIMES, AGENCIES } from '../config/content';
 import { cofs, capTable } from './cofounders';
 import { recordExit } from './legacy';
+import { dayRoll } from './setup';
 
 export interface Driver { k: string; name: string; eff: number; detail: string }
 export interface Valuation { value: number; equity: number; ttm: number; mult: number; base: number; cash: number; debt: number; margin: number; backlog: number; growth: number; drivers: Driver[]; day: number; small: boolean }
@@ -95,7 +96,7 @@ export function dailyExit() {
   const S: any = G.S, x = xs(); if (S.sold) return;
   x.offers = x.offers.filter(o => o.until >= S.day);
   const t = ttm(), fame = S.legacy?.fame || 0;
-  if (t >= EXIT_MIN_TTM && !x.offers.length && !x.banker && (!x.lastInbound || S.day - x.lastInbound > 200) && G.rng.chance((1 / 360) * (1 + fame / 100))) {
+  if (t >= EXIT_MIN_TTM && !x.offers.length && !x.banker && (!x.lastInbound || S.day - x.lastInbound > 200) && dayRoll('inbound', (1 / 360) * (1 + fame / 100))) {
     x.lastInbound = S.day; const o = makeOffer(buyers(1)[0], 'inbound', 0.85 + G.rng.next() * 0.35); x.offers.push(o);
     log(`${o.buyer} called about buying ${S.player.company}: ${money(o.price)}. Open Company value to look at the terms.`, 'big'); toast(`Acquisition offer from ${o.buyer}`);
   }
@@ -121,7 +122,7 @@ export function counterOffer(id: string, what: 'cash' | 'price' | 'noncompete'):
   if (o.countered) return 'You already countered. Take it or leave it.';
   o.countered = true; const r = G.rng.next();
   if (r < 0.45) {
-    if (what === 'cash') { o.cashPct = Math.min(1, o.cashPct + 0.1); o.earnout = Math.round(o.price * (1 - o.cashPct) / 10000) * 10000; }
+    if (what === 'cash') { o.cashPct = Math.min(1, Math.round((o.cashPct + 0.1) * 20) / 20); o.earnout = Math.round(o.price * (1 - o.cashPct) / 10000) * 10000; }
     else if (what === 'price') { o.price = Math.round(o.price * 1.08 / 10000) * 10000; o.earnout = Math.round(o.price * (1 - o.cashPct) / 10000) * 10000; }
     else o.nonCompete = Math.max(1, o.nonCompete - 1);
     log(`${o.buyer} agreed to your counter.`, 'good');
@@ -137,11 +138,11 @@ export function acceptOffer(id: string): string {
   // the earnout pays on next year's revenue: backlog and momentum decide how much of it lands
   const cover = v.ttm > 0 ? Math.min(1.25, (v.backlog / Math.max(1, v.ttm) * 0.45 + 0.55 + Math.max(-0.2, Math.min(0.2, v.growth * 0.4)))) : 0.5;
   const earnPaid = Math.round(o.earnout * Math.max(0, Math.min(1, (cover * v.ttm / Math.max(1, o.earnTarget) - 0.8) / 0.2)) / 1000) * 1000;
-  const gross = Math.round(o.price * o.cashPct) + earnPaid - fee;
+  const atClose = o.price - o.earnout, gross = atClose + earnPaid - fee;
   const table = capTable(), payouts = table.map(r => ({ who: r.who, kind: r.kind, share: r.share, amt: Math.round(gross * r.share) }));
   const mine = payouts.find(p => p.kind === 'you')?.amt || 0;
   const months = S.months as any[], peak = months.reduce((a: number, m: any, i: number) => Math.max(a, months.slice(Math.max(0, i - 11), i + 1).reduce((s: number, q: any) => s + (q.pl.revenue || 0), 0)), 0);
-  const sum = { company: S.player.company, buyer: o.buyer, kind: o.kind, day: S.day, years: Math.round(S.day / 36) / 10, price: o.price, cashAtClose: Math.round(o.price * o.cashPct), earnout: o.earnout, earnPaid, earnTarget: o.earnTarget, fee,
+  const sum = { company: S.player.company, buyer: o.buyer, kind: o.kind, day: S.day, years: Math.round(S.day / 36) / 10, price: o.price, cashAtClose: atClose, earnout: o.earnout, earnPaid, earnTarget: o.earnTarget, fee,
     retention: o.retention, retain: o.retain, nonCompete: o.nonCompete, agencies: o.agencies, gross, payouts, proceeds: mine, peakRev: Math.round(Math.max(peak, v.ttm)), ttm: Math.round(v.ttm),
     wins: S.stats.wins, bids: S.stats.bids, heads: S.employees.length, hires: S.stats.hires, contracts: S.contracts.length + S.pastPerf.length, value: v.value, mult: Math.round(v.mult * 100) / 100,
     cofs: cofs().map(e => e.name), rep: Math.round(S.rep), drivers: v.drivers.map(d => ({ name: d.name, eff: d.eff, detail: d.detail })) };
