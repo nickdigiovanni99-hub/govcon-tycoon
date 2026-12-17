@@ -350,12 +350,38 @@ export function mailRenderer(t: string, fn: Render) { R()[t] = fn; }
 /** Subject, plain-text body and category for a message. Text is built here, at read time. */
 export function mailText(m: SimMail): { subj: string; body: string; cat: string } { const r = R()[m.t]; return r ? r(m) : { subj: m.s || 'Message', body: m.b || '', cat: 'team' }; }
 
+/** How an executive opens their weekly note (by leadership style) and the one thing they ask of you, drawn from today's numbers. */
+const VOICE: Record<string, string[]> = {
+  coach: ['The team carried this week. Credit where it is due below.', 'Proud of this group. Here is the week.'],
+  driver: ['Numbers first, then what I need.', 'Short version: we moved. Details below.'],
+  visionary: ['Big picture: we are building something here. This week, in detail:', 'Zooming out for a second before the details.'],
+  steady: ['A steady week. Nothing on fire.', 'Here is the week, plainly.'],
+  micro: ['I went through every line of this myself.', 'I checked each of these numbers twice.'],
+  political: ['Wanted you to hear this from me first.', 'Before you hear it in the hallway, here is the week.'] };
+function execVoice(e: Person): { open: string; ask: string } | null {
+  const t = xt(e); if (!t || !['director', 'vp', 'svp', 'c'].includes(e.level)) return null;
+  const S = G.S as any, lines = VOICE[t.st] || VOICE.steady, open = lines[(S.day / 7 | 0) % lines.length];
+  let ask = '';
+  const fn = isCOO(e) ? 'coo' : e.fn;
+  if (fn === 'bd' || fn === 'mkt') { const n = S.opps.filter((o: any) => o.tracked).length; ask = !n ? 'No pursuits tracked yet. Let me hire a capture manager and start working the forecasts.' : n < 5 ? `Only ${n} pursuit${n === 1 ? '' : 's'} tracked. I want another capture manager so the pipeline does not dry up.` : `${n} pursuits tracked. Back me on the ones we qualify and say no to the rest.`; }
+  else if (fn === 'prop') { const open2 = S.props.filter((p: any) => !p.submitted).length; ask = open2 >= 3 ? `${open2} proposals in writing at once. Please do not approve another bid until one goes out the door.` : open2 ? `${open2} in writing. We have room for one more good one.` : 'Nothing in writing. Send me a bid.'; }
+  else if (fn === 'coo' || fn === 'pm') { const short = S.contracts.filter((c: Contract) => !c.terminated && coverage(c).cov < 0.9).length; ask = short ? `${short} contract${short === 1 ? ' is' : 's are'} under 90% staffed. Approve the requisitions and I will fill them.` : 'Every contract is staffed. Keep the bench small.'; }
+  else if (fn === 'fin') { const lm = S.months[S.months.length - 1], P = lm ? pnl(lm) : null, burn = Math.max(1000, P ? P.revenue - P.operating : 0, S.employees.reduce((a: number, x: Person) => a + x.salary, 0) / 12 * 1.3); const mo = S.cash / burn; ask = mo < 2 ? `Cash covers about ${mo.toFixed(1)} months of costs. Slow hiring or draw on the line of credit.` : `Cash covers about ${Math.round(mo)} months of costs. We can afford the next investment.`; }
+  else if (fn === 'hr') { const low = S.employees.filter((x: Person) => x.morale < 45).length; ask = low ? `${low} ${low === 1 ? 'person is' : 'people are'} below 45 morale. A one-on-one from you would go a long way.` : 'Morale is holding. Nothing needs you this week.'; }
+  else if (fn === 'recruit') { const seats = S.reqs.reduce((a: number, r: any) => a + r.seats, 0); ask = seats ? `${seats} open seat${seats === 1 ? '' : 's'}. Approve offers quickly and we close them.` : 'No open requisitions. Tell me what is next.'; }
+  else { const bench = S.employees.filter((x: Person) => x.assign === 'bench').length; ask = bench ? `${bench} ${bench === 1 ? 'person is' : 'people are'} on the bench. Let us find them seats.` : ''; }
+  if (t.st === 'political' && ask) ask += ' Happy to discuss over lunch.';
+  if (t.st === 'driver' && ask) ask = ask.replace(/^Please /, '');
+  return { open, ask };
+}
 const DOC_KIND: Record<string, string> = { pipe: 'pipeline deck', hr: 'HR stats pack', ctr: 'contracts status sheet', fin: 'monthly close', prog: 'program status', port: 'delivery portfolio status', rec: 'hiring funnel' };
 mailRenderer('wr', m => {
   const W = weekByDay(m.w), id = m.f.slice(2), r = W && weekReport(W, id); if (!W || !r) return { subj: `Weekly report, week ending ${wkEnd(m.w)}`, body: 'This report has been archived. Older weeks keep only the company summary in Bindery.', cat: 'reports' };
   const roll = teamRoll(W, id);
-  let body = `What I did, week ending ${wkEnd(W.d)}\n${r.lines.join(' ')}`;
+  const ex = G.S.employees.find(x => x.id === id), xv = ex && execVoice(ex);
+  let body = `${xv ? xv.open + '\n\n' : ''}What I did, week ending ${wkEnd(W.d)}\n${r.lines.join(' ')}`;
   if (roll) body += `\n\nMy team, ${plural(roll.n, 'person')}${roll.teams.length > 1 ? ` across ${roll.teams.length} teams` : ''}\n${roll.lines.join(' ')}` + (roll.idle.length ? `\n\nDid nothing useful\n${roll.idle.slice(0, 12).map(x => `${x.name} (${x.why})`).join(', ')}${roll.idle.length > 12 ? ` and ${roll.idle.length - 12} more` : ''}.` : '') + `\n\nTheir individual reports are filed in Bindery under Weekly reports.`;
+  if (xv && xv.ask) body += `\n\nWhat I need from you\n${xv.ask}`;
   return { subj: `Weekly report: ${r.short}${roll ? `, plus my team of ${roll.n}` : ''}`, body, cat: 'reports' };
 });
 mailRenderer('del', m => {
