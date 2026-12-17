@@ -48,7 +48,7 @@ function renderCity() {
   const rows = A.START_CITIES.map(id => {
     const c = A.cityOf(id), cs = A.CITY_START[id], local = A.localBuyers(id).length;
     return `<button class="ng-city ${NG.city === id ? 'on' : ''}" data-ng="city" data-v="${id}">
-      <span class="t"><b>${esc(id === 'dc' ? 'Washington, D.C.' : c.name)}</b><em class="d${Math.min(3, Math.ceil(cs.diff / 2.4))}">${cs.diff === 0 ? 'Easiest' : cs.diff <= 3 ? 'Harder' : cs.diff <= 5 ? 'Hard' : 'Hardest'}</em></span>
+      <span class="t"><b>${esc(id === 'dc' ? 'Washington, D.C.' : c.name)}</b><em class="d${cs.diff === 0 ? 0 : cs.diff <= 3 ? 1 : cs.diff <= 5 ? 2 : 3}">${cs.diff === 0 ? 'Easiest' : cs.diff <= 3 ? 'Harder' : cs.diff <= 5 ? 'Hard' : 'Hardest'}</em></span>
       <small>${esc(cs.note)}</small>
       <span class="m"><span>Customers ${bar(cs.access)}</span><span>Talent ${bar(cs.talent)}</span><span>Living cost ${bar(Math.min(1, cs.col / 1.4), false)}</span></span>
       <small class="f">${id === 'dc' ? 'Every headquarters buyer' : `${local} local buyer${local === 1 ? '' : 's'} · ${c.fare ? `${money(c.fare)} flight` : 'a two-hour drive'} to D.C.`}</small></button>`;
@@ -157,7 +157,7 @@ const CSS = `
 .ng-sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
 .ng-sec h2{font:700 20px var(--serif);margin:0 0 2px;display:flex;align-items:baseline;gap:10px}.ng-sec h2 small{font:600 13px system-ui,sans-serif;color:var(--mut)}
 .ng-sec>.sub{margin:0 0 12px;max-width:78ch}
-.ng-cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
+.ng-cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
 .ng-city{text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:11px;padding:11px 12px;display:flex;flex-direction:column;gap:6px;color:var(--ink);min-height:0}
 .ng-city:hover{border-color:var(--blue)}.ng-city.on{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold);background:var(--card)}
 .ng-city .t{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.ng-city .t b{font:700 15.5px var(--serif)}
@@ -165,7 +165,7 @@ const CSS = `
 .ng-city em.d0{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}.ng-city em.d1{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
 .ng-city em.d2{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}.ng-city em.d3{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
 .ng-city small{font-size:12.5px;color:var(--mut);line-height:1.38}.ng-city small.f{color:var(--ink);font-weight:600;font-size:12px}
-.ng-city .m{display:grid;gap:3px;font-size:11.5px;color:var(--mut)}.ng-city .m>span{display:grid;grid-template-columns:72px 1fr;align-items:center}
+.ng-city .m{display:grid;gap:3px;font-size:11.5px;color:var(--mut)}.ng-city .m>span{display:grid;grid-template-columns:66px 1fr;align-items:center}
 .ng-bar{display:block;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.ng-bar b{display:block;height:100%;background:var(--green);border-radius:3px}.ng-bar.inv b{background:var(--amber)}
 .ng-own{display:flex;height:26px;border-radius:7px;overflow:hidden;margin:0 0 12px;font-size:12px;font-weight:700;color:#fff}
 .ng-own span{display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden;background:#5a86c9;border-left:2px solid var(--card)}.ng-own span.you{background:var(--navy);border:0}

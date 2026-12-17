@@ -169,7 +169,7 @@ const st = document.createElement('style'); st.textContent = `
 .fx-mult{font:700 26px/1 var(--serif);text-align:right;white-space:nowrap}.fx-mult small{display:block;font:600 11.5px "Public Sans",sans-serif;color:var(--os-mut)}
 .fx-bank{border-top:1px solid var(--os-bd);padding-top:12px;margin-top:4px}.fx-bank p{margin:0 0 8px;font-size:13.5px}
 .fx-note{margin:-6px 0 12px}
-.fx-co{font-size:18px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-co{font-size:17px!important;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fx-les{margin:0;padding-left:18px;font-size:13.5px;display:grid;gap:3px}
 .fx-nc{border-left:3px solid var(--amber)}.fx-nc p{margin:0}
 `; document.head.appendChild(st);
