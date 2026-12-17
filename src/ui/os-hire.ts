@@ -139,6 +139,8 @@ function detailHTML(p, lock) {
     ${ctx ? `<dt>${H.type === 'contract' ? 'Contract seat' : 'Proposal position'}</dt><dd>${H.type === 'contract' ? `Hired straight onto ${esc(ctx)}.` : `Applicants can sign a letter of commitment for ${esc(ctx)}. Each one named adds win chance. If you win, they join the new contract; if you lose, they stay on your talent bench.`}</dd>` : ''}
     ${(() => { const LV = ['intern', 'junior', 'mid', 'senior', 'manager', 'director', 'vp', 'svp', 'c'], want = LV.indexOf(p.level); const own = G.S.employees.filter(e => e.assign === 'bench' && !e.pre && e.fn === p.fn && Math.abs(LV.indexOf(e.level) - want) <= 1).sort((a, b) => b.skill - a.skill).slice(0, 3);
       return own.length ? `<dt>Already on your bench</dt><dd>Paid and not billing, so ${H.type === 'contract' ? 'staff them here' : 'put them to work'} before you hire.${own.map(e => `<div>${esc(e.name)} (${esc(A.titleOf(e))}, skill ${e.skill})${H.type === 'contract' && H.ctr ? ` ${btn('Staff here', 'staffown', e.id, 'sm ghost')}` : ''}</div>`).join('')}</dd>` : ''; })()}
+    ${(() => { const up = G.S.employees.filter(e => e.fn === p.fn && e.ready != null && !e.cof && !A.promoBlock(e) && A.nextLevel(e.level, e.fn) === p.level).sort((a, b) => a.ready - b.ready).slice(0, 3);
+      return up.length ? `<dt>Ready to step up</dt><dd>They have outgrown their level. Promoting from within is cheaper than an outside hire and a big morale lift.${up.map(e => `<div>${esc(e.name)} (${esc(A.titleOf(e))}, skill ${e.skill}, waiting ${Math.round((G.S.day - e.ready) / 30)} mo) ${btn('Promote', 'promoown', e.id, 'sm ghost')}</div>`).join('')}</dd>` : ''; })()}
     ${bench ? `<dt>Talent bench</dt><dd>${bench} ${FUNCTIONS[p.fn].name.toLowerCase()} candidate${bench === 1 ? '' : 's'} from lost bids: +${Math.round(A.benchBoost(p.fn) * 100)}% applicants, and they apply first.</dd>` : ''}</dl>
     ${lock ? `<p class="hx-lockline">Locked. ${esc(lock)}</p>` : `<div class="reqform hx-form">
       <label>Clearance${sel('clearance', [['None', 'None'], ['Secret', 'Secret'], ['TS/SCI', 'TS/SCI']])}</label>
@@ -258,6 +260,7 @@ export function hireAct(a, id, el) {
     case 'open': H.open = H.open === arg ? '' : arg; break;
     case 'form': H.open = arg; setTimeout(() => document.querySelector(`.hx-row[data-pos="${CSS.escape(arg)}"] .hx-form`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 40); break;
     case 'coo': H.view = 'pos'; H.type = 'corp'; H.q = ''; H.lv = ''; H.own = H.remote = false; H.dept = 'delivery'; H.fn = 'pm'; H.open = 'pm.c.0'; setTimeout(() => document.querySelector('.hx-row[data-pos="pm.c.0"]')?.scrollIntoView({ block: 'center' }), 40); break;
+    case 'promoown': err(A.promote(arg)); break;
     case 'staffown': if (H.ctr) { const e = S.employees.find(x => x.id === arg); A.setAssign(arg, 'c:' + H.ctr); if (e) A.toast(`${e.name} is now staffed on ${(S.contracts.find(c => c.id === H.ctr) || {}).title || 'the contract'}.`); } break;
     case 'post': {
       const p = A.POSITIONS.find(x => x.id === arg); if (!p) break; const f = formOf(p);
