@@ -71,7 +71,7 @@ export function applyLegacy(S: GameState, L: Legacy) {
   Object.assign(netState().conn, c.net);
   if (L.nonCompete) s.legacy.nonCompete = { ...L.nonCompete, until: S.day + L.nonCompete.years * 360 };
   s.legacy.alumniSeen = {};
-  log(`You start ${S.player.company} with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
+  log(`Your new company starts with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
 }
 
 /** Win/bid hook (opps.ts canBid): the deal's non-compete blocks bidding at the buyer's agencies until it runs out. */
