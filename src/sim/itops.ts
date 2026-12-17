@@ -243,12 +243,15 @@ function chargeLoss(x: Ticket, upTo: number) {
   const over = (upTo - x.d) / 4, already = x.l || 0, total = Math.min(LOSS_CAP[x.p], over) * IMPACT[x.p] * (x.k === 'net' ? 4 : 1), add = Math.max(0, total - already);
   if (!add) return; x.l = already + add;
   st.m.lh += add;
-  const e = x.e && G.S.employees.find(p => p.id === x.e);
+  const e = x.e ? empById(x.e) : null;
   const bill = x.k === 'net' ? billShare() : e && e.assign.startsWith('c:') ? 1 : 0;
   if (bill) { st.m.lb += add * bill; addLoss(G.S.day, add * bill); }
 }
-function billShare() { const n = heads(); return n ? G.S.employees.filter(e => e.assign.startsWith('c:')).length / n : 0; }
-function billHeads() { let n = 0; for (const e of G.S.employees) if (e.assign.startsWith('c:')) n++; return n; }
+// Per-day caches so a long queue does not rescan 500+ employees for every ticket.
+let bhKey = '', bhVal = 0, byId: Map<string, Person> | null = null, byIdArr: Person[] | null = null;
+function empById(id: string) { const a = G.S.employees; if (byIdArr !== a || !byId || byId.size !== a.length) { byId = new Map(a.map(p => [p.id, p])); byIdArr = a; } return byId.get(id) || null; }
+function billHeads() { const k = `${G.S.day}|${G.S.employees.length}|${staffVersion()}`; if (k !== bhKey) { let n = 0; for (const e of G.S.employees) if (e.assign.startsWith('c:')) n++; bhKey = k; bhVal = n; } return bhVal; }
+function billShare() { const n = heads(); return n ? billHeads() / n : 0; }
 /** Lost billable hours become a share of the day's billing. */
 function addLoss(day: number, hours: number) {
   const st = itState(), bh = billHeads(); if (!bh || hours <= 0) return;
@@ -320,9 +323,9 @@ const ownOffice = () => G.S.office !== 'home';
 const onsiteShare = () => { const n = heads(); return n ? G.S.employees.filter(e => e.mode !== 'remote').length / n : 0; };
 function restoreMult() { const T = itTeam(); return (1 - Math.min(0.4, 0.15 * (T.t2 + T.t3))) * (hasProc('dr') ? 0.7 : 1) * (G.S.day - itState().tt < 180 ? 0.85 : 1); }
 function itLead(): Person | null { const T = itTeam(); return T.dir || T.mgr || T.people.slice().sort((a, b) => personOutput(b.e) - personOutput(a.e))[0]?.e || null; }
-function incMail(subj: string, body: string) {
-  const L = itLead();
-  sendMail({ t: 'itk', f: L ? 'e:' + L.id : 'x:Service desk|Automated alert|' + G.S.player.company, s: subj, b: body, h: Math.min(22, G.S.hour + 0.2) });
+function incMail(subj: string, body: string, i?: Incident) {
+  const L = itLead(), at = i ? i.s - G.S.day * 24 + 0.2 : 0; // the alert lands when the incident starts, not before
+  sendMail({ t: 'itk', f: L ? 'e:' + L.id : 'x:Service desk|Automated alert|' + G.S.player.company, s: subj, b: body, h: Math.min(22, Math.max(G.S.hour + 0.2, at)) });
 }
 
 function rollIncidents() {
@@ -335,7 +338,7 @@ function rollIncidents() {
   if (ownOffice() && wd && rng.chance(0.22 / dpm)) {
     const red = hasTool('isp2'), dur = red ? 0.25 : rng.range(2, 9) * restoreMult(), on = onsiteShare(), aff = on * (red ? 1 : hasTool('rmt') ? 0.35 : appOwned('huddle') ? 0.6 : 0.8);
     const i = incStart('isp', at(), dur, aff, red ? 'The office ISP dropped. The second carrier took over in seconds; a few calls were cut off.' : `The office ISP is down. ${Math.round(on * 100)}% of staff work at the office${hasTool('rmt') ? '; most went home and kept working on the VPN' : ' and are stuck'}.`);
-    if (!red) incMail('Office internet is down', `${i.txt} The carrier estimates ${Math.ceil(dur)} hours. A second internet line would turn this into a blip.`);
+    if (!red) incMail('Office internet is down', `${i.txt} The carrier estimates ${Math.ceil(dur)} hours. A second internet line would turn this into a blip.`, i);
   }
   // cloud vendor outage
   if (wd && rng.chance(0.1 / dpm)) { const dur = rng.range(1.5, 6), aff = 0.35 * (hasProc('dr') ? 0.7 : 1); incStart('cloud', at(), dur, aff, `Our cloud email and file provider is having a regional outage. People can work, slowly. ${hasProc('dr') ? 'The recovery plan moved key files to the backup site.' : ''}`); }
@@ -387,7 +390,7 @@ function breach(i: Incident, k: string, sev: number) {
   i.st = 'contain'; i.dl = S.day + 2; i.sev = sev; i.out = []; st.br = S.day;
   const T = itTeam();
   log(`Security incident: ${INC_NAME[i.k]}. ${i.txt} Decide how to contain it in the IT Help Desk app${T.sec + T.t3 > 0.5 ? ' (your security staff will act in two days if you do not)' : ''}.`, 'bad');
-  incMail(`Security incident: ${lc(INC_NAME[i.k])}`, `${i.txt}\n\nWe need to contain it, then decide what to tell customers. Federal contracts (DFARS 7012) expect a report within 72 hours of discovery.\n\nThe options are in the IT Help Desk app, under Incidents.`);
+  incMail(`Security incident: ${lc(INC_NAME[i.k])}`, `${i.txt}\n\nWe need to contain it, then decide what to tell customers. Federal contracts (DFARS 7012) expect a report within 72 hours of discovery.\n\nThe options are in the IT Help Desk app, under Incidents.`, i);
 }
 export interface IncOpt { id: string; label: string; note: string }
 export function incidentOptions(i: Incident): IncOpt[] {

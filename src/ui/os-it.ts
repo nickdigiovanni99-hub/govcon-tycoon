@@ -15,6 +15,7 @@ const IC = {
   clock: 'M12 3a9 9 0 110 18 9 9 0 010-18zM12 7v5l3.5 2', wrench: 'M14.5 6.5a4 4 0 00-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 005.3-5.3l-2.5 2.5-2.5-2.5z', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M7 7l10 10M17 7L7 17', up: 'M12 19V5M6 11l6-6 6 6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 };
 const TABS = [['queue', 'Ticket queue', IC.queue], ['inc', 'Incidents', IC.inc], ['sec', 'Security posture', IC.sec], ['cont', 'Continuity', IC.cont], ['team', 'Team and maturity', IC.team], ['assets', 'Assets and licenses', IC.assets], ['stats', 'Monthly stats', IC.stats]];
+const MD = (A as any).BALANCE.time.monthDays; // a game month: 30 days from its first day
 const nowH = () => G.S.day * 24 + G.S.hour;
 const hrsLabel = (h: number) => { const a = Math.abs(h); return a < 1 ? `${Math.max(1, Math.round(a * 60))} min` : a < 48 ? `${Math.round(a * 10) / 10 >= 10 ? Math.round(a) : Math.round(a * 10) / 10} h` : `${Math.round(a / 24)} days`; };
 const pctS = (v: number) => `${Math.round(v * 100)}%`;
@@ -220,9 +221,9 @@ function statsView(w) {
   const ms = A.itMonthStats().slice(-12), max = Math.max(1, ...ms.map(m => m.t));
   let h = `<div class="ohero"><div><h1>Monthly stats</h1><p>Tickets, SLAs, lost hours and what IT cost, by month. The current month is still open.</p></div></div>`;
   const pad = Math.max(0, 12 - ms.length);
-  h += `<section class="ocard"><h2>Tickets by month</h2><div class="itd-chart">${'<div></div>'.repeat(pad)}${ms.map((m, i) => `<div title="${m.t} tickets, ${m.ms} missed"><i style="height:${Math.max(1, (m.t - m.ms) / max * 100)}%"></i><i class="ms" style="height:${m.ms / max * 100}%"></i><small>${i === ms.length - 1 ? 'Now' : 'M' + (m.m + 1)}</small></div>`).join('')}</div><div class="itd-leg"><span><i></i>Met SLA</span><span><i class="ms"></i>Missed</span></div></section>`;
+  h += `<section class="ocard"><h2>Tickets by month</h2><div class="itd-chart">${'<div></div>'.repeat(pad)}${ms.map((m, i) => `<div title="${m.t} tickets, ${m.ms} missed"><i style="height:${Math.max(1, (m.t - m.ms) / max * 100)}%"></i><i class="ms" style="height:${m.ms / max * 100}%"></i><small>${i === ms.length - 1 ? 'Now' : day(m.m * MD + 1)}</small></div>`).join('')}</div><div class="itd-leg"><span><i></i>Met SLA</span><span><i class="ms"></i>Missed</span></div></section>`;
   h += `<section class="ocard"><h2>Detail</h2><table class="otbl"><thead><tr><th>Month</th><th class="num">Tickets</th><th class="num">SLA met</th><th class="num">You worked</th><th class="num">Hours lost</th><th class="num">Billable</th><th class="num">Incidents</th><th class="num">IT spend</th></tr></thead><tbody>
-    ${ms.slice().reverse().map((m, i) => `<tr><td>${i === 0 ? 'This month' : `Month ${m.m + 1}`}</td><td class="num">${m.t}</td><td class="num">${m.ok + m.ms ? pctS(A.itSlaMet(m)) : 'n/a'}</td><td class="num">${m.y}</td><td class="num">${Math.round(m.lh)}</td><td class="num">${Math.round(m.lb)}</td><td class="num">${m.i}</td><td class="num">${usd(m.c)}</td></tr>`).join('')}</tbody></table>
+    ${ms.slice().reverse().map((m, i) => `<tr><td>${i === 0 ? 'This month' : `${day(m.m * MD + 1)} to ${day(m.m * MD + MD)}`}</td><td class="num">${m.t}</td><td class="num">${m.ok + m.ms ? pctS(A.itSlaMet(m)) : 'n/a'}</td><td class="num">${m.y}</td><td class="num">${Math.round(m.lh)}</td><td class="num">${Math.round(m.lb)}</td><td class="num">${m.i}</td><td class="num">${usd(m.c)}</td></tr>`).join('')}</tbody></table>
     <p style="margin:8px 0 0;font-size:12px;color:var(--os-mut)">IT staff salaries are in Finance under operations staff. IT spend here is tools, processes, training and incident costs.</p></section>`;
   return h;
 }
