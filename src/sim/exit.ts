@@ -28,6 +28,7 @@ export const backlogValue = () => G.S.contracts.filter(c => !c.terminated).reduc
 /** A cleared facility: a security officer on staff and cleared people to protect. */
 export const hasFacilityClearance = () => { const E = G.S.employees; return E.some(e => e.fn === 'fso') && E.filter(e => e.clearance !== 'None').length >= 3; };
 
+const CRED_SHORT: Record<string, string> = { iso9001: 'ISO 9001', iso27001: 'ISO 27001', dcaa: 'DCAA accounting', cmmc2: 'CMMC Level 2', cmmi3: 'CMMI Level 3' };
 export function companyValue(): Valuation {
   const S: any = G.S, key = S.day + ':' + S.months.length + ':' + S.employees.length + ':' + Math.round(S.cash / 1e4);
   if (cache && cacheKey === key) return cache;
@@ -35,19 +36,19 @@ export function companyValue(): Valuation {
   const margin = marginOf(S.months.slice(-12)), backlog = backlogValue(), growth = prev > 0 ? t / prev - 1 : 0;
   const d: Driver[] = [], add = (k: string, name: string, eff: number, detail: string) => d.push({ k, name, eff: Math.round(eff * 100) / 100, detail });
   const base = 0.75;
-  add('margin', 'Margin', Math.max(-0.35, Math.min(0.4, (margin - 0.08) * 3)), `${(margin * 100).toFixed(1)}% over the last year. Buyers pay up for profit above 8%.`);
+  add('margin', 'Margin', Math.max(-0.35, Math.min(0.3, (margin - 0.08) * 2.5)), `${(margin * 100).toFixed(1)}% over the last year. Buyers pay up for profit above 8%.`);
   const by = t > 0 ? backlog / t : 0;
   add('backlog', 'Backlog', Math.min(0.35, by * 0.1), `${money(backlog)} of signed work left, ${by.toFixed(1)} years of revenue.`);
-  add('growth', 'Growth', prev > 0 ? Math.max(-0.25, Math.min(0.35, growth * 0.5)) : 0, prev > 0 ? `${growth >= 0 ? '+' : ''}${Math.round(growth * 100)}% year over year.` : 'Not enough history to show growth yet.');
+  add('growth', 'Growth', prev > 0 ? Math.max(-0.25, Math.min(0.25, growth * 0.4)) : 0, prev > 0 ? `${growth >= 0 ? '+' : ''}${Math.round(growth * 100)}% year over year.` : 'Not enough history to show growth yet.');
   const pp = S.pastPerf.filter((p: any) => !p.bad), avg = pp.length ? pp.reduce((a: number, p: any) => a + (p.rating || 3), 0) / pp.length : 0;
   add('pp', 'Past performance', pp.length ? Math.max(-0.15, Math.min(0.2, (avg - 3) * 0.12 + Math.min(0.08, pp.length * 0.01))) : -0.05, pp.length ? `${pp.length} references, average CPARS ${avg.toFixed(1)}.` : 'No completed contracts to point to.');
   const held = CREDS.filter(c => hasCred(c.id));
-  add('certs', 'Certifications', Math.min(0.15, held.length * 0.035), held.length ? held.map(c => c.name.split(' ')[0] + (c.id === 'cmmc2' ? ' L2' : c.id === 'cmmi3' ? ' ML3' : '')).join(', ') : 'No ISO, CMMI or CMMC credentials.');
+  add('certs', 'Certifications', Math.min(0.15, held.length * 0.035), held.length ? held.map(c => CRED_SHORT[c.id] || c.name).join(', ') : 'No ISO, CMMI or CMMC credentials.');
   const fcl = hasFacilityClearance();
   add('fcl', 'Facility clearance', fcl ? 0.2 : 0, fcl ? 'Cleared facility with a security officer: classified work transfers to a buyer.' : 'No facility clearance. Buyers who do classified work pay less.');
-  const leaders = S.employees.filter((e: any) => ['director', 'vp', 'svp', 'c'].includes(e.level));
-  const lead = leaders.length ? Math.min(0.22, leaders.reduce((a: number, e: any) => a + (e.skill - 5) * 0.012 + 0.012, 0)) : -0.12;
-  add('lead', 'Leadership team', lead, leaders.length ? `${leaders.length} directors and above. A buyer wants a company that runs without you.` : 'No one but you runs anything: key-person risk.');
+  const leaders = S.employees.filter((e: any) => ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level));
+  const lead = leaders.length ? Math.min(0.22, leaders.reduce((a: number, e: any) => a + ((e.skill - 5) * 0.012 + 0.012) * (e.level === 'manager' ? 0.5 : 1), 0)) : -0.12;
+  add('lead', 'Leadership team', lead, leaders.length ? `${leaders.length} managers and above. A buyer wants a company that runs without you.` : 'No one but you runs anything: key-person risk.');
   add('brand', 'Brand', Math.max(-0.1, Math.min(0.15, (S.rep - 30) / 300)), `Reputation ${Math.round(S.rep)}.`);
   const byAg: Record<string, number> = {}; let tot = 0; for (const c of S.contracts.filter((c: any) => !c.terminated)) { byAg[c.agency] = (byAg[c.agency] || 0) + c.annual; tot += c.annual; }
   const top = Object.entries(byAg).sort((a, b) => b[1] - a[1])[0], share = top && tot ? top[1] / tot : 0;
@@ -143,7 +144,7 @@ export function acceptOffer(id: string): string {
   const sum = { company: S.player.company, buyer: o.buyer, kind: o.kind, day: S.day, years: Math.round(S.day / 36) / 10, price: o.price, cashAtClose: Math.round(o.price * o.cashPct), earnout: o.earnout, earnPaid, earnTarget: o.earnTarget, fee,
     retention: o.retention, retain: o.retain, nonCompete: o.nonCompete, agencies: o.agencies, gross, payouts, proceeds: mine, peakRev: Math.round(Math.max(peak, v.ttm)), ttm: Math.round(v.ttm),
     wins: S.stats.wins, bids: S.stats.bids, heads: S.employees.length, hires: S.stats.hires, contracts: S.contracts.length + S.pastPerf.length, value: v.value, mult: Math.round(v.mult * 100) / 100,
-    cofs: cofs().map(e => e.name), rep: Math.round(S.rep) };
+    cofs: cofs().map(e => e.name), rep: Math.round(S.rep), drivers: v.drivers.map(d => ({ name: d.name, eff: d.eff, detail: d.detail })) };
   S.sold = sum; S.gameOver = true; x.offers = []; x.banker = undefined;
   recordExit(sum);
   log(`${S.player.company} was ${o.kind === 'merge' ? 'merged into' : 'sold to'} ${o.buyer} for ${money(o.price)}. Your share: ${money(mine)}.`, 'big');

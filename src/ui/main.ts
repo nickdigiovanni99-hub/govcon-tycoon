@@ -181,7 +181,7 @@ $('#founderForm').onsubmit = e => {
 let NEXT_CO = false;
 function openNextCompany() {
   const L = A.legacy(), c = L && L.carry; if (!c) return;
-  NEXT_CO = true; setup.bg = c.bg; setup.look = JSON.parse(JSON.stringify(c.look || setup.look));
+  NEXT_CO = true; setup.bg = c.bg; setup.look = c.look && c.look.body ? JSON.parse(JSON.stringify(c.look)) : A.makeLook(Math.random, { business: true });
   $('#fname').value = c.name; $('#company').value = pick(COMPANY_PREFIX) + ' ' + pick(COMPANY_SUFFIX);
   setEditLook(false); showScreen('s-look'); renderCreator(); previewLoop(); onSpritesReady(previewLoop);
   $('#s-look h1').textContent = 'Your next company';
@@ -189,7 +189,7 @@ function openNextCompany() {
 function launchNew(fn) {
   // fn builds the new state (newGame or nextCompany); then the story opening plays for a first company only
   const first = !NEXT_CO; fn(); NEXT_CO = false; $('#fname').disabled = false;
-  A.startStory(); if (!first) A.setStoryOn(false);
+  A.startStory();
   A.save(); startGame(); if (first) storyIntro(() => { storyRefresh(); }); else storyRefresh();
 }
 initNewGame({ showScreen, launchNew, openNextCompany, toast: (t, k) => toast(t, k), back: () => showScreen('s-look'), title: () => { titleRun = true; showScreen('s-title'); requestAnimationFrame(titleLoop); $('#btnContinue').hidden = !A.hasSave(); } });

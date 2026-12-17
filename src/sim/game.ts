@@ -45,6 +45,8 @@ export function nextCompany(player: { company: string; look?: Look; certs?: stri
   const old: any = G.S, L = old?.legacy, c = L?.carry; if (!c) return null;
   newGame(c.bg, { name: c.name, company: player.company, look: player.look || c.look, certs: player.certs }, undefined, opts);
   applyLegacy(G.S, L); applyFounding(); syncSeed();
+  // a second-time founder skips the guided opening (it can be switched on from the menu)
+  (G.S as any).story = { v: 1, on: false, beats: {}, log: [], act: {}, seen: {}, base: { workouts: 0 }, last: 0, pd: 1, ph: G.S.hour }; (G.S as any).goalsDone ||= [];
   return G.S;
 }
 

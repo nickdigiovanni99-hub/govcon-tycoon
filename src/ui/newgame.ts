@@ -67,7 +67,7 @@ function cofCard(c, on) {
 function renderCof() {
   const eq = NG.cofs.reduce((a, c) => a + c.equity, 0), mine = 1 - eq;
   $('#ngCof').innerHTML = `<section class="ng-sec"><h2>Co-founders <small>${NG.cofs.length ? `${NG.cofs.length} of 3` : 'optional'}</small></h2>
-    <p class="sub">Start solo, or bring up to three. A co-founder works as a senior leader in their field, puts in their own cash, takes a reduced salary until the company can pay, and owns a share of every dollar when you sell. They also have opinions.</p>
+    <p class="sub">Start solo, or bring up to three. A co-founder works as a senior leader in their field, puts in their own cash, works for equity until revenue arrives and a reduced salary until the company can pay, and owns a share of every dollar when you sell. They also have opinions.</p>
     <div class="ng-own"><span style="width:${mine * 100}%" class="you">You ${pct(mine)}</span>${NG.cofs.map(c => `<span style="width:${c.equity * 100}%">${esc(c.name.split(' ')[0])} ${pct(c.equity)}</span>`).join('')}</div>
     <div class="ng-cfs">${NG.cands.map(c => cofCard(c, NG.cofs.includes(c))).join('')}</div>
     <p><button class="btn sm" data-ng="deal">Meet other candidates</button></p></section>`;
@@ -133,7 +133,9 @@ export function showClosing() {
       ${x.fee ? `<li><span>Banker's success fee</span><b>-${money(x.fee)}</b></li>` : ''}
       <li><span>Retention: ${x.retain.length ? esc(x.retain.join(', ')) : 'key staff'}</span><b>${x.retention} months</b></li>
       <li><span>Non-compete${x.agencies.length ? ` at ${esc(x.agencies.map(a => A.AGENCIES.find(z => z.id === a)?.name || a).join(', '))}` : ''}</span><b>${x.nonCompete} years</b></li></ul></section>
-      <section><h3>Who gets what</h3><ul>${x.payouts.map(p => `<li class="${p.kind}"><span>${esc(p.who)} · ${pct(p.share)}</span><b>${money(p.amt)}</b></li>`).join('')}</ul></section></div>
+      <section><h3>Who gets what</h3><ul>${x.payouts.map(p => `<li class="${p.kind}"><span>${esc(p.who)} · ${pct(p.share)}</span><b>${money(p.amt)}</b></li>`).join('')}
+        <li class="tot"><span>Paid to owners, after fees</span><b>${money(x.gross)}</b></li></ul>
+        <p class="xc-note">Your share becomes the starting capital of your next company. ${x.retain.length ? `${esc(x.retain.join(', '))} stay${x.retain.length === 1 ? 's' : ''} on with ${esc(x.buyer)} under the retention terms.` : `Your staff go to ${esc(x.buyer)} with the contracts.`}</p></section></div>
     ${rec ? `<section class="xc-lessons"><h3>What you take with you</h3><ul>${rec.lesson.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : ''}
     <p class="xc-carry">Contacts, reputation and fame carry over. Contracts, staff, certifications and clearances stay with ${esc(x.buyer)}. Fame now ${L?.fame || 0}: ${esc(A.fameLevel(L?.fame || 0))}.</p>
     <div class="xc-acts"><button class="btn gold big" id="xcNext">Start your next company with ${moneyShort(x.proceeds)}</button><button class="btn ghost" id="xcTitle">Back to the title screen</button></div></div>`;
@@ -208,6 +210,7 @@ const CSS = `
 .xc-box ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}.xc-cols li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}
 .xc-cols li:first-child{border-top:0;padding-top:0}.xc-cols li span{color:#c6d3e6}.xc-cols li b{color:#fff;white-space:nowrap}.xc-cols li.you b{color:#f0c95a}
 .xc-lessons{margin-top:14px}.xc-lessons li{padding-left:14px;position:relative;color:#dbe5f3}.xc-lessons li:before{content:'';position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:#f0c95a}
+.xc-cols li.tot{border-top:1px solid rgba(255,255,255,.25);font-weight:700}.xc-note{margin:10px 0 0;color:#aebdd2;font-size:13px;line-height:1.45}
 .xc-carry{color:#aebdd2;font-size:13.5px;margin:14px 0}
 .xc-acts{display:flex;gap:10px;flex-wrap:wrap}.xc-acts .btn.ghost{color:#fff;border-color:rgba(255,255,255,.4);background:transparent}
 `;

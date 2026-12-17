@@ -15,7 +15,7 @@ import { PERS, cofPerson, genCofCands, marketSalary, type Pers, type CofCand } f
 import { companyValue } from './exit';
 import type { Person } from '../core/state';
 
-export interface CofInfo { equity: number; capital: number; pers: Pers; bg: string; trust: number; joined: number; market: number; beats: number; story: string; prime?: string; raised?: boolean; late?: string }
+export interface CofInfo { equity: number; capital: number; pers: Pers; bg: string; trust: number; joined: number; market: number; beats: number; story: string; prime?: string; raised?: boolean; late?: string; step?: number }
 export interface CofDecision { id: string; eid?: string; kind: string; title: string; text: string; options: { label: string; note: string; cost?: [number, number] }[]; until: number; data?: any }
 interface CofState { dec: CofDecision[]; freeze?: number; last: Record<string, number>; outside: { name: string; share: number; why: string }[]; seen: Record<string, 1>; lastJoin?: number; hist: { d: number; t: string }[] }
 
@@ -54,7 +54,9 @@ export function dailyCofounders() {
     // co-founders do not drift into quitting like staff: their mood follows trust
     e.morale = Math.max(e.morale, 40 + e.cof.trust * 0.5);
     // the salary steps up once the company can afford it
-    if (!e.cof.raised && ttm() >= 1.2e6) { e.cof.raised = true; e.salary = Math.round(marketSalary(e.fn as any, e.level) * 0.75 / 1000) * 1000; log(`${e.name} moved to a real salary (${money(e.salary)}) now that the company passed $1.2M in revenue.`, 'good'); note(`${first(e)} moved to a real salary.`); }
+    // pay follows the company: equity only until revenue arrives, a reduced salary, then a real one at $3M
+    const t = ttm(), step = t >= 3e6 ? 2 : t >= 250000 ? 1 : 0, pay = [0, 0.35, 0.65][step];
+    if (step > (e.cof.step || 0) && !e.cof.raised) { e.cof.step = step; const ns = Math.round(e.cof.market * pay / 1000) * 1000; if (ns > e.salary) { e.salary = ns; log(`${e.name} now draws ${money(ns)} a year${step === 2 ? ', a real salary now that revenue passed $3M' : ', now that money is coming in'}.`, 'good'); note(`${first(e)} started drawing ${step === 2 ? 'a real' : 'a reduced'} salary.`); } if (step === 2) e.cof.raised = true; }
   }
   if (s.dec.length >= 2) { joinCheck(); return; }
   for (const e of list) {
@@ -110,8 +112,8 @@ function arcBeat(e: any): CofDecision | null {
   const S: any = G.S, c: CofInfo = e.cof, k = c.beats; if (k >= ARC_DAYS.length || S.day - c.joined < ARC_DAYS[k]) return null;
   const f = first(e), base = { id: G.rng.id(), eid: e.id, until: S.day + 10 };
   if (k === 0) return { ...base, kind: 'arc0', title: `${e.name}: the money talk at home`,
-    text: `${f} has been working nights and weekends on ${money(e.salary)} a year. Their partner wants to know when the paycheck gets real, and ${f} asked you over coffee.`,
-    options: [{ label: 'Raise their salary to 60% of market now', note: `About ${money(c.market * 0.6 - e.salary)} more a year. Trust +10.` }, { label: 'Promise a raise at $1.2M in revenue', note: 'It happens on its own at that point. Trust -2.' }, { label: 'Tell them this is what founding costs', note: 'Honest, and cold. Trust -10.' }] };
+    text: `${f} has been working nights and weekends on ${e.salary ? money(e.salary) + ' a year' : 'no salary at all'}. Their partner wants to know when the paycheck gets real, and ${f} asked you over coffee.`,
+    options: [{ label: 'Raise their salary to 60% of market now', note: `${money(c.market * 0.6)} a year instead of ${money(e.salary)}. Trust +10.` }, { label: 'Promise a real salary at $3M in revenue', note: 'It happens on its own at that point. Trust -2.' }, { label: 'Tell them this is what founding costs', note: 'Honest, and cold. Trust -10.' }] };
   if (k === 1) return { ...base, kind: 'arc1', title: `${e.name} wants a bigger role`,
     text: `"I want to own something: ${FUNCTIONS[e.fn as keyof typeof FUNCTIONS].name.toLowerCase()}, with my own budget and my own people." ${f} is good at it, and knows it.`,
     options: [{ label: 'Give them the role', note: 'They move up a level and get sharper at it: skill +1. Trust +8.' }, { label: 'Keep things as they are for now', note: 'Trust -6.' }] };
@@ -147,7 +149,7 @@ function joinCheck() {
   if (warm.length) { const co = G.rng.pick(warm), p = profileOf(co); if (p) { c.name = p.exec; c.prime = co; c.story = `Left ${co} after twenty years and wants to build something smaller.`; } }
   c.capital = Math.round((150000 + G.rng.next() * 350000) / 5000) * 5000; c.equity = Math.round(Math.min(0.2, Math.max(0.06, c.capital / Math.max(1e6, companyValue().value) + 0.04)) * 100) / 100;
   push({ id: G.rng.id(), kind: 'buyin', until: S.day + 14, title: `${c.name} wants to buy in`, data: { cand: c },
-    text: `${c.name} (${c.story}) offers ${money(c.capital)} for ${Math.round(c.equity * 100)}% of the company and would join full time as a co-founder, bringing contacts at ${c.offices.map(o => buyer(o)?.short || o).join(' and ')}.`,
+    text: `${c.name} offers ${money(c.capital)} for ${Math.round(c.equity * 100)}% of the company and would join full time as a co-founder, bringing contacts at ${c.offices.map(o => buyer(o)?.short || o).join(' and ')}. ${c.story}`,
     options: [{ label: 'Welcome them aboard', note: `Cash +${money(c.capital)}. Your stake drops by ${Math.round(c.equity * 100)} points. ${PERS[c.pers].name}: ${PERS[c.pers].text}` }, { label: 'Thank them and pass', note: 'No change.' }] });
 }
 
@@ -175,8 +177,8 @@ export function decideCof(id: string, choice: number): string {
       else { addTrust(e, -5); log(`You told ${f} to wait.`); }
       break; }
     case 'arc0':
-      if (choice === 0) { e.salary = Math.max(e.salary, Math.round(e.cof.market * 0.6 / 1000) * 1000); addTrust(e, 10); log(`${f}'s salary is now ${money(e.salary)}.`, 'good'); note(`You raised ${f}'s pay early.`); }
-      else if (choice === 1) { addTrust(e, -2); log(`You promised ${f} a raise at $1.2M in revenue.`); }
+      if (choice === 0) { e.salary = Math.max(e.salary, Math.round(e.cof.market * 0.6 / 1000) * 1000); e.cof.step = Math.max(e.cof.step || 0, 1); addTrust(e, 10); log(`${f}'s salary is now ${money(e.salary)}.`, 'good'); note(`You raised ${f}'s pay early.`); }
+      else if (choice === 1) { addTrust(e, -2); log(`You promised ${f} a real salary at $3M in revenue.`); }
       else { addTrust(e, -10); log(`${f} went home without a raise.`, 'bad'); note(`${f} asked for more pay and got a speech.`); }
       break;
     case 'arc1':
@@ -234,3 +236,11 @@ export function buyoutCof(eid: string): string {
   departCof(e, true, 'left after you bought out their stake'); return '';
 }
 export const cofPersText = (p: Pers) => PERS[p];
+/** Test and debug hook: bring on a co-founder event now ('buyin', 'askequity', 'leave', 'arc'). */
+export function forceCofEvent(kind: string) {
+  const S: any = G.S, s = st();
+  if (kind === 'buyin' || kind === 'askequity') { const keep = { day: S.day, lj: s.lastJoin }; s.lastJoin = undefined; const ch = G.rng.chance; (G.rng as any).chance = () => true; const d0 = S.day; if (S.day < 240) S.day = 240; try { joinCheck(); } finally { (G.rng as any).chance = ch; S.day = d0; } void keep; }
+  else if (kind === 'leave') { const e: any = cofs()[0]; if (e) { e.cof.trust = 10; push(leaveCard(e)); } }
+  else if (kind === 'arc') { const e: any = cofs()[0]; if (e) { const j = e.cof.joined; e.cof.joined = S.day - 1000; const b = arcBeat(e); e.cof.joined = j; if (b) { e.cof.beats++; push(b); } } }
+  changed();
+}

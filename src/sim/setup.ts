@@ -119,7 +119,7 @@ export function difficulty(p: StartPicks): { score: number; label: string; parts
 /** Turn a candidate into a co-founder on staff. Used at setup and when someone buys in later. */
 export function cofPerson(c: CofCand, day: number): Person {
   const lv = c.level, tl = titlesFor(c.fn, lv), market = marketSalary(c.fn, lv);
-  const p: any = { id: c.id, name: c.name, fn: c.fn, level: lv, title: tl[0], skill: c.skill, salary: Math.round(market * 0.35 / 1000) * 1000, clearance: c.clearance,
+  const p: any = { id: c.id, name: c.name, fn: c.fn, level: lv, title: tl[0], skill: c.skill, salary: 0, clearance: c.clearance,
     look: c.look, morale: 86, mode: 'hybrid', assign: FUNCTIONS[c.fn].ws, wantsMode: 'any', hiredDay: day, met: true, known: true,
     contacts: c.offices.map(o => ({ office: o })),
     cof: { equity: c.equity, capital: c.capital, pers: c.pers, bg: c.bg, trust: 72, joined: day, market, beats: 0, story: c.story, prime: c.prime } };

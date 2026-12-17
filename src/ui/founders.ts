@@ -35,7 +35,7 @@ function cofParts(w) {
       <p class="fx-story">${esc(c.story)}</p>
       <span class="fx-tags"><i class="p-${c.pers}" data-tip="${esc(p.text)}">${p.name}</i>${c.late === 'buyin' ? '<i>Bought in</i>' : c.late === 'equity' ? '<i>Earned a stake</i>' : '<i>Founding team</i>'}${e.clearance !== 'None' ? `<i>${e.clearance}</i>` : ''}</span>
       <dl class="odl"><dt>Owns</dt><dd><b>${pct(c.equity)}</b>, worth about ${moneyShort(c.equity * A.companyValue().value)} today</dd>
-        <dt>Put in</dt><dd>${c.capital ? money(c.capital) : 'Time, no cash'}</dd><dt>Salary</dt><dd>${money(e.salary)}${c.raised ? '' : ' (reduced until $1.2M in revenue)'}</dd>
+        <dt>Put in</dt><dd>${c.capital ? money(c.capital) : 'Time, no cash'}</dd><dt>Salary</dt><dd>${e.salary ? money(e.salary) : 'None yet, working for equity'}${c.raised ? '' : e.salary ? ' (reduced until $3M in revenue)' : ' (a reduced salary starts at $250k in revenue)'}</dd>
         <dt>Skill</dt><dd>${e.skill} of 10 in ${esc(A.FUNCTIONS[e.fn].name.toLowerCase())}</dd><dt>Since</dt><dd>${day(c.joined)}</dd></dl>
       <div class="fx-trust"><span>Trust</span><i><b style="width:${tr}%;background:${tr < 30 ? 'var(--red)' : tr < 55 ? 'var(--amber)' : 'var(--green)'}"></b></i><em>${Math.round(tr)}</em></div>
       <div class="fx-acts">${btn(`Buy out their stake (${moneyShort(cost)})`, 'cfbuy', e.id, '', S.cash < cost, S.cash < cost ? `You need ${money(cost)} in company cash.` : `${e.name.split(' ')[0]} leaves; their ${pct(c.equity)} comes back to you.`)}</div></div></section>`;

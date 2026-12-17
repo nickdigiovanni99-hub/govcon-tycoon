@@ -6,6 +6,7 @@
 import { G, log, toast, money, gameDate } from './ctx';
 import { AGENCIES, BACKGROUNDS } from '../config/content';
 import type { GameState, Person } from '../core/state';
+import { netState } from './network';
 
 export interface LegacyRec { gen: number; company: string; buyer: string; kind: string; foundedYear: number; years: number; price: number; proceeds: number; peakRev: number; wins: number; heads: number; cofs: string[]; lesson: string[] }
 export interface Alumnus { name: string; look: any; fn: any; level: string; title?: string; skill: number; clearance: string; was: string; company: string }
@@ -27,10 +28,12 @@ function lessons(sum: any, S: any): string[] {
   const top = Object.entries(byAg).sort((a, b) => b[1] - a[1])[0];
   if (top && tot && top[1] / tot > 0.5) out.push(`${Math.round(top[1] / tot * 100)}% of the work came from ${AGENCIES.find(a => a.id === top[0])?.name || top[0]}. The buyer priced in that risk.`);
   if (sum.earnout > 0) out.push(sum.earnPaid >= sum.earnout ? 'The earnout paid in full: the backlog carried it.' : `Only ${money(sum.earnPaid)} of the ${money(sum.earnout)} earnout paid. Cash at close is worth more than a promise.`);
-  if (sum.mult >= 1.2) out.push(`A ${sum.mult}x revenue multiple: margins, backlog and a real leadership team are what buyers pay for.`);
-  else out.push(`A ${sum.mult}x revenue multiple. Leaders who run things without you, and a facility clearance, would have raised it.`);
+  const dr: { name: string; eff: number; detail: string }[] = sum.drivers || [];
+  const best = dr.slice().sort((a, b) => b.eff - a.eff)[0], worst = dr.slice().sort((a, b) => a.eff - b.eff)[0];
+  if (best && best.eff > 0) out.push(`Buyers paid most for your ${best.name.toLowerCase()} (+${best.eff.toFixed(2)}x on the multiple).`);
+  if (worst && worst.eff <= 0) out.push(`${worst.name} held the price back${worst.eff < 0 ? ` (${worst.eff.toFixed(2)}x)` : ''}: ${worst.detail.charAt(0).toLowerCase() + worst.detail.slice(1)}`);
   if (sum.cofs?.length) out.push(`${sum.cofs.join(' and ')} shared the ride and the payout.`);
-  return out.slice(0, 4);
+  return out.slice(0, 5);
 }
 
 /** Called from exit.ts when a deal closes: update fame, write the record, and pack what carries over. */
@@ -43,7 +46,7 @@ export function recordExit(sum: any) {
   const net = S.net?.conn || {}, keepNet: Record<string, number> = {};
   for (const id of Object.keys(net)) if (!id.startsWith('p:')) keepNet[id] = net[id];
   const prel: Record<string, number> = {}; for (const [co, p] of Object.entries<any>(S.partners || {})) if (p.rel > 0) prel[co] = p.rel;
-  L.carry = { rel: { ...S.relations }, prel, net: keepNet, rep: S.rep, personal: S.personal || 0, skills: { ...S.player.skills }, xp: { ...S.player.xp }, clearance: S.player.clearance, look: S.player.look, name: S.player.name, bg: S.player.bg, proceeds: sum.proceeds, ownedYears: sum.years, epoch: (S.epoch || 0) + Math.ceil(S.day / 364) * 364 };
+  L.carry = { rel: { ...S.relations }, prel, net: keepNet, rep: S.rep, personal: S.personal || 0, skills: { ...S.player.skills }, xp: { ...S.player.xp }, clearance: S.player.clearance, look: S.player.look, name: S.player.name, bg: S.player.bg, proceeds: sum.proceeds, ownedYears: sum.years, epoch: (S.epoch || 0) + Math.round(Math.ceil(S.day / 365) * 365.25 / 7) * 7 };
   // the people you would hire again
   const keep = (S.employees as Person[]).filter(e => !(e as any).cof && ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level) && e.skill >= 6).sort((a, b) => b.skill - a.skill).slice(0, 6);
   L.alumni = [...(L.alumni || []), ...keep.map(e => ({ name: e.name, look: e.look, fn: e.fn, level: e.level, title: e.title, skill: e.skill, clearance: e.clearance, was: e.title || e.fn, company: sum.company }))].slice(-12);
@@ -64,7 +67,7 @@ export function applyLegacy(S: GameState, L: Legacy) {
   s.partners ||= {}; for (const [co, v] of Object.entries(c.prel)) s.partners[co] = { rel: Math.max(s.partners[co]?.rel || 0, Math.round(v * 0.5)), last: S.day, met: 0 };
   // standing carries forward, good or bad, plus the press that comes with an exit
   S.rep = Math.max(0, Math.round(S.rep + (c.rep - 20) * 0.3 + L.fame / 5));
-  const net = (s.net ||= {}); net.conn = { ...(net.conn || {}), ...c.net };
+  Object.assign(netState().conn, c.net);
   if (L.nonCompete) s.legacy.nonCompete = { ...L.nonCompete, until: S.day + L.nonCompete.years * 360 };
   s.legacy.alumniSeen = {};
   log(`You start ${S.player.company} with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
