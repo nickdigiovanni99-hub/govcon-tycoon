@@ -1168,6 +1168,7 @@ function lifeCard() {
   };
   const crush = L.crush ? `<p class="sub">You met <b>${esc(L.crush.name)}</b> at ${esc(L.crush.where)}. Call them within three weeks or it goes cold.</p>` : '';
   return `<section class="card lifec"><h2>Family and friends <small class="sub">${A.STATUS_NAME[L.status]} · ${mood >= 62 ? 'your people have your back' : mood >= 45 ? 'could use more of you' : 'you have been a ghost'}</small></h2>
+    ${A.founderOnLeave() ? `<div class="lnext"><span><b>On parental leave until ${A.dateLabel(S.leaveUntil)}</b><small>You do no work while you are out. Your team runs the company.</small></span>${btn('Come back early', 'do', 'endLeave', 'ghost')}</div>` : ''}
     <p class="sub">Bonds fade when you only work. Call, show up and remember birthdays: close bonds ease burnout every day, and a partner you ignore becomes trouble at home.</p>
     <div class="lpl">${L.ppl.map(row).join('')}</div>${crush}
     ${st ? `<div class="lnext"><span><b>${esc(st.label)}</b><small>${esc(st.why)}</small></span>${st.act ? btn(st.ok ? 'Do it' : 'Not yet', 'lifestep', st.act, st.ok ? 'gold' : 'ghost', !st.ok) : ''}</div>` : ''}</section>`;

@@ -12,7 +12,7 @@ import { rivals } from './rivals';
 import { markFun } from './achievements';
 import { away } from './travel';
 import type { Person } from '../core/state';
-import { myLife, lifeBump, lifeMeet, lifeFind, type LifeRel } from './life';
+import { myLife, lifeBump, lifeMeet, lifeFind, startLeave, type LifeRel } from './life';
 import { payPersonal } from './money';
 
 interface Ctx { e?: Person; e2?: Person; office?: string; co?: string; c?: any; p?: any; rival?: string }
@@ -235,6 +235,13 @@ const nm = (r: LifeRel) => { const p = lifeFind(r); return !p ? 'them' : r === '
 const kidOld = () => myLife().ppl.find(p => p.rel === 'kid' && S_().day - (p.born ?? -9999) >= 365 * 4);
 const burnBy = (n: number) => { const wb = S_().wb; if (wb) wb.burn = Math.max(0, Math.min(100, wb.burn + n)); };
 const LIFE_Q: QuirkDef[] = [
+  { id: 'newborn', when: () => myLife().ppl.some(p => p.rel === 'kid' && S_().day - (p.born ?? -99) <= 5), title: () => 'A new baby at home',
+    text: () => `${myLife().ppl.filter(p => p.rel === 'kid').slice(-1)[0]?.name.split(' ')[0] || 'The baby'} is home, nobody is sleeping, and your phone has 140 unread messages from work. How long are you out?`,
+    choices: [
+      { label: 'Take two weeks off', note: 'You do no work for 14 days. The team runs the company.', go: () => { startLeave(14); lifeBump(['partner'], 15); lifeBump(['kid'], 10); burnBy(-20); moraleAll(2); return 'Out of office for two weeks. Your team sent a onesie with the company logo on it. Morale +2, burnout -20.'; } },
+      { label: 'Take a long weekend', note: 'Four days, then back.', go: () => { startLeave(4); lifeBump(['partner'], 4); burnBy(-6); return 'Four days of diapers and naps, then back at your desk with a spit-up stain you did not notice.'; } },
+      { label: 'Back on Monday', note: 'The company needs you.', go: () => { lifeBump(['partner'], -15); burnBy(12); return 'You were back on Monday. You were not really back, and everybody could tell. Burnout +12.'; } },
+    ] },
   { id: 'recital', when: () => !!kidOld(), title: () => `${kidOld()?.name.split(' ')[0] || 'Your kid'}'s school play`,
     text: () => `${kidOld()?.name.split(' ')[0] || 'Your kid'} is a tree in the school play at 2 PM. It is a speaking tree. The pink team review is also at 2 PM.`,
     choices: [
@@ -299,6 +306,7 @@ export function answerQuirk(i: number) {
 export function dailyQuirks() {
   const S = S_(), rng = G.rng;
   const q = pendingQuirk(); if (q && S.day > q.day) answerQuirk(99);
+  { const L = myLife(); if (L.newborn && !pendingQuirk()) { if (S.day - L.newborn <= 3) { S.quirk = { id: 'newborn', day: S.day, ctx: {} }; bus.emit({ type: 'quirk' }); } L.newborn = undefined; return; } }
   if (pendingQuirk() || isWeekend(S.day) || S.day < 10 || S.day - (S.quirkLast || -99) < 5 || !rng.chance(0.2)) return;
   const E = G.S.employees, warm = BUYERS.filter(b => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter(p => (S.partners?.[p]?.rel || 0) >= 5);
   const recent: string[] = S.quirkSeen || [];

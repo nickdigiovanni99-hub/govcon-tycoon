@@ -1,3 +1,4 @@
+import { workAccept } from './culture';
 import { hasPerk } from './perks';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
@@ -229,7 +230,7 @@ export function interview(rid: string, aid: string) {
 }
 export function acceptChance(r: Req, a: Person) {
   const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
-  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
+  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + workAccept(a.wantsMode, r.mode) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
 }
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;

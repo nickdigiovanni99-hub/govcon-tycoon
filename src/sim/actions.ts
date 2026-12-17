@@ -6,7 +6,7 @@ import { moveHome, friendDinner } from './homes';
 import { hasPerk, PERKS } from './perks';
 import { dressMeetMult } from './culture';
 import { recordTask, burnoutCostMult } from './wellbeing';
-import { lifeAct, lifeStep, lifeSocial } from './life';
+import { lifeAct, lifeStep, lifeSocial, founderOnLeave, endLeaveEarly } from './life';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
 import { appBoost } from './apps';
@@ -40,6 +40,7 @@ let pendingHours = 0;
 export function spend(energy: number, hours: number) {
   const S = G.S;
   if (S.busy) return `You are busy (${S.busy.label}) until ${clockLabel(S.busy.until)}.`;
+  if (founderOnLeave()) return `You are on parental leave until ${dateLabel((S as any).leaveUntil)}. Your team has it. (Founder app: come back early.)`;
   energy = Math.round(energy * burnoutCostMult());
   if (S.energy < energy) return `Not enough energy (need ${energy}). Hit the gym, grab a coffee, take a break, or sleep.`;
   if (S.hour + hours > B.time.dayEnd + 0.01) return 'Not enough hours left tonight. Time to sleep.';
@@ -146,6 +147,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   friendDinner: () => friendDinner(spend, hasDiningTable()),
   life: (arg) => lifeAct(String(arg), spend),
   lifeStep: (arg) => lifeStep(String(arg), spend),
+  endLeave: () => endLeaveEarly(),
   partner: (arg) => { const [co, kind] = String(arg).split('|'); const r = partnerOuting(co, kind, spend, G.S.player.skills.bd); if (!r) gainXP('bd', 5); return r; },
   minigame: (id) => { const d = MINIGAMES[id || '']; if (!d) return 'Unknown game.'; return spend(d.e, d.h); },
   register: () => {

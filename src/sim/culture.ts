@@ -40,3 +40,5 @@ export function workMorale(wants: string, mode = 'hybrid'): number {
   const w = WORK[workPolicy()]; if (mode === 'remote') return workPolicy() === 'office' ? 0 : Math.round(w.all / 2); // fully remote people barely notice
   return w.all + (wants === 'remote' ? w.wantsRemote : wants === 'onsite' ? w.wantsOffice : 0);
 }
+/** Offer acceptance from the work policy: candidates hear about it in the interview. */
+export const workAccept = (wants: string, mode: string) => workMorale(wants, mode) * 0.012;

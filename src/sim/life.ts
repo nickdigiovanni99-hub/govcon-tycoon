@@ -9,7 +9,7 @@ import { payPersonal, personal } from './money';
 export type LifeRel = 'partner' | 'mom' | 'dad' | 'sibling' | 'friend' | 'kid';
 export type LifeStatus = 'single' | 'dating' | 'serious' | 'engaged' | 'married';
 export interface LifePerson { id: string; name: string; rel: LifeRel; bond: number; m: number; d: number; seen: number; born?: number }
-interface Life { ppl: LifePerson[]; status: LifeStatus; since: number; crush?: { name: string; day: number; where: string }; wedding?: number; baby?: number; low?: number; bdayMiss?: string[]; talkedKids?: number; exes: number }
+interface Life { ppl: LifePerson[]; status: LifeStatus; since: number; crush?: { name: string; day: number; where: string }; wedding?: number; baby?: number; low?: number; bdayMiss?: string[]; talkedKids?: number; exes: number; newborn?: number }
 type Spend = (e: number, h: number) => string;
 
 const FRIENDS = ['Jordan Reyes', 'Sam Okafor', 'Taylor Brooks', 'Casey Lindqvist', 'Morgan Adeyemi', 'Riley Chen'];
@@ -219,7 +219,7 @@ function wedding(p: LifePerson) {
 function birth() {
   const L = myLife(), S = S_(); L.baby = undefined;
   const name = `${FIRST[Math.floor(h(S.day * 2.3) * FIRST.length) % FIRST.length]} ${last()}`, dt = gameDate(S.day);
-  L.ppl.push({ id: 'kid' + (L.ppl.filter(x => x.rel === 'kid').length + 1), name, rel: 'kid', bond: 85, m: dt.getMonth(), d: dt.getDate(), seen: S.day, born: S.day });
+  L.ppl.push({ id: 'kid' + (L.ppl.filter(x => x.rel === 'kid').length + 1), name, rel: 'kid', bond: 85, m: dt.getMonth(), d: dt.getDate(), seen: S.day, born: S.day }); L.newborn = S.day;
   for (const x of L.ppl) if (x.rel === 'partner' || x.rel === 'mom' || x.rel === 'dad') bump(x, 10);
   if (S.wb) S.wb.burn = Math.min(100, S.wb.burn + 8);
   log(`${name} is born. Tiny, loud and perfect. The company can run without you for a few days. Sleep is now a rumor.`, 'big');
@@ -231,3 +231,12 @@ export function lifeSaw(rels: LifeRel[], n: number) { const S = S_(); for (const
 export function lifeBump(rels: LifeRel[], n: number) { for (const p of myLife().ppl) if (rels.includes(p.rel)) bump(p, n); }
 export function lifeMeet(where: string) { meet(where); }
 export function lifeFind(rel: LifeRel) { return myLife().ppl.find(p => p.rel === rel); }
+
+// ---------- founder parental leave ----------
+/** While on leave the founder does no work: the team runs the company. */
+export const founderOnLeave = () => (S_().leaveUntil || 0) > S_().day;
+export function startLeave(days: number) { const S = S_(); S.leaveUntil = S.day + days; S.busy = undefined; }
+export function endLeaveEarly(): string {
+  const S = S_(); if (!founderOnLeave()) return 'You are not on leave.';
+  S.leaveUntil = 0; lifeBump(['partner'], -8); log('You cut your leave short and went back to work. At home, this was noted.', 'bad'); changed(); return '';
+}
