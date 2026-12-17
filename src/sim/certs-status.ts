@@ -22,7 +22,7 @@ export function qualifyingShare() { return capTable().filter(r => r.kind === 'yo
 export const hubShare = () => { const S = G.S; return S.employees.length ? S.employees.filter(e => e.hub).length / S.employees.length : 0; };
 /** Personal net worth as SBA counts it for EDWOSB: your own savings (your stake in this company is excluded). */
 export function founderWealth() { const S = G.S as any; return Math.max(0, S.personal || 0); }
-export interface StatusRow { id: string; name: string; full: string; rule: string; held: boolean; pending?: number; note: string; canApply: string | null; risk?: string }
+export interface StatusRow { id: string; name: string; full: string; rule: string; held: boolean; has: boolean; pending?: number; note: string; canApply: string | null; risk?: string }
 /** Every status, whether you hold it, and what keeps or blocks it. canApply: '' if you can apply now, a reason if not, null if it cannot be applied for. */
 export function statusRows(): StatusRow[] {
   const S = G.S, p = S.player, x = st(), small = isSmall(), own = qualifyingShare();
@@ -37,7 +37,8 @@ export function statusRows(): StatusRow[] {
     if (d.id === 'EDWOSB') { const w = founderWealth(); note = `Owner's personal net worth about ${money(Math.round(w / 1000) * 1000)} (under ${money(WEALTH_CAP)} required).`; if (!has) canApply = pending ? 'In review' : !p.certs.includes('WOSB') ? null : !small ? 'Only small businesses qualify' : w >= WEALTH_CAP ? 'Your personal net worth is over the limit' : ''; else if (w >= WEALTH_CAP) risk = 'Over the net worth limit: SBA will remove it at the annual review.'; }
     if (d.id === 'SB') note = small ? 'Your average receipts are under the size standard.' : 'You outgrew the size standard: set-asides are closed.';
     if (OWN_BASED.includes(d.id) && has && own < 0.51) risk = `Qualifying owners hold only ${Math.round(own * 100)}%. ${x.ctrl ? `SBA removes it on day ${x.ctrl}.` : ''}`;
-    return { id: d.id, name: d.name, full: d.full, rule: d.rule, held, pending, note, canApply, risk };
+    if (has && !held && !small) risk = 'You hold it, but you outgrew the size standard, so its set-asides are closed to you.';
+    return { id: d.id, name: d.name, full: d.full, rule: d.rule, held, has, pending, note, canApply, risk };
   });
 }
 export const STATUS_DAYS = 90;

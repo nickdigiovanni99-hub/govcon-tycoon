@@ -68,7 +68,7 @@ export function brandWinLines(o: Opp): [string, number][] {
   if (v >= 60) return [[`Strong brand (${v})`, 2]];
   if (v >= 45) return [[`Known brand (${v})`, 1]];
   const b = brandState(); let bad = 0; for (const p of b.press) if (p.tone < 0) bad += p.w * fade(p.d);
-  if (bad >= 8 && o.tier !== 'sub') return [['Recent bad press about your company', -2]];
+  if (bad >= 12 && o.tier !== 'sub' && G.S.employees.length >= 15) return [['Recent bad press about your company', -1]];
   return [];
 }
 /** Multiplier on campaign results: a known brand gets more out of the same budget. */
@@ -104,7 +104,7 @@ export function dailyBrand() {
   b.seen.c = S.day;
   // terminations for default
   const bad = S.pastPerf.filter(p => p.bad).length;
-  if (bad > b.seen.pp) pressEvent('term', `Agency terminates ${co} contract for default`, 'A termination for default is public record. Evaluators on every future bid will see it.', -1, 10);
+  if (bad > b.seen.pp) pressEvent('term', `Agency terminates ${co} contract for default`, 'A termination for default is public record. Evaluators on every future bid will see it.', -1, 7);
   b.seen.pp = bad;
   // breaches
   const it = (S as any).it; if (it && it.br > b.seen.br) { b.seen.br = it.br; if (S.employees.length >= 5) pressEvent('breach', `Security incident at ${co}`, 'The firm confirmed an incident on its corporate network. Defense customers are asking about controlled unclassified information.', -1, S.employees.length >= 40 ? 9 : 6); }
@@ -120,14 +120,15 @@ export function dailyBrand() {
   }
   // customer ratings, once per contract each way
   if (S.day % 7 === 3) for (const c of S.contracts) {
-    if (c.monthsDone < 6 || c.terminated) continue; const done = b.seen.cp[c.id];
+    if (c.monthsDone < 6 || c.terminated || c.annual < t * 0.03) continue; const done = b.seen.cp[c.id], n = b.press.length;
     if (c.avgCpars >= 4.3 && done !== 1) { b.seen.cp[c.id] = 1; pressEvent('cpars', `Customer praises ${co} on ${c.title}`, `The program office rated the work ${c.avgCpars.toFixed(1)} of 5 and said so in public.`, 1, 3); }
     else if (c.avgCpars > 0 && c.avgCpars <= 2.3 && done !== -1) { b.seen.cp[c.id] = -1; pressEvent('cpars', `Trouble on ${c.title}`, `Sources describe missed deliverables and a frustrated customer. The ratings average ${c.avgCpars.toFixed(1)}.`, -1, 4); }
+    if (b.press.length > n) break; // one ratings story a week at most
   }
   // awards season each year in late autumn
   if (S.day % 360 === 300 && S.employees.length >= 5) awardSeason();
   // monthly history of the score
-  if ((S.day - 1) % 30 === 0) { const m = Math.floor((S.day - 1) / 30); if (!b.hist.length || b.hist[b.hist.length - 1].m !== m) { b.hist.push({ m, v: brandScore() }); if (b.hist.length > 36) b.hist.shift(); } }
+  if ((S.day - 1) % 30 === 0 || !b.hist.length) { const m = Math.floor((S.day - 1) / 30); if (!b.hist.length || b.hist[b.hist.length - 1].m !== m) { b.hist.push({ m, v: brandScore() }); if (b.hist.length > 36) b.hist.shift(); } }
 }
 
 // ---------- delivery: the paper and the feed ----------
