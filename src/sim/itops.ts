@@ -83,7 +83,7 @@ const monthOf = (d: number) => Math.floor((d - 1) / B.time.monthDays);
 const newMonth = (m: number): ITMonth => ({ m, t: 0, ok: 0, ms: 0, y: 0, lh: 0, lb: 0, c: 0, i: 0 });
 export function itState(): ITState {
   const S = G.S as any;
-  if (!S.it) S.it = { v: 1, q: [], n: 0, hc: S.employees.length, pj: 0, pl: 0, ag: 420, tl: {}, pr: {}, tr: -999, tt: -999, inc: [], m: newMonth(monthOf(S.day)), hist: [], stale: 0, pen: 0, dl: [], mail: 0, dcsa: 0, br: -999, svc: 0, ov: 0 };
+  if (!S.it) S.it = { v: 1, q: [], n: 0, hc: S.employees.length, b0: S.day, pj: 0, pl: 0, ag: 420, tl: {}, pr: {}, tr: -999, tt: -999, inc: [], m: newMonth(monthOf(S.day)), hist: [], stale: 0, pen: 0, dl: [], mail: 0, dcsa: 0, br: -999, svc: 0, ov: 0 };
   return S.it;
 }
 const now = () => G.S.day * 24 + G.S.hour;
@@ -565,7 +565,9 @@ export function dailyIT() {
   for (const x of st.q) if (x.a === 's') chargeLoss(x, t);
   // today's tickets
   if (n > 0) {
-    const lam = ticketRate() * (isWeekend() ? 0.2 : 1), k = Math.floor(lam * rng.range(0.75, 1.25) + rng.next());
+    // saves from before IT existed: a stopgap vendor takes most tickets for the first 60 days so the founder isn't buried
+    const grace = (st as any).b0 != null && S.day - (st as any).b0 < 60 && S.day > 90 && itTeam().fte < 0.5;
+    const lam = (grace ? Math.min(3, ticketRate()) : ticketRate()) * (isWeekend() ? 0.2 : 1), k = Math.floor(lam * rng.range(0.75, 1.25) + rng.next());
     const kinds = (Object.keys(TICKETS) as TicketKind[]).filter(x => TICKETS[x].w > 0), tw = kinds.reduce((a, x) => a + TICKETS[x].w, 0);
     for (let i = 0; i < k; i++) {
       let r = rng.next() * tw, kind = kinds[0]; for (const x of kinds) { r -= TICKETS[x].w; if (r <= 0) { kind = x; break; } }
