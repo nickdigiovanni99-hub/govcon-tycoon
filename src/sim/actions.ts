@@ -105,7 +105,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   buyCar: (arg) => {
     const S = G.S as any, [model, color] = String(arg).split('|'), m = (CAR_MODELS as any)[model]; if (!m) return 'Unknown car.';
     if (personal() < m.price && S.cash < m.price) return `You need ${money(m.price)} for the ${m.name}.`;
-    charge(m.price, `Bought a ${m.name}`, 'personal'); S.garage = [...(S.garage || []), { model, color }]; S.car = { model, color };
+    charge(m.price, `Bought a ${m.name}`, 'personal'); S.garage = [...(S.garage || []), { model, color, bought: S.day }]; S.car = { model, color };
     log(`You drove a new ${m.name} off the lot at Beltway Motors.`, 'good'); return '';
   },
   visit: (office) => {

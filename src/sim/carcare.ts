@@ -8,6 +8,7 @@
 import { G, log, toast, money } from './ctx';
 import { payPersonal, personal } from './money';
 import { CAR_MODELS } from '../config/city';
+import { autoLoanMonth } from './dealer';
 
 export type Zone = 'front' | 'rear' | 'left' | 'right';
 export interface Dent { zone: Zone; lx: number; lz: number; r: number; d: number }
@@ -271,6 +272,7 @@ export function speedTicket(kind: 'camera' | 'police', mph: number, limit: numbe
 export const registration = (model: string) => REG[model] || 95;
 /** Month close: insurance on every car you own, registrations that came due. */
 export function carMonth() {
+  autoLoanMonth();
   const S = S_(); if (!S.carSim) return;
   for (const g of (S.garage || [{ ...(S.car || { model: 'sedan' }) }])) {
     const c = carCond(g.model), ins = insurance(c);

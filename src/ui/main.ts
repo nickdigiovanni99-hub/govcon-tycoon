@@ -232,7 +232,7 @@ function cashTo(v) {
   const step = now => { const k = Math.min(1, (now - cashT0) / T), e = 1 - Math.pow(1 - k, 3); cashShown = k >= 1 ? cashGoal : cashFrom + (cashGoal - cashFrom) * e; el.textContent = fmtCash(Math.round(cashShown * 100) / 100); if (k < 1) cashRaf = requestAnimationFrame(step); };
   cashRaf = requestAnimationFrame(step);
 }
-function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || !$('#sandbox').hidden || ($('#reveal') && !$('#reveal').hidden) || $('#s-game').hidden || G.S.gameOver; }
+function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || !$('#sandbox').hidden || ($('#reveal') && !$('#reveal').hidden) || ($('#dealer') && !$('#dealer').hidden) || $('#s-game').hidden || G.S.gameOver; }
 function clockLoop(ts) {
   const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
   if (G.S && !paused()) {

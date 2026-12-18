@@ -8,6 +8,7 @@ import { UI } from './hooks';
 import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { City3D } from './city3d';
 import { airportLayout, DC_PLAN } from '../config/cityplan';
+import { openDealer } from './dealer';
 import { carPlace } from './c3/carshop';
 import { OnFoot } from './c3/onfoot';
 import { StreetEvents } from './c3/streetevents';
@@ -632,9 +633,8 @@ function openPlace(p) {
     return dlg(`${p.blurb}\n\nPublic building: sign in at the front desk.`, [...offs.map(b => ({ label: `Meet ${b.short} procurement staff (relationship ${Math.round(A.rel(b.id))})`, fn: () => doA('visit', b.id) })), { label: 'Network in the lobby', fn: () => doA('network') }]);
   }
   if (p.kind === 'dealer') {
-    return dlg(`${p.blurb}\n\nYou drive the ${CAR_MODELS[S.car.model]?.name || 'car'}. Pick one and it is yours today.`,
-      [...Object.entries(CAR_MODELS).filter(([k]) => !(S.garage || []).some(g => g.model === k)).map(([k, m]) => ({ label: `${m.name}, ${A.money(m.price)}`, fn: () => { if (!doA('buyCar', k + '|' + CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)])) { C.car.model = S.car.model; C.car.color = S.car.color; } } })),
-       ...((S.garage || []).length > 1 ? [{ label: 'Switch cars', fn: () => { const g = S.garage, i = g.findIndex(x => x.model === S.car.model); S.car = { ...g[(i + 1) % g.length] }; C.car.model = S.car.model; C.car.color = S.car.color; } }] : [])]);
+    openDealer(() => { C.car.model = S.car.model; C.car.color = S.car.color; if (C3) { C3.carKey = S.car.model + S.car.color; C3.setPlayerCar(S.car.model, S.car.color); } UI.afterAction && UI.afterAction(); });
+    return;
   }
   if (p.kind === 'gas' || p.kind === 'mechanic') return carPlace(p, { onPaint: (col) => { C.car.color = col; if (C3) { C3.carKey = C.car.model + col; C3.setPlayerCar(C.car.model, col); } } }); // [cars] c3/carshop.ts
   if (p.kind === 'landmark') return dlg(p.blurb);
