@@ -972,6 +972,7 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
 .pbiz #pane .table.staff .tr>:nth-child(n+3){grid-area:auto;grid-column:2;display:flex;flex-direction:column;align-items:stretch;gap:6px;position:static}.pbiz #pane .table.staff .tr>:nth-child(n+3) *{position:static}.pbiz #pane .table.staff .tr select{width:100%}.pbiz #pane .table.staff .tr>:last-child{flex-direction:row;flex-wrap:wrap}
 .pbiz #pane .table.staff .tr .av{grid-area:auto;grid-row:span 2}.pbiz #pane .table.staff .c-person{grid-area:auto;grid-column:2}.pbiz #pane .table.staff .tr{grid-template-areas:none}
 .pbiz #pane .table.staff .tr>.c-skill,.pbiz #pane .table.staff .tr>.c-mor{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px}.pbiz #pane .table.staff .c-skill select{flex:1 1 120px}
+.hud-streak{align-self:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(226,140,40,.18);color:#ffb766;font:600 12px var(--sans);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1021,7 +1022,7 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
     <div class="busy" id="busy" hidden><span id="busyTxt"></span><i id="busyBar"></i></div>
     <div class="stat energy" data-tip="energy"><small>Energy <span id="energyTxt"></span></small><div class="ebar"><div id="energyBar"></div></div></div>
     <div class="stat" data-tip="cash"><small>Cash</small><b id="hudCash"></b></div>
-    <div class="stat rep" data-tip="rep"><small>Reputation</small><b id="hudRep"></b></div>
+    <div class="stat rep" data-tip="rep"><small>Reputation</small><b id="hudRep"></b></div><span id="hudStreak" class="hud-streak" hidden title="Back-to-back Sharp quick-game runs add up to +0.10 to each result"></span>
     <div class="modes"><button id="tabDesk" class="on">Desk</button><button id="tabWorld">World</button></div>
     <button class="iconbtn" id="btnSleep" title="Go to sleep" aria-label="Go to sleep"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg></button>
     <button class="iconbtn" id="btnMenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>

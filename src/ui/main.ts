@@ -262,6 +262,7 @@ function renderHUD() {
   $('#hudClock').textContent = clockLabel(G.S.hour);
   $('#hudCash').textContent = (G.S.cash < 0 ? '-$' : '$') + Math.abs(G.S.cash).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#hudCash').classList.toggle('neg', G.S.cash < 0);
   $('#hudRep').textContent = Math.round(G.S.rep);
+  { const k = (G.S as any).qgStreak || 0, el = $('#hudStreak') as HTMLElement | null; if (el) { el.hidden = k < 2; if (k >= 2) el.textContent = `Hot streak ${k}`; } }
   { const f = $('#phoneFab'); if (f) { const show = MODE === 'world' && !W.dialogOpen; if (f.hidden === show) f.hidden = !show; const now = performance.now(); if (now - fabT > 1000) { fabT = now; fabU = show ? phoneUnread() : 0; } const u = fabU; const bb = f.querySelector('b'); const t = u ? String(u) : ''; if (bb.textContent !== t) bb.textContent = t; } }
   { const x = A.careerXp(), el = $('#hudCareer'); if (el) { (el.firstElementChild as HTMLElement).style.width = (x.xp / x.need * 100).toFixed(1) + '%'; el.title = `${A.careerTier().name} · career level ${x.lvl} (${x.xp}/${x.need} XP). Click for your progress.`; } }
   const pct = G.S.energy / G.S.maxEnergy * 100;
