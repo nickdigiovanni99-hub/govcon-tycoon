@@ -253,11 +253,11 @@ export function applyJumpFocus(el: HTMLElement) {
 let GUIDE_T = 'win';
 const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: string }> = {
   win: { name: 'How a win happens', intro: 'Most awards are decided before the RFP comes out. Each step below adds to your win chance, and every number shows up in the win breakdown when you hover a chance badge.', steps: [
-    ['Forecast', 'An agency posts what it plans to buy. Track it in Pipeline, research the office, and book a customer meeting. The first meeting reveals how the buy will be evaluated (LPTA, tradeoff or technical).'],
+    ['Forecast', 'An agency posts what it plans to buy. Track it in Pipeline, research the office, and book a customer meeting. The first meeting reveals how the buy will be evaluated (LPTA, best value or HTRO).'],
     ['Sources sought (RFI)', 'Answer the RFI. It raises capture, tells the CO you exist, and can push a small business set-aside. A solution workshop written to the evaluation criteria adds +3 later.'],
     ['RFP released', 'Pursue it to open a proposal. Ask the CO questions during Q&A (+1, and it reveals the evaluation method if you missed it). Bids need a proposal team or your own hours.'],
     ['Write and review', 'You write a proposal page by page: type a page (fewer typos make a better page) or draft it quickly. Staff on the crew write pages on their own, and an editor cleans up the ones you wrote. Pink team at 30% checks compliance (+2, and big set-aside bids without one risk being thrown out unscored). Red team at 70% fixes what evaluators would mark down (+3, +4 on technical buys). Gold team at 100% is final polish (+1).'],
-    ['Price', 'Aggressive wins LPTA buys and squeezes margin. Premium buys a stronger team on technical buys and loses LPTA ones outright. Balanced is safe on tradeoff buys.'],
+    ['Price', 'How much price matters depends on the evaluation. On LPTA, quality is pass or fail and the lowest acceptable price wins, so aggressive pricing pays. On HTRO (highest technically rated), price barely moves the odds; quality and key personnel decide. On best value, both count. Balanced is safe when unsure.'],
     ['Orals', 'Set-aside and full-and-open bids of $3M or more call you in the day after the due date. Play the pitch game to present yourself, or your team presents at award.'],
     ['Award', 'Win and the contract starts billing once you staff it. Lose and the debrief names the weakest line in your breakdown so you know what to fix next time.'],
     ['Deliver and recompete', 'Staff every seat. Coverage and skill drive your monthly CPARS; three bad months bring a letter of concern, a cure notice, then termination. Good CPARS earns option years and a strong position when the recompete comes.'],
@@ -297,6 +297,17 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Family', 'Married founders can start a family. When the baby arrives you choose how long you are out: on leave you do no work and your team runs the company.'],
     ['At home', 'Your partner and kids are home in the evenings and on weekends. Walk up to them in your apartment to catch up or plan a date.'],
     ['Work policy', 'In Facilities, pick how often hybrid staff come in. More office days lift output from your build-out; looser policies lift morale and help candidates say yes.'],
+  ] },
+  games: { name: 'Quick games', intro: 'Everyday work you do yourself runs through a 15-second skill game. Your score turns into a result from 0.7x to 1.5x for that one action. Skipping (Esc) always gives 0.9x, and you can turn the games off in the Founder app.', steps: [
+    ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
+    ['Intel grab', 'Researching an office or visiting an agency. Catch the useful documents and let the junk fall. A sharp run builds more relationship and intel.'],
+    ['Read the room', 'Meetings, lunches, networking, partners and LinkedIn. Land your line while the marker is in the green zone.'],
+    ['Red pen', 'Color team reviews. Click the weak phrases before the page scrolls past the evaluators.'],
+    ['Keep it flowing', 'Interviews and one-on-ones. Hold Space to keep rapport in the green band. Good interviews make candidates likelier to accept; good check-ins lift morale more.'],
+    ['Ticket triage', 'A day on a contract seat. Close tickets most urgent first before a P1 breaches its SLA.'],
+    ['Balance the books', 'Doing the books. Pick the two receipts that add up to each bank line.'],
+    ['Badge rush', 'Every new hire. Sort their onboarding items fast to get them productive sooner.'],
+    ['Streaks and rewards', 'Back-to-back Sharp runs build a hot streak worth up to +0.10. The first good run of each game every day earns warmup XP. Bests and streaks live on the Arcade card in the Founder app.'],
   ] },
 };
 function guideLive(t: string) {
