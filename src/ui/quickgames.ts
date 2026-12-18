@@ -8,6 +8,7 @@ import * as A from '../api';
 import { UI as UI0 } from './hooks';
 import { sfx, mgNote, mgTick, mgThud } from './audio';
 import { confetti } from './minigames';
+const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
 const UI = UI0 as any;
 
 type Game = { id: string; name: string; verb: string; how: string; run: (host: HTMLElement, done: (score: number) => void) => () => void };
@@ -550,6 +551,9 @@ export function arcadeCard(): string {
     <p class="sub">Everyday work runs through 15-second skill games. Sharp runs in a row stack up to +0.10, and the first good run of each game every day earns warmup XP. Warm up every day for a streak bonus of up to +7 XP a game.</p>
     <div class="arc">${rows}</div>
     ${(() => { const cnt: Record<string, number> = {}; for (const r of Object.values(S.qgRec || {}) as any[]) if (r && r.who) cnt[r.who] = (cnt[r.who] || 0) + 1; const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3); return top.length ? `<p class="sub" style="margin-top:8px">Office leaderboard: ${top.map(([w, n], i) => `${i + 1}. ${w === 'You' ? '<b>You</b>' : w} (${n} record${n > 1 ? 's' : ''})`).join(' · ')}</p>` : ''; })()}
+    ${(() => { const rec = S.drvRec || {}, ids = Object.keys(rec); if (!ids.length) return '<p class="sub">Driving: set the GPS and drive yourself to race the par time. Beat it for XP and a personal best for each destination.</p>';
+      const nm = (id: string) => (A.PLACES || []).find((p: any) => p.id === id)?.name || id;
+      return `<h3 class="mini">Driving bests (${S.drvWins || 0} runs under par)</h3><div class="arc">${ids.sort((a, z) => rec[a] - rec[z]).slice(0, 6).map(id => `<div class="arc-r"><span><b>${esc(nm(id))}</b></span><span class="arc-b">${rec[id]}s</span></div>`).join('')}</div>`; })()}
     <label class="arc-off"><input type="checkbox" data-qgoff ${qgOff() ? 'checked' : ''}> Always skip the games (0.9x result)</label></section>`;
 }
 document.addEventListener('click', e => { const b = (e.target as HTMLElement)?.closest?.('[data-qgprac]') as HTMLElement | null; if (!b || qgOpen()) return; const gid = b.dataset.qgprac!; if (GAMES[gid]) open(gid, 'Rematch for the office record', () => A.changed(), true); });
