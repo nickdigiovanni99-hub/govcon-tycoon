@@ -125,9 +125,9 @@ const MORE: QuirkDef[] = [
       { label: 'Go paperless', note: 'Submissions are electronic anyway.', go: () => coin(0.6) ? (moraleAll(1), 'Nobody missed the printer. Morale +1.') : (moraleAll(-2), 'Two reviewers insist on red-lining paper. They are printing at the library now. Morale -2.') },
     ] },
   { id: 'arcade', need: 'emp', title: c => `${first(c.e)} set a new office high score`,
-    text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They are two points off your record.`,
+    text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They just beat your record by two points and printed the leaderboard.`,
     choices: [
-      { label: 'Defend your record', note: 'Thirty minutes of your evening. Pride is on the line.', go: c => coin(0.5) ? (moraleOf(c.e, 4), 'You kept the record by one point. They demand a rematch at the holiday party. Morale +4 for them anyway.') : (moraleAll(2), `${first(c.e)} took the record. They printed it and taped it to the coffee machine. Team morale +2.`) },
+      { label: 'Defend your record', note: 'Play Red pen now and beat their score.', go: c => { const S = G.S as any, recs = (S.qgRec ||= {}), old = recs.redpen, v = Math.min(1.2, Math.max(old ? old.v : 0.8, 0.8) + 0.02); recs.redpen = { who: first(c.e), v, day: S.day }; moraleOf(c.e, 2); (globalThis as any).__playPractice?.('redpen', `Take back your record from ${first(c.e)} (${Math.round(v * 100)}%)`); return `${first(c.e)} posted ${Math.round(v * 100)}% on Red pen. Beat it to take your record back.`; } },
       { label: 'Start an office league', note: 'Leaderboard on the whiteboard. Productivity may wobble.', go: () => { moraleAll(3); return 'The league has a trophy, a commissioner and a rules committee already. Morale +3.'; } },
       { label: 'Ask them to fill in their timesheet', note: 'The boring, correct answer.', go: c => { moraleOf(c.e, -2); return 'Timesheets are in. The high score will have to wait. Their morale -2.'; } },
     ] },
