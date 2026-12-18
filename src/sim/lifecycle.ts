@@ -156,7 +156,8 @@ export function promoBlock(e: Person) {
 export function promote(eid: string, quiet = false): string {
   const e = emp(eid); if (!e) return 'Gone.'; const b = promoBlock(e); if (b) return b;
   const nx = nextLevel(e.level, e.fn)!, tl = titlesFor(e.fn, nx), from = titleOf(e);
-  const nt = promoTitle(e, nx); e.level = nx; e.title = nt || tl[0] || e.title; // keep their role (a writer stays a writer, report bug 11) (e as any).promoted = day(); delete (e as any).ready; delete (e as any).passed; (G.S as any).promos = ((G.S as any).promos || 0) + 1;
+  // keep their role (a writer stays a writer)
+  const nt = promoTitle(e, nx); e.level = nx; e.title = nt || tl[0] || e.title; (e as any).promoted = day(); delete (e as any).ready; delete (e as any).passed; (G.S as any).promos = ((G.S as any).promos || 0) + 1;
   const to = Math.max(Math.round(e.salary * 1.08 / 1000) * 1000, Math.round(marketMid(e.fn, nx, e.clearance) * 0.95 / 1000) * 1000);
   e.salary = to; e.morale = Math.min(100, e.morale + 10); staffChanged();
   if (!quiet) log(`You promoted ${e.name} from ${from} to ${titleOf(e)} at ${money(to)}.`, 'good');

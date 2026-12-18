@@ -11,7 +11,7 @@ export const hasBranch = (city?: string) => !!city && !!(G.S as any).branches?.[
 export { branchList };
 
 export function leaseBranch(city: string): string {
-  const S: any = G.S; if (city === 'dc') return 'Your headquarters is in D.C.';
+  const S: any = G.S; const home = (S.homeCity as string) || 'dc'; if (city === home) return `Your headquarters is in ${cityOf(home).name}.`;
   if (hasBranch(city)) return 'You already have a branch here.';
   const rent = branchCost(city), setup = Math.round(rent * BRANCH.setupMonths);
   if (S.cash < setup) return `Furniture, IT and the deposit come to ${money(setup)}. Not enough cash.`;

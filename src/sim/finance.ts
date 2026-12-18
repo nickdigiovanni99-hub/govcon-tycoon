@@ -169,9 +169,10 @@ export function dailyFinance(day: number) {
   invoiceRun(day); payday(day);
   dailyAudits(day);
   // collections: group the invoices that came due today by contract
-  const due = (S.arq || []).filter(x => x.due <= day);
+  // only invoiced work gets paid: unbilled accruals (x.u) wait for the next invoice run
+  const isDue = (x: any) => x.due <= day && !x.u, due = (S.arq || []).filter(isDue);
   if (due.length) {
-    S.arq = (S.arq || []).filter(x => x.due > day);
+    S.arq = (S.arq || []).filter(x => !isDue(x));
     const by: Record<string, { amt: number; m: string }> = {};
     for (const x of due) { const k = x.c || 'x'; (by[k] ||= { amt: 0, m: x.m || S.contracts.find(c => c.id === x.c)?.title || (S.months[S.months.length - 1]?.byContract[k]?.title) || 'Invoice' }).amt += x.amt; }
     for (const [k, v] of Object.entries(by)) post(S, { d: day, a: 'collections', pl: 0, cash: v.amt, c: k === 'x' ? undefined : k, m: 'Payment received: ' + v.m });

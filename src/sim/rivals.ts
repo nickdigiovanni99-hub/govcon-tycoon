@@ -23,7 +23,10 @@ export const rivalByName = (n?: string | null) => n ? rivals().find(r => r.name 
 
 // Pick who shows up as the incumbent or main threat on an opportunity (stable per opportunity).
 export function pickRival(o: Opp, h: number): string {
-  const rs = rivals(), w = rs.map(r => (r.focus === o.agency ? 3 : 1) * (0.5 + r.str / 100));
+  // only firms that can bid it: a WOSB set-aside goes to WOSB firms (EDWOSB counts), small-business tiers skip the giants
+  const sa = o.setAside || '', need = sa === 'EDWOSB' ? 'WOSB' : CERTS.includes(sa) ? sa : '', smallOnly = ['Micro', 'Sub', 'SB'].includes(sa) || !!need;
+  const all = rivals(), ok = all.filter(r => (!need || (r as any).cert === need) && (!smallOnly || r.rev < 3.4e7)), rs = ok.length ? ok : all;
+  const w = rs.map(r => (r.focus === o.agency ? 3 : 1) * (0.5 + r.str / 100));
   let x = h * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < rs.length; i++) { x -= w[i]; if (x <= 0) return rs[i].name; }
   return rs[rs.length - 1].name;

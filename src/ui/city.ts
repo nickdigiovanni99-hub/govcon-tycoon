@@ -582,12 +582,12 @@ function openPlace(p) {
   if (p.kind === 'realty') {
     const id = A.curCity(), c = A.cityOf(id), own = A.ownsIn(id), br = A.hasBranch(id), rent = A.branchCost(id);
     const condoTxt = own ? `You own a condo here, worth about ${A.money(A.condoValue(id))} today. You sleep here for free.` : `A two-bedroom condo lists at ${A.money(c.condo)}. Paid from your personal account first, then as an owner draw from the company. You would stop paying ${A.money(c.hotel)} a night for hotels here, and the condo gains value over time.`;
-    const branchTxt = id === 'dc' ? '' : br ? `Your ${c.name} branch has ${A.BRANCH.seats} seats at ${A.money(rent)} a month.` : `Commercial space: a ${A.BRANCH.seats}-seat branch office for ${A.money(rent)} a month, plus ${A.money(Math.round(rent * A.BRANCH.setupMonths))} up front. Local buyers score firms with an office in town higher, state agencies much higher, and you can sleep at the office instead of a hotel.`;
+    const branchTxt = id === A.homeCityOf() ? '' : br ? `Your ${c.name} branch has ${A.BRANCH.seats} seats at ${A.money(rent)} a month.` : `Commercial space: a ${A.BRANCH.seats}-seat branch office for ${A.money(rent)} a month, plus ${A.money(Math.round(rent * A.BRANCH.setupMonths))} up front. Local buyers score firms with an office in town higher, state agencies much higher, and you can sleep at the office instead of a hotel.`;
     const run = (f) => () => { const r = f(); if (r) A.toast(r, 'bad'); UI.afterAction(); };
-    if (id === 'dc') return dlg(`${p.blurb}\n\nYou already live here. Rentals and small office buildings pay rent every month and grow in value; a mortgage covers 75% of the price.`, [{ label: 'Look at investment properties', fn: () => investDialog(p, id) }], 'Real estate');
+    if (id === A.homeCityOf()) return dlg(`${p.blurb}\n\nYou already live here. Rentals and small office buildings pay rent every month and grow in value; a mortgage covers 75% of the price.`, [{ label: 'Look at investment properties', fn: () => investDialog(p, id) }], 'Real estate');
     const ch = [own ? { label: 'Sell the condo (6% fees)', fn: run(() => A.sellCondo(id)) } : { label: `Buy the condo for ${A.money(c.condo)}`, fn: run(() => A.buyCondo(id)) }];
     ch.push({ label: 'Look at investment properties', fn: () => investDialog(p, id) });
-    if (id !== 'dc') ch.push(br ? { label: 'Close the branch office', fn: run(() => A.closeBranch(id)) } : { label: `Lease a branch office, ${A.money(rent)}/month`, fn: run(() => A.leaseBranch(id)) });
+    if (id !== A.homeCityOf()) ch.push(br ? { label: 'Close the branch office', fn: run(() => A.closeBranch(id)) } : { label: `Lease a branch office, ${A.money(rent)}/month`, fn: run(() => A.leaseBranch(id)) });
     return dlg(`${p.blurb}\n\n${condoTxt}${branchTxt ? '\n\n' + branchTxt : ''}`, ch);
   }
   if (p.kind === 'casino') {

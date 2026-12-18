@@ -36,7 +36,7 @@ const DOCK = ['phone', 'msgs', 'mail', 'huddle'];
 let APP_BY_ID: Map<string, any> = null, GROUP_OF: Record<string, string> = null;
 function appInfo() { if (!APP_BY_ID) { APP_BY_ID = new Map(APPS.filter(a => a.id).map(a => [a.id, a])); GROUP_OF = {}; let g = ''; for (const a of APPS) { if (a.g) g = a.g; else GROUP_OF[a.id] = g; } } }
 const BIZ_P1 = ['dash', 'pipe', 'props', 'partners', 'offices', 'contracts', 'team', 'hire', 'fin', 'me'];
-const BIZ_P2 = ['rivals', 'ach', 'guide', 'log'];
+const BIZ_P2 = ['homes', 'rivals', 'ach', 'guide', 'log'];
 const PAGES = [['cal', 'maps', ...BIZ_P1], BIZ_P2];
 /** The order number keys 1 to 9 open, on the phone. */
 export const PHONE_KEYS = [...DOCK, 'cal', 'maps', 'dash', 'pipe', 'props'];

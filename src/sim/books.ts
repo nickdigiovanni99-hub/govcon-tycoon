@@ -33,7 +33,7 @@ export function payday(day: number) {
 /** Invoice cycle: time-and-materials, labor-hour and cost-plus invoice twice a month; fixed-price after month end. */
 export function invoiceRun(day: number) {
   if (!isInvoiceDay(day)) return;
-  const S = G.S, q = S.arq || [], end = day % 30 === 3, f = fin(), cut = end ? day - 3 : day - 3;
+  const S = G.S, q = S.arq || [], end = day % 30 === 3, f = fin(), cut = day - 3; // bill work done through three days ago
   const err = billErrRate(), late = hr('late' + day) < lateRunRate() ? 3 + Math.floor(hr('lated' + day) * 6) : 0;
   const by = new Map<string, any[]>();
   for (const x of q as any[]) if (x.u && (x.d ?? 0) <= cut) { const k = x.c || ''; let a = by.get(k); if (!a) by.set(k, a = []); a.push(x); }
