@@ -33,10 +33,16 @@ export function qgDaily(gid: string, mult: number): number {
   if (mult >= 1.15) { careerAct('qgSharp'); (G.S as any).qgSharpN = ((G.S as any).qgSharpN || 0) + 1; }
   if (mult >= 1.35) markFun('qf:' + gid); else markFun('qp', 0);
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
-  d[gid] = S.day; const xp = (mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5) * (gid === qgFeatured() ? 2 : 1); gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
+  d[gid] = S.day; let xp = (mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5) * (gid === qgFeatured() ? 2 : 1);
+  // daily warmup streak: the first warmup of each day keeps it alive, up to +7 XP a game at 7 days
+  const st = (S.qgDayStreak ||= { last: -9, n: 0 }); if (st.last !== S.day) { st.n = st.last === S.day - 1 ? st.n + 1 : 1; st.last = S.day; S.qgDayBest = Math.max(S.qgDayBest || 0, st.n); }
+  xp += Math.min(7, st.n - 1);
+  gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
 }
 /** Today's featured quick game earns double warmup XP. Rotates daily. */
 export const QG_IDS = Object.keys(QG_SKILL).filter(k => k !== 'onboard'); // onboarding only plays when someone is hired
+/** Consecutive days with at least one warmup. */
+export const qgDayStreak = () => { const st = (G.S as any).qgDayStreak; return st && st.last >= (G.S as any).day - 1 ? st.n : 0; };
 export const qgFeatured = () => QG_IDS[((G.S as any).day * 7 + 3) % QG_IDS.length];
 
 /** Office records: each quick game has a record held by someone on staff. Beat it for a small team cheer;
