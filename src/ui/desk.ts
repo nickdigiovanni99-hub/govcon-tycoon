@@ -5,7 +5,7 @@ import { UI } from './hooks';
 import { towerFor } from '../config/city';
 import { portrait } from './people';
 import { openMinigame, minigameCards } from './minigames';
-import { arcadeCard, qgOff } from './quickgames';
+import { arcadeCard, qgOff, qgName } from './quickgames';
 import { FOCUSABLE } from './keynav';
 import { homesView } from './homes';
 import { syncPhone, phonePaneShown, phoneUnread, openPhone, phoneOverlay, closeOverlay } from './phone';
@@ -577,7 +577,7 @@ function todayStrip() {
   if (meet) tips.push([`Meet ${buyer(meet.office).short}`, 'meet', meet.id]);
   const msg = S.busy ? `<b>${esc(S.busy.label)}</b> until ${clockLabel(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
   const qd = (S as any).qgDay || {}, warm = qgOff() ? 0 : 10 - Object.values(qd).filter(d => d === S.day).length;
-  const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today</small>` : '';
+  const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today${qd[A.qgFeatured()] !== S.day ? `, ${esc(qgName(A.qgFeatured()))} pays double` : ''}</small>` : '';
   return `<div class="today"><p>${msg}${wm}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc(l), a, id, i === 0 ? 'gold sm' : 'sm', !!S.busy)).join('')}</div>`;
 }
 const VIEWS = {

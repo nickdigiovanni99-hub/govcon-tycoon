@@ -33,8 +33,11 @@ export function qgDaily(gid: string, mult: number): number {
   if (mult >= 1.15) careerAct('qgSharp');
   if (mult >= 1.35) markFun('qf:' + gid); else markFun('qp', 0);
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
-  d[gid] = S.day; const xp = mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5; gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
+  d[gid] = S.day; const xp = (mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5) * (gid === qgFeatured() ? 2 : 1); gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
 }
+/** Today's featured quick game earns double warmup XP. Rotates daily. */
+export const QG_IDS = Object.keys(QG_SKILL).filter(k => k !== 'onboard'); // onboarding only plays when someone is hired
+export const qgFeatured = () => QG_IDS[((G.S as any).day * 7 + 3) % QG_IDS.length];
 
 /** Office records: each quick game has a record held by someone on staff. Beat it for a small team cheer;
  *  a record you hold for a week may get taken back by a staffer, so there is always a number to chase. */

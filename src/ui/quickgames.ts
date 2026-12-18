@@ -283,7 +283,8 @@ function open(gid: string, title: string, onDone: (mult: number) => void, practi
       const streak = practice ? prev : m0 >= 1.15 ? prev + 1 : m0 >= 0.95 ? prev : 0; if (!practice) { S.qgStreak = streak; S.qgStreakBest = Math.max(S.qgStreakBest || 0, streak); }
       const bonus = Math.min(0.1, Math.max(0, streak - 1) * 0.02), m = Math.min(1.6, m0 + bonus);
       const dxp = practice ? 0 : A.qgDaily(gid, m0), beat = A.qgBeatRecord(gid, score);
-      const sl = (beat ? `<em class="qg-streak rec">${beat === 'You' ? 'You beat your own office record' : `Office record! You beat ${beat}. Team morale +1`}</em>` : '') + (dxp ? `<em class="qg-streak daily">Daily warmup +${dxp} XP</em>` : '') + (streak >= 2 ? `<em class="qg-streak">Hot streak ${streak}${bonus ? ` · +${bonus.toFixed(2)}` : ''}</em>` : prev >= 2 && streak === 0 ? `<em class="qg-streak off">Streak of ${prev} ended</em>` : '');
+      const feat = dxp && gid === A.qgFeatured();
+      const sl = (beat ? `<em class="qg-streak rec">${beat === 'You' ? 'You beat your own office record' : `Office record! You beat ${beat}. Team morale +1`}</em>` : '') + (dxp ? `<em class="qg-streak daily">${feat ? 'Featured game, double ' : 'Daily '}warmup +${dxp} XP</em>` : '') + (streak >= 2 ? `<em class="qg-streak">Hot streak ${streak}${bonus ? ` · +${bonus.toFixed(2)}` : ''}</em>` : prev >= 2 && streak === 0 ? `<em class="qg-streak off">Streak of ${prev} ended</em>` : '');
       stage.innerHTML = `<div class="qg-res"><b class="g-${grade.toLowerCase()}">${grade}</b><span>${Math.round(score * 100)}% · result ×${m.toFixed(2)}${pb ? ' · new best' : ''}</span>${sl}<button class="qg-go">Continue</button></div>`;
       sfx(m >= 1.15 ? 'win' : m >= 0.95 ? 'good' : 'bad'); if (m >= 1.35 || (beat && beat !== 'You')) confetti(r.querySelector('.qg-card'), 50);
       const c = stage.querySelector('.qg-go') as HTMLElement; c.focus(); c.onclick = () => finish(m);
@@ -371,11 +372,12 @@ export function playQG(gid: string, title: string, onDone: (mult: number) => voi
   if (qgOff() || qgOpen() || !GAMES[gid]) { onDone(1); return; }
   open(gid, title, onDone);
 }
+export const qgName = (gid: string) => GAMES[gid]?.name || gid;
 export function arcadeCard(): string {
   const S = A.G.S as any, b = best(), d = S.qgDay || {};
   const rows = Object.values(GAMES).map(g => {
-    const v = b[g.id], warm = d[g.id] === S.day, rc = (S.qgRec || {})[g.id];
-    return `<div class="arc-r"><span><b>${g.name}</b><small>${g.verb}</small></span><span class="arc-b">${v != null ? `Best ${Math.round(v * 100)}%` : '<small>Not played yet</small>'}${rc ? `<small class="arc-rec">Record ${Math.round(rc.v * 100)}%, ${rc.who === 'You' ? 'yours' : rc.who}${rc.who !== 'You' ? ` <button class="arc-rm" data-qgprac="${g.id}">Rematch</button>` : ''}</small>` : ''}</span><span class="arc-w ${warm ? 'on' : ''}">${warm ? 'Warmed up today' : 'Warmup XP ready'}</span></div>`;
+    const v = b[g.id], warm = d[g.id] === S.day, rc = (S.qgRec || {})[g.id], ft = g.id === A.qgFeatured();
+    return `<div class="arc-r"><span><b>${g.name}${ft ? ' <i class="arc-ft">Featured today</i>' : ''}</b><small>${g.verb}</small></span><span class="arc-b">${v != null ? `Best ${Math.round(v * 100)}%` : '<small>Not played yet</small>'}${rc ? `<small class="arc-rec">Record ${Math.round(rc.v * 100)}%, ${rc.who === 'You' ? 'yours' : rc.who}${rc.who !== 'You' ? ` <button class="arc-rm" data-qgprac="${g.id}">Rematch</button>` : ''}</small>` : ''}</span><span class="arc-w ${warm ? 'on' : ''}">${warm ? 'Warmed up today' : ft ? 'Double warmup XP ready' : 'Warmup XP ready'}</span></div>`;
   }).join('');
   return `<section class="card arcade"><h2>Arcade <small class="sub">Hot streak ${S.qgStreak || 0} · best streak ${S.qgStreakBest || 0}</small></h2>
     <p class="sub">Everyday work runs through 15-second skill games. Sharp runs in a row stack up to +0.10, and the first good run of each game every day earns warmup XP.</p>
