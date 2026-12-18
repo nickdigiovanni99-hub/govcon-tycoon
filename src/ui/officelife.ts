@@ -168,7 +168,22 @@ function recordQuip(n) {
   return null;
 }
 const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
-export function pickQuip(n) { const rq = recordQuip(n); if (rq) return rq; const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
+const SEASON_Q: Record<number, string[]> = {
+  0: ['New year, same CPARS.', 'My resolution is to read the whole RFP.', 'Is it too late to say happy new year on a Teams call?'],
+  1: ['Valentine\'s Day plans: a compliance matrix.', 'Too cold to walk to the good coffee place.'],
+  2: ['My bracket is already busted.', 'Who had the 12 seed? Of course the intern did.'],
+  3: ['Cherry blossoms are out. So is every tourist.', 'Spring cleaning my inbox. Down to 4,000.'],
+  4: ['Memorial Day weekend cannot come soon enough.', 'Pollen count is a war crime.'],
+  5: ['Summer interns start Monday. Hide the good snacks.', 'It is 95 degrees and the AC is a suggestion.'],
+  6: ['Who is bringing the burgers on the 3rd?', 'Half the agency is on vacation. Emails are quiet.'],
+  7: ['August in D.C. Everyone is at the beach but us.', 'Fiscal year-end is coming. I can feel it.'],
+  8: ['Year-end awards are flying. Refresh SAM.gov.', 'Use-or-lose money season. Every CO is busy.'],
+  9: ['Continuing resolution again? Shocking.', 'What is everyone dressing up as on Friday?'],
+  10: ['Who is bringing pie to Friendsgiving?', 'I am thankful for option years.'],
+  11: ['Is the holiday party at the rooftop again?', 'I drew the CFO in Secret Santa. Help.', 'Out of office until January. Spiritually.'],
+};
+function seasonQuip() { if (Math.random() > 0.12) return null; const S = (globalThis as any).__game?.G?.S; const gd = (globalThis as any).__game?.api?.gameDate || (globalThis as any).__game?.gameDate; if (!S || !gd) return null; const L = SEASON_Q[gd(S.day).getMonth()]; return L ? L[Math.floor(Math.random() * L.length)] : null; }
+export function pickQuip(n) { const rq = recordQuip(n); if (rq) return rq; const sq = seasonQuip(); if (sq) return sq; const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
 
 // Per-frame update for office staff.
 export function tickOfficeLife(sc, dt, hour, party = null, meet = null) {
