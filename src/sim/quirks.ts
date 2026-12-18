@@ -586,7 +586,9 @@ export function dailyQuirks() {
   const live = G.S.contracts.filter(c => !c.terminated), wins = live.filter(c => S.day - c.startDay <= 45 && c.tier !== 'micro'), subs = G.S.props.filter((p: any) => p.submitted && !p.done && S.day < p.awardDay), rv = rivals().filter(r => r.str > 30);
   const ok = QUIRKS.filter(d => !recent.includes(d.id) && (!d.when || d.when()) && (!d.need || (d.need === 'emp' && E.length >= 1) || (d.need === 'staff' && E.length >= 3) || (d.need === 'two' && E.length >= 4) || (d.need === 'office' && warm.length) || (d.need === 'partner' && parts.length) || (d.need === 'contract' && live.length) || (d.need === 'win' && wins.length) || (d.need === 'big' && E.length >= 40) || (d.need === 'prop' && subs.length) || (d.need === 'rival' && E.length >= 6 && rv.length) || (d.need === 'away' && away()) || (d.need === 'home' && !away() && S.day > 20)));
   if (!ok.length) return;
-  const d = rng.pick(ok), ctx: Quirk['ctx'] = {};
+  // favor moments you have never seen, so the collection fills in before repeats
+  const fresh = ok.filter(x => !(S.fun || {})['q:' + x.id]);
+  const d = rng.pick(fresh.length && rng.chance(0.7) ? fresh : ok), ctx: Quirk['ctx'] = {};
   if (d.need === 'emp' || d.need === 'two') { const a = rng.pick(E); ctx.e = a.id; if (d.need === 'two') ctx.e2 = rng.pick(E.filter(x => x !== a)).id; }
   if (d.need === 'office') ctx.office = rng.pick(warm).id;
   if (d.need === 'partner') ctx.co = rng.pick(parts);
