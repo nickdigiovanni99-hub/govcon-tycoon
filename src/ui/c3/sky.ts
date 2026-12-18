@@ -15,6 +15,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { postOn, gfxLevel } from './gfx';
+import { SEASON, seasonAt } from './seasons';
 
 /** Final grade in display space: gentle contrast and saturation, a time-of-day tint and a soft vignette. */
 const GradeShader = {
@@ -317,7 +318,7 @@ export class Sky {
     const me = this.sunAt(((h - age * 24.84) % 24 + 24) % 24, k, this.moonDir);
     const w = this.wx, cloud = Math.max(w.cloud, 0), dark = Math.min(1, cloud * 0.75 + w.rain * 0.35 + w.snow * 0.2);
     // phases of the day
-    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e); (this as any).warmth = warmth * sunUp; const twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp); { const cm = (globalThis as any).__crownMat; if (cm) cm.emissiveIntensity = Math.max(night, 1 - sunUp) * 0.55; }
+    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e); (this as any).warmth = warmth * sunUp; const twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp); { const cm = (globalThis as any).__crownMat; if (cm) cm.emissiveIntensity = Math.max(night, 1 - sunUp) * 0.55; } { const dd = this.dbg.month != null ? this.dbg.month * 30.4 + 15 : (() => { try { const d = gameDate(G.S.day); return (d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5; } catch { return 170; } })(); const ss = seasonAt(dd); SEASON.uFall.value = ss.fall; SEASON.uBare.value = ss.bare; }
     const lights = this.lightsOn = Math.max(1 - sm(-3, 5, e), Math.min(0.8, dark) * (1 - sm(12, 30, e)));
     // season grade: warm summer, cool winter
     const grade = new THREE.Color().copy(k > 0 ? P.warm : P.cool).lerp(new THREE.Color(1, 1, 1), 1 - Math.abs(k) * 0.9);
@@ -364,7 +365,7 @@ export class Sky {
     if (mist > 0) { const m = mist * (0.55 + 0.45 * nearRiver); near = near * (1 - m) + 15 * m; far = far * (1 - m) + 260 * m; fc.lerp(new THREE.Color('#c8ccd0').multiply(hor.clone().lerp(new THREE.Color(1, 1, 1), 0.6)), m * 0.7); }
     this.fog.color.copy(fc); this.fog.near = near; this.fog.far = Math.max(near + 80, far);
     // exposure and image-based light
-    this.baseExposure = 1.0 + night * 0.16 + dark * 0.08;
+    this.baseExposure = 1.0 + night * 0.16 + dark * 0.08 + twi * 0.16; // twilight lift: a January 7 AM street is moody but readable
     c3.renderer.toneMappingExposure = this.baseExposure;
     (c3.scene as any).environmentIntensity = 0.3 * sunUp + 0.15 * twi + 0.1 * night;
     this.updateEnv(h, cloud);

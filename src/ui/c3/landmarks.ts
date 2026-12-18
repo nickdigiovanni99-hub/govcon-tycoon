@@ -8,6 +8,7 @@ import { Buildings, rng, onFrame, type Box, type V3 } from './buildings';
 import { STYLES } from './facade';
 import { addInstances } from './instancer';
 import { gfx } from './gfx';
+import { seasonalFoliage } from './seasons';
 
 const W = new THREE.Color('#ffffff');
 const M = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -156,7 +157,7 @@ export class Trees {
     };
     const barkM = new THREE.MeshStandardMaterial({ map: T.bark, roughness: 0.95 });
     const leafM = new THREE.MeshStandardMaterial({ map: T.leaf, vertexColors: true, roughness: 0.85, alphaTest: 0.45, side: THREE.DoubleSide, color: '#ffffff' });
-    wind(leafM, 0.02);
+    wind(leafM, 0.02); seasonalFoliage(leafM);
     const out: THREE.Object3D[] = [];
     // [perf] instanced through the shared instancer: near trees full, far trees a light crown, shadows from
     // the light crown within gfx().treeShadow metres only
