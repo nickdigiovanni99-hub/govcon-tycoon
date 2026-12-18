@@ -6,6 +6,7 @@ import { staffChanged } from './derived';
 import type { SkillId } from '../config/content';
 import { gainXP } from './actions';
 import { careerAct } from './career';
+import { markFun } from './achievements';
 
 /** Which game goes with which action. */
 export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'intel', meet: 'room', network: 'room', mixer: 'room', lunch: 'room', partner: 'room', review: 'redpen', interview: 'steady', deliver: 'triage', books: 'ledger', linkedin: 'room' };
@@ -30,6 +31,7 @@ export function onboardResult(eid: string, mult: number) {
 const QG_SKILL: Record<string, SkillId> = { radar: 'bd', intel: 'bd', room: 'bd', onboard: 'lead', redpen: 'prop', steady: 'lead', triage: 'tech', ledger: 'fin' };
 export function qgDaily(gid: string, mult: number): number {
   if (mult >= 1.15) careerAct('qgSharp');
+  if (mult >= 1.35) markFun('qf:' + gid); else markFun('qp', 0);
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
   d[gid] = S.day; const xp = mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5; gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
 }
