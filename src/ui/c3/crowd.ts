@@ -35,7 +35,7 @@ const HEADS = {
   f: ['Business_Female_01', 'Business_Female_02', 'Business_Female_03', 'Business_Female_04', 'Female_Adult_01', 'Female_Adult_02', 'Female_Adult_03', 'Female_Adult_04', 'Female_Adult_05',
     'Female_Adult_07', 'Female_Adult_08', 'Female_Adult_09', 'Female_Adult_11', 'Female_Adult_12', 'Female_Adult_13', 'Female_Adult_14', 'Female_Adult_15', 'Female_Adult_17'],
 };
-const STOPS = ['Text', 'Phone', 'Look', 'Wait', 'Idle', 'Text', 'Talk2', 'Idle2'];
+const STOPS = ['Text', 'Phone', 'Look', 'Wait', 'Idle', 'Text', 'Talk2', 'Idle2', 'Drink', 'Listen'];
 
 /** Build n pedestrians from a handful of people (each a head on a body, some in a different outfit). */
 export async function loadCrowd(base: string, scene: THREE.Scene, blocks: { i: number; j: number }[], grid: { road: number; pitch: number; block: number }, n: number, kinds = gfxLevel() === 'low' ? 16 : gfxLevel() === 'high' ? 36 : 28, seed = 777): Promise<Ped[]> {

@@ -124,6 +124,19 @@ function avatarOf(look: any): [string, string, string] {
 
 // ---------- the view ----------
 export interface Overlay { x: number; y: number; z: number }
+/** Standing clip for an office activity. In a chat, people take turns: some talk while others listen. */
+function standFor(act: string, id: string) {
+  let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  const turn = ((Math.floor(performance.now() / 4000) + (h & 7)) % 3) === 0;
+  switch (act) {
+    case 'talk': case 'chat': return turn ? 'Talk' : 'Listen';
+    case 'phone': case 'call': return 'Phone';
+    case 'coffee': case 'cake': return 'Drink';
+    case 'think': case 'idea': return (h & 1) ? 'Look' : 'Idle';
+    case 'cheer': return 'Talk2';
+    default: return 'Idle';
+  }
+}
 export class Interior3D {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
   sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fill: THREE.PointLight;
@@ -257,7 +270,7 @@ export class Interior3D {
       b.x = p.x; b.y = p.y;
       const sit = p.sit ? (p.act === 'typing' || p.sit === true || p.sit === 'desk' ? 'SitTable' : 'Sit') : null;
       if (sit !== b.sit) { b.sit = sit; b.mo.sit(sit); }
-      b.mo.stance(p.act === 'talk' ? 'Talk' : p.act === 'phone' ? 'Phone' : 'Idle');
+      b.mo.stance(standFor(p.act || '', String(p.id)));
       // seated clips put the hips forward of the origin: step back so the person lands on the chair
       const back = b.sit ? SIT_BACK : 0;
       b.o.position.set(p.x - Math.sin(b.yaw) * back, 0, -p.y - Math.cos(b.yaw) * back); b.o.rotation.y = b.yaw; b.o.visible = true;
