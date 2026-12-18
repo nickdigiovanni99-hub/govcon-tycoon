@@ -162,7 +162,7 @@ export function careerWin(value: number) { addXp(60 + Math.min(600, Math.sqrt(va
 /** Monday: a short "your week" recap mail, so progress is easy to feel. */
 export function weeklyRecap() {
   const S = G.S as any, c = car() as any, st = S.stats, f = S.achievements ? Object.keys(S.achievements).length : 0;
-  const now = { tot: c.tot || 0, lvl: c.lvl, wins: st.wins, bids: st.bids, hires: st.hires, sharp: S.qgSharpN || 0, recs: S.qgRecs || 0, ach: f };
+  const now = { tot: c.tot || 0, lvl: c.lvl, wins: st.wins, bids: st.bids, hires: st.hires, sharp: S.qgSharpN || 0, recs: S.qgRecs || 0, ach: f, cash: Math.round(S.cash), rep: Math.round(S.rep), heads: S.employees.length };
   const w = S.wkSnap; S.wkSnap = now; if (!w || S.day < 8) return;
   const d = (k: string) => (now as any)[k] - (w[k] || 0), lines: string[] = [];
   if (d('tot') > 0) lines.push(`Career XP: +${d('tot')}${d('lvl') > 0 ? `, and you reached level ${now.lvl}` : ''}.`);
@@ -173,5 +173,7 @@ export function weeklyRecap() {
   if (d('recs') > 0) lines.push(`Office records broken: ${d('recs')}.`);
   if (d('ach') > 0) lines.push(`Achievements unlocked: ${d('ach')}.`);
   if (!lines.length) return;
+  if (w.cash != null) { const dc = d('cash'), dr = Math.round(d('rep')), dh = d('heads'); lines.push(`Cash ${dc >= 0 ? 'up' : 'down'} ${money(Math.abs(dc))}${dr ? `, reputation ${dr > 0 ? '+' : ''}${dr}` : ''}${dh ? `, headcount ${dh > 0 ? '+' : ''}${dh} (now ${now.heads})` : ''}.`); }
+  { const star = (S.employees as any[]).filter(e => !e.cof && (e.cpUp ?? -999) >= S.day - 7).sort((a, b) => b.skill - a.skill)[0]; if (star) lines.push(`Shout-out: ${star.name} leveled up to skill ${star.skill} this week.`); }
   sendMail({ t: 'note', f: 'x:GovOS|Weekly recap', s: `Your week: ${lines.length} things moved`, h: 7.5, b: lines.join('\n') + '\n\nNew weekly challenges are up in the Founder app.' });
 }
