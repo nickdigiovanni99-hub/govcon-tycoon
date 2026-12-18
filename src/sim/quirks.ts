@@ -124,6 +124,18 @@ const MORE: QuirkDef[] = [
       { label: 'Buy a new printer', note: '$650. Problem gone.', go: () => { spend(650, 'New office printer'); moraleAll(2); return 'The new printer works. The old one sits in the hallway like a warning. Morale +2.'; } },
       { label: 'Go paperless', note: 'Submissions are electronic anyway.', go: () => coin(0.6) ? (moraleAll(1), 'Nobody missed the printer. Morale +1.') : (moraleAll(-2), 'Two reviewers insist on red-lining paper. They are printing at the library now. Morale -2.') },
     ] },
+  { id: 'firedrill', need: 'staff', title: () => 'Fire drill during a proposal push',
+    text: () => 'The building runs a surprise fire drill at 2 PM. The proposal team is four hours from a submission and the volume lead is holding a laptop over their head like a trophy.',
+    choices: [
+      { label: 'Everyone out, no laptops', note: 'Rules are rules. Lose half an hour.', go: () => { rep(1); return 'The fire marshal thanked you by name. The team wrote the exec summary on a napkin in the parking lot. It was better. Reputation +1.'; } },
+      { label: 'Huddle in the parking lot', note: 'Turn it into a standup.', go: () => coin(0.65) ? (moraleAll(2), 'Twelve minutes in the sun fixed two disagreements nobody could fix inside. Morale +2.') : (moraleAll(-1), 'It was cold and windy. The standup lasted ninety seconds. Morale -1.') },
+    ] },
+  { id: 'potluck', need: 'staff', title: () => 'Someone proposed a potluck',
+    text: () => 'A sign-up sheet for a Friday potluck has appeared on the fridge. Six people signed up for chips. One person wrote "my famous dish" and nothing else.',
+    choices: [
+      { label: 'Cater it on the company', note: '$400. Everybody eats well.', go: () => { coSpend(400, 'Office lunch'); moraleAll(2); return 'The catering was excellent. The "famous dish" turned out to be meatballs and outshone it anyway. Morale +2.'; } },
+      { label: 'Let the potluck happen', note: 'Free, and an adventure.', go: () => coin(0.55) ? (moraleAll(2), 'Against all odds, a real meal emerged. People are still talking about the meatballs. Morale +2.') : (moraleAll(0), 'Lunch was mostly chips. Everyone agreed it was "fun" in a careful voice.') },
+    ] },
   { id: 'arcade', need: 'emp', title: c => `${first(c.e)} set a new office high score`,
     text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They just beat your record by two points and printed the leaderboard.`,
     choices: [
