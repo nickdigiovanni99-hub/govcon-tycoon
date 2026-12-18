@@ -226,7 +226,9 @@ export function joinMeeting(id: string): string {
   const blk = meetingBlock(m); if (blk) { m.st = 'dec'; m.out = `Cancelled: ${blk}`; changed(); return m.out; }
   const cost = meetingCost(m); if (cost > S.cash) return `It costs ${money(cost)}. Not enough cash.`;
   const fresh = freshness(m), err = adminTask(T.name, Math.round(T.e * (1 - appBoost('meet.sched'))), T.h); if (err) return err;
-  const out = apply(m, T, fresh, true);
+  const late = Math.round((S.hour - m.h) * 60), punct = late <= 5 ? 1.05 : late > 15 ? Math.max(0.7, 1 - late / 200) : 1;
+  const out = apply(m, T, fresh * punct, true);
+  if (punct > 1) out.push('You were on time, and people noticed.'); else if (punct < 1) out.push(`You walked in ${late} minutes late, so it landed a little softer.`);
   if (fresh < 0.99) out.unshift(fresh <= 0.05 ? 'Too soon after the last one: it changed almost nothing.' : `Held again before the ${T.cd}-day cooldown was up: ${Math.round(fresh * 100)}% of the usual effect.`);
   m.st = 'done'; m.out = out.join(' ') || 'Nothing changed.';
   log(`${T.name}${m.by !== 'you' ? ` with ${sender(m.by).name}` : ''}: ${m.out}`, 'good');
