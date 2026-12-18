@@ -40,6 +40,7 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'kudos',    name: 'Star maker',        how: 'Win the agency team award for one of your people', test: s => (fun(s).kudos || 0) >= 1 },
   { id: 'seasons',  name: 'All four seasons',  how: 'Handle a seasonal office moment in spring, summer, fall and winter', test: s => [['q:march', 'q:spring'], ['q:july4'], ['q:halloween', 'q:thanksgiving'], ['q:holidayparty', 'q:whiteelephant']].every(g => g.some(k => fun(s)[k])) },
   { id: 'habit',    name: 'Creature of habit', how: 'Warm up in the quick games 7 days in a row', test: s => ((s as any).qgDayBest || 0) >= 7 },
+  { id: 'variety',  name: 'Jack of all trades', how: 'Warm up on 5 different quick games in one day', test: s => !!fun(s).variety },
   { id: 'arcade',   name: 'Arcade legend',     how: 'Score Flawless in all thirteen quick games', test: s => Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length >= 13 },
   { id: 'ovation',  name: 'Standing ovation',  how: 'Reach a ×4 multiplier in an orals pitch', test: s => !!fun(s).x4 },
 ];

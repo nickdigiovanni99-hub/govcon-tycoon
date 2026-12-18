@@ -317,6 +317,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Balance the books', 'Doing the books. Pick the two receipts that add up to each bank line.'],
     ['Badge rush', 'Every new hire. Sort their onboarding items fast to get them productive sooner.'],
     ['Streaks and rewards', 'Back-to-back Sharp runs build a hot streak worth up to +0.10. The first good run of each game every day earns warmup XP. Bests and streaks live on the Arcade card in the Founder app.'],
+    ['Variety bonus', 'Warm up on 3 different quick games in one day for +15 XP, and on 5 for +30 XP more. Five in a day also unlocks Jack of all trades.'],
     ['Office records and featured game', 'Every game has an office record held by someone on staff. Beat it for a small team morale boost, or rematch them for free from the Arcade card (rematches earn no XP). Each day one game is featured and pays double warmup XP. Warm up every day to build a streak worth up to +7 XP a game.'],
   ] },
 };

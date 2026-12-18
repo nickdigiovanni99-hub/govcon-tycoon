@@ -37,10 +37,14 @@ export function qgDaily(gid: string, mult: number): number {
   // daily warmup streak: the first warmup of each day keeps it alive, up to +7 XP a game at 7 days
   const st = (S.qgDayStreak ||= { last: -9, n: 0 }); if (st.last !== S.day) { st.n = st.last === S.day - 1 ? st.n + 1 : 1; st.last = S.day; S.qgDayBest = Math.max(S.qgDayBest || 0, st.n); if (st.n === 7) markFun('habit', 0); }
   xp += Math.min(7, st.n - 1);
+  // variety: warming up on 3 and then 5 different games in one day pays a bonus, so the grind is not one game on repeat
+  const kinds = qgVariety(); if (kinds === 3) xp += 15; else if (kinds === 5) { xp += 30; markFun('variety'); }
   gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
 }
 /** Today's featured quick game earns double warmup XP. Rotates daily. */
 export const QG_IDS = Object.keys(QG_SKILL).filter(k => k !== 'onboard'); // onboarding only plays when someone is hired
+/** Different quick games warmed up today. */
+export const qgVariety = () => { const S = G.S as any, d = S.qgDay || {}; return Object.keys(d).filter(k => d[k] === S.day).length; };
 /** Consecutive days with at least one warmup. */
 export const qgDayStreak = () => { const st = (G.S as any).qgDayStreak; return st && st.last >= (G.S as any).day - 1 ? st.n : 0; };
 export const qgFeatured = () => QG_IDS[((G.S as any).day * 7 + 3) % QG_IDS.length];
