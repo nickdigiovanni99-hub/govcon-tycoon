@@ -195,7 +195,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   qa: (pid) => {
     const p = G.S.props.find(x => x.id === pid); if (!p || !qaReady(p)) return 'The questions period is closed.';
     const e = spend(A.qa.e, A.qa.h); if (e) return e;
-    askQuestions(p); gainXP('prop', 3); return '';
+    askQuestions(p); { const m = qgMult('qa'); if (m !== 1) (p as any).qaq = m; } gainXP('prop', 3); return '';
   },
   review: (arg) => {
     const S = G.S, [pid, kind] = String(arg).split('|'), p = S.props.find(x => x.id === pid); if (!p) return 'No proposal.';

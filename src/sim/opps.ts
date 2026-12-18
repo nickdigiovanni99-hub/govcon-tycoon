@@ -180,7 +180,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     if (ev === 'lpta') b.add(d >= 0 ? 'Proposal quality (LPTA: acceptable, and that is all that counts)' : 'Proposal quality below acceptable: LPTA can rule you out', d >= 0 ? d * 0.2 : d * 1.6);
     else if (ev === 'tech') b.add('Proposal quality (HTRO: the best technical proposal wins)', d * 1.7);
     else b.add('Proposal quality vs. competitors (best value)', d); }
-  if ((prop as any)?.qa) b.add('Asked the CO good questions during Q&A', 1);
+  if ((prop as any)?.qa) { const q = (prop as any).qaq || 1; b.add(q >= 1.15 ? 'Asked the CO sharp questions during Q&A' : 'Asked the CO good questions during Q&A', q >= 1.15 ? 2 : 1); }
   for (const k of prop?.reviews || []) b.add(k === 'pink' ? 'Pink team review: compliant outline' : k === 'red' ? 'Red team review: fixed what evaluators would mark down' : 'Gold team review: final polish', (k === 'pink' ? 2 : k === 'red' ? (ev === 'tech' ? 4 : 3) : 1) * ((prop as any).rvq?.[k] ?? 1));
   const price = prop ? prop.price : 'balanced';
   if (ev === 'lpta') b.add(price === 'aggressive' ? 'Lowest price on an LPTA buy: price decides it' : price === 'premium' ? 'Premium price on an LPTA buy: lowest price wins' : 'Middle-of-the-pack price on an LPTA buy', price === 'aggressive' ? W.priceAggressive + 7 : price === 'premium' ? -18 : -5);

@@ -103,7 +103,7 @@ const onboard: Game = { id: 'onboard', name: 'Badge rush', verb: 'Onboarding', h
 // ---------- redpen: color team reviews ----------
 const WEAK = ['synergy', 'best-in-class', 'world-class', 'we believe', 'leverage', 'robust', 'teh', 'recieve', 'TBD', 'insert name', 'cutting-edge', 'paradigm'];
 const SENTS = ['Our team stands up the help desk in 30 days with no gap in service.', 'Every ticket is measured against the SLA and reported to the COR weekly.', 'Our program manager has run three programs of this size for the Navy.', 'Cleared engineers are on staff today and can start on award.', 'We cut median resolution time by 41 percent on our VA contract.', 'The transition plan keeps the incumbent staff who want to stay.', 'Risks are tracked in a shared register the government can see.', 'Our cloud migration moved 212 applications without a single outage.', 'Key personnel have signed letters of commitment.', 'Monthly reviews tie every dollar to a mission outcome.'];
-const redpen: Game = { id: 'redpen', name: 'Red pen', verb: 'Reviews and RFIs', how: 'Proposal pages scroll past. Weak phrases light up red: click them before they scroll off, and the evaluators never see them. Clicking clean text costs you.', run(host, done) {
+const redpen: Game = { id: 'redpen', name: 'Red pen', verb: 'Reviews, RFIs and RFP questions', how: 'Proposal pages scroll past. Weak phrases light up red: click them before they scroll off, and the evaluators never see them. Clicking clean text costs you.', run(host, done) {
   host.innerHTML = `<div class="qg-page"><div class="qg-scroll"></div></div>`;
   const sc = host.querySelector('.qg-scroll') as HTMLElement; let y = 0, bad = 0, fixed = 0, wrong = 0, alive = true, last = performance.now(); const t0 = last;
   const addLine = () => {
@@ -376,7 +376,7 @@ const notes: Game = { id: 'notes', name: 'Take notes', verb: 'Industry days', ho
 } };
 
 const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies, pause, notes };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research', industryDay: 'Industry day', teaming: 'Teaming talks', vehicleProp: 'Vehicle proposal' };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research', industryDay: 'Industry day', qa: 'RFP questions', teaming: 'Teaming talks', vehicleProp: 'Vehicle proposal' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
