@@ -249,7 +249,49 @@ const badge: Game = { id: 'badge', name: 'Badge in', verb: 'Agency visits', how:
   requestAnimationFrame(loop); return () => { alive = false; };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix };
+// ---------- names: networking nights ----------
+const FIRST = ['Dana', 'Marcus', 'Priya', 'Tom', 'Keisha', 'Raj', 'Ellen', 'Victor', 'Grace', 'Omar', 'Lena', 'Hank', 'Mei', 'Carlos', 'Beth', 'Andre'];
+const TELLS = ['Navy lanyard', 'Red tie', 'Bow tie', 'Big glasses', 'Army polo', 'NASA pin', 'Gray beard', 'Pearl necklace', 'Orange scarf', 'Cowboy boots', 'VA badge', 'Running watch', 'Denim jacket', 'Yellow lanyard'];
+const HUES = ['#3d7bff', '#e2b547', '#2fb36b', '#d9534f', '#9b6bff', '#22b8c8', '#f08a3c', '#c75fa8'];
+const names: Game = { id: 'names', name: 'Name game', verb: 'Networking', how: 'A few new faces say hello. Remember who is who. Then each one walks back up: pick their name before the drink in their hand runs dry. Three waves, each bigger than the last.', run(host, done) {
+  host.innerHTML = `<p class="qg-line"></p><div class="qg-guests"></div><div class="qg-picks"></div><div class="qg-belt" style="height:6px;margin-top:14px"><div class="qg-timer"><i></i></div></div>`;
+  const line = host.querySelector('.qg-line') as HTMLElement, gs = host.querySelector('.qg-guests') as HTMLElement, pk = host.querySelector('.qg-picks') as HTMLElement, bar = host.querySelector('.qg-timer i') as HTMLElement;
+  let alive = true, score = 0, asked = 0, wave = 0, timer = 0, raf = 0; const used = new Set<string>();
+  const face = (g: { c: string; t: string }, name?: string) => `<div class="qg-guest"><i style="background:${g.c}">${name ? name[0] : '?'}</i><b>${name || '&nbsp;'}</b><span>${g.t}</span></div>`;
+  const runWave = () => {
+    if (!alive) return; const n = 3 + wave; const crowd: { n: string; c: string; t: string }[] = [];
+    const tells = [...TELLS].sort(() => Math.random() - 0.5), hues = [...HUES].sort(() => Math.random() - 0.5);
+    while (crowd.length < n) { const nm = pick(FIRST); if (used.has(nm)) continue; used.add(nm); crowd.push({ n: nm, c: hues[crowd.length % hues.length], t: tells[crowd.length] }); }
+    line.textContent = `Wave ${wave + 1}: say hi`; pk.innerHTML = ''; gs.innerHTML = crowd.map(g => face(g, g.n)).join(''); bar.style.width = '100%';
+    const look = 2200 + n * 650, t0 = performance.now();
+    const tick = () => { if (!alive) return; const l = 1 - (performance.now() - t0) / look; bar.style.width = Math.max(0, l) * 100 + '%'; if (l > 0) raf = requestAnimationFrame(tick); };
+    tick();
+    timer = window.setTimeout(() => quiz([...crowd].sort(() => Math.random() - 0.5), crowd), look);
+  };
+  const quiz = (left: { n: string; c: string; t: string }[], crowd: { n: string; c: string; t: string }[]) => {
+    if (!alive) return; cancelAnimationFrame(raf);
+    const g = left.shift(); if (!g) { wave++; if (wave >= 3) { alive = false; setTimeout(() => done(Math.max(0, Math.min(1, score / Math.max(1, asked)))), 300); } else runWave(); return; }
+    asked++; line.textContent = 'Who is this?'; gs.innerHTML = face(g);
+    const opts = [g.n, ...crowd.filter(x => x !== g).map(x => x.n).sort(() => Math.random() - 0.5).slice(0, 2)]; if (opts.length < 3) opts.push(pick(FIRST.filter(f => !opts.includes(f))));
+    opts.sort(() => Math.random() - 0.5);
+    pk.innerHTML = opts.map((o, i) => `<button class="qg-bin" style="--c:#3d7bff" data-n="${o}"><kbd>${i + 1}</kbd>${o}</button>`).join('');
+    const t0 = performance.now(), lim = Math.max(1700, 3200 - wave * 450); let answered = false;
+    const answer = (nm: string) => { if (answered || !alive) return; answered = true; window.removeEventListener('keydown', key); cancelAnimationFrame(raf);
+      const t = (performance.now() - t0) / lim, ok = nm === g.n;
+      if (ok) { score += Math.max(0.4, 1 - t * 0.6); mgNote(asked % 4, t < 0.4, asked); } else mgThud();
+      pk.querySelectorAll('button').forEach(b => { const e = b as HTMLElement; if (e.dataset.n === g.n) e.style.borderColor = '#2fb36b'; else if (e.dataset.n === nm) e.style.borderColor = '#d9534f'; });
+      timer = window.setTimeout(() => quiz(left, crowd), ok ? 260 : 650); };
+    const key = (e: KeyboardEvent) => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) { e.preventDefault(); answer(opts[i]); } };
+    window.addEventListener('keydown', key);
+    pk.querySelectorAll('button').forEach(b => (b as HTMLElement).onclick = () => answer((b as HTMLElement).dataset.n!));
+    const tick = () => { if (!alive || answered) return; const l = 1 - (performance.now() - t0) / lim; bar.style.width = Math.max(0, l) * 100 + '%'; if (l <= 0) answer(''); else raf = requestAnimationFrame(tick); };
+    tick();
+  };
+  runWave();
+  return () => { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names };
 const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research' };
 
 // ---------- the shell: intro, play, result ----------
@@ -312,6 +354,7 @@ function hireGame(eid: string) {
 (globalThis as any).__qgHire = hireGame;
 
 const CSS = `
+.qg-guests{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;min-height:120px}.qg-guest{width:108px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px}.qg-guest i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 22px "Public Sans",sans-serif;color:#fff;font-style:normal}.qg-guest b{font-size:15px;color:#fff}.qg-guest span{font-size:12px;color:#aab6cc}.qg-picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .qg-best.rec{background:rgba(120,190,255,.16);color:#bfe0ff}.qg-streak.rec{color:#9fd3ff}
 .qg-mx{display:grid;gap:10px;justify-items:center}.qg-mxs{margin:0;font-weight:700;color:#bfe0ff}.qg-mxg{display:grid;grid-template-columns:repeat(3,96px);gap:8px}.qg-mxc{height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe8f5;font:600 14px system-ui;cursor:pointer;transition:background .12s,transform .12s}.qg-mxc.lit{background:#4a8fd9;color:#fff;transform:scale(1.06)}.qg-mxc.hit{background:#3fa96b;color:#fff}.qg-mxc.bad{background:#c4453c;color:#fff}
 .qg-auto{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.35);margin-top:8px;transform-origin:left;animation:qgAuto 3.2s linear forwards}@keyframes qgAuto{from{transform:scaleX(1)}to{transform:scaleX(0)}}
