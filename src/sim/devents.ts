@@ -121,14 +121,14 @@ export function fireArc(c: Contract, k: StoryKind, step: number) { return fireDE
 
 // ---------- resolution ----------
 /** Make the call. who: 'you', a deciding employee, or 'lapse' when nobody answered. Returns an error or ''. */
-export function resolveDEvent(id: string, choice: number, who: 'you' | Person | 'lapse' = 'you'): string {
+export function resolveDEvent(id: string, choice: number, who: 'you' | Person | 'lapse' = 'you', qm = 1): string {
   const S = G.S, ev = evs().find(e => e.id === id); if (!ev) return 'That has passed.';
   const c = S.contracts.find(x => x.id === ev.cid); if (!c) { prog().ev = evs().filter(e => e !== ev); return ''; }
   const opt = ev.o[choice]; if (!opt) return 'Pick an option.';
   if (who === 'you' && opt.e && S.energy < opt.e) return `Too tired: this takes ${opt.e} energy.`;
   if (who === 'you' && opt.e) S.energy -= opt.e;
   prog().ev = evs().filter(e => e !== ev); pstat('by.' + (who === 'you' ? 'you' : who === 'lapse' ? 'lapse' : 'staff'));
-  const off = officeOfC(c), m = mo(c), q = who === 'you' ? 0.65 : who === 'lapse' ? 0.2 : Math.max(0.15, pmQualityOf(who, c)), nm = short(c);
+  const off = officeOfC(c), m = mo(c), q = who === 'you' ? Math.max(0.35, Math.min(0.95, 0.65 * qm)) : who === 'lapse' ? 0.2 : Math.max(0.15, pmQualityOf(who, c)), nm = short(c);
   const by = who === 'you' ? '' : who === 'lapse' ? 'Nobody answered, so ' : `${(who as Person).name} decided: `;
   const u = rnd('res' + ev.id);
   let msg = '', kind: '' | 'good' | 'bad' = '';
@@ -185,6 +185,8 @@ export function resolveDEvent(id: string, choice: number, who: 'you' | Person | 
       break;
     }
   }
+  // how well you handled it yourself (Ticket triage): a flawless run wins extra goodwill, a rough one costs a little
+  if (who === 'you' && qm !== 1 && opt.e) { if (qm >= 1.35) { addRel(off, 2); msg += ' You handled it brilliantly (relationship +2).'; } else if (qm < 0.9) { addRel(off, -1); msg += ' It was a bit rushed (relationship -1).'; } }
   if (msg) {
     const text = by ? by + msg : msg[0].toUpperCase() + msg.slice(1);
     if (who !== 'you' && who !== 'lapse') teamLog(text, who as Person, kind); else log(text, kind);

@@ -8,6 +8,7 @@ import { UI } from './hooks';
 import { registerApp } from './os';
 import { esc, ic, day, av, run, injectCss } from './os-kit-web';
 import { ctrTermsHTML } from './os-finance';
+import { playQG, qgOff } from './quickgames';
 const { G, money, moneyShort, dateLabel } = A as any;
 
 const GLYPH = 'M4 5h9M4 10h14M4 15h7M4 20h11M15 3v4M20 8v4M13 13v4M17 18v4';
@@ -288,7 +289,10 @@ function cmd(w, c, v) {
     case 'pgmod': { const [id, k] = v.split('|'); return run(A.requestMod(id, k)); }
     case 'pgrev': { const [id, k] = v.split('|'); return run(A.programReview(id, k)); }
     case 'pgpm': { const [id, e] = v.split('|'); return run(A.assignPM(id, e)); }
-    case 'pgdec': { const [id, i] = v.split('|'); return run(A.resolveDEvent(id, +i, 'you')); }
+    case 'pgdec': { const [id, i] = v.split('|'), ev: any = A.openDEvents().find((e: any) => e.id === id), o = ev?.o?.[+i];
+      // hands-on calls (the ones that cost you energy) play Ticket triage: a sharp run makes it a better call
+      if (o?.e && (A.G.S as any).energy >= o.e && !qgOff()) { playQG('triage', `${ev.t}`, m => run(A.resolveDEvent(id, +i, 'you', m))); return false; }
+      return run(A.resolveDEvent(id, +i, 'you')); }
     case 'pgdivnew': { const s = document.getElementById('pglead-' + v); w.sub.pick = ''; return run(A.createDivision(v, s ? s.value : '')); }
     case 'pgdivlead': { const s = document.getElementById('pglead-L' + v); return run(A.setDivLead(v, s ? s.value : '')); }
     case 'pgdivdel': return run(A.dissolveDivision(v));
