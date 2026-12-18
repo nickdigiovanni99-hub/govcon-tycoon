@@ -1,7 +1,7 @@
 // Office life happens to you: small, funny moments with a choice and a real (if modest) effect.
 // About one a week on workdays. If you never answer (the headless harness, or you are away),
 // the last option applies on its own the next day.
-import { G, log, toast, money, isWeekend } from './ctx';
+import { G, log, toast, money, isWeekend, gameDate } from './ctx';
 import { bus } from '../core/events';
 import { post } from '../core/ledger';
 import { titleOf } from './derived';
@@ -29,6 +29,8 @@ const moraleOf = (e: Person | undefined, d: number) => { if (e) e.morale = Math.
 const rep = (d: number) => { G.S.rep = Math.max(0, Math.min(100, G.S.rep + d)); };
 const officeName = (id?: string) => BUYERS.find(b => b.id === id)?.short || 'an agency';
 const coin = (p: number) => G.rng.chance(p);
+const inMonth = (m: number) => () => gameDate(G.S.day).getMonth() === m;
+const coSpend = (amt: number, m: string) => { const S = S_(); post(S, { d: S.day, a: 'fees', pl: -amt, cash: -amt, m }); };
 
 const QUIRKS: QuirkDef[] = [
   { id: 'replyall', need: 'emp', title: c => `${first(c.e)} replied all`,
@@ -246,6 +248,31 @@ const MORE: QuirkDef[] = [
       { label: 'Call it "Focus Hour" and keep it', note: 'One hour a week, no chat.', go: () => { moraleAll(2); return 'Focus Hour is now on the calendar every Wednesday. Morale +2.'; } },
       { label: 'Pay for the premium support plan', note: '$300 a month, starting now.', go: () => { spend(300, 'Chat app premium support'); return 'It came back in ten minutes. Everyone went back to sending gifs.'; } },
       { label: 'Wait it out', note: 'It always comes back.', go: () => 'It came back. 412 unread messages, 300 of them reactions.' },
+    ] },
+  { id: 'holidayparty', need: 'staff', when: inMonth(11), title: () => 'The holiday party',
+    text: () => `It is December and the team is asking about the holiday party. Someone already made a spreadsheet of venues. Someone else made a counter-spreadsheet.`,
+    choices: [
+      { label: 'Rent the rooftop bar', note: '$60 a head. A night people talk about.', go: () => { coSpend(60 * G.S.employees.length, 'Holiday party'); moraleAll(6); return 'Ugly sweaters, a photo booth and one legendary karaoke duet. Morale +6.'; } },
+      { label: 'Potluck in the office', note: 'Cheap. Seven people bring hummus.', go: () => { moraleAll(2); return 'Seven tubs of hummus, one heroic lasagna. Morale +2.'; } },
+      { label: 'Skip it this year', note: 'Saves money. People notice.', go: () => { moraleAll(-3); return 'The counter-spreadsheet now tracks "years without a party." Morale -3.'; } },
+    ] },
+  { id: 'whiteelephant', need: 'two', when: inMonth(11), title: c => `${first(c.e)} stole the good gift`,
+    text: c => `White elephant got intense. ${c.e!.name} stole the espresso machine from ${c.e2!.name} on the final turn. The room went quiet.`,
+    choices: [
+      { label: 'Buy a second espresso machine', note: '$140. Peace on earth.', go: c => { coSpend(140, 'Second espresso machine'); moraleOf(c.e2, 5); return `${first(c.e2)} got their own. The office now has two espresso machines and zero conflict.`; } },
+      { label: 'Rules are rules', note: 'The game is sacred.', go: c => { moraleOf(c.e2, -4); moraleOf(c.e, 3); return `${first(c.e)} enjoys espresso. ${first(c.e2)} enjoys a scented candle and a grudge.`; } },
+    ] },
+  { id: 'halloween', need: 'staff', when: inMonth(9), title: () => 'Costume day',
+    text: () => 'Someone proposed a Halloween costume contest. Early entries include "a continuing resolution" and "the FAR, all of it."',
+    choices: [
+      { label: 'Judge it yourself, $100 prize', note: '$100. Pick a winner.', go: () => { coSpend(100, 'Costume contest prize'); moraleAll(3); return 'The winner came as "a protest of the award decision": a person holding a sign. Morale +3.'; } },
+      { label: 'Dress up too', note: 'Commit to the bit.', go: () => { moraleAll(2); return coin(0.5) ? 'You came as SAM.gov. You were down for maintenance half the day. Morale +2.' : 'You came as a cost-plus contract. Nobody knew when you would stop. Morale +2.'; } },
+    ] },
+  { id: 'thanksgiving', need: 'staff', when: inMonth(10), title: () => 'Friendsgiving potluck',
+    text: () => 'The team wants a Friendsgiving potluck the Tuesday before Thanksgiving. They are asking if the company will cover the turkey.',
+    choices: [
+      { label: 'Cover the turkey and the pies', note: '$250.', go: () => { coSpend(250, 'Friendsgiving potluck'); moraleAll(4); return 'Someone brought a turducken. Nobody asked questions. Morale +4.'; } },
+      { label: 'Potluck only', note: 'Free.', go: () => { moraleAll(1); return 'Eleven sides, no turkey. Still a good afternoon. Morale +1.'; } },
     ] },
   { id: 'lunchlearn', need: 'staff', title: () => 'Lunch and learn',
     text: () => 'Someone volunteered to run a lunch and learn on "Acronyms of the FAR, Part 1 of 9." Attendance depends entirely on the food.',
