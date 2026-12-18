@@ -532,10 +532,12 @@ export function playPractice(gid: string, title = 'Rematch for the office record
 (globalThis as any).__playPractice = (gid: string, title?: string) => setTimeout(() => playPractice(gid, title), 400);
 export function arcadeCard(): string {
   const S = A.G.S as any, b = best(), d = S.qgDay || {};
-  const rows = Object.values(GAMES).map(g => {
+  const order = Object.values(GAMES).sort((a, z) => { const k = (g: Game) => g.id === A.qgFeatured() ? 0 : d[g.id] === S.day ? 2 : 1; return k(a) - k(z); });
+  const rowsArr = order.map(g => {
     const v = b[g.id], warm = d[g.id] === S.day, rc = (S.qgRec || {})[g.id], ft = g.id === A.qgFeatured();
     return `<div class="arc-r"><span><b>${g.name}${ft ? ' <i class="arc-ft">Featured today</i>' : ''}</b><small>${g.verb}</small></span><span class="arc-b">${v != null ? `Best ${Math.round(v * 100)}%` : '<small>Not played yet</small>'}${rc ? `<small class="arc-rec">Record ${Math.round(rc.v * 100)}%, ${rc.who === 'You' ? 'yours' : rc.who}${rc.who !== 'You' ? ` <button class="arc-rm" data-qgprac="${g.id}">Rematch</button>` : ''}</small>` : ''}</span><span class="arc-w ${warm ? 'on' : ''}">${warm ? 'Warmed up today' : ft ? 'Double warmup XP ready' : 'Warmup XP ready'}</span></div>`;
-  }).join('');
+  });
+  const rows = rowsArr.slice(0, 6).join('') + (rowsArr.length > 6 ? `<details class="arc-more"><summary>Show ${rowsArr.length - 6} more games</summary>${rowsArr.slice(6).join('')}</details>` : '');
   return `<section class="card arcade"><h2>Arcade <small class="sub">Hot streak ${S.qgStreak || 0} · best streak ${S.qgStreakBest || 0} · warmup days in a row ${A.qgDayStreak()} · different games today ${A.qgVariety()} of 5 for the variety bonus</small></h2>
     <p class="sub">Everyday work runs through 15-second skill games. Sharp runs in a row stack up to +0.10, and the first good run of each game every day earns warmup XP. Warm up every day for a streak bonus of up to +7 XP a game.</p>
     <div class="arc">${rows}</div>
