@@ -189,6 +189,9 @@ const ECHO: Record<string, string[]> = {
   'c:marathon:1': ['You were at mile 20 with a sign? That is commitment.'],
   'c:coffeespill:1': ['The rice laptop still works. Nobody understands why.'],
   'c:coffeespill:0': ['Lidded mugs only near the keyboards. Learned that one the hard way.'],
+  'c:standingdesk:0': ['Preset three is for typing. Preset four is for presenting.'],
+  'c:standingdesk:1': ['Do not touch the Past Performance Tower.'],
+  'c:lostbadge:1': ['Lanyards. Always lanyards.'],
   'c:viralpost:0': ['Our company page has more followers than my cousin now.', 'Should I write a LinkedIn thread too? It worked last time.'],
   'c:clearancewait:0': ['My clearance is still pending, but this side project is fun.'],
 };

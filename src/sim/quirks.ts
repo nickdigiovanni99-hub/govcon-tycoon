@@ -172,6 +172,18 @@ const MORE: QuirkDef[] = [
       { label: 'Reshare it from the company page', note: 'Ride the wave.', go: c => { rep(1); moraleOf(c.e, 4); return `The company page picked up 300 followers and two resumes. ${first(c.e)} is insufferable about it, in a nice way. Reputation +1.`; } },
       { label: 'Remind them about the social media policy', note: 'Was anything sensitive in it?', go: c => { moraleOf(c.e, -3); return `Nothing in it was sensitive. ${first(c.e)} deleted the post anyway and feels a bit deflated.`; } },
     ] },
+  { id: 'standingdesk', need: 'emp', title: c => `${first(c.e)} wants a standing desk`,
+    text: c => `${c.e!.name} has started working standing up with the laptop on a stack of old proposal binders. It is structurally questionable. They sent you three product links.`,
+    choices: [
+      { label: 'Buy the nice one', note: '$650. Motorized, with presets.', go: c => { coSpend(650, 'Standing desk'); moraleOf(c.e, 4); return `${first(c.e)} has saved four height presets and demonstrates all of them to anyone who walks by.`; } },
+      { label: 'Let the binders stand', note: 'Free. Past performance has never been so useful.', go: c => coin(0.5) ? (moraleOf(c.e, 1), 'The binder desk holds. People start calling it the Past Performance Tower.') : (moraleOf(c.e, -2), 'The binder desk collapsed during a Teams call. Everyone heard it.') },
+    ] },
+  { id: 'lostbadge', need: 'emp', title: c => `${first(c.e)} lost their building badge`,
+    text: c => `${c.e!.name} lost their badge somewhere between the Metro and the coffee shop. Security will reissue it, but it takes a form, a photo and a lecture.`,
+    choices: [
+      { label: 'Walk them down to security', note: 'Ten minutes of your morning.', go: c => { moraleOf(c.e, 3); return `The security guard went easy on the lecture because you were there. ${first(c.e)} has a new badge and a much worse photo.`; } },
+      { label: 'Let them sort it out', note: 'They are an adult.', go: c => coin(0.6) ? (moraleOf(c.e, -1), `${first(c.e)} sat through the full lecture. It covered tailgating, lanyards and the year 2009.`) : (moraleOf(c.e, 2), 'The badge turned up in the coffee shop tip jar. The barista kept the dollar.') },
+    ] },
   { id: 'clearancewait', need: 'emp', title: c => `${first(c.e)} is still waiting on a clearance`,
     text: c => `${c.e!.name} has been waiting on an investigation update for months. They keep refreshing the portal. Today they asked if you know anyone who can "speed it up."`,
     choices: [
