@@ -187,6 +187,10 @@ const ECHO: Record<string, string[]> = {
   'c:remotecat:0': ['All hail the mascot. The cat attended three meetings today.', 'Did the mascot join the client call again?'],
   'c:marathon:0': ['The company sponsored a marathon. Next year I am walking a 5K. Probably.'],
   'c:marathon:1': ['You were at mile 20 with a sign? That is commitment.'],
+  'c:coffeespill:1': ['The rice laptop still works. Nobody understands why.'],
+  'c:coffeespill:0': ['Lidded mugs only near the keyboards. Learned that one the hard way.'],
+  'c:viralpost:0': ['Our company page has more followers than my cousin now.', 'Should I write a LinkedIn thread too? It worked last time.'],
+  'c:clearancewait:0': ['My clearance is still pending, but this side project is fun.'],
 };
 function fridayQuip() {
   const g = (globalThis as any).__game; if (!g?.gameDate || Math.random() > 0.1 || g.gameDate(g.G.S.day).getDay() !== 5) return null;
