@@ -144,6 +144,8 @@ function award(p: Proposal) {
   addRel(o.office, 10); if (o.prime) addPrel(o.prime, 10);
   log(`WON: ${o.title}, ${valueLabel(c.annual, c.months)} over ${c.months} month${c.months > 1 ? 's' : ''}.`, 'big'); onResultProp(p, 'won');
   const firstWin = S.stats.wins === 1;
+  // the office celebrates a real win: whoever is in gathers by the coffee bar for a bit
+  if (o.tier !== 'micro' && S.hour >= 8.5 && S.hour < 17.5 && !((S as any).party && (S as any).party.day === S.day)) (S as any).party = { day: S.day, eid: null, from: S.hour + 0.15, until: S.hour + 0.75, win: true };
   modal(firstWin ? 'Your first contract!' : 'You won!', `${firstWin ? `Every firm inside the Beltway started with one award, and this is yours. Frame the award letter. Call your mother. Then staff it.\n\n` : ''}${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
 }
 export function dailyBids() {

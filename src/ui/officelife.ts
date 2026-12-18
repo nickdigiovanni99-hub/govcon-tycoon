@@ -244,7 +244,7 @@ function arrive(sc, n) {
     n.act = Math.random() < 0.5 ? 'chat' : 'think';
   } else if (n.next === 'party') {
     n.state = 'party'; n.dir = dirOf(sc.partyAt.x - n.x, sc.partyAt.y - n.y); n.laim = [sc.partyAt.x, sc.partyAt.y];
-    n.act = n.emp === sc.partyFor ? 'cake' : Math.random() < 0.5 ? 'cake' : 'chat';
+    n.act = sc.partyWin ? (Math.random() < 0.6 ? 'cheer' : 'chat') : n.emp === sc.partyFor ? 'cake' : Math.random() < 0.5 ? 'cake' : 'chat';
   } else if (n.next === 'lounge') {
     const s = sc.lounge[n.loungeI]; n.state = 'lounge'; n.timer = 10 + Math.random() * 18;
     if (s) { n.dir = dirOf(s.fx - s.x, s.fy - s.y); n.laim = [s.fx, s.fy]; }
@@ -284,7 +284,7 @@ function startMeet(sc, meet) {
 // ---------- birthday gatherings ----------
 /** Everyone on the floor walks over to a ring around a spot in front of the coffee bar, the birthday person in the middle. */
 function startParty(sc, party) {
-  sc.partyOn = true; sc.partyFor = party.eid;
+  sc.partyOn = true; sc.partyFor = party.eid; sc.partyWin = !!party.win;
   const bar = sc.lounge[0], c = bar ? { x: bar.x, y: bar.y } : { x: sc.d.w / 2, y: sc.d.d / 2 };
   sc.partyAt = c;
   const base = bar ? Math.atan2(bar.y - bar.fy, bar.x - bar.fx) : 0;
@@ -335,6 +335,10 @@ export function drawActivity(ctx, n, x, y, t) {
   } else if (a === 'cake') {
     ctx.fillStyle = '#f2b8c6'; ctx.fillRect(bx - 8, by - 1, 16, 7); ctx.fillStyle = '#fff'; ctx.fillRect(bx - 8, by - 3, 16, 3);
     ctx.fillStyle = '#4a8fd6'; ctx.fillRect(bx - 1, by - 9, 2, 6); ctx.fillStyle = '#f0b43c'; ctx.beginPath(); ctx.arc(bx, by - 11 + Math.sin(t * 9) * 0.6, 2, 0, 7); ctx.fill();
+  } else if (a === 'cheer') {
+    const C = ['#e0574a', '#f0b43c', '#4fd18b', '#4a8fd6', '#c75fa8'];
+    for (let k = 0; k < 7; k++) { const ph = (t * 1.4 + k * 0.37) % 1; ctx.fillStyle = C[k % 5]; ctx.globalAlpha = 1 - ph * 0.6; ctx.fillRect(bx - 12 + k * 4, by - 6 + ph * 10 - (k % 2) * 3, 3, 3); }
+    ctx.globalAlpha = 1;
   } else if (a === 'coffee') {
     ctx.strokeRect(bx - 6, by - 4, 9, 9); ctx.beginPath(); ctx.arc(bx + 4, by + 0.5, 3, -1.4, 1.4); ctx.stroke();
     ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(bx - 3, by - 6); ctx.quadraticCurveTo(bx - 1 + Math.sin(t * 3) * 2, by - 9, bx - 2, by - 12); ctx.stroke(); ctx.globalAlpha = 1;
