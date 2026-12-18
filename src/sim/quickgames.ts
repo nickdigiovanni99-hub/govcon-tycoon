@@ -35,7 +35,7 @@ export function qgDaily(gid: string, mult: number): number {
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
   d[gid] = S.day; let xp = (mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5) * (gid === qgFeatured() ? 2 : 1);
   // daily warmup streak: the first warmup of each day keeps it alive, up to +7 XP a game at 7 days
-  const st = (S.qgDayStreak ||= { last: -9, n: 0 }); if (st.last !== S.day) { st.n = st.last === S.day - 1 ? st.n + 1 : 1; st.last = S.day; S.qgDayBest = Math.max(S.qgDayBest || 0, st.n); }
+  const st = (S.qgDayStreak ||= { last: -9, n: 0 }); if (st.last !== S.day) { st.n = st.last === S.day - 1 ? st.n + 1 : 1; st.last = S.day; S.qgDayBest = Math.max(S.qgDayBest || 0, st.n); if (st.n === 7) markFun('habit', 0); }
   xp += Math.min(7, st.n - 1);
   gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
 }
