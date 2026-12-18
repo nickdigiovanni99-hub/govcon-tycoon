@@ -339,8 +339,9 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (prel(co) < 35 && !mentor) return `${co} won't team with you yet (relationship ${Math.round(prel(co))} of 35). Take their people to lunch first.`;
     if (o.prime === co) return `${co} is the prime on this one.`;
     const e = spend(A.teamUp.e, A.teamUp.h); if (e) return e;
-    o.team = co; o.ws = 0.3; o.tracked = true; addPrel(co, 2);
-    log(mentor ? `${co} signed on as your mentor-protege joint venture partner for ${o.title}. Joint-venture bonus applies, and they take 30% of the work.` : `${co} signed a teaming agreement with you for ${o.title}: they take 30% of the work if you win. Their past performance now backs your bid.`, 'good'); return '';
+    const qm = qgMult('teamUp'), ws = qm >= 1.35 ? 0.25 : qm >= 1.15 ? 0.27 : qm < 0.95 ? 0.35 : 0.3, pct = Math.round(ws * 100);
+    o.team = co; o.ws = ws; o.tracked = true; addPrel(co, 2);
+    log(mentor ? `${co} signed on as your mentor-protege joint venture partner for ${o.title}. Joint-venture bonus applies, and they take ${pct}% of the work.` : `${co} signed a teaming agreement with you for ${o.title}: they take ${pct}% of the work if you win. Their past performance now backs your bid.`, 'good'); return '';
   },
   workshare: (arg) => {
     const S: any = G.S, [oid, pct] = (arg || '').split('|'), o = S.opps.find((x: any) => x.id === oid); if (!o || !o.team) return 'No teaming partner on that pursuit.';

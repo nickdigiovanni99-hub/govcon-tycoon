@@ -9,7 +9,7 @@ import { careerAct } from './career';
 import { markFun } from './achievements';
 
 /** Which game goes with which action. */
-export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'badge', meet: 'room', network: 'names', mixer: 'names', lunch: 'pause', partner: 'pause', review: 'redpen', interview: 'steady', deliver: 'triage', books: 'ledger', linkedin: 'replies', talk: 'steady', rfi: 'redpen', solution: 'matrix', compIntel: 'intel', industryDay: 'notes', course: 'pairs', qa: 'redpen', teaming: 'steady' };
+export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'badge', meet: 'room', network: 'names', mixer: 'names', lunch: 'pause', partner: 'pause', review: 'redpen', interview: 'steady', deliver: 'triage', books: 'ledger', linkedin: 'replies', talk: 'steady', rfi: 'redpen', solution: 'matrix', compIntel: 'intel', industryDay: 'notes', course: 'pairs', teamUp: 'steady', qa: 'redpen', teaming: 'steady' };
 export function setQG(action: string, mult: number) { (G.S as any).qgm = { a: action, m: mult }; }
 /** The multiplier for this action, used once. */
 export function qgMult(action: string): number {
