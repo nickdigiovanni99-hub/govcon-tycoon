@@ -314,7 +314,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Balance the books', 'Doing the books. Pick the two receipts that add up to each bank line.'],
     ['Badge rush', 'Every new hire. Sort their onboarding items fast to get them productive sooner.'],
     ['Streaks and rewards', 'Back-to-back Sharp runs build a hot streak worth up to +0.10. The first good run of each game every day earns warmup XP. Bests and streaks live on the Arcade card in the Founder app.'],
-    ['Office records and featured game', 'Every game has an office record held by someone on staff. Beat it for a small team morale boost, or rematch them for free from the Arcade card (rematches earn no XP). Each day one game is featured and pays double warmup XP.'],
+    ['Office records and featured game', 'Every game has an office record held by someone on staff. Beat it for a small team morale boost, or rematch them for free from the Arcade card (rematches earn no XP). Each day one game is featured and pays double warmup XP. Warm up every day to build a streak worth up to +7 XP a game.'],
   ] },
 };
 function guideLive(t: string) {
@@ -582,7 +582,7 @@ function todayStrip() {
   if (meet) tips.push([`Meet ${buyer(meet.office).short}`, 'meet', meet.id]);
   const msg = S.busy ? `<b>${esc(S.busy.label)}</b> until ${clockLabel(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
   const qd = (S as any).qgDay || {}, warm = qgOff() ? 0 : 10 - Object.values(qd).filter(d => d === S.day).length;
-  const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today${qd[A.qgFeatured()] !== S.day ? `, ${esc(qgName(A.qgFeatured()))} pays double` : ''}</small>` : '';
+  const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today${qd[A.qgFeatured()] !== S.day ? `, ${esc(qgName(A.qgFeatured()))} pays double` : ''}${A.qgDayStreak() >= 2 ? `, ${A.qgDayStreak()}-day streak${(G.S as any).qgDayStreak?.last !== S.day ? ' (warm up to keep it)' : ''}` : ''}</small>` : '';
   return `<div class="today"><p>${msg}${wm}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc(l), a, id, i === 0 ? 'gold sm' : 'sm', !!S.busy)).join('')}</div>`;
 }
 const VIEWS = {
