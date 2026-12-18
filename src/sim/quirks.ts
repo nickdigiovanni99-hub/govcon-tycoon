@@ -274,6 +274,24 @@ const MORE: QuirkDef[] = [
       { label: 'Cover the turkey and the pies', note: '$250.', go: () => { coSpend(250, 'Friendsgiving potluck'); moraleAll(4); return 'Someone brought a turducken. Nobody asked questions. Morale +4.'; } },
       { label: 'Potluck only', note: 'Free.', go: () => { moraleAll(1); return 'Eleven sides, no turkey. Still a good afternoon. Morale +1.'; } },
     ] },
+  { id: 'july4', need: 'staff', when: inMonth(6), title: () => 'Fourth of July cookout',
+    text: () => 'The team wants a cookout before the long weekend. Someone volunteered their uncle\'s smoker. The uncle has not been consulted.',
+    choices: [
+      { label: 'Cater barbecue in the park', note: '$400. Flags, brisket, lawn games.', go: () => { coSpend(400, 'Fourth of July cookout'); moraleAll(4); return 'Cornhole got competitive. The contracts team won. Nobody saw that coming. Morale +4.'; } },
+      { label: 'Let everyone leave at noon on the 3rd', note: 'Free. Half a day back.', go: () => { moraleAll(3); return 'The office emptied at 12:01. Morale +3.'; } },
+    ] },
+  { id: 'march', need: 'staff', when: inMonth(2), title: () => 'Bracket season',
+    text: () => 'Someone started a March Madness bracket pool. Productivity is about to drop during the first round. The CFO wants it stopped. Everyone else wants in.',
+    choices: [
+      { label: 'Join the pool', note: 'You will lose to the intern.', go: () => { moraleAll(3); return 'The intern picked by mascot and won. Morale +3.'; } },
+      { label: 'Ban streaming at desks', note: 'Productivity holds. Mood does not.', go: () => { moraleAll(-2); return 'Everyone streamed on their phones instead. Morale -2.'; } },
+    ] },
+  { id: 'spring', need: 'staff', when: inMonth(3), title: () => 'Cherry blossoms are out',
+    text: () => 'Peak bloom is this week at the Tidal Basin. Half the team wants a walking meeting. The other half wants to avoid every tourist in North America.',
+    choices: [
+      { label: 'Team walk at lunch', note: 'A long lunch. Good photos.', go: () => { moraleAll(3); return 'Great photos, one lost sunglasses. Morale +3.'; } },
+      { label: 'Not this year', note: 'Deadlines.', go: () => 'The blossoms bloomed anyway.' },
+    ] },
   { id: 'lunchlearn', need: 'staff', title: () => 'Lunch and learn',
     text: () => 'Someone volunteered to run a lunch and learn on "Acronyms of the FAR, Part 1 of 9." Attendance depends entirely on the food.',
     choices: [
