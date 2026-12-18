@@ -395,7 +395,7 @@ function quarterList() {
 function deckSlides(id: string): Slide[] {
   const S = G.S, co = esc(S.player.company);
   if (id === 'qbr') {
-    const qs = quarterList().slice(-6), yr = q => `Q${(q.q - 1) % 4 + 1}, year ${Math.floor((q.q - 1) / 4) + 1}`;
+    const qs = quarterList().slice(-6), yr = q => `${(A as any).monthName(q.q * 3 - 2).split(' ')[0]}–${(A as any).monthName(q.q * 3)}`;
     if (!qs.length) return [{ t: 'Quarterly business review', h: `<div class="sl-title"><small>${co}</small><h1>Quarterly business review</h1><p>Your first quarter closes at the end of month 3. Numbers appear here after that.</p></div>`, k: 'title' }];
     const q = qs[qs.length - 1], max = Math.max(1, ...qs.map(x => x.rev));
     const tr = S.opps.filter(o => o.tracked && o.tier !== 'vehicle'), wv = tr.reduce((a, o) => a + o.value * winChance(o, S.props.find(p => p.opp.id === o.id) || null) / 100, 0);

@@ -23,6 +23,8 @@ import { CHORES } from './backoffice';
 import { hiringBandwidth, hiringLoad, exitReasons } from './people';
 import { fudgeWeek, fudgeRec, weeklyExecs, xt, FUDGE_NAME } from './execs';
 import type { Person, Contract } from '../core/state';
+/** File names for a contract's documents: add the customer when another contract has the same title, so Recent files stay unambiguous. */
+function cdocName(c: any) { const dup = (G.S.contracts || []).some((x: any) => x.id !== c.id && x.title === c.title); const b = dup && c.office ? buyer(c.office) : null; return b ? `${c.title} (${b.short || b.name})` : c.title; }
 
 const CPARS = ['', 'Unsatisfactory', 'Marginal', 'Satisfactory', 'Very Good', 'Exceptional'];
 const LV = LEVELS.map(l => l.id);
@@ -114,14 +116,14 @@ function watchContracts() {
     if (c.cpars.length > c.rn) {
       const score = c.cpars[c.cpars.length - 1], prev = c.cpars.length > 1 ? c.cpars[c.cpars.length - 2] : 0;
       c.rn = c.cpars.length; wc(c.id).cp = score;
-      if (score !== prev) outside('o:' + off, { k: 'cparsn', c: c.id, ct: c.title, cp: score }, { n: `${c.title}, CPARS interim rating, month ${c.monthsDone}.pdf`, k: 'pdf', f: 'ctr/' + c.id, t: 'CPARS ' + CPARS[score], b: { t: 'cparsn', c: c.id, ct: c.title, o: off, cp: score, prev, mo: c.monthsDone } }, 'co');
+      if (score !== prev) outside('o:' + off, { k: 'cparsn', c: c.id, ct: c.title, cp: score }, { n: `${cdocName(c)}, CPARS interim rating, month ${c.monthsDone}.pdf`, k: 'pdf', f: 'ctr/' + c.id, t: 'CPARS ' + CPARS[score], b: { t: 'cparsn', c: c.id, ct: c.title, o: off, cp: score, prev, mo: c.monthsDone } }, 'co');
       // a customer who rates you well sometimes says so in writing
       if (score >= 4 && h01(`kd${c.id}${day}`) < (score === 5 ? 0.14 : 0.06)) {
         c.kd = (c.kd || 0) + 1; wc(c.id).kd = (wc(c.id).kd || 0) + 1;
         const staff = S.employees.filter((e: Person) => e.assign === 'c:' + c.id);
         for (const e of staff) e.morale = Math.min(100, e.morale + 1.5);
         const named = staff.length ? staff[Math.floor(h01(`kn${c.id}${day}`) * staff.length)] : null;
-        outside('o:' + off, { k: 'kudos', c: c.id, ct: c.title }, { n: `${c.title}, letter of appreciation ${c.kd}.pdf`, k: 'pdf', f: 'ctr/' + c.id, t: 'Kudos', b: { t: 'kudos', c: c.id, ct: c.title, o: off, cp: score, who: named ? named.name : '', v: Math.floor(h01(`kv${c.id}${day}`) * 3) } }, 'cor');
+        outside('o:' + off, { k: 'kudos', c: c.id, ct: c.title }, { n: `${cdocName(c)}, letter of appreciation ${c.kd}.pdf`, k: 'pdf', f: 'ctr/' + c.id, t: 'Kudos', b: { t: 'kudos', c: c.id, ct: c.title, o: off, cp: score, who: named ? named.name : '', v: Math.floor(h01(`kv${c.id}${day}`) * 3) } }, 'cor');
       }
     }
   }
