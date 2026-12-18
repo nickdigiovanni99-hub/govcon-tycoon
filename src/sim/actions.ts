@@ -137,8 +137,8 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (!hasInvite(co!)) return `The front desk at ${co} does not have you on the list. Meet their BD people while networking and they will invite you.`;
     const e = spend(A.teaming.e, A.teaming.h); if (e) return e;
     S.invites = S.invites.filter((i: any) => i.co !== co);
-    const o = genOpp({ tier: 'sub', seen: 'network' }); o.prime = co as string; o.capture = 30; o.tracked = true; o.due = S.day + G.rng.int(14, 24); S.opps.push(o);
-    addRep(1); gainXP('bd', 10); addPrel(co as string, 6);
+    const qm = qgMult('teaming'), o = genOpp({ tier: 'sub', seen: 'network' }); o.prime = co as string; o.capture = Math.round(30 * qm); o.tracked = true; o.due = S.day + G.rng.int(14, 24); S.opps.push(o);
+    addRep(1); gainXP('bd', 10); addPrel(co as string, 6 * qm);
     log(`Teaming meeting at ${co}. They want you on ${o.title} as a subcontractor, with a strong head start.`, 'good'); return '';
   },
   mixer: () => {
@@ -306,9 +306,9 @@ export const ACTIONS: Record<string, ActionFn> = {
   industryDay: (arg) => {
     const S = G.S, C = B.capture, e = spend(A.industryDay.e, A.industryDay.h); if (e) return e;
     const b = BUYERS.find(x => x.id === arg) || G.rng.pick(officesOf(arg!));
-    addRel(b.id, (C.industryRel + S.player.skills.bd * 0.5) * Math.max(0.1, 1 - rel(b.id) / C.industryCap));
-    const o = genOpp({ office: b.id, stage: 'sources', seen: 'forecast' }); o.capture = C.industryCapture; o.tracked = true; S.opps.push(o);
-    const intel = G.rng.chance(0.3) ? learnIntel(b.id) : '';
+    const qm = qgMult('industryDay'); addRel(b.id, (C.industryRel + S.player.skills.bd * 0.5) * Math.max(0.1, 1 - rel(b.id) / C.industryCap) * qm);
+    const o = genOpp({ office: b.id, stage: 'sources', seen: 'forecast' }); o.capture = Math.round(C.industryCapture * qm); o.tracked = true; S.opps.push(o);
+    const intel = G.rng.chance(0.3 * qm) ? learnIntel(b.id) : '';
     gainXP('bd', 8); log(`At the ${b.short} industry day you met the program team behind ${o.title}. It is in your pipeline with a head start.${intel}`, 'good'); return '';
   },
   meet: (oid) => {

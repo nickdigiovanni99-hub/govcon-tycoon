@@ -349,8 +349,34 @@ const pause: Game = { id: 'pause', name: 'Wait for it', verb: 'Lunches and partn
   return () => { alive = false; timers.forEach(clearTimeout); window.removeEventListener('keydown', key); };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies, pause };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research' };
+// ---------- notes: industry days ----------
+const HOT = ['zero trust', 'cloud migration', 'small business goals', 'agile delivery', 'data platform', 'help desk refresh', 'cyber workforce', 'AI pilots'];
+const FLUFF2 = ['housekeeping', 'parking validation', 'coffee in the back', 'slide 47', 'acronym soup', 'next slide please', 'hold questions', 'mic check', 'lunch at noon', 'org chart from 2019'];
+const notes: Game = { id: 'notes', name: 'Take notes', verb: 'Industry days', how: 'The speaker\'s words scroll past. Press Space (or click) when a hot topic you are listening for is inside the box. Writing down fluff wastes your notes.', run(host, done) {
+  host.innerHTML = `<p class="qg-hint qg-want"></p><div class="qg-tick"><div class="qg-tbox"></div><div class="qg-trow"></div></div><div class="qg-sla"><span>Noted <b class="c">0</b></span><span>Missed <b class="x">0</b></span></div>`;
+  const row = host.querySelector('.qg-trow') as HTMLElement, box = host.querySelector('.qg-tbox') as HTMLElement, want = host.querySelector('.qg-want') as HTMLElement, cEl = host.querySelector('.c') as HTMLElement, xEl = host.querySelector('.x') as HTMLElement;
+  const hot = [...HOT].sort(() => Math.random() - 0.5).slice(0, 3); want.textContent = 'Listening for: ' + hot.join(', ');
+  type W = { el: HTMLElement; x: number; hot: boolean; done?: boolean };
+  let words: W[] = [], hit = 0, miss = 0, wrong = 0, hots = 0, alive = true, lt = performance.now(), nextX = 0; const t0 = lt;
+  const add = () => { const h = Math.random() < 0.35; if (h) hots++; const el = document.createElement('span'); el.className = 'qg-word' + (h ? ' hot' : ''); el.textContent = h ? pick(hot) : pick(FLUFF2); row.appendChild(el); const w: W = { el, x: nextX, hot: h }; words.push(w); nextX += 0; return w; };
+  const W0 = () => row.clientWidth || 560; let spawnAt = 0;
+  const press = () => { if (!alive) return; const bx = box.offsetLeft, bw = box.offsetWidth; const w = words.find(w => !w.done && w.x + w.el.offsetWidth / 2 >= bx && w.x + w.el.offsetWidth / 2 <= bx + bw);
+    if (!w) { wrong++; mgThud(); box.classList.add('bad'); setTimeout(() => box.classList.remove('bad'), 150); return; }
+    w.done = true; if (w.hot) { hit++; cEl.textContent = String(hit); mgNote(hit % 4, true, hit); w.el.classList.add('got'); } else { wrong++; mgThud(); w.el.classList.add('oops'); } };
+  const key = (e: KeyboardEvent) => { if (e.code === 'Space') { e.preventDefault(); press(); } };
+  host.onclick = press; window.addEventListener('keydown', key);
+  const loop = (ts: number) => { if (!alive) return; const el = (ts - t0) / 1000, dt = Math.min(0.05, (ts - lt) / 1000); lt = ts; const v = 120 + el * 7;
+    if (el < 15 && ts > spawnAt) { const w = add(); w.x = W0(); spawnAt = ts + (w.el.offsetWidth + 40) / v * 1000 + Math.random() * 300; }
+    const bx = box.offsetLeft;
+    for (const w of words) { w.x -= v * dt; w.el.style.transform = `translateX(${w.x}px)`; if (!w.done && w.x + w.el.offsetWidth < bx) { w.done = true; if (w.hot) { miss++; xEl.textContent = String(miss); } } }
+    words = words.filter(w => { if (w.x + w.el.offsetWidth < -20) { w.el.remove(); return false; } return true; });
+    if (el < 15 || words.some(w => !w.done && w.hot)) requestAnimationFrame(loop); else { alive = false; window.removeEventListener('keydown', key); setTimeout(() => done(Math.max(0, Math.min(1, hit / Math.max(1, hots) - wrong * 0.08))), 250); } };
+  requestAnimationFrame(loop);
+  return () => { alive = false; window.removeEventListener('keydown', key); };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies, pause, notes };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research', industryDay: 'Industry day', teaming: 'Teaming talks', vehicleProp: 'Vehicle proposal' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
@@ -412,6 +438,7 @@ function hireGame(eid: string) {
 (globalThis as any).__qgHire = hireGame;
 
 const CSS = `
+.qg-want{margin-bottom:10px;color:#ffd76a}.qg-tick{position:relative;height:64px;border-radius:12px;background:#121d33;overflow:hidden;border:1px solid #23324f}.qg-trow{position:absolute;inset:0}.qg-word{position:absolute;top:20px;left:0;white-space:nowrap;font:600 16px "Public Sans",sans-serif;color:#8a98b3}.qg-word.hot{color:#fff}.qg-word.got{color:#4fd18b}.qg-word.oops{color:#e0574a;text-decoration:line-through}.qg-tbox{position:absolute;top:6px;bottom:6px;left:22%;width:130px;border:2px solid #e2b547;border-radius:10px;z-index:1;pointer-events:none}.qg-tbox.bad{border-color:#e0574a}
 .qg-talk{margin:18px auto 6px;max-width:440px;padding:18px 20px;border-radius:18px;background:#1c2a45;border:2px solid #2a3b5c;text-align:center;transition:background .08s,border-color .08s}.qg-talk.on{border-color:#5a6b8c}.qg-talk.um{border-color:#e2b547;background:#3a3320}.qg-talk.go{border-color:#2fb36b;background:#173d2a}.qg-talk.bad{border-color:#d9534f;background:#3d1b1b}.qg-say{margin:0;font:600 17px "Public Sans",sans-serif;color:#e6ecf6;min-height:24px}
 .qg-rp{display:flex;flex-direction:column;gap:6px}.qg-rs{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid #23324f;min-height:34px;cursor:pointer;position:relative;overflow:hidden}.qg-rs kbd{min-width:24px;text-align:center}.qg-rs span{font-size:13px;color:#dfe6f2}.qg-rs.on.gd{border-color:#3d7bff;background:rgba(61,123,255,.12)}.qg-rs.on.bd{border-color:#d9534f;background:rgba(217,83,79,.1)}.qg-rs.on::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--l,0)*100%);background:currentColor;opacity:.5}.qg-rs.got{background:rgba(47,179,107,.25)}.qg-rs.bad,.qg-rs.oops{background:rgba(217,83,79,.25)}
 .qg-guests{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;min-height:120px}.qg-guest{width:108px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px}.qg-guest i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 22px "Public Sans",sans-serif;color:#fff;font-style:normal}.qg-guest b{font-size:15px;color:#fff}.qg-guest span{font-size:12px;color:#aab6cc}.qg-picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
