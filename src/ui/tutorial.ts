@@ -114,7 +114,7 @@ export const STEPS: Step[] = [
   // finding work
   { id: 'pipe', title: 'Find opportunities', text: 'The CRM is where you find and follow government work. Open CRM and go to its Pipeline.',
     target: () => toApp('crm', 'CRM', 'pipe', 'Pipeline'), done: () => tabOn('crm', 'pipe') },
-  { id: 'scan', title: 'Scan SAM for leads', text: 'Click Scan SAM to search the government’s postings for new leads. It costs a little energy and an hour of game time.',
+  { id: 'scan', title: 'Scan SAM for leads', text: 'Click Scan SAM to search the government’s postings for new leads. A 15-second radar game plays first: click the gold listings that fit you (or skip it). The better you do, the more leads you find.',
     target: () => toApp('crm', 'CRM', 'pipe', 'Pipeline') || firstVis('.osw[data-w="crm"] [data-act="do"][data-id="scan"]'),
     enter: snapAct('scan'), done: () => acted('scan') },
   { id: 'track', title: 'Track a lead', text: 'Click Track on a lead that fits. Tracked leads become pursuits you work on. An open RFP (a request for proposals) is the quickest first bid.',
@@ -249,6 +249,7 @@ function blocked() {
   const sg = document.getElementById('s-game');
   if (!G.S || !sg || sg.hidden) return true;
   if (document.getElementById('storyIntro')) return true;
+  if (document.querySelector('#qg:not([hidden]), #bigAlert:not([hidden])')) return true; // a quick game or partner alert is up: step aside
   for (const id of ['event', 'quirk', 'mg', 'slots', 'keys']) { const e = document.getElementById(id); if (e && !e.hidden) return true; }
   return false;
 }
