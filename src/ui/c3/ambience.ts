@@ -19,7 +19,7 @@ export class Ambience {
   L: Record<string, { g: GainNode; [k: string]: any }> = {};
   segs: { ax: number; az: number; bx: number; bz: number; w: number }[] = [];
   sampleT = 0; lastTick = 0; watch: any = 0; lastBolt = 0;
-  lvl = { traffic: 0, park: 0, water: 0, mall: 0, station: 0, downtown: 0 };
+  lvl = { traffic: 0, park: 0, water: 0, mall: 0, station: 0, downtown: 0, people: 0 };
   next = { gull: 4, bird: 3, siren: 25, heli: 60, chime: 8, horn: 10 };
   constructor(c3: City3D, wx: Weather3D) {
     this.c3 = c3; this.wx = wx;
@@ -54,6 +54,9 @@ export class Ambience {
       const street = layer('patter'), roof = layer('roof');
       const s1 = ctx.createBufferSource(); s1.buffer = buf; s1.loop = true; s1.start(); const hp = filt('highpass', 1800); s1.connect(hp); hp.connect(street);
       const s2 = ctx.createBufferSource(); s2.buffer = buf; s2.loop = true; s2.playbackRate.value = 0.73; s2.start(); const lp = filt('lowpass', 1400, 1.5); s2.connect(lp); lp.connect(roof); }
+    // people: the murmur of voices from passers-by and café tables (a voice band with an uneven syllable rhythm)
+    { const g = layer('crowd'), n = noise(), bp = filt('bandpass', 620, 1.1), bp2 = filt('peaking', 1500, 1.4), m = gain(0.5, g);
+      bp2.gain.value = 5; n.connect(bp); bp.connect(bp2); bp2.connect(m); lfo(3.7, 0.22, m.gain); lfo(5.3, 0.16, m.gain); lfo(1.1, 0.12, m.gain); lfo(0.07, 90, bp.frequency); }
     // wind for snow and storms
     { const g = layer('wind'), n = noise(), bp = filt('bandpass', 380, 0.6); n.connect(bp); bp.connect(g); lfo(0.13, 160, bp.frequency); }
   }
@@ -77,7 +80,11 @@ export class Ambience {
     let station = 0;
     for (const [i, j] of STATIONS) { const x = Gd.road + i * Gd.pitch + Gd.block / 2, z = Gd.road + j * Gd.pitch + Gd.block / 2; station = Math.max(station, 1 - sm(30, 80, Math.hypot(f.x - x, f.z - z))); }
     const ci = (f.x - Gd.road) / Gd.pitch, downtown = ci > 6 && ci < 12.5 ? 1 : 0.4;
-    Object.assign(this.lvl, { traffic: road, park, water, mall, station, downtown });
+    // how many people are close: walkers within 14 m, café patrons count a bit more (they talk)
+    let people = 0;
+    for (const p of c3.peds || []) if (p.on && Math.abs(p.o.position.x - f.x) < 14 && Math.abs(p.o.position.z - f.z) < 14) people += 1;
+    const pt = (c3 as any).patrons; if (pt) for (const p of pt.seat.keys()) if (Math.hypot(p.o.position.x - f.x, p.o.position.z - f.z) < 16) people += 1.6;
+    Object.assign(this.lvl, { traffic: road, park, water, mall, station, downtown, people: Math.min(1, people / 9) });
   }
   voice(pan: number, lp = 20000) {
     const ctx = this.bus!.ctx, g = ctx.createGain(); g.gain.value = 0; let node: AudioNode = g;
@@ -180,6 +187,7 @@ export class Ambience {
     const inCar = !foot && !(this.c3.net?.ceilingAt?.(this.c3.st.x, this.c3.st.z, this.c3.carY ?? 0) != null);
     const rain = w.rain * (1 - w.under);
     this.set('patter', rain * (foot ? 0.16 : 0.05), 0.8); this.set('roof', inCar ? rain * 0.22 : 0, 0.5);
+    this.set('crowd', lv.people * (foot ? 0.05 : 0.012), 1.2);
     this.set('wind', Math.max(w.snow * 0.08, w.kind === 'storm' ? 0.1 : 0, w.cloud * 0.015), 2);
     this.passes(dt);
     // thunder follows each lightning bolt

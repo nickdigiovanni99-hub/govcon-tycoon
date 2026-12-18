@@ -188,6 +188,8 @@ export interface Perch { x: number; y: number; z: number; yaw: number; kind: str
 export class Clutter {
   scatter: Scatter; sites: THREE.Group;
   yards: Yard[] = []; perches: Perch[] = []; litter: V3[] = []; sitesAt: V3[] = [];
+  /** café tables on the sidewalk (centre and yaw), for the people who sit at them (crowd.ts Patrons) */
+  cafes: { x: number; y: number; z: number; yaw: number }[] = [];
   /** static one-off geometry, merged at the end: vertex-coloured paint, lawn, plywood, netting and chain-link quads */
   kk = { paint: new Kit(), matte: new Kit(), wood: new Kit(), netting: [] as THREE.BufferGeometry[], fence: [] as THREE.BufferGeometry[] };
   D: Districts;
@@ -259,7 +261,7 @@ export class Clutter {
       const shopAt = (s: number) => { const p = sd.spot(s, 6); return /^(retail|hotel|pavilion|deco|stucco)/.test(this.D.lot(p.x, p.z) || ''); };
       if ((d === 'tourist' || d === 'luxury' || d === 'downtown' || d === 'residential') && r() < (d === 'residential' ? 0.25 : 0.6)) {
         const s = rs(); if (shopAt(s)) { const n = 2 + Math.floor(r() * 3), col = ['#f2efe6', '#2f5d50', '#8a2a2a', '#1f3550', '#d9c08a'][(r() * 5) | 0];
-          for (let q = 0; q < n; q++) { const ss = s + q * 2.5; if (!place('cafe', ss, 2.95, 3, 1.2, 0.75, fy + Math.PI / 2 + (r() - 0.5) * 0.3, col)) break; } }
+          for (let q = 0; q < n; q++) { const ss = s + q * 2.5, yw = fy + Math.PI / 2 + (r() - 0.5) * 0.3, cp = place('cafe', ss, 2.95, 3, 1.2, 0.75, yw, col); if (!cp) break; this.cafes.push({ x: cp.x, y: cp.y, z: cp.z, yaw: yw }); } }
       }
       for (let q = 0; q < Math.round(c * 1.5 * r()); q++) { const s = rs(); if (shopAt(s)) place('aframe', s, 3.0, 3, 0.4, 0.4, along + (r() - 0.5) * 0.3, undefined, 0); }
       // dumped stuff in the poor blocks, drums and pallets in the industrial ones

@@ -2,6 +2,7 @@
 // bridges, parks, street lights, a drivable car with a simple tire model, AI traffic and a chase camera.
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
+import { G, gameDate } from '../api';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -17,8 +18,9 @@ import { Sites } from './c3/sites'; // [cars] ownership sim link, damage looks, 
 import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
-import { loadCrowd, stepCrowd, type Ped } from './c3/crowd';       // [chars] pedestrians
-import { gfx, setGfx, onGfx, type GfxLevel, type GfxPreset } from './c3/gfx';            // [perf] quality presets
+import { loadCrowd, stepCrowd, Patrons, type Ped } from './c3/crowd';
+import { Air } from './c3/air';                                       // falling leaves, petals, paper       // [chars] pedestrians
+import { gfx, gfxLevel, setGfx, onGfx, type GfxLevel, type GfxPreset } from './c3/gfx';            // [perf] quality presets
 import { updateInstances, installShadowHooks, onShadowPass } from './c3/instancer'; // [perf] instanced props, culling, shadow pass hooks
 import { Surfaces } from './c3/weathering';                      // [surfaces]
 import { Sky } from './c3/sky'; import { Weather3D } from './c3/weather3d'; import { Ambience } from './c3/ambience'; // [atmos]
@@ -95,7 +97,7 @@ export class City3D {
     try { this.surf = new Surfaces(this); } catch (e) { console.warn('surfaces failed', e); } // [surfaces] weathering, decals, wet roads, steam
     this.sky = new Sky(this); this.wx3 = new Weather3D(this, this.sky); this.amb = new Ambience(this, this.wx3); // [atmos] sky, light by hour, weather, ambience
     this.carSys = new CarSys(this); // [cars]
-    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? 90)).catch(e => console.warn('3D extras failed', e));
+    this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? (gfxLevel() === 'low' ? 80 : gfxLevel() === 'high' ? 140 : 110))).catch(e => console.warn('3D extras failed', e));
   }
   surf: Surfaces | null = null; // [surfaces]
   carSys!: CarSys; sites: Sites | null = null; // [cars]
@@ -385,6 +387,8 @@ export class City3D {
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
     if (this.surf) this.surf.update(dt, hour); // [surfaces]
     this.util?.update(dt); this.clutter?.update(dt); this.fauna?.update(dt); // [streetlife]
+    if (!this.air) { try { const net = (this as any).net; this.air = new Air(this.scene, () => { const m = (this.sky as any).dbg?.month; if (m != null) return m * 30.4 + 15; try { const d = gameDate(G.S.day); return (d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5; } catch { return 170; } }, (x, z) => { const r = net?.walkableAt?.(x, z, 0.2); return r ? r.y : 0.2; }); } catch (e) { console.warn('air failed', e); this.air = false as any; } }
+    if (this.air) { const w = this.wx3 as any; this.air.update(dt, this.cam.position, w?.wet || 0, w?.snow || 0, w?.kind === 'storm' ? 2 : 1); }
     this.sky.update(dt); this.wx3.update(dt); this.amb.update(dt); // [atmos]
     this.carSys.lamps(); this.sites?.update(dt); // [cars] smashed headlights stay dark; sites and planes
     if (!this.sky.render()) this.renderer.render(this.scene, this.cam); // [atmos] optional bloom on high quality
@@ -483,7 +487,10 @@ export class City3D {
   async loadPeople(_files: string[], n = 70) {
     const lots = this.pedBlocks = this.map.blocks.filter(b => b.kind === 'lots' || b.kind === 'plaza' || b.kind === 'park');   // [onfoot] parks too: strollers on the Mall
     this.peds = await loadCrowd(this.base, this.scene, lots, this.map.grid, n);
+    // café patrons: their own small pool with other faces (seed), seated at tables near you
+    try { const lv = gfxLevel(); this.patrons = new Patrons(await loadCrowd(this.base, this.scene, lots, this.map.grid, lv === 'low' ? 8 : lv === 'high' ? 24 : 16, undefined, 4242)); } catch (e) { console.warn('patrons failed', e); }
   }
+  patrons: Patrons | null = null; air: Air | null = null;
   // position on the loop around a block (perimeter parameter in metres)
   pedAt(p: any) {
     const L = p.B * 4, d = ((p.t % L) + L) % L, side = Math.floor(d / p.B), f = d - side * p.B;
@@ -493,6 +500,7 @@ export class City3D {
   stepPeds(dt: number) {
     const h = this.lastHour < 0 ? 12 : this.lastHour, dens = h < 6 ? 0.12 : h < 7.5 ? 0.4 : h < 19 ? 1 : h < 22 ? 0.55 : 0.2;
     stepCrowd(this.peds, dt, this.focus(), this.cam.position, dens, this.pedBlocks, this.map.grid);
+    if (this.patrons && this.clutter) { const d = this.air ? this.air.doy() : 170, warm = d < 60 || d > 330 ? 0.3 : d < 90 || d > 300 ? 0.65 : 1; this.patrons.step(dt, this.clutter.cafes, this.focus(), this.cam.position, h, Math.max((this.wx3 as any)?.rain || 0, (this.wx3 as any)?.snow || 0), warm); }
   }
   dispose() { this.amb?.dispose(); if (this.unGfx) this.unGfx(); this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
   nearPlace(r = 9) { let best = null, bd = r; for (const p of this.places) { const d = Math.hypot(p.x - this.st.x, p.z - this.st.z); if (d < bd) { bd = d; best = p; } } return best; }
