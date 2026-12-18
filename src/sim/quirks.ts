@@ -419,6 +419,18 @@ const ROAD: QuirkDef[] = [
       { label: 'Smile and comply', note: 'Fifteen minutes and a pat-down.', go: () => { S_().energy = Math.max(0, S_().energy - 4); return 'They swabbed your laptop and found nothing but crumbs. Energy -4.'; } },
       { label: 'Finally apply for PreCheck', note: '$78, good for five years.', go: () => { spend(78, 'TSA PreCheck'); S_().energy = Math.min(S_().maxEnergy, S_().energy + 6); return 'You applied on the spot. Future you is grateful. Energy +6.'; } },
     ] },
+  { id: 'seatmate', need: 'away', title: () => 'Your seatmate works at an agency',
+    text: () => 'The person in 14B is reading a badge-clipped binder that says "Acquisition Strategy." They have noticed your laptop sticker. They seem chatty.',
+    choices: [
+      { label: 'Strike up a conversation', note: 'Light networking at 30,000 feet.', go: () => coin(0.6) ? (rep(1), 'They run small business outreach and took your card. They said "call me after the holidays," which people say, but they wrote it down. Reputation +1.') : 'They talked about their sourdough starter for two hours. You now know a lot about hydration ratios.' },
+      { label: 'Noise-canceling headphones', note: 'Rest is a strategy.', go: () => { S_().energy = Math.min(S_().maxEnergy, S_().energy + 6); return 'You slept through the beverage cart. Energy +6.'; } },
+    ] },
+  { id: 'hotelbar', need: 'away', title: () => 'A competitor is at the hotel bar',
+    text: () => 'The BD lead from a rival firm is at the hotel bar, three drinks in, loudly describing their pricing strategy to a bartender who did not ask.',
+    choices: [
+      { label: 'Sit nearby and listen', note: 'You did not ask either.', go: () => coin(0.55) ? (S_().energy = Math.max(0, S_().energy - 3), 'You learned they bid wraps under 1.8 on everything. That explains a lot. Energy -3.') : (rep(-1), 'They recognized you and toasted you, loudly, by name. Everyone looked. Reputation -1.') },
+      { label: 'Go to bed', note: 'Early meeting tomorrow.', go: () => { S_().energy = Math.min(S_().maxEnergy, S_().energy + 4); return 'You slept well. Whatever they said, it was not worth a hangover. Energy +4.'; } },
+    ] },
 ];
 // Culture moments: only when the dress code makes them make sense.
 const DC = () => (G.S as any).dress || 'none';
