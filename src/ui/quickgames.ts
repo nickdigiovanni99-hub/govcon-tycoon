@@ -291,7 +291,35 @@ const names: Game = { id: 'names', name: 'Name game', verb: 'Networking', how: '
   return () => { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names };
+// ---------- replies: LinkedIn ----------
+const RKEYS = ['A', 'S', 'D', 'F', 'J', 'K', 'L'];
+const GOODC = ['Contracting officer: "Great point on agile delivery"', 'Program manager: "Can we talk next week?"', 'Prime BD lead: "Teaming on this?"', 'Agency CIO liked your post', 'Old colleague: "Congrats on the win!"', 'Small business office: "Come to our vendor day"'];
+const BADC = ['Troll: "Beltway bandits!!"', 'Crypto guy wants to connect', 'Rival: "Interesting take..."', 'Bot: "Buy 10k followers"', 'Reply-all argument'];
+const replies: Game = { id: 'replies', name: 'Reply fast', verb: 'LinkedIn', how: 'Comments pop up under your post, each with a key. Press that key to reply before it fades. Leave trolls and bots alone: answering them costs you. It speeds up as the post takes off.', run(host, done) {
+  host.innerHTML = `<div class="qg-rp">${RKEYS.map(k => `<div class="qg-rs" data-k="${k}"><kbd>${k}</kbd><span></span></div>`).join('')}</div><div class="qg-sla"><span>Replied <b class="c">0</b></span><span>Missed <b class="x">0</b></span></div>`;
+  const slots = new Map<string, HTMLElement>(); host.querySelectorAll('.qg-rs').forEach(e => slots.set((e as HTMLElement).dataset.k!, e as HTMLElement));
+  const cEl = host.querySelector('.c') as HTMLElement, xEl = host.querySelector('.x') as HTMLElement;
+  type C = { good: boolean; born: number; life: number };
+  const live = new Map<string, C>(); let hit = 0, miss = 0, wrong = 0, goods = 0, alive = true; const t0 = performance.now();
+  const clear = (k: string) => { live.delete(k); const e = slots.get(k)!; e.className = 'qg-rs'; (e.querySelector('span') as HTMLElement).textContent = ''; e.style.removeProperty('--l'); };
+  const press = (k: string) => { if (!alive) return; const c = live.get(k); const e = slots.get(k)!;
+    if (!c) { e.classList.add('oops'); setTimeout(() => e.classList.remove('oops'), 150); return; }
+    clear(k); if (c.good) { hit++; cEl.textContent = String(hit); mgNote(hit % 4, true, hit); e.classList.add('got'); } else { wrong++; mgThud(); e.classList.add('bad'); }
+    setTimeout(() => e.classList.remove('got', 'bad'), 200); };
+  const key = (ev: KeyboardEvent) => { const k = ev.code.replace('Key', ''); if (RKEYS.includes(k)) { ev.preventDefault(); press(k); } };
+  window.addEventListener('keydown', key);
+  slots.forEach((e, k) => e.onclick = () => press(k));
+  let last = 0;
+  const loop = (ts: number) => { if (!alive) return; const el = (ts - t0) / 1000;
+    if (el < 15 && ts - last > Math.max(330, 900 - el * 40)) { last = ts; const free = RKEYS.filter(k => !live.has(k)); if (free.length) { const k = pick(free), good = Math.random() < 0.7; if (good) goods++;
+      const c: C = { good, born: ts, life: Math.max(1100, 2300 - el * 70) }; live.set(k, c); const e = slots.get(k)!; e.className = 'qg-rs on ' + (good ? 'gd' : 'bd'); (e.querySelector('span') as HTMLElement).textContent = good ? pick(GOODC) : pick(BADC); } }
+    live.forEach((c, k) => { const l = 1 - (ts - c.born) / c.life; slots.get(k)!.style.setProperty('--l', String(Math.max(0, l))); if (l <= 0) { if (c.good) { miss++; xEl.textContent = String(miss); } clear(k); } });
+    if (el < 16.5) requestAnimationFrame(loop); else { alive = false; window.removeEventListener('keydown', key); done(Math.max(0, Math.min(1, hit / Math.max(1, goods) - wrong * 0.1))); } };
+  requestAnimationFrame(loop);
+  return () => { alive = false; window.removeEventListener('keydown', key); };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies };
 const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research' };
 
 // ---------- the shell: intro, play, result ----------
@@ -354,6 +382,7 @@ function hireGame(eid: string) {
 (globalThis as any).__qgHire = hireGame;
 
 const CSS = `
+.qg-rp{display:flex;flex-direction:column;gap:6px}.qg-rs{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid #23324f;min-height:34px;cursor:pointer;position:relative;overflow:hidden}.qg-rs kbd{min-width:24px;text-align:center}.qg-rs span{font-size:13px;color:#dfe6f2}.qg-rs.on.gd{border-color:#3d7bff;background:rgba(61,123,255,.12)}.qg-rs.on.bd{border-color:#d9534f;background:rgba(217,83,79,.1)}.qg-rs.on::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--l,0)*100%);background:currentColor;opacity:.5}.qg-rs.got{background:rgba(47,179,107,.25)}.qg-rs.bad,.qg-rs.oops{background:rgba(217,83,79,.25)}
 .qg-guests{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;min-height:120px}.qg-guest{width:108px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px}.qg-guest i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 22px "Public Sans",sans-serif;color:#fff;font-style:normal}.qg-guest b{font-size:15px;color:#fff}.qg-guest span{font-size:12px;color:#aab6cc}.qg-picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .qg-best.rec{background:rgba(120,190,255,.16);color:#bfe0ff}.qg-streak.rec{color:#9fd3ff}
 .qg-mx{display:grid;gap:10px;justify-items:center}.qg-mxs{margin:0;font-weight:700;color:#bfe0ff}.qg-mxg{display:grid;grid-template-columns:repeat(3,96px);gap:8px}.qg-mxc{height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe8f5;font:600 14px system-ui;cursor:pointer;transition:background .12s,transform .12s}.qg-mxc.lit{background:#4a8fd9;color:#fff;transform:scale(1.06)}.qg-mxc.hit{background:#3fa96b;color:#fff}.qg-mxc.bad{background:#c4453c;color:#fff}

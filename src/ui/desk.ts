@@ -303,6 +303,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
   games: { name: 'Quick games', intro: 'Everyday work you do yourself runs through a 15-second skill game. Your score turns into a result from 0.7x to 1.5x for that one action. Skipping (Esc) always gives 0.9x, and you can turn the games off in the Founder app.', steps: [
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
     ['Intel grab', 'Researching an office. Grab the useful documents as they flash up and leave the red folders alone. A sharp run builds more relationship and intel.'],
+    ['Reply fast', 'LinkedIn. Comments pop up under your post, each with a key (A S D F J K L). Press it to reply before the comment fades, and leave trolls and bots alone. A sharp run means more reach.'],
     ['Name game', 'Networking and networking nights. A few new faces say hello; remember who is who, then pick each name as they walk back up. Three waves, each bigger. A sharp run makes more contacts stick.'],
     ['Win themes', 'Solution workshops. The customer lights up their hot buttons in order; click them back. Each clean round adds one more. A sharp run builds more capture and a bigger proposal head start.'],
     ['Partner data calls and contract calls', 'Answering a partner data call yourself plays Red pen, and stepping in yourself on a contract problem plays Ticket triage. A sharp run means a stronger answer and extra goodwill.'],
