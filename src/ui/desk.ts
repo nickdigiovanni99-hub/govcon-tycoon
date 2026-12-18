@@ -589,7 +589,7 @@ function todayStrip() {
   if (meet) tips.push([`Meet ${buyer(meet.office).short}`, 'meet', meet.id]);
   const msg = S.busy ? `<b>${esc(S.busy.label)}</b> until ${clockLabel(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
   const qd = (S as any).qgDay || {}, warm = qgOff() ? 0 : A.QG_IDS.filter(g => qd[g] !== S.day).length;
-  const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today${qd[A.qgFeatured()] !== S.day ? `, ${esc(qgName(A.qgFeatured()))} pays double` : ''}${A.qgDayStreak() >= 2 ? `, ${A.qgDayStreak()}-day streak${(G.S as any).qgDayStreak?.last !== S.day ? ' (warm up to keep it)' : ''}` : ''}</small>` : '';
+  const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today${qd[A.qgFeatured()] !== S.day ? `, ${esc(qgName(A.qgFeatured()))} pays double` : ''}${A.qgFriday() ? ', Friday showdown on office records' : ''}${A.qgDayStreak() >= 2 ? `, ${A.qgDayStreak()}-day streak${(G.S as any).qgDayStreak?.last !== S.day ? ' (warm up to keep it)' : ''}` : ''}</small>` : '';
   return `<div class="today"><p>${msg}${wm}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc(l), a, id, i === 0 ? 'gold sm' : 'sm', !!S.busy)).join('')}</div>`;
 }
 const VIEWS = {

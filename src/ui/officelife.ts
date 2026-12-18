@@ -188,6 +188,10 @@ const ECHO: Record<string, string[]> = {
   'c:marathon:0': ['The company sponsored a marathon. Next year I am walking a 5K. Probably.'],
   'c:marathon:1': ['You were at mile 20 with a sign? That is commitment.'],
 };
+function fridayQuip() {
+  const g = (globalThis as any).__game; if (!g?.gameDate || Math.random() > 0.1 || g.gameDate(g.G.S.day).getDay() !== 5) return null;
+  return pick2(['Showdown Friday. Guard your records.', 'If the boss breaks my record today I am taking a long lunch.', 'Friday showdown. I have been practicing all week.', 'Records count double on Fridays. Nobody touch the arcade.']);
+}
 function echoQuip() {
   const S = (globalThis as any).__game?.G?.S, f = S?.fun; if (!f || Math.random() > 0.12) return null;
   const keys = Object.keys(ECHO).filter(k => f[k]); if (!keys.length) return null;
@@ -209,7 +213,7 @@ const SEASON_Q: Record<number, string[]> = {
   11: ['Is the holiday party at the rooftop again?', 'I drew the CFO in Secret Santa. Help.', 'Out of office until January. Spiritually.'],
 };
 function seasonQuip() { if (Math.random() > 0.12) return null; const S = (globalThis as any).__game?.G?.S; const gd = (globalThis as any).__game?.api?.gameDate || (globalThis as any).__game?.gameDate; if (!S || !gd) return null; const L = SEASON_Q[gd(S.day).getMonth()]; return L ? L[Math.floor(Math.random() * L.length)] : null; }
-export function pickQuip(n) { const rq = recordQuip(n); if (rq) return rq; const eq = echoQuip(); if (eq) return eq; const sq = seasonQuip(); if (sq) return sq; const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
+export function pickQuip(n) { const rq = recordQuip(n); if (rq) return rq; const eq = echoQuip(); if (eq) return eq; const fq = fridayQuip(); if (fq) return fq; const sq = seasonQuip(); if (sq) return sq; const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
 
 // Per-frame update for office staff.
 export function tickOfficeLife(sc, dt, hour, party = null, meet = null) {
