@@ -12,7 +12,7 @@ import { openDealer } from './dealer';
 import { carPlace } from './c3/carshop';
 import { OnFoot } from './c3/onfoot';
 import { StreetEvents } from './c3/streetevents';
-import { drawMap, mapFrom3D, mapFromGrid, mapClick, mapHover, mapDragStart, mapDragEnd, mapWheel, bigMapOpen, toggleBigMap, toggleMinimap, currentRoute } from './minimap';
+import { drawMap, mapFrom3D, mapFromGrid, mapClick, mapHover, mapDragStart, mapDragEnd, mapWheel, bigMapOpen, toggleBigMap, toggleMinimap, currentRoute, setTravelHook } from './minimap';
 const { G, CAR_MODELS, CAR_COLORS, BUYERS, AGENCIES } = A as any;
 let BLOCKS, MEGAS, PLACES, GRID, MAP, RIVER, CUR = null;
 /** Switch the map to a city. Rebuilds roads, sprites and places, and drops cached ground tiles. */
@@ -998,6 +998,26 @@ export function cityMapClick(x, y) {
   }
   return true;
 }
+/** Fast travel from the full map: skip the drive (your own car or a rental) or take a taxi there, paying in time and fare. */
+function travelOffer(t, len) {
+  const S = G.S; if (!t || String(t.id).startsWith('wp') || len < 250) return null;
+  if (S.gameOver) return null;
+  if (S.busy) return { label: 'Busy right now: you can travel once this finishes', ok: false, go: () => {} };
+  const away = (S.city || 'dc') !== A.homeCityOf(), drive = !away || A.rentalHere();
+  const mins = Math.round((drive ? 2 : 5) + len / 450), fare = drive ? 0 : A.taxiFare(len);
+  if (fare && A.personal() < fare) return { label: `A taxi there costs ${A.money(fare)}. You have ${A.money(A.personal())}`, ok: false, go: () => {} };
+  const label = drive ? `Skip the drive · ${mins} min` : `Take a taxi · ${mins} min · ${A.money(fare)}`;
+  return { label, ok: true, go: (tg) => {
+    const p = (C.places || []).find(q => q.id === tg.id); if (!p) return;
+    toggleBigMap(false);
+    if (fare) A.payPersonal(fare, `Taxi ride`);
+    A.advance(mins); C.target = null; C.meter = 0;
+    enterCity(p.id); sfx('click');
+    UI.toast && UI.toast(`${drive ? 'Drove' : 'Took a taxi'} to ${p.name} (${mins} min${fare ? ', ' + A.money(fare) : ''}). Press E at the door.`);
+    UI.afterAction && UI.afterAction();
+  } };
+}
+setTravelHook(travelOffer);
 export function cityMapWheel(x, y, dy) { return mapWheel(x, y, dy, C.mapData); }
 /** M: full-screen map. N: minimize or restore the minimap. */
 export function cityMapKey(k) {

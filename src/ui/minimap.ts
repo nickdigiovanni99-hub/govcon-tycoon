@@ -468,10 +468,26 @@ function drawBig(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: MapDa
   ctx.fillText(tgt, pad + lw + 18, 79);
   legend(ctx, cw, ch, D, S, top);
   ctx.textAlign = 'center'; ctx.fillStyle = COL.mut; ctx.font = '600 12px "Public Sans", sans-serif';
-  ctx.fillText('Click a place to set the GPS (click it again to clear) · drag to pan · wheel to zoom · M or Esc to close', cw / 2, ch - 15);
+  ctx.fillText('Click a place to set the GPS, then travel there with the gold button · drag to pan · wheel to zoom · M or Esc to close', cw / 2, ch - 15);
+  // fast travel to the GPS destination
+  if (S.target && route && travelHook) {
+    const t = travelHook(S.target, route.len);
+    if (t) {
+      ctx.font = '700 14px "Public Sans", sans-serif'; const w = ctx.measureText(t.label).width + 36, h = 38, x = cw / 2 - w / 2, y = ch - 72;
+      ctx.fillStyle = t.ok ? '#c9a23a' : 'rgba(19,40,74,0.92)'; ctx.strokeStyle = 'rgba(201,162,58,0.9)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = t.ok ? '#13284a' : COL.mut; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.label, cw / 2, y + h / 2 + 1);
+      ctx.textBaseline = 'alphabetic';
+      if (t.ok) { const tg = S.target, len = route.len; buttons.push({ r: [x, y, x + w, y + h], fn: () => t.go(tg, len) }); }
+    }
+  }
   // close button
   btn(ctx, cw - pad - 26, 60, 26, 'close', () => toggleBigMap(false));
 }
+/** The city sets this: what the big map's fast-travel button says and does for a GPS destination. */
+export type TravelOffer = { label: string; ok: boolean; go: (t: MapPlace, len: number) => void } | null;
+let travelHook: ((t: MapPlace, len: number) => TravelOffer) | null = null;
+export function setTravelHook(f: typeof travelHook) { travelHook = f; }
 let bigT = { ox: 0, oy: 0, k: 1, fy: 1 };
 
 function legend(ctx: CanvasRenderingContext2D, cw: number, ch: number, D: MapData, S: MapState, top: number) {
