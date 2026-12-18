@@ -14,7 +14,7 @@ import { homeMonth } from './homes';
 import { carMonth } from './carcare';
 import { rivalsMonth } from './rivals';
 import { BALANCE as B } from '../config/balance';
-import { FUNCTIONS } from '../config/content';
+import { FUNCTIONS, NAICS } from '../config/content';
 import type { Contract } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
@@ -114,6 +114,7 @@ function spawnRecompete(c: any) {
   const S = G.S; c.recomp = true;
   if (c.tier === 'micro' || c.avgCpars < 3 || c.favor) return;
   const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
+  { const d = (c as any).domain || (c.lcats && c.lcats[0] && c.lcats[0].fn); if (d && (NAICS as any)[d]) { o.domain = d; o.naics = (NAICS as any)[d]; } } // the follow-on is the same kind of work
   Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length, req: (c as any).req ? { ...(c as any).req } : undefined }); S.opps.push(o);
   if (c.monthsDone < c.months) log(`${buyer(c.office || buyer(c.agency).id).short} posted a sources sought for the follow-on to ${c.title}. As the incumbent you start ahead: it is in your Pipeline.`, 'good');
 }

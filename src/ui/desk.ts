@@ -384,6 +384,12 @@ function sendSel(kind, target, dis) {
 }
 const GOAL_GO = { sam: ['Register now', 'do', 'register'], office: ['Open Customers', 'app', 'offices'], track: ['Open the pipeline', 'app', 'pipe'], bid: ['Open the pipeline', 'app', 'pipe'], win: ['See proposals', 'app', 'props'], hire: ['Open Hiring', 'app', 'hire'] };
 const btn = (label, act, id, cls, dis, extra = '') => `<button class="btn ${cls || ''}" data-act="${act}" ${id !== undefined ? `data-id="${id}"` : ''} ${dis ? 'disabled' : ''} ${extra}>${label}</button>`;
+/** The work in a sentence, who runs it, and the customer's pain points once you have met them twice. */
+function briefHTML(o) {
+  const b = A.oppBrief(o); if (!b) return '';
+  const known = (o.meets || 0) >= 2;
+  return `<details class="obrief"><summary>The work</summary><p>${esc(b.sow)}</p><p class="sub">Program contact: ${esc(b.poc)}, ${esc(b.pocTitle)}</p>${known ? `<p class="sub"><b>Pain points:</b> ${b.pains.map(esc).join('; ')}.</p>` : '<p class="sub">Meet the customer twice to learn their pain points (and write to them for a better score).</p>'}</details>`;
+}
 function chanceCls(c) { return c >= 40 ? 'good' : c >= 15 ? 'mid' : 'bad'; }
 const STAGES = { forecast: 'Forecast', sources: 'Sources sought', rfp: 'RFP open' };
 function stageLine(o) {
@@ -684,7 +690,7 @@ const VIEWS = {
         const stIdx = { forecast: 0, sources: 1, rfp: 2 }[o.stage];
         return `<article class="opp"><div><h3>${esc(o.title)}</h3>
           <p class="sub">${esc(buyer(o.office).name)} (${agency(o.agency).name})${o.prime ? ` · teaming with ${esc(o.prime)}` : ''} · ${stageLine(o)}</p>
-          <p>${oppTags(o)}</p>
+          <p>${oppTags(o)}</p>${briefHTML(o)}
           <div class="stagebar">${[0, 1, 2].map(i => `<i class="${i <= stIdx ? 'on' : ''}"></i>`).join('')}</div>
           ${o.tier === 'vehicle' ? `<p class="sub">${esc(v.blurb)} Needs ${v.minPP} past performance and reputation ${v.minRep}${v.cert ? ', ' + v.cert + ' only' : ''}.</p>` : `<p class="sub">Needs ${o.lcats.map(l => `${l.n} FTE ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(', ')}${o.reqPP ? ` · ${o.reqPP}+ past performance` : ''} · relationship with ${esc(buyer(o.office).short)}: ${r}</p>`}
           ${o.tier === 'vehicle' || !o.tracked ? '' : leadSel('cap', o)}

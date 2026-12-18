@@ -108,3 +108,4 @@ export * from './sim/devents';
 export * from './sim/divisions';
 export * from './sim/founding';
 export * from './sim/growth';
+export * from './sim/brief';
