@@ -405,12 +405,18 @@ function shell() {
   root = document.createElement('div'); root.id = 'qg'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); document.body.appendChild(root);
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); return root;
 }
+/** Intro tag: is today's warmup XP still on the table for this game? */
+function warmTag(gid: string) {
+  const S = A.G.S as any; if (gid === 'onboard') return '';
+  if ((S.qgDay || {})[gid] === S.day) return '<span class="qg-best done">Warmed up today</span>';
+  return gid === A.qgFeatured() ? '<span class="qg-best feat">Featured: double warmup XP</span>' : '<span class="qg-best warm">Warmup XP ready</span>';
+}
 const multOf = (s: number) => Math.round((0.7 + s * 0.8) * 100) / 100;
 function open(gid: string, title: string, onDone: (mult: number) => void, practice = false) {
   const g = GAMES[gid], r = shell(), b = best()[gid], rec = A.qgRecord(gid);
   r.innerHTML = `<div class="qg-card"><header><p>${title}</p><h2>${g.name}</h2></header>
     <p class="qg-how">${g.how}</p><div class="qg-stage" hidden></div>
-    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result · Esc</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${rec ? `<span class="qg-best rec">Office record ${Math.round(rec.v * 100)}% · ${rec.who === 'You' ? 'yours' : rec.who}</span>` : ''}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
+    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result · Esc</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${rec ? `<span class="qg-best rec">Office record ${Math.round(rec.v * 100)}% · ${rec.who === 'You' ? 'yours' : rec.who}</span>` : ''}${practice ? '' : warmTag(gid)}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
     <label class="qg-off"><input type="checkbox"> Always skip</label></div></div>`;
   r.hidden = false; (r.querySelector('.qg-go') as HTMLElement).focus();
   const finish = (m: number) => { r.hidden = true; stop?.(); stop = null; onDone(m); };
@@ -473,7 +479,7 @@ const CSS = `
 #qg .qg-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#qg .qg-acts[hidden]{display:none}
 #qg button.qg-go{padding:11px 20px;border-radius:10px;border:0;background:#e2b547;color:#1b1405;font:700 15px "Public Sans",sans-serif;cursor:pointer}
 #qg button.qg-skip{padding:10px 14px;border-radius:10px;border:1px solid #3a5585;background:transparent;color:#c5d0e2;font:600 14px "Public Sans",sans-serif;cursor:pointer}#qg .qg-skip small{opacity:.7;font-weight:400}
-#qg .qg-best{color:#e2b547;font-size:13px}#qg .qg-best.hot{color:#ff9a4a}#qg .qg-streak{display:block;font-style:normal;color:#ff9a4a;font-weight:600;margin:4px 0 8px;animation:qgPulse .9s ease-in-out 2}#qg .qg-streak.daily{color:#6fd39a;animation:none}#qg .qg-streak.off{color:#8090aa;font-weight:400;animation:none}@keyframes qgPulse{50%{transform:scale(1.08)}}#qg .qg-off{margin-left:auto;font-size:12.5px;color:#8090aa;display:flex;gap:6px;align-items:center}
+#qg .qg-best{color:#e2b547;font-size:13px}#qg .qg-best.hot{color:#ff9a4a}#qg .qg-best.warm{color:#6fd39a}#qg .qg-best.feat{color:#ffd76a;font-weight:600}#qg .qg-best.done{color:#8090aa}#qg .qg-streak{display:block;font-style:normal;color:#ff9a4a;font-weight:600;margin:4px 0 8px;animation:qgPulse .9s ease-in-out 2}#qg .qg-streak.daily{color:#6fd39a;animation:none}#qg .qg-streak.off{color:#8090aa;font-weight:400;animation:none}@keyframes qgPulse{50%{transform:scale(1.08)}}#qg .qg-off{margin-left:auto;font-size:12.5px;color:#8090aa;display:flex;gap:6px;align-items:center}
 #qg button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #qg .qg-stage{min-height:260px;position:relative;user-select:none}
 #qg .qg-lanes{display:grid;gap:8px}#qg .qg-lane{position:relative;height:54px;background:rgba(255,255,255,.04);border-radius:10px;overflow:hidden}
