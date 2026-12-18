@@ -58,7 +58,7 @@ function quillSide(w, doc) {
   return `<p class="oside-h">Active proposals</p>${drafts.map(item).join('') || '<p class="oside-e">None in writing. Pick an RFP in Beacon and choose Start the proposal.</p>'}
     ${subs.length ? `<p class="oside-h">Waiting on a decision</p>${subs.map(item).join('')}` : ''}
     <p class="oside-h">Proposals hub</p>
-    <button class="oside-i" data-os="hub" data-v="sub">${ic(GL.folder)}<span>Submitted proposals</span>${cntB(A.propLog().length)}</button>
+    <button class="oside-i" data-os="hub" data-v="sub">${ic(GL.folder)}<span>Submitted</span>${cntB(A.propLog().length)}</button>
     <button class="oside-i" data-os="hub" data-v="bp">${ic(LIB)}<span>Boilerplate</span>${cntB(nb)}</button>
     <button class="oside-i" data-os="hub" data-v="mx">${ic(CHART)}<span>Metrics</span>${cntB(nm)}</button>
     <p class="oside-h">Other documents</p><button class="oside-i qd ${doc === 'cap' ? 'on' : ''}" data-os="doc" data-v="cap">${ic(GL.doc)}<span><b>Capability statement</b><small>One page</small></span></button>`;

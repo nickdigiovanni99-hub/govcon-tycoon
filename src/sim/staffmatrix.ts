@@ -92,7 +92,7 @@ export function seatFit(e: Person, s: Seat, cid?: string): Fit {
   else if (sec.p && clrRank(sec.p.t) >= clrRank(s.clr)) { score += 10; gaps.push(`${CLR_NAME[sec.p.t]} in process`); }
   else gaps.push(`Needs ${CLR_NAME[s.clr]}; ${el === 'none' ? (clrStatus(e) === 'lapsed' ? 'clearance lapsed' : 'holds none') : 'holds ' + CLR_NAME[el]}`);
   if (s.env === 'remote') score += 10;
-  else { const m = qualsOf(e).metro; if (m === s.city || (s.env === 'office' && e.mode !== 'remote')) score += 10; else { score += m === 'remote' ? 0 : 3; gaps.push(`Lives in ${metroName(m)}; the work is in ${metroName(s.city)}`); } }
+  else { const m = qualsOf(e).metro; if (m === s.city || (s.env === 'office' && e.mode !== 'remote')) score += 10; else { score += m === 'remote' ? 0 : 3; gaps.push(m === 'remote' ? `Works remote; the work is on site in ${metroName(s.city)}` : `Lives in ${metroName(m)}; the work is in ${metroName(s.city)}`); } }
   const here = cid && (e.assign === 'c:' + cid || (e as any).split === cid);
   if (here || e.assign === 'bench') score += 5;
   else if (e.assign.startsWith('c:')) { const c = S.contracts.find(k => 'c:' + k.id === e.assign); gaps.push(`On ${c ? c.title : 'another contract'}`); }

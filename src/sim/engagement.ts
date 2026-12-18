@@ -96,7 +96,7 @@ export function engagement() {
   const ppl = S.employees.filter(e => !(e as any).pre && !(e as any).cof), step = Math.max(1, Math.floor(ppl.length / 250)); // sample big companies
   for (let i = 0; i < ppl.length; i += step) {
     const e = ppl[i], t = moraleTarget(e); n++; mor += e.morale; if (e.morale < 50) low++; if (flightRisk(e) >= 0.5) risk++;
-    for (const p of t.parts) { if (p.kind !== 'add') continue; const d = driverOf(p.label); if (!d) continue; by[d] = (by[d] || 0) + p.value; const l = lines.get(p.label) || { v: 0, n: 0 }; l.v += p.value; l.n++; lines.set(p.label, l); }
+    for (const p of t.parts) { if (p.kind !== 'add') continue; const d = driverOf(p.label); if (!d) continue; by[d] = (by[d] || 0) + p.value; const key = p.label.replace(/ \(\d+\)$/, '').replace(/^Misses .*, who left$/, 'Misses a coworker who left'), l = lines.get(key) || { v: 0, n: 0 }; l.v += p.value; l.n++; lines.set(key, l); }
   }
   const score = n ? Math.round(mor / n) : 0;
   const drivers = DRIVERS.map(d => ({ d, v: n ? Math.round((by[d] || 0) / n * 10) / 10 : 0 }));
