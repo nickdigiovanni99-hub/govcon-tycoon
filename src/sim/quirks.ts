@@ -318,6 +318,7 @@ const CULTURE: QuirkDef[] = [
     ] },
 ];
 // Personal life (sim/life.ts): the people outside the company want some of you too.
+const capQ = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const nm = (r: LifeRel) => { const p = lifeFind(r); return !p ? 'them' : r === 'mom' || r === 'dad' ? 'your ' + p.name.toLowerCase() : p.name.split(' ')[0]; };
 const kidOld = () => myLife().ppl.find(p => p.rel === 'kid' && S_().day - (p.born ?? -9999) >= 365 * 4);
 const burnBy = (n: number) => { const wb = S_().wb; if (wb) wb.burn = Math.max(0, Math.min(100, wb.burn + n)); };
@@ -369,6 +370,26 @@ const LIFE_Q: QuirkDef[] = [
     choices: [
       { label: 'Go on the date', note: 'Dinner Friday. Who knows.', go: () => { lifeMeet('a setup from a partner exec'); return 'Easy conversation, good wine, a second date penciled in. Ask them out properly from the Founder app.'; } },
       { label: 'Politely decline', note: 'Not now.', go: () => 'They said the cousin is "very understanding". You are not sure that was a compliment.' },
+    ] },
+  { id: 'dadgroup', when: () => !!lifeFind('dad'), title: () => 'The family group chat',
+    text: () => `${capQ(nm('dad'))} has discovered the family group chat. There are 31 new messages, 22 of them are thumbs-up emojis, and one is a forwarded article titled "Is the government shutting down? (Yes)".`,
+    choices: [
+      { label: 'Reply with a long, loving message', note: 'Ten minutes, zero work done.', go: () => { lifeBump(['dad'], 8); lifeBump(['mom'], 3); burnBy(-3); return `${capQ(nm('dad'))} replied "OK". From them, that is a hug. Bond +8.`; } },
+      { label: 'Thumbs-up and move on', note: 'The family way.', go: () => { lifeBump(['dad'], 2); return 'Your thumbs-up was the 23rd. Balance restored.'; } },
+      { label: 'Mute it for a week', note: 'You need to focus.', go: () => { lifeBump(['dad'], -4); lifeBump(['mom'], -2); S_().energy = Math.min(S_().maxEnergy, S_().energy + 5); return 'Peace and quiet. Energy +5. You missed a photo of the new grill, which you will hear about.'; } },
+    ] },
+  { id: 'fantasy', when: () => !!lifeFind('friend'), title: () => 'Fantasy football draft night',
+    text: () => `${nm('friend')} reminds you that the fantasy draft is tonight at 8. Last year you drafted a kicker in the first round and you have not heard the end of it.`,
+    choices: [
+      { label: 'Draft, for real this time', note: 'Two hours and some wings.', go: () => { lifeBump(['friend'], 10); burnBy(-6); S_().energy = Math.max(0, S_().energy - 4); return coin(0.5) ? 'You drafted a running back first. The group chat is impressed. Bond +10.' : 'You drafted a kicker again. It felt right. Bond +10.'; } },
+      { label: 'Autodraft', note: 'The computer can handle it.', go: () => { lifeBump(['friend'], 1); return 'The computer drafted three injured players and a punter. The league is delighted.'; } },
+    ] },
+  { id: 'siblingmove', when: () => !!lifeFind('sibling'), title: () => 'Moving day',
+    text: () => `${nm('sibling')} is moving apartments on Saturday and has rented "a small truck". You have seen this movie before. It ends at 11 PM with a couch stuck in a stairwell.`,
+    choices: [
+      { label: 'Show up with pizza and a dolly', note: 'Your back will file a complaint.', go: () => { lifeBump(['sibling'], 14); S_().energy = Math.max(0, S_().energy - 12); return `The couch made it. Mostly. ${nm('sibling')} owes you forever. Bond +14, energy -12.`; } },
+      { label: 'Pay for movers', note: 'About $350 from your account.', go: () => { payPersonal(350, 'Movers for sibling'); lifeBump(['sibling'], 8); return 'Two professionals did it in 90 minutes. You brought the pizza anyway. Bond +8.'; } },
+      { label: 'Have a work thing', note: 'A very convenient work thing.', go: () => { lifeBump(['sibling'], -8); return 'They saw your car at the coffee shop. Bond -8.'; } },
     ] },
 ];
 QUIRKS.push(...MORE, ...ROAD, ...CULTURE, ...LIFE_Q);
