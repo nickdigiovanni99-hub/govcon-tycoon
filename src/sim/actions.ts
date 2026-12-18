@@ -223,11 +223,13 @@ export const ACTIONS: Record<string, ActionFn> = {
   },
   books: () => {
     const e = spend(A.books.e, A.books.h); if (e) return e;
-    gainXP('fin', 6); log('You reconciled the books. The DCAA auditor in your head is satisfied.'); return '';
+    const m = qgMult('books'); gainXP('fin', Math.round(6 * m));
+    if (m >= 1.35) { G.S.rep = Math.min(100, G.S.rep + 1); log('Flawless close. You caught a duplicate vendor charge before the auditor did. +1 rep.', 'good'); }
+    else log(m < 0.9 ? 'You reconciled the books, eventually. Two receipts are still a mystery.' : 'You reconciled the books. The DCAA auditor in your head is satisfied.'); return '';
   },
   linkedin: () => {
     const S = G.S, e = spend(A.linkedin.e, A.linkedin.h); if (e) return e;
-    if (G.rng.chance(0.35 + S.player.skills.bd * 0.05)) { S.contacts++; log('A LinkedIn connection turned into a real conversation. +1 contact.', 'good'); }
+    if (G.rng.chance((0.35 + S.player.skills.bd * 0.05) * qgMult('linkedin'))) { S.contacts++; log('A LinkedIn connection turned into a real conversation. +1 contact.', 'good'); }
     else log('You posted about "mission-focused solutions." Crickets.');
     gainXP('bd', 3); return '';
   },

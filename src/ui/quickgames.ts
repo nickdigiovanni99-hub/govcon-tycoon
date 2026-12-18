@@ -175,8 +175,30 @@ const triage: Game = { id: 'triage', name: 'Ticket triage', verb: 'Delivery', ho
   add(); requestAnimationFrame(loop); return () => { alive = false; };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract' };
+const VENDORS = ['Office rent', 'Payroll run', 'AWS bill', 'Coffee service', 'Laptop order', 'Legal retainer', 'Insurance', 'Travel to Huntsville', 'Recruiter fee', 'Software seats', 'Printer lease', 'Team lunch'];
+const ledger: Game = { id: 'ledger', name: 'Balance the books', verb: 'Finance', how: 'Each bank line matches two receipts. Click the pair that adds up to it before the next line posts. A wrong pick costs a second.', run(host, done) {
+  host.innerHTML = `<div class="qg-lg"><div class="qg-lgt">Bank line <b></b></div><div class="qg-lgc"></div><div class="qg-sla"><span>Matched <b class="c">0</b></span><span>Misses <b class="x">0</b></span></div></div>`;
+  const tEl = host.querySelector('.qg-lgt b') as HTMLElement, cards = host.querySelector('.qg-lgc') as HTMLElement, cEl = host.querySelector('.c') as HTMLElement, xEl = host.querySelector('.x') as HTMLElement;
+  let ok = 0, miss = 0, alive = true, sel: HTMLElement | null = null, pen = 0; const t0 = performance.now();
+  const money = (n: number) => '$' + n.toLocaleString('en-US');
+  const round = () => {
+    const a = 120 + Math.floor(Math.random() * 60) * 25, b = 120 + Math.floor(Math.random() * 60) * 25, vals = [a, b];
+    while (vals.length < 5) { const v = 120 + Math.floor(Math.random() * 60) * 25; if (!vals.includes(v) && !vals.some(x => x + v === a + b)) vals.push(v); }
+    vals.sort(() => Math.random() - 0.5); tEl.textContent = money(a + b); cards.innerHTML = ''; sel = null;
+    for (const v of vals) { const el = document.createElement('button'); el.className = 'qg-tk qg-rc'; el.style.setProperty('--c', '#4a8fd9'); el.innerHTML = `<b>${money(v)}</b><span>${pick(VENDORS)}</span>`; el.dataset.v = String(v); cards.appendChild(el);
+      el.onclick = () => { if (!alive) return;
+        if (!sel) { sel = el; el.classList.add('on'); mgTick(false); return; }
+        if (sel === el) { el.classList.remove('on'); sel = null; return; }
+        if (+sel.dataset.v! + v === a + b) { ok++; cEl.textContent = String(ok); mgNote(ok % 4, ok % 5 === 0, ok); round(); }
+        else { miss++; pen += 1000; xEl.textContent = String(miss); mgThud(); sel.classList.remove('on'); sel = null; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 200); }
+      }; }
+  };
+  const loop = () => { if (!alive) return; const el = (performance.now() - t0 + pen) / 1000; if (el < 15) requestAnimationFrame(loop); else { alive = false; done(Math.max(0, Math.min(1, ok / 8 - miss * 0.04))); } };
+  round(); requestAnimationFrame(loop); return () => { alive = false; };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
@@ -279,7 +301,7 @@ const CSS = `
 #qg .qg-me{position:absolute;left:12px;right:12px;background:#8fb3ff;border-radius:6px}#qg .qg-me.in{background:#e2b547;box-shadow:0 0 14px #e2b547}
 #qg .qg-side{align-self:center}#qg .qg-cand{font:700 20px "Source Serif 4",Georgia,serif;margin:0 0 14px}#qg .qg-sub2{margin:0 0 6px;color:#a9b6cc;font-size:13px}#qg .qg-fill{height:14px;border-radius:7px;background:#2a3b5c}#qg .qg-fill i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#2fb36b,#e2b547)}
 #qg .qg-q{display:grid;gap:6px;min-height:236px;align-content:start}
-#qg .qg-tk{position:relative;overflow:hidden;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;border:0;border-left:5px solid var(--c);background:#18294a;color:#eef2f8;font:600 14px "Public Sans",sans-serif;text-align:left;cursor:pointer;animation:qgIn .15s ease-out}
+#qg .qg-lgt{font-size:15px;color:#a9b6cc;margin-bottom:10px}#qg .qg-lgt b{color:#e2b547;font-size:24px;margin-left:8px}#qg .qg-lgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}#qg .qg-rc.on{background:#2a4a7a;outline:2px solid #e2b547}#qg .qg-tk{position:relative;overflow:hidden;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;border:0;border-left:5px solid var(--c);background:#18294a;color:#eef2f8;font:600 14px "Public Sans",sans-serif;text-align:left;cursor:pointer;animation:qgIn .15s ease-out}
 #qg .qg-tk b{color:var(--c);min-width:24px}#qg .qg-tk i{position:absolute;left:0;bottom:0;height:3px;background:var(--c);opacity:.8}
 #qg .qg-tk.done{background:#1d6b45;opacity:0;transition:opacity .16s}#qg .qg-tk.gone{background:#5a1d1a;opacity:0;transition:opacity .2s}#qg .qg-tk.shake{animation:qgShake .2s}
 #qg .qg-sla{display:flex;gap:18px;justify-content:flex-end;color:#a9b6cc;font-size:13px;margin-top:8px}#qg .qg-sla b{color:#fff}
