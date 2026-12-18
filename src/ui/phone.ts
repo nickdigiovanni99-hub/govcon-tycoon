@@ -145,7 +145,7 @@ function liveTexts(): Live[] {
   if (S.day > 1 && S.day % 4 === 1) {
     const big = S.log.find(l => l.day >= S.day - 4 && (l.kind === 'big' || /\bwon\b|award/i.test(l.text)));
     out.push({ key: 'mom:' + S.day, t: 'mom', name: 'Mom', text: big && /won|award/i.test(big.text) ? 'Did you win something?? Your LinkedIn post made it to the family group chat. So proud!' : MOM_LINES[S.day % MOM_LINES.length],
-      replies: [{ label: 'Love you! Call you this weekend.', run: () => '' }, { label: 'Call now?', note: 'Opens a call (30 min).', run: () => { setTimeout(() => startCall('mom'), 50); return ''; } }] });
+      replies: [{ label: 'Love you! Call you this weekend.', run: () => '' }, { label: 'Call now?', note: 'Opens a call (30 min).', run: () => { const m = A.myLife().ppl.find((x: any) => x.rel === 'mom'); if (m) setTimeout(() => startCall('f:' + m.id), 50); return ''; } }] }); // the contact id is f:<person id>
   }
   if (dow === 5) {
     const f = friendName();
@@ -226,7 +226,7 @@ function mails(): Mail[] {
     const subj = `${r[2]}: ${l.text.replace(/\.\s.*$/, '').slice(0, 70)}`;
     out.push({ id: 'l' + hashS(l.day + l.text), from: r[1], subj, body: l.text, d: l.day, tag: l.kind, app: r[3] });
   }
-  for (const rp of reps) out.push({ id: 'r' + rp.day, from: 'Operations', subj: `Weekly team report, ${A.reportLabel(rp).toLowerCase()}`, d: rp.day, tag: '', app: 'team',
+  for (const rp of reps) out.push({ id: 'r' + rp.day, from: 'Operations', subj: `Weekly team report, ${A.reportLabel(rp).replace(/^Week/, 'week')}`, d: rp.day, tag: '', app: 'team',
     body: rp.sections.map(s => `${s.title}\n${s.lines.join(' ')}`).join('\n\n') });
   const said = out.map(m => m.body).join('\n');
   for (const o of S.opps) if (o.tracked && o.stage === 'rfp' && !said.includes(o.title)) out.push({ id: 'o' + o.id, from: 'Contract Opportunities', subj: `Solicitation posted: ${o.title}`, d: Math.min(S.day, o.rfpDay || S.day), tag: 'big', app: 'pipe',
