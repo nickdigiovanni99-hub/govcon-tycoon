@@ -110,7 +110,7 @@ function prepMaterials(root: THREE.Object3D) {
 }
 
 // ---------- people ----------
-interface Body { key: string; o: THREE.Object3D | null; mo: Motion | null; yaw: number; x: number; y: number; seen: number; loading: boolean; sit: string | null }
+interface Body { ring?: THREE.Mesh; key: string; o: THREE.Object3D | null; mo: Motion | null; yaw: number; x: number; y: number; seen: number; loading: boolean; sit: string | null }
 const DIR: Record<string, [number, number]> = { se: [1, 0], nw: [-1, 0], ne: [0, 1], sw: [0, -1], e: [1, 0], w: [-1, 0], n: [0, 1], s: [0, -1] };
 /** Yaw (three.js, a person faces +Z at 0) for moving along scene direction (dx, dy). */
 const yawOf = (dx: number, dy: number) => Math.atan2(dx, -dy);
@@ -195,7 +195,7 @@ export class Interior3D {
     const [head, g, bodyId] = avatarOf(look), key = head + '/' + bodyId;
     let b = this.bodies.get(id);
     if (b && b.key === key) return b;
-    if (b && b.o) b.o.removeFromParent();
+    if (b && b.o) b.o.removeFromParent(); if (b?.ring) b.ring.removeFromParent();
     b = { key, o: null, mo: null, yaw: 0, x: NaN, y: NaN, seen: 0, loading: true, sit: null }; this.bodies.set(id, b);
     const bb = b;
     (async () => {
@@ -209,7 +209,7 @@ export class Interior3D {
     return b;
   }
   /** Draw a frame. people: everyone in the room (id, look, x, y, dir, moving, sit). */
-  frame(dt: number, me: { x: number; y: number }, people: { id: string; look: any; x: number; y: number; dir: string; moving: boolean; sit?: any; act?: string; aim?: number[] | null }[], hour: number, cw: number, ch: number) {
+  frame(dt: number, me: { x: number; y: number }, people: { id: string; look: any; x: number; y: number; dir: string; moving: boolean; sit?: any; act?: string; aim?: number[] | null; mood?: number }[], hour: number, cw: number, ch: number) {
     const r = this.renderer;
     const pr = Math.min(gfx().pixelRatio, window.devicePixelRatio || 1);
     if (r.getPixelRatio() !== pr) r.setPixelRatio(pr);
@@ -233,8 +233,12 @@ export class Interior3D {
       b.o.position.set(p.x - Math.sin(b.yaw) * back, 0, -p.y - Math.cos(b.yaw) * back); b.o.rotation.y = b.yaw; b.o.visible = true;
       const dist = Math.hypot(p.x - me.x, p.y - me.y);
       b.mo.update(dt, p.moving ? Math.min(v, 3) : 0, 0, dist < 8 ? 0 : 1);
+      // mood ring: staff near you show how they feel (green good, amber so-so, red unhappy)
+      const showRing = p.mood != null && dist < 2.6 && !p.moving;
+      if (showRing && !b.ring) { b.ring = new THREE.Mesh(RING_GEO, RING_MAT[0]); b.ring.rotation.x = -Math.PI / 2; b.ring.renderOrder = 2; this.scene.add(b.ring); }
+      if (b.ring) { b.ring.visible = showRing; if (showRing) { b.ring.material = RING_MAT[p.mood! >= 65 ? 0 : p.mood! >= 40 ? 1 : 2]; { const ox = b.o.position.x, oz = b.o.position.z; b.ring.position.set((ox + p.x) / 2, 0.02, (oz - p.y) / 2); } } }
     }
-    for (const [id, b] of this.bodies) if (!live.has(id)) { if (b.o) b.o.visible = false; if (now - b.seen > 60000) { if (b.o) b.o.removeFromParent(); this.bodies.delete(id); } }
+    for (const [id, b] of this.bodies) if (!live.has(id)) { if (b.o) b.o.visible = false; if (b.ring) b.ring.visible = false; if (now - b.seen > 60000) { if (b.o) b.o.removeFromParent(); if (b.ring) b.ring.removeFromParent(); this.bodies.delete(id); } }
     for (const o of this.room.children) if (o.userData.u) o.visible = o.userData.u !== this.hideU;
     // light by the hour: daylight through the windows, warm lamps after dark
     const day = hour >= 7 && hour <= 18 ? 1 : hour > 18 && hour < 20 ? 1 - (hour - 18) / 2 : hour > 5 && hour < 7 ? (hour - 5) / 2 : 0;
@@ -303,6 +307,8 @@ export class Interior3D {
 }
 
 const SIT_BACK = 0.2;
+const RING_GEO = new THREE.RingGeometry(0.28, 0.36, 40);
+const RING_MAT = ['#4fd18b', '#e8b64a', '#e0574a'].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false }));
 const GHOST_OK = new THREE.MeshStandardMaterial({ color: '#46be78', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#1d5a35', emissiveIntensity: 0.4 });
 function poolTex() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;

@@ -713,7 +713,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   if (iv.failed) { W.room3dFail = true; return false; }
   if (!iv.ready) return false; // the 2D room shows while the 3D one loads
   showRoom3d(true);
-  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.state === 'meet' || n.state === 'party' ? n.laim : n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : '') }));
+  const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.state === 'meet' || n.state === 'party' ? n.laim : n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : ''), mood: n.emp ? (G.S.employees.find(e => e.id === n.emp) as any)?.morale : undefined }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
   W.basis3d = iv.basis(); W.cw = cw; W.ch = ch;
