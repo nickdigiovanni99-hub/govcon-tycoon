@@ -1150,7 +1150,7 @@ function teamCard() {
 /** The capture plan on a pursuit: what's done, what's left, and the two picks (teaming partner, key personnel). */
 function capPlan(o) {
   const S: any = G.S, f = A.field(o), C = BALANCE.capture, step = (done, label, act = '') => `<li class="${done ? 'ok' : ''}"><i>${done ? '✓' : ''}</i><span>${label}</span>${done ? '' : act}</li>`;
-  const partners = A.PRIMES.filter(co => A.prel(co) >= 35 && co !== o.prime);
+  const partners = A.PRIMES.filter(co => (A.prel(co) >= 35 || ((G.S as any).mpp?.co === co && (G.S as any).mpp.until > G.S.day)) && co !== o.prime);
   const teamSel = partners.length ? `<select data-act="teamUp" data-id="${o.id}"><option value="">${o.team ? esc(o.team) : 'Pick a partner'}</option>${partners.filter(co => co !== o.team).map(co => `<option value="${esc(co)}">${esc(co)} (${Math.round(A.prel(co))})</option>`).join('')}</select>` : '<em class="why">Needs a partner at relationship 35+ (Partners app)</em>';
   const staff = S.employees.filter(e => !['admin', 'hr', 'fin', 'legal'].includes(e.fn)).sort((a, b) => b.skill - a.skill).slice(0, 12);
   const kp = o.kp && S.employees.find(e => e.id === o.kp);
