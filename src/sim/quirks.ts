@@ -148,6 +148,24 @@ const MORE: QuirkDef[] = [
       { label: 'Install a bike rack', note: '$300. Others might start too.', go: c => { coSpend(300, 'Office bike rack'); moraleOf(c.e, 3); moraleAll(1); return 'Three more people started biking in. The conference room whiteboard is free again. Morale +1.'; } },
       { label: 'Ask them to use the garage', note: 'Free.', go: c => { moraleOf(c.e, -1); return `${first(c.e)} moved the bike to the garage and sighed audibly. Twice.`; } },
     ] },
+  { id: 'coffeespill', need: 'emp', title: c => `${first(c.e)} spilled coffee on a laptop`,
+    text: c => `${c.e!.name} knocked a full latte into their laptop keyboard ten minutes before a customer call. The laptop is making a noise laptops should not make.`,
+    choices: [
+      { label: 'Overnight a new laptop', note: '$1,400. Back in business tomorrow.', go: c => { coSpend(1400, 'Replacement laptop'); moraleOf(c.e, 3); return `${first(c.e)} took the call from a conference room PC and the new laptop arrived the next morning. They have switched to lidded mugs. Morale +3.`; } },
+      { label: 'Bag of rice', note: 'Free. Folk wisdom.', go: c => coin(0.35) ? (moraleOf(c.e, 2), 'Against every expert opinion, the rice worked. It now lives on their desk as a trophy.') : (coSpend(1400, 'Replacement laptop'), moraleOf(c.e, -2), 'The rice did not work. You bought the laptop anyway, two days later.') },
+    ] },
+  { id: 'viralpost', need: 'emp', title: c => `${first(c.e)} went viral on LinkedIn`,
+    text: c => `${c.e!.name} posted a thread about what they learned writing their first federal proposal. It has 40,000 views. Recruiters are commenting. So is a contracting officer.`,
+    choices: [
+      { label: 'Reshare it from the company page', note: 'Ride the wave.', go: c => { rep(1); moraleOf(c.e, 4); return `The company page picked up 300 followers and two resumes. ${first(c.e)} is insufferable about it, in a nice way. Reputation +1.`; } },
+      { label: 'Remind them about the social media policy', note: 'Was anything sensitive in it?', go: c => { moraleOf(c.e, -3); return `Nothing in it was sensitive. ${first(c.e)} deleted the post anyway and feels a bit deflated.`; } },
+    ] },
+  { id: 'clearancewait', need: 'emp', title: c => `${first(c.e)} is still waiting on a clearance`,
+    text: c => `${c.e!.name} has been waiting on an investigation update for months. They keep refreshing the portal. Today they asked if you know anyone who can "speed it up."`,
+    choices: [
+      { label: 'Give them a stretch project meanwhile', note: 'Keeps them growing while they wait.', go: c => { moraleOf(c.e, 4); return `${first(c.e)} took on an internal tool project and stopped refreshing the portal. Mostly.`; } },
+      { label: 'Explain that nobody can speed it up', note: 'True, and a little deflating.', go: c => { moraleOf(c.e, -1); return 'They nodded slowly. The portal now has a bookmark in their browser bar.'; } },
+    ] },
   { id: 'arcade', need: 'emp', title: c => `${first(c.e)} set a new office high score`,
     text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They just beat your record by two points and printed the leaderboard.`,
     choices: [
