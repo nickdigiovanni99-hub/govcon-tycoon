@@ -5,6 +5,7 @@ import { UI } from './hooks';
 import { towerFor } from '../config/city';
 import { portrait } from './people';
 import { openMinigame, minigameCards } from './minigames';
+import { arcadeCard } from './quickgames';
 import { FOCUSABLE } from './keynav';
 import { homesView } from './homes';
 import { syncPhone, phonePaneShown, phoneUnread, openPhone, phoneOverlay, closeOverlay } from './phone';
@@ -889,6 +890,7 @@ const VIEWS = {
     return `<header class="ph"><div><h1>${esc(p.name)}</h1><p>Founder and CEO · ${bg.name} background · clearance ${p.clearance} · ${p.certs.map(c => hasCert(c) ? c : c + ' (expired)').join(', ')}</p></div><div class="ph-act">${btn('Change your look', 'wardrobe', '')}</div></header>
       ${scheduleCard()}
       ${lifeCard()}
+      ${arcadeCard()}
       <section class="card money"><h2>Your money</h2><div class="figs">${kpi('Personal account', usd(A.personal()), 'Yours, separate from the company')}${kpi('Company cash', usd(S.cash), 'What the business can spend')}${kpi('Your ownership', Math.round((S.ownership ?? 1) * 100) + '%', S.ownership < 1 ? 'Partners own the rest' : 'All yours')}</div>
       ${A.portfolio().length || A.holdings().length ? `<h3 class="mini">Real estate${A.holdings().length ? `, ${usd(A.equity())} equity in rentals` : ''}</h3>${A.portfolio().map(r => `<div class="re"><span>Condo in ${esc(r.name)}</span><span>Paid ${usd(r.paid)}</span><b>Worth ${usd(r.value)}</b></div>`).join('')}${A.holdings().map(h => `<div class="re"><span>${esc(h.name)}<small class="sub"> ${h.occ >= 1 ? 'fully leased' : h.occ > 0 ? Math.round(h.occ * 100) + '% leased' : 'vacant'}, ${usd(h.rentMo)}/mo rent</small></span><span>Owe ${usd(h.loan)}</span><b>Worth ${usd(h.value)}</b>${btn('Sell', 'sellprop', h.id)}</div>`).join('')}` : ''}
         ${A.holdings().length ? '' : '<p class="sub">Investment property: visit a realty office in any city to buy rentals or a small office building with a mortgage.</p>'}

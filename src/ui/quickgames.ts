@@ -308,3 +308,17 @@ const CSS = `
 #qg .qg-sla{display:flex;gap:18px;justify-content:flex-end;color:#a9b6cc;font-size:13px;margin-top:8px}#qg .qg-sla b{color:#fff}
 @media (prefers-reduced-motion:reduce){#qg .qg-item.in,#qg .qg-item.shake{animation:none}}
 `;
+
+/** Founder app card: personal bests, streaks and today's warmups. */
+export function arcadeCard(): string {
+  const S = A.G.S as any, b = best(), d = S.qgDay || {};
+  const rows = Object.values(GAMES).map(g => {
+    const v = b[g.id], warm = d[g.id] === S.day;
+    return `<div class="arc-r"><span><b>${g.name}</b><small>${g.verb}</small></span><span class="arc-b">${v != null ? `Best ${Math.round(v * 100)}%` : '<small>Not played yet</small>'}</span><span class="arc-w ${warm ? 'on' : ''}">${warm ? 'Warmed up today' : 'Warmup XP ready'}</span></div>`;
+  }).join('');
+  return `<section class="card arcade"><h2>Arcade <small class="sub">Hot streak ${S.qgStreak || 0} · best streak ${S.qgStreakBest || 0}</small></h2>
+    <p class="sub">Everyday work runs through 15-second skill games. Sharp runs in a row stack up to +0.10, and the first good run of each game every day earns warmup XP.</p>
+    <div class="arc">${rows}</div>
+    <label class="arc-off"><input type="checkbox" data-qgoff ${qgOff() ? 'checked' : ''}> Always skip the games (0.9x result)</label></section>`;
+}
+document.addEventListener('change', e => { const t = e.target as HTMLInputElement; if (t?.matches?.('[data-qgoff]')) setQgOff(t.checked); });
