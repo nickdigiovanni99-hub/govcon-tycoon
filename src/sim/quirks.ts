@@ -136,6 +136,18 @@ const MORE: QuirkDef[] = [
       { label: 'Cater it on the company', note: '$400. Everybody eats well.', go: () => { coSpend(400, 'Office lunch'); moraleAll(2); return 'The catering was excellent. The "famous dish" turned out to be meatballs and outshone it anyway. Morale +2.'; } },
       { label: 'Let the potluck happen', note: 'Free, and an adventure.', go: () => coin(0.55) ? (moraleAll(2), 'Against all odds, a real meal emerged. People are still talking about the meatballs. Morale +2.') : (moraleAll(0), 'Lunch was mostly chips. Everyone agreed it was "fun" in a careful voice.') },
     ] },
+  { id: 'juryduty', need: 'emp', title: c => `${first(c.e)} got a jury summons`,
+    text: c => `${c.e!.name} was summoned for jury duty next week, right in the middle of a deliverable. They are asking whether the company pays them while they serve.`,
+    choices: [
+      { label: 'Full pay while they serve', note: 'Civic duty. They stay on payroll as usual.', go: c => { moraleOf(c.e, 6); moraleAll(1); return `${first(c.e)} served on a two-day trial and came back with stories. The team noticed you paid them. Morale +1 across the office.`; } },
+      { label: 'Ask them to request a deferral', note: 'Courts often grant one.', go: c => coin(0.6) ? (moraleOf(c.e, -1), 'The deferral went through. They will serve in the spring instead.') : (moraleOf(c.e, -5), `The judge said no. ${first(c.e)} is serving anyway and feels you were not on their side.`) },
+    ] },
+  { id: 'bikecommute', need: 'emp', title: c => `${first(c.e)} started biking to work`,
+    text: c => `${c.e!.name} now bikes in every day and parks the bike in the conference room. It is a very nice bike. It is also leaning on the whiteboard.`,
+    choices: [
+      { label: 'Install a bike rack', note: '$300. Others might start too.', go: c => { coSpend(300, 'Office bike rack'); moraleOf(c.e, 3); moraleAll(1); return 'Three more people started biking in. The conference room whiteboard is free again. Morale +1.'; } },
+      { label: 'Ask them to use the garage', note: 'Free.', go: c => { moraleOf(c.e, -1); return `${first(c.e)} moved the bike to the garage and sighed audibly. Twice.`; } },
+    ] },
   { id: 'arcade', need: 'emp', title: c => `${first(c.e)} set a new office high score`,
     text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They just beat your record by two points and printed the leaderboard.`,
     choices: [
