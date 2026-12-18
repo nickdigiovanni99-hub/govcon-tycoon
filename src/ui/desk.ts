@@ -5,7 +5,7 @@ import { UI } from './hooks';
 import { towerFor } from '../config/city';
 import { portrait } from './people';
 import { openMinigame, minigameCards } from './minigames';
-import { arcadeCard, qgOff, qgName } from './quickgames';
+import { arcadeCard, qgOff, qgName, playQG } from './quickgames';
 import { FOCUSABLE } from './keynav';
 import { homesView } from './homes';
 import { syncPhone, phonePaneShown, phoneUnread, openPhone, phoneOverlay, closeOverlay } from './phone';
@@ -1030,7 +1030,7 @@ export function onDeskClick(ev) {
     case 'movehome': { const before = A.myHome().id + A.myHome().own; doAction('moveHome', id); if (A.myHome().id + A.myHome().own !== before) (UI as any).afterHomeMove(); break; }
     case 'host': doAction('host', id); break;
     case 'homegym': UI.openGym && UI.openGym('home'); return;
-    case 'decide': { const [i, c] = id.split('|'); const d = A.openDecisions().find(x => x.id === i), cost = d?.options[+c]?.cost; const r = (cost ? A.adminTask(d!.title, cost[0], cost[1]) : '') || A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }
+    case 'decide': { const [i, c] = id.split('|'); { const g = A.openDecisions().find(x => x.id === i) as any; if (g?.kind === 'gala' && +c === 0 && !qgOff() && (G.S as any).energy >= 25) { playQG('room', g.title, m => { const r = A.decide(i, 0, m); if (r) A.toast(r, 'bad'); }); break; } } const d = A.openDecisions().find(x => x.id === i), cost = d?.options[+c]?.cost; const r = (cost ? A.adminTask(d!.title, cost[0], cost[1]) : '') || A.decide(i, +c); if (r) A.toast(r, 'bad'); break; }
     case 'rfi': doAction('rfi', id); break;
     case 'solution': doAction('solution', id); break;
     case 'sole': doAction('soleSource', id); break;
