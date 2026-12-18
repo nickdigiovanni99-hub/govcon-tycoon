@@ -155,7 +155,7 @@ const MORE: QuirkDef[] = [
       { label: 'Start an office league', note: 'Leaderboard on the whiteboard. Productivity may wobble.', go: () => { moraleAll(3); return 'The league has a trophy, a commissioner and a rules committee already. Morale +3.'; } },
       { label: 'Ask them to fill in their timesheet', note: 'The boring, correct answer.', go: c => { moraleOf(c.e, -2); return 'Timesheets are in. The high score will have to wait. Their morale -2.'; } },
     ] },
-  { id: 'replyall', need: 'staff', title: () => 'Reply-all storm',
+  { id: 'replystorm', need: 'staff', title: () => 'Reply-all storm',
     text: () => 'Someone sent the holiday potluck sign-up to the whole company and three partner distribution lists. Forty-one people have now replied "please remove me from this list" to everyone.',
     choices: [
       { label: 'Send one firm email', note: 'To everyone. The irony is not lost on you.', go: () => coin(0.6) ? 'Silence fell. It was beautiful.' : (moraleAll(-1), 'Six people replied-all to thank you for the email. Morale -1.') },
@@ -210,7 +210,7 @@ const MORE: QuirkDef[] = [
       { label: 'Lean into it', note: 'The flamingo stays. It is culture.', go: c => coin(0.5) ? ((c.c.office && addRel(c.c.office, 4)), moraleAll(2), 'The COR took a selfie with the flamingo. Relationship +4, morale +2.') : ((c.c.office && addRel(c.c.office, -3)), 'The COR wrote "workspace concerns" in the visit report. Relationship -3.') },
       { label: 'Meet them at the coffee shop', note: '$18 in lattes.', go: c => { spend(18, 'Coffee with the COR'); (c.c.office && addRel(c.c.office, 2)); return 'A good talk over coffee. They never saw the flamingo. Relationship +2.'; } },
     ] },
-  { id: 'shutdown', need: 'contract', title: () => 'Shutdown rumors',
+  { id: 'shutdownrumor', need: 'contract', title: () => 'Shutdown rumors',
     text: () => 'Congress is three days from a funding deadline and the news is running a countdown clock. Your team keeps asking whether they will get paid if the government shuts down.',
     choices: [
       { label: 'Promise to keep paying everyone', note: 'Reassuring, and a real cash risk if it happens.', go: () => { moraleAll(4); return 'The team relaxed. Congress passed a continuing resolution at 11:58 PM, as is tradition. Morale +4.'; } },
