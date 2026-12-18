@@ -493,7 +493,7 @@ export function enterCity(spot) {
     const c3 = get3d(), cs = c3 && curbSpot(c3, p);
     if (cs) { S.cx = cs.x; S.cy = cs.y; S.ca = cs.a; walkOut = { x: cs.dx, y: cs.dy }; }
   }
-  C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: away ? 'taxi' : S.car.model, color: away ? '#e0b62e' : S.car.color };
+  { const rent = away && A.rentalHere(); C.car = { x: S.cx, y: S.cy, a: S.ca, v: 0, model: rent ? S.rental.model : away ? 'taxi' : S.car.model, color: rent ? S.rental.color : away ? '#e0b62e' : S.car.color }; }
   C.meter = 0;
   S.scene = 'city';
   if (use3d() && C.meta) { C.loading = null; sync3dIn(); if (C3) { C.ai = []; C.peds = []; } }
@@ -569,8 +569,9 @@ function openPlace(p) {
   const execs = (min) => A.PRIME_PROFILES.filter(x => A.prel(x.co) >= min).sort((a, b) => A.prel(b.co) - A.prel(a.co)).slice(0, 3);
   if (p.kind === 'airport') {
     const here = A.curCity();
+    const rentOpt = here !== A.homeCityOf() && !A.rentalHere() ? [{ label: `Rent a car here (${A.money(A.RENTAL_DAY)} a day, no more taxi fares)`, fn: () => { if (!doA('rentCar')) { C.car.model = S.rental.model; C.car.color = S.rental.color; if (C3) { C3.carKey = C.car.model + C.car.color; C3.setPlayerCar(C.car.model, C.car.color); } } } }] : [];
     return dlg(`${p.blurb}\n\nWhere to? Fares are a company travel expense. Away from home you pay for a hotel each night unless you own a place.`,
-      A.ALL_CITIES().filter(c => c.id !== here).map(c => ({ label: `${c.name}: ${c.id === 'ric' || here === 'ric' && c.id === 'dc' ? 'drive' : A.money(c.id === 'dc' ? A.cityOf(here).fare : c.fare)}, ${Math.max(A.cityOf(here).flightH, c.flightH) + 1}h${A.ownsIn(c.id) ? ', you own a condo' : ''}  ·  ${c.perks}`, fn: () => { if (!doA('fly', c.id)) { UI.enterScene('city', c.id + '_airport'); } } })), 'Departures');
+      [...rentOpt, ...(A.ALL_CITIES().filter(c => c.id !== here).map(c => ({ label: `${c.name}: ${c.id === 'ric' || here === 'ric' && c.id === 'dc' ? 'drive' : A.money(c.id === 'dc' ? A.cityOf(here).fare : c.fare)}, ${Math.max(A.cityOf(here).flightH, c.flightH) + 1}h${A.ownsIn(c.id) ? ', you own a condo' : ''}  ·  ${c.perks}`, fn: () => { if (!doA('fly', c.id)) { UI.enterScene('city', c.id + '_airport'); } } })))], 'Departures');
   }
   if (p.kind === 'realty') {
     const id = A.curCity(), c = A.cityOf(id), own = A.ownsIn(id), br = A.hasBranch(id), rent = A.branchCost(id);

@@ -33,7 +33,7 @@ import { writePage, pageCost, pagesOf, pageCount } from './propwork';
 import { checkAchievements } from './achievements';
 import { sleep } from './time';
 import { addPrel, partnerOuting, prel } from './partners';
-import { fly, curCity } from './travel';
+import { fly, rentCar, curCity } from './travel';
 import { cityOf } from '../config/cities';
 import { hostPartner, socialize, teamSocial, stretch, homeGymExercises, HOME_GYM_MULT } from './hosting';
 
@@ -43,7 +43,7 @@ export const courseCost = () => Math.round((B.actions as any).course.cost * (1 -
 let pendingHours = 0;
 /** How each action uses the clock. Meetings, outings, travel and the gym skip ahead; writing and contract work
  *  keep you busy while the clock runs at normal speed (desk tasks still work meanwhile); desk tasks take no time. */
-export const INSTANT_ACTS = new Set(['register', 'scan', 'research', 'qa', 'books', 'linkedin', 'compIntel', 'admin', 'chore', 'applyveh', 'cred', 'keyPerson', 'workshare', 'buyCar', 'clubJoin', 'dayPass']);
+export const INSTANT_ACTS = new Set(['rentCar', 'register', 'scan', 'research', 'qa', 'books', 'linkedin', 'compIntel', 'admin', 'chore', 'applyveh', 'cred', 'keyPerson', 'workshare', 'buyCar', 'clubJoin', 'dayPass']);
 export const REALTIME_ACTS = new Set(['writeProp', 'review', 'deliver', 'rfi', 'solution', 'vehicleProp']);
 let curAct = '';
 export const clockKind = (name: string) => INSTANT_ACTS.has(name) ? 'instant' : REALTIME_ACTS.has(name) ? 'realtime' : 'skip';
@@ -103,6 +103,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (c === 'dc') S.fitness = f0 + (S.fitness - f0) * 1.2; return '';
   },
   fly: (to) => fly(to!, spend),
+  rentCar: () => rentCar(),
   buyCar: (arg) => {
     const S = G.S as any, [model, color] = String(arg).split('|'), m = (CAR_MODELS as any)[model]; if (!m) return 'Unknown car.';
     if (personal() < m.price && S.cash < m.price) return `You need ${money(m.price)} for the ${m.name}.`;

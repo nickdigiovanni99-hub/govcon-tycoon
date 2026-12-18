@@ -20,19 +20,39 @@ export function fly(to: string, spend: (e: number, h: number) => string): string
   if (S.cash < fare) return `Not enough cash for the fare (${money(fare)}).`;
   const e = spend(10, hours); if (e) return e;
   if (fare) { post(S, { d: S.day, a: 'bd', pl: -fare, cash: -fare, m: `Airfare to ${b.name}` }); appCredit('travel.saved', list - fare); }
+  if (S.rental && S.rental.city !== to) { log(`Returned the rental car in ${cityOf(S.rental.city).name}.`); S.rental = null; }
   S.city = to; S.cx = null; S.cy = null;
   (S.visited ||= {})[to] = (S.visited[to] || 0) + 1;
-  log(`${fare ? 'You flew' : 'You drove'} to ${b.name}.${to !== homeCity() && !ownsIn(to) ? ` Your room at the hotel is ${money(b.hotel)} a night.` : ''}`, 'good'); changed(); return '';
+  log(`${fare ? "You flew" : "You drove"} to ${b.name.replace(/\.$/, "")}.${to !== homeCity() && !ownsIn(to) ? ` Your room at the hotel is ${money(b.hotel)} a night.` : ''}`, 'good'); changed(); return '';
 }
 /** Called when you sleep: away from home without a condo, you pay for the hotel. */
 export function nightAway() {
+  rentalDay();
   const S = S_(); if (!away() || ownsIn(curCity()) || S.branches?.[curCity()]) return;
   const c = cityOf(curCity()); post(S, { d: S.day, a: 'bd', pl: -c.hotel, cash: -c.hotel, m: `Hotel night in ${c.name}` });
 }
+// ---------- rental cars ----------
+export const RENTAL_DAY = 74;
+export const rentalHere = () => { const S = S_(); return !!(S.rental && S.rental.city === curCity() && away()); };
+/** Rent a midsize sedan at the airport counter: a company travel expense, charged per day you keep it. */
+export function rentCar(): string {
+  const S = S_(); if (!away()) return 'You have your own car at home.';
+  if (rentalHere()) return 'You already have a rental here.';
+  if (S.cash < RENTAL_DAY) return `Not enough cash (${money(RENTAL_DAY)} a day).`;
+  post(S, { d: S.day, a: 'bd', pl: -RENTAL_DAY, cash: -RENTAL_DAY, m: `Rental car in ${cityOf(curCity()).name}` });
+  S.rental = { city: curCity(), day: S.day, model: 'sedan', color: '#d9d6cf' };
+  log(`Picked up a rental sedan in ${cityOf(curCity()).name}: ${money(RENTAL_DAY)} a day, returned when you fly out. No more taxi fares here.`, 'good'); changed(); return '';
+}
+/** Each new day away with a rental: another day's charge. */
+export function rentalDay() {
+  const S = S_(); if (!rentalHere() || S.rental.day === S.day) return;
+  S.rental.day = S.day; post(S, { d: S.day, a: 'bd', pl: -RENTAL_DAY, cash: -RENTAL_DAY, m: `Rental car in ${cityOf(curCity()).name}` });
+}
+export function returnRental(): string { const S = S_(); if (!S.rental) return 'No rental.'; S.rental = null; log('Returned the rental car.'); changed(); return ''; }
 /** A taxi ride, charged on arrival: flag drop plus distance. */
 export function taxiFare(meters: number) { return Math.round((3.5 + meters / 1000 * 2.35 * 6) * 100) / 100; }
 export function payTaxi(meters: number) {
-  if (!away() || meters < 30) return 0;
+  if (!away() || meters < 30 || rentalHere()) return 0;
   const f = taxiFare(meters); payPersonal(f, `Taxi in ${cityOf(curCity()).name}`); return f;
 }
 
