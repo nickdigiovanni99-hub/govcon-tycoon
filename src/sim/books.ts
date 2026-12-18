@@ -3,7 +3,7 @@
 // The balance sheet is built from state (cash, the invoice queue, loans, accrued payroll and bills) and equity is
 // rolled forward from net income, owner draws and capital. If the two ever disagree the gap is kept in `diff` so a
 // test can see it.
-import { G, log, toast, money } from './ctx';
+import { G, log, toast, money, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
 import { post, cents, pnl, monthIndex, type MonthSummary } from '../core/ledger';
 import type { Contract } from '../core/state';
@@ -105,9 +105,11 @@ export function bookClose(month: number, sum: MonthSummary, invoice: (c: Contrac
 export type Per = 'm' | 'q' | 'a';
 export interface Period { key: string; label: string; months: MonthSummary[]; first: number; last: number }
 /** Closed periods, newest last. Quarters and years only when complete. */
+/** A ledger month (30 game days) as a calendar label, like "Nov '31". */
+export function monthName(m: number) { const d = gameDate((m - 1) * 30 + 15); return d.toLocaleString('en-US', { month: 'short' }) + " '" + String(d.getFullYear()).slice(2); }
 export function periods(per: Per, n: number): Period[] {
   const ms = G.S.months, out: Period[] = [];
-  if (per === 'm') for (const m of ms.slice(-n)) out.push({ key: 'm' + m.m, label: 'Month ' + m.m, months: [m], first: m.m, last: m.m });
+  if (per === 'm') for (const m of ms.slice(-n)) out.push({ key: 'm' + m.m, label: monthName(m.m), months: [m], first: m.m, last: m.m });
   else {
     const size = per === 'q' ? 3 : 12, groups = new Map<number, MonthSummary[]>();
     for (const m of ms) { const g = Math.ceil(m.m / size); let a = groups.get(g); if (!a) groups.set(g, a = []); a.push(m); }

@@ -350,7 +350,7 @@ function pnlSheet(w) {
   if (!ms.length) return empty(`Your first month closes on ${day(31)}. The income statement fills in then.`, GL.grid);
   const ps = ms.map(A.pnl);
   const lines = [['Revenue', 'revenue', 'b'], ['Direct labor', 'direct', ''], ['Fringe benefits', 'fringe', ''], ['Overhead, rent and bench', 'overhead', ''], ['G&A', 'ga', ''], ['Bid, proposal and BD', 'bpbd', ''], ['Operating income', 'operating', 'b tot'], ['Interest', 'interest', ''], ['Net income', 'net', 'b tot']];
-  const R: Cell[][] = [[{ v: 'Income statement', c: 'h1', span: ms.length + 1 }], [{ v: 'Line', c: 'hdr' }, ...ms.map(m => ({ v: 'Month ' + m.m, c: 'hdr num' }))]];
+  const R: Cell[][] = [[{ v: 'Income statement', c: 'h1', span: ms.length + 1 }], [{ v: 'Line', c: 'hdr' }, ...ms.map(m => ({ v: A.monthName(m.m), c: 'hdr num' }))]];
   for (const [n, k, c] of lines) R.push([{ v: n, c }, ...ps.map((p, i) => ({ v: usd0(['direct', 'fringe', 'overhead', 'ga', 'bpbd', 'interest'].includes(k) ? -Math.abs(p[k]) : p[k]), c: 'num ' + c + (p[k] < 0 && ['operating', 'net'].includes(k) ? ' neg' : ''), f: k === 'operating' ? `=${COLS[i + 1]}3-SUM(${COLS[i + 1]}4:${COLS[i + 1]}8)` : k === 'net' ? `=${COLS[i + 1]}9-${COLS[i + 1]}10` : '' }))]);
   R.push([{ v: 'Operating margin' }, ...ps.map(p => ({ v: p.revenue ? (p.operating / p.revenue * 100).toFixed(1) + '%' : '–', c: 'num' }))]);
   return sheetHTML(w, R, ms.length + 1, [200, ...ms.map(() => 112)]);

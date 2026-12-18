@@ -277,7 +277,7 @@ function polView(w) {
 
 // ---------- People and Dashboard card ----------
 (UI as any).hrCard = (where = 'team') => {
-  const S = G.S; if (!S || S.employees.length < 2) return '';
+  injectCss('os-hr-css', CSS); const S = G.S; if (!S || S.employees.length < 2) return '';
   const E = A.engagement(), dr = E.drivers.slice().sort((a, b) => a.v - b.v), worst = dr[0], best = dr[dr.length - 1], todo = A.lifeWork().length + A.life().dec.length;
   return `<section class="card"><h2>Engagement</h2><div class="hr-card">${ring(E.score, '')}<ul><li><b>${esc(E.label)}</b></li>${best && best.v > 0 ? `<li>Lifting it: ${esc(best.d.toLowerCase())} ${sgn(best.v)}</li>` : ''}${worst && worst.v < 0 ? `<li>Dragging: ${esc(worst.d.toLowerCase())} ${sgn(worst.v)}</li>` : ''}<li>Fringe ${pct1(A.fringeRate())}</li>${todo ? `<li style="color:var(--amber)">${todo} HR task${todo > 1 ? 's' : ''} waiting on you</li>` : ''}</ul><button class="btn sm" data-os="open" data-v="hr">Open HR</button></div></section>`;
 };

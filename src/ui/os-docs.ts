@@ -163,7 +163,7 @@ export function docSheet(id: string): { rows: Cell[][]; ncol: number; widths: nu
   if (b.t === 'fin') {
     const L = ['Revenue', 'Direct labor', 'Fringe benefits', 'Overhead, rent and bench', 'G&A', 'Bid, proposal and BD', 'Operating income', 'Interest', 'Net income'], cost = [1, 2, 3, 4, 5, 7];
     R.push([{ v: `Monthly close, month ${b.m}`, c: 'h1', span: 4 }], [{ v: by, c: 'mut', span: 4 }], []);
-    R.push([{ v: 'Line', c: 'hdr' }, { v: 'Month ' + b.m, c: 'hdr num' }, { v: b.pp ? 'Month ' + (b.m - 1) : '', c: 'hdr num' }, { v: b.pp ? 'Change' : '', c: 'hdr num' }]);
+    R.push([{ v: 'Line', c: 'hdr' }, { v: A.monthName(b.m), c: 'hdr num' }, { v: b.pp ? A.monthName(b.m - 1) : '', c: 'hdr num' }, { v: b.pp ? 'Change' : '', c: 'hdr num' }]);
     L.forEach((n, i) => { const v = cost.includes(i) ? -Math.abs(b.p[i]) : b.p[i], pv = b.pp ? (cost.includes(i) ? -Math.abs(b.pp[i]) : b.pp[i]) : null, tot = i === 0 || i === 6 || i === 8; R.push([{ v: n, c: tot ? 'b' + (i ? ' tot' : '') : '' }, { v: usd0(v), c: 'num' + (tot ? ' b' + (i ? ' tot' : '') : '') + (v < 0 && (i === 6 || i === 8) ? ' neg' : ''), f: i === 6 ? '=B5-SUM(B6:B10)' : i === 8 ? '=B11-B12' : '' }, { v: pv == null ? '' : usd0(pv), c: 'num' + (tot && i ? ' tot' : '') }, { v: pv == null ? '' : usd0(v - pv), c: 'num' + (tot && i ? ' tot' : '') + (v - pv < 0 ? ' neg' : '') }]); });
     R.push([{ v: 'Operating margin' }, { v: b.p[0] ? (b.p[6] / b.p[0] * 100).toFixed(1) + '%' : '–', c: 'num', f: '=B11/B5' }, { v: b.pp && b.pp[0] ? (b.pp[6] / b.pp[0] * 100).toFixed(1) + '%' : '', c: 'num' }, {}], []);
     R.push([{ v: 'Cash and receivables', c: 'hdr' }, { v: '', c: 'hdr' }, { v: '', c: 'hdr' }, { v: '', c: 'hdr' }]);

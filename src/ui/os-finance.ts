@@ -63,14 +63,14 @@ function home(w) {
   if (errs) alerts.push([`${errs} invoice problem${errs > 1 ? 's' : ''} in the last 90 days`, 'inv', 'mid']);
   if (rw.months < 4) alerts.push([`Cash runway ${rw.months.toFixed(1)} months at the current burn`, 'fcst', 'bad']);
   const t = A.finTeam(), have = Object.entries(A.FIN_ROLES).filter(([k]) => t[k].length).map(([, r]) => r.name);
-  return hero('Finance', `${last ? 'Books closed through month ' + last.m + '.' : 'No month closed yet.'} ${have.length ? 'Finance team: ' + have.join(', ') + '.' : 'You keep the books yourself. Finance hires unlock deeper reports and cut errors.'}`)
+  return hero('Finance', `${last ? 'Books closed through ' + A.monthName(last.m) + '.' : 'No month closed yet.'} ${have.length ? 'Finance team: ' + have.join(', ') + '.' : 'You keep the books yourself. Finance hires unlock deeper reports and cut errors.'}`)
     + `<div class="okpis">${kpi('Cash', moneyShort(S.cash), S.cash < 0 ? 'Drawing on the credit line' : moneyShort(bb.avail) + ' credit available')}${kpi('Receivables', moneyShort(S.ar), 'DSO ' + A.dso() + ' days')}${kpi('Backlog', moneyShort(bl.total), moneyShort(bl.funded) + ' funded')}${kpi('Revenue, 12 months', moneyShort(is12.revenue), is12.revenue ? pc(is12.operating / is12.revenue) + ' operating margin' : '')}${kpi('Burden', act.dl ? act.burden.toFixed(2) + 'x' : '–', 'Provisional ' + pr.burden.toFixed(2) + 'x')}${kpi('Utilization', pc(u.rate, 0), u.bench ? u.bench + ' on the bench, ' + moneyShort(u.benchCost) + ' a month' : 'Nobody on the bench')}</div>`
     + (alerts.length ? `<section class="ocard"><h2>Needs attention</h2><table class="otbl"><tbody>${alerts.slice(0, 8).map(([t2, tab, k]) => `<tr data-os="tab" data-v="${tab}"><td><i class="otag ${k}">${k === 'bad' ? 'Act' : 'Watch'}</i> ${esc(t2)}</td></tr>`).join('')}</tbody></table></section>` : '')
     + `<section class="ocard"><h2>Revenue and cost by month</h2>${t12.length ? trendChart(t12) : '<p class="sub">Fills in after the first month closes.</p>'}</section>`
     + `<section class="ocard"><h2>Contract mix</h2>${mixTable()}</section>`;
 }
 function trendChart(per) {
-  const rows = per.map(p => ({ l: p.label.replace('Month ', 'M'), is: A.incomeStatement(p) })), W = 720, H = 170, pad = 28, bw = (W - pad * 2) / rows.length;
+  const rows = per.map(p => ({ l: p.label, is: A.incomeStatement(p) })), W = 720, H = 170, pad = 46, bw = (W - pad * 2) / rows.length;
   const max = Math.max(1, ...rows.map(r => Math.max(r.is.revenue, r.is.revenue - r.is.net)));
   const y = v => H - 20 - v / max * (H - 34);
   return `<svg class="fx-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue and total cost by month">${[0.5, 1].map(f => `<line class="g" x1="${pad}" x2="${W - 4}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="0" y="${y(max * f) + 3}">${moneyShort(max * f)}</text>`).join('')}
@@ -159,7 +159,7 @@ function rates(w) {
   const tr = (l, pool, base, r, note) => `<tr><td>${l}<small style="display:block;color:var(--os-mut);font-size:11.5px">${note}</small></td><td>${d0(pool)}</td><td>${d0(base)}</td><td>${pc(r)}</td></tr>`;
   out += `<section class="ocard fx-scroll"><h2>Pools and bases, last 12 months</h2><table class="fx-st"><thead><tr><th>Pool</th><th>Pool cost</th><th>Base</th><th>Rate</th></tr></thead><tbody>${tr('Fringe', a.fringe, a.sal, a.fr, 'Health, leave and payroll taxes over every salary')}${tr('Overhead', a.oh, a.dl, a.ohr, 'Ops staff, insurance, IT, rent, software, bench and their fringe, over direct labor')}${tr('G&amp;A', a.ga, a.tci, a.gar, 'Corporate staff, B&amp;P, BD, recruiting, training, bonuses and their fringe, over total cost input')}${row('Unallowable, kept out of every pool', [a.unallow], 'chk')}</tbody></table></section>`;
   const hist = A.rateHistory(12);
-  out += `<section class="ocard fx-scroll"><h2>Monthly rates</h2><table class="fx-st"><thead><tr><th></th>${hist.map(h => `<th>M${h.m}</th>`).join('')}</tr></thead><tbody>${row('Fringe', hist.map(h => h.fr), '', pc)}${row('Overhead', hist.map(h => h.ohr), '', pc)}${row('G&amp;A', hist.map(h => h.gar), '', pc)}${row('Burden', hist.map(h => h.burden), 'sub', v => v.toFixed(2) + 'x')}</tbody></table></section>`;
+  out += `<section class="ocard fx-scroll"><h2>Monthly rates</h2><table class="fx-st"><thead><tr><th></th>${hist.map(h => `<th>${A.monthName(h.m)}</th>`).join('')}</tr></thead><tbody>${row('Fringe', hist.map(h => h.fr), '', pc)}${row('Overhead', hist.map(h => h.ohr), '', pc)}${row('G&amp;A', hist.map(h => h.gar), '', pc)}${row('Burden', hist.map(h => h.burden), 'sub', v => v.toFixed(2) + 'x')}</tbody></table></section>`;
   const ab = +(w.sub.ab ?? 10), ai = +(w.sub.ai ?? 2), x = A.whatIf(ab, ai), x0 = A.whatIf(0, 0);
   const dl = (v, b) => `${pc(v)} <small style="color:var(--os-mut)">${v - b >= 0 ? '+' : ''}${((v - b) * 100).toFixed(1)}</small>`;
   out += `<section class="ocard"><h2>What if you add people</h2><p class="sub">Last three months, annualized. Billable hires spread overhead and G&amp;A thinner; corporate hires pile onto G&amp;A.</p>

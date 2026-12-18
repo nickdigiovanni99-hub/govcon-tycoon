@@ -100,7 +100,7 @@ function perfChart(pts, W = 880, H = 170) {
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[1]).toFixed(1)}`).join(' ');
   return `<svg class="pg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Performance score by month">${[25, 50, 75, 100].map(v => `<line x1="${pad}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}"/><text x="0" y="${y(v) + 3}">${v}</text>`).join('')}
     ${n > 1 ? `<path class="a" d="${d} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)}Z"/>` : ''}<path class="l" d="${d}"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="4.2"><title>Month ${p[0]}: ${p[1]}</title></circle>`).join('')}
-    ${pts.map((p, i) => (n <= 12 || i % 2 === 0) ? `<text x="${x(i)}" y="${H - 3}" text-anchor="middle">M${p[0]}</text>` : '').join('')}</svg>`;
+    ${pts.map((p, i) => (n <= 12 || i % 2 === 0) ? `<text x="${x(i)}" y="${H - 3}" text-anchor="middle">${A.monthName(p[0]).split(' ')[0]}</text>` : '').join('')}</svg>`;
 }
 const cparsBars = c => c.cpars.length ? `<div class="ocpars" role="img" aria-label="CPARS by month">${c.cpars.slice(-24).map((v, i) => `<i class="r${v}" style="height:${v * 20}%" ${tip(`Month ${c.cpars.length - Math.min(24, c.cpars.length) + i + 1}: ${A.CPARS[v]}`)}></i>`).join('')}</div>` : '<p class="pg-note">No ratings yet. The first comes after the transition month.</p>';
 function evCard(e, c, compact = false) {
