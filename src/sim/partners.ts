@@ -86,6 +86,7 @@ export function partnerOuting(co: string, kind: string, spend: (e: number, h: nu
 /** Daily: relationships cool off without contact; trusted primes bring you onto their pursuits. */
 export function dailyPartners() {
   const S = G.S as any; if (!S.partners) return;
+  if (S.mpp && !S.mpp.done && S.day >= S.mpp.until) { S.mpp.done = true; addPrel(S.mpp.co, 5); addXp(60, 'Graduated from mentor-protege'); log(`You graduated from the SBA mentor-protege program with ${S.mpp.co}. Your team learned a lot, and ${S.mpp.co} is proud of you.`, 'big'); toast('Mentor-protege: graduated'); }
   for (const co of PRIMES) {
     const p = S.partners[co]; if (!p) continue;
     if (S.day - p.last > 21) p.rel = Math.max(0, p.rel - 0.15);
@@ -135,7 +136,7 @@ export function propose(): PartnerDecision | null {
   if (r >= 20) kinds.push('seat', 'seat');
   if (r >= 35) kinds.push('exclusive', 'drop');
   if (r >= 60) kinds.push('equity');
-  if (r >= 30 && !(S.mpp && S.mpp.until > S.day)) kinds.push('mpp');
+  if (r >= 30 && !S.mpp) kinds.push('mpp');
   if (r >= 25) kinds.push('gala');
   const kind = rng.pick(kinds);
   const base = { id: rng.id(), co, kind, until: S.day + 10 };
