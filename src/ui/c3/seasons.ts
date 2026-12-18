@@ -3,7 +3,7 @@
 // in April. One shared uniform pair drives every crown material; sky.ts sets it from the game date.
 import * as THREE from 'three';
 
-export const SEASON = { uFall: { value: 0 }, uBare: { value: 0 } };
+export const SEASON = { uFall: { value: 0 }, uBare: { value: 0 }, uLights: { value: 0 }, uTime: { value: 0 } };
 
 /** Add the seasonal recolour to a crown material (once; keeps any shader hook it already has). */
 export function seasonalFoliage(m: THREE.Material) {
@@ -12,14 +12,14 @@ export function seasonalFoliage(m: THREE.Material) {
   const prev = sm.onBeforeCompile, k0 = sm.customProgramCacheKey();
   sm.onBeforeCompile = function (this: any, sh: any, r: any) {
     prev.call(this, sh, r);
-    sh.uniforms.uSnFall = SEASON.uFall; sh.uniforms.uSnBare = SEASON.uBare;
+    sh.uniforms.uSnFall = SEASON.uFall; sh.uniforms.uSnBare = SEASON.uBare; sh.uniforms.uSnLights = SEASON.uLights; sh.uniforms.uSnTime = SEASON.uTime;
     sh.vertexShader = 'varying vec3 vSnP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vSnP = (instanceMatrix * vec4(position, 1.0)).xyz;
       #else
         vSnP = position;
       #endif`);
-    sh.fragmentShader = 'varying vec3 vSnP; uniform float uSnFall, uSnBare;\nfloat snHash(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n' +
+    sh.fragmentShader = 'varying vec3 vSnP; uniform float uSnFall, uSnBare, uSnLights, uSnTime;\nfloat snHash(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n' +
       sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       {
         float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -30,6 +30,12 @@ export function seasonalFoliage(m: THREE.Material) {
           if (snHash(floor(vSnP * 11.0)) < uSnBare * 0.86) discard;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.25, 0.20) * (0.7 + l), uSnBare);
         }
+      }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance *= 1.0 - uSnBare; // the green lamp-lit glow is for leaves only
+      if (uSnLights > 0.0) { // holiday string lights: warm white with the odd red and green, twinkling
+        float c = snHash(floor(vSnP * 4.5) + 9.1);
+        if (c > 0.88) { vec3 col = c > 0.98 ? vec3(1.0, 0.12, 0.08) : c > 0.965 ? vec3(0.15, 0.9, 0.25) : vec3(1.0, 0.62, 0.22);
+          totalEmissiveRadiance += col * (2.2 + 1.2 * sin(uSnTime * (1.5 + c * 3.0) + c * 60.0)) * uSnLights; }
       }`);
   };
   sm.customProgramCacheKey = () => k0 + '|season';
@@ -44,3 +50,6 @@ export function seasonAt(doy: number): { fall: number; bare: number } {
   const bare = doy >= 250 ? ramp(322, 342, doy) : 1 - ramp(84, 105, doy);
   return { fall: bare >= 1 ? 0 : fall, bare };
 }
+
+/** Holiday lights in the street trees: Dec 1 to Jan 6, after dark. */
+export function holidayLights(month: number, date: number): number { return month === 11 || (month === 0 && date <= 6) ? 1 : 0; }
