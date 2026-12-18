@@ -375,8 +375,27 @@ const notes: Game = { id: 'notes', name: 'Take notes', verb: 'Industry days', ho
   return () => { alive = false; window.removeEventListener('keydown', key); };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies, pause, notes };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research', industryDay: 'Industry day', qa: 'RFP questions', teaming: 'Teaming talks', vehicleProp: 'Vehicle proposal' };
+// ---------- pairs: courses ----------
+const CERTS = ['PMP', 'CISSP', 'ITIL', 'AWS', 'CMMI', 'Sec+', 'Scrum', 'Azure'];
+const pairs: Game = { id: 'pairs', name: 'Cram session', verb: 'Courses', how: 'Flip two cards at a time and find the matching pairs before the clock runs out. Fewer wrong flips is better.', run(host, done) {
+  const deck = [...CERTS.slice(0, 6), ...CERTS.slice(0, 6)].sort(() => Math.random() - 0.5);
+  host.innerHTML = `<div class="qg-pairs">${deck.map((c, i) => `<button class="qg-card2" data-i="${i}" aria-label="Card ${i + 1}"><span>${c}</span></button>`).join('')}</div><div class="qg-belt" style="height:6px;margin-top:14px"><div class="qg-timer"><i></i></div></div>`;
+  const cards = Array.from(host.querySelectorAll('.qg-card2')) as HTMLElement[], bar = host.querySelector('.qg-timer i') as HTMLElement;
+  let open: number[] = [], found = 0, misses = 0, alive = true, lock = false; const t0 = performance.now(), LIM = 30000;
+  const end = () => { if (!alive) return; alive = false; const left = Math.max(0, 1 - (performance.now() - t0) / LIM); done(Math.max(0, Math.min(1, found / 6 - misses * 0.05 + (found === 6 ? left * 0.25 : 0)))); };
+  cards.forEach((c, i) => c.onclick = () => {
+    if (!alive || lock || c.classList.contains('up') || c.classList.contains('done')) return;
+    c.classList.add('up'); open.push(i); mgTick(false);
+    if (open.length === 2) { const [a, b] = open; open = [];
+      if (deck[a] === deck[b]) { found++; mgNote(found % 4, true, found); cards[a].classList.add('done'); cards[b].classList.add('done'); if (found === 6) setTimeout(end, 350); }
+      else { misses++; lock = true; setTimeout(() => { mgThud(); cards[a].classList.remove('up'); cards[b].classList.remove('up'); lock = false; }, 520); } }
+  });
+  const loop = () => { if (!alive) return; const l = 1 - (performance.now() - t0) / LIM; bar.style.width = Math.max(0, l) * 100 + '%'; if (l <= 0) end(); else requestAnimationFrame(loop); };
+  loop(); return () => { alive = false; };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies, pause, notes, pairs };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research', industryDay: 'Industry day', course: 'Online course', qa: 'RFP questions', teaming: 'Teaming talks', vehicleProp: 'Vehicle proposal' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
@@ -438,6 +457,7 @@ function hireGame(eid: string) {
 (globalThis as any).__qgHire = hireGame;
 
 const CSS = `
+.qg-pairs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.qg-card2{height:64px;border-radius:12px;border:2px solid #2a3b5c;background:#1c2a45;cursor:pointer;font:800 16px "Public Sans",sans-serif;color:transparent;transition:transform .15s,background .15s}.qg-card2.up{background:#2a4a85;color:#fff;transform:rotateY(0)}.qg-card2.done{background:#173d2a;border-color:#2fb36b;color:#bff0d2}
 .qg-want{margin-bottom:10px;color:#ffd76a}.qg-tick{position:relative;height:64px;border-radius:12px;background:#121d33;overflow:hidden;border:1px solid #23324f}.qg-trow{position:absolute;inset:0}.qg-word{position:absolute;top:20px;left:0;white-space:nowrap;font:600 16px "Public Sans",sans-serif;color:#8a98b3}.qg-word.hot{color:#fff}.qg-word.got{color:#4fd18b}.qg-word.oops{color:#e0574a;text-decoration:line-through}.qg-tbox{position:absolute;top:6px;bottom:6px;left:22%;width:130px;border:2px solid #e2b547;border-radius:10px;z-index:1;pointer-events:none}.qg-tbox.bad{border-color:#e0574a}
 .qg-talk{margin:18px auto 6px;max-width:440px;padding:18px 20px;border-radius:18px;background:#1c2a45;border:2px solid #2a3b5c;text-align:center;transition:background .08s,border-color .08s}.qg-talk.on{border-color:#5a6b8c}.qg-talk.um{border-color:#e2b547;background:#3a3320}.qg-talk.go{border-color:#2fb36b;background:#173d2a}.qg-talk.bad{border-color:#d9534f;background:#3d1b1b}.qg-say{margin:0;font:600 17px "Public Sans",sans-serif;color:#e6ecf6;min-height:24px}
 .qg-rp{display:flex;flex-direction:column;gap:6px}.qg-rs{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid #23324f;min-height:34px;cursor:pointer;position:relative;overflow:hidden}.qg-rs kbd{min-width:24px;text-align:center}.qg-rs span{font-size:13px;color:#dfe6f2}.qg-rs.on.gd{border-color:#3d7bff;background:rgba(61,123,255,.12)}.qg-rs.on.bd{border-color:#d9534f;background:rgba(217,83,79,.1)}.qg-rs.on::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--l,0)*100%);background:currentColor;opacity:.5}.qg-rs.got{background:rgba(47,179,107,.25)}.qg-rs.bad,.qg-rs.oops{background:rgba(217,83,79,.25)}

@@ -219,7 +219,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S, fee = courseCost(); if (S.cash < fee) return `Courses cost $${fee}.`;
     const e = spend(A.course.e, A.course.h); if (e) return e;
     post(S, { d: S.day, a: 'training', pl: -fee, cash: -fee, m: 'Course: ' + SKILL_NAMES[skill as SkillId] });
-    gainXP(skill as SkillId, 18); log(`You took an online course in ${SKILL_NAMES[skill as SkillId]}.`); return '';
+    gainXP(skill as SkillId, Math.round(18 * qgMult('course'))); log(`You took an online course in ${SKILL_NAMES[skill as SkillId]}.`); return '';
   },
   books: () => {
     const e = spend(A.books.e, A.books.h); if (e) return e;
