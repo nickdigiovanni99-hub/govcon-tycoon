@@ -279,6 +279,7 @@ function renderHUD() {
   $('#hudCompany').textContent = G.S.player.company;
   $('#hudDate').textContent = dateLabel(G.S.day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   $('#hudClock').textContent = clockLabel(G.S.hour);
+  { const ob = document.querySelector('.os-clock b'); if (ob) { const t = clockLabel(G.S.hour); if (ob.textContent !== t) ob.textContent = t; } }
   cashTo(G.S.cash);
   $('#hudRep').textContent = Math.round(G.S.rep);
   { const k = (G.S as any).qgStreak || 0, el = $('#hudStreak') as HTMLElement | null; if (el) { el.hidden = k < 2; if (k >= 2) el.textContent = `Hot streak ${k}`; } }

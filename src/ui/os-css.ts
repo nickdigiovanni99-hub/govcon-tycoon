@@ -71,6 +71,7 @@ export const OS_CSS = `
 .os-dk.run .os-run{opacity:1}.os-dk.on .os-run{background:var(--gold);width:14px;margin-left:-7px;border-radius:2px}
 .os-badge{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#5b6b82;color:#fff;font:700 10.5px/18px "Public Sans",sans-serif;text-align:center;box-shadow:0 0 0 2px rgba(14,26,48,.9)}
 .os-badge.hot{background:#e5484d}
+.otile.cal+.os-badge{top:auto;bottom:-4px}
 .otile{--ts0:var(--ts,42px);width:var(--ts0);height:var(--ts0);border-radius:calc(var(--ts0) * .27);display:grid;place-items:center;background:linear-gradient(155deg,var(--a),var(--b));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.25);flex:none;position:relative;overflow:hidden}
 .otile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%);pointer-events:none}
 .otile svg{width:58%;height:58%;stroke:#fff;stroke-width:1.75}
