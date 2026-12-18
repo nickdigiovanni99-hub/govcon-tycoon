@@ -742,6 +742,10 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   for (const n of sc.npcs) { const q = P3(n.x, n.y, n.sit ? 1.45 : 1.95); if (q) drawActivity(ctx, n, q[0], q[1], W.t); }
   ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
   const tags: number[][] = []; // drawn name tags, so nearby ones stack instead of overlapping
+  if (W.near && W.near.at && !W.dialogOpen) { // reserve the floating E prompt's spot so name tags step around it
+    const q = P3(W.near.at[0], W.near.at[1], W.near.at[2]);
+    if (q) { ctx.font = '650 13px "Public Sans", sans-serif'; const w = ctx.measureText(W.near.label).width + 44; ctx.font = '600 13px "Public Sans", sans-serif'; tags.push([q[0], q[1] - 12, w], [q[0], q[1] + 4, w]); }
+  }
   for (const n of sc.npcs) {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6 || (W.near && W.near.npc === n && !W.dialogOpen)) continue; // the E prompt already names them
     const q = P3(n.x, n.y, n.sit ? 1.5 : 2.05); if (!q) continue;
