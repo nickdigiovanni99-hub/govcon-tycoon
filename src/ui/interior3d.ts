@@ -187,6 +187,8 @@ export class Interior3D {
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const m = new THREE.Mesh(POOL_GEO, POOL_MAT); m.position.set((i + 0.5) * d.w / nx, 0.015, -(j + 0.5) * d.d / ny); m.rotation.x = -Math.PI / 2; m.scale.setScalar(Math.max(d.w / nx, d.d / ny) * 1.5 / 3.4); m.renderOrder = 1; this.pools.add(m);
       }
+      // December: a small holiday tree with twinkling lights in a front corner
+      { const g = (globalThis as any).__game, S = g?.G?.S; if (S && g.gameDate && g.gameDate(S.day).getMonth() === 11 && d.w >= 4 && d.d >= 4) this.room.add(holidayTree(0.7, -0.7, this.glows)); }
       this.ready = true;
     } catch (e) { console.warn('3D room unavailable', key, e); this.failed = true; }
   }
@@ -320,6 +322,18 @@ const POOL_MAT = new THREE.MeshBasicMaterial({ map: poolTex(), transparent: true
 const GHOST_BAD = new THREE.MeshStandardMaterial({ color: '#dc463c', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#5a1d1d', emissiveIntensity: 0.4 });
 const NIGHT_GLASS = new THREE.Color('#0d1626');
 let IV: Interior3D | null = null;
+function holidayTree(x: number, z: number, glows: any[]) {
+  const t = new THREE.Group(); t.position.set(x, 0, z); t.name = 'holiday-tree';
+  const green = new THREE.MeshStandardMaterial({ color: '#1f5a34', roughness: 0.9 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.25, 8), new THREE.MeshStandardMaterial({ color: '#5a3a22' })); trunk.position.y = 0.12; t.add(trunk);
+  [[0.42, 0.55, 0.45], [0.33, 0.48, 0.8], [0.22, 0.4, 1.1]].forEach(([r, h, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), green); c.position.y = y; c.castShadow = true; t.add(c); });
+  const cols = ['#ffd34d', '#ff5a5a', '#5ad1ff', '#ffffff'];
+  for (let i = 0; i < 18; i++) { const a = i * 2.4, yy = 0.3 + (i / 18) * 1.0, rr = 0.4 * (1 - (yy - 0.25) / 1.2) + 0.02;
+    const m = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], toneMapped: false }); m.userData.glow = true;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), m); b.position.set(Math.cos(a) * rr, yy, Math.sin(a) * rr); t.add(b); }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: '#ffd34d', toneMapped: false })); star.position.y = 1.36; t.add(star);
+  return t;
+}
 export function interior3d(): Interior3D | null {
   if (IV) return IV;
   let cv = document.getElementById('room3d') as HTMLCanvasElement | null;
