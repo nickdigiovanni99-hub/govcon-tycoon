@@ -358,7 +358,7 @@ function homeHTML() {
     <div class="pdots" role="tablist" aria-label="Home screen pages">${PAGES.map((_, i) => `<button role="tab" aria-selected="${P.page === i}" aria-label="Page ${i + 1}" data-pk="page" data-v="${i}" tabindex="-1" class="${P.page === i ? 'on' : ''}"></button>`).join('')}</div>
     <div class="pdock" role="grid" aria-label="Dock"><div role="row" class="pgrid">${DOCK.map(id => icon(id, ix++, true)).join('')}</div></div>`;
 }
-const when = (d: number, h?: number) => { const S = G.S; if (d === S.day) return h != null ? clockLabel(h) : 'Today'; if (d === S.day - 1) return 'Yesterday'; return dateLabel(d, { month: 'short', day: 'numeric' }); };
+const when = (d: number, h?: number) => { const S = G.S; if (d === S.day) return h != null ? clockLabel(h) : 'Today'; if (d === S.day - 1) return 'Yesterday'; return S.day - d > 300 ? dateLabel(d, { month: 'short', year: '2-digit' }) : dateLabel(d, { month: 'short', day: 'numeric' }); };
 const avatar = (name: string, cls = '') => `<span class="pav ${cls}" style="--h:${hueOf(name)}">${esc(initials(name))}</span>`;
 const head = (title: string, back = 'Home', right = '') => `<header class="pah"><button class="pback" data-pk="back" aria-label="Back to ${esc(back)}">${svg('M15 5l-7 7 7 7')}<span>${esc(back)}</span></button><h1>${esc(title)}</h1>${right || '<span></span>'}</header>`;
 
@@ -435,10 +435,13 @@ const VIEWS = {
     const sel = P.sub.calDay ?? S.day;
     const today: any[] = [];
     if (sel === S.day) {
-      if (s) today.push({ t: A.fmtHour(s.wake), k: 'Wake up', title: '' });
-      if (S.busy) today.push({ t: clockLabel(S.busy.from), k: S.busy.label, title: `until ${clockLabel(S.busy.until)}`, now: true });
-      if (s) today.push({ t: A.fmtHour(s.bed), k: 'Bedtime', title: s.auto ? 'Auto bedtime is on' : '' });
+      if (s) today.push({ t: A.fmtHour(s.wake), k: 'Wake up', title: '', h: s.wake });
+      if (S.busy) today.push({ t: clockLabel(S.busy.from), k: S.busy.label, title: `until ${clockLabel(S.busy.until)}`, now: true, h: S.busy.from });
+      if (s) today.push({ t: A.fmtHour(s.bed), k: 'Bedtime', title: s.auto ? 'Auto bedtime is on' : '', h: s.bed < 12 ? s.bed + 24 : s.bed });
     }
+    for (const m of (A as any).meetings().filter((m: any) => m.d === sel && m.st !== 'dec' && m.st !== 'miss').sort((a: any, b: any) => a.h - b.h))
+      today.push({ t: clockLabel(m.h), k: (A as any).meetingTitle(m), title: [m.by && m.by !== 'you' ? (A as any).sender(m.by)?.name : '', m.st === 'inv' ? 'needs your answer' : ((A as any).STATUS_TEXT[m.st] || '').toLowerCase()].filter(Boolean).join(' · ').replace(/^./, (c: string) => c.toUpperCase()), h: m.h });
+    today.sort((a: any, b: any) => (a.h ?? 0) - (b.h ?? 0));
     const evs = ev.filter(e => e.d === sel);
     const ok = (app) => PHONE_APPS.has(app) || P.open;
     return head(dateLabel(sel, { month: 'long', year: 'numeric' })) + `<div class="pbody pcal"><div class="pweek" role="tablist" aria-label="This week">${days.map(d => { const g = A.gameDate(d), has = ev.some(e => e.d === d); return `<button role="tab" aria-selected="${d === sel}" class="${d === sel ? 'on' : ''} ${d === S.day ? 'today' : ''}" data-pk="calday" data-v="${d}"><small>${g.toLocaleDateString('en-US', { weekday: 'narrow' })}</small><b>${g.getDate()}</b>${has ? '<i></i>' : ''}</button>`; }).join('')}</div>
@@ -446,7 +449,7 @@ const VIEWS = {
       <ul class="pagenda">${today.map(x => `<li class="${x.now ? 'now' : ''}"><time>${esc(x.t)}</time><div><b>${esc(x.k)}</b>${x.title ? `<small>${esc(x.title)}</small>` : ''}</div></li>`).join('')}
       ${evs.map(e => `<li class="${e.hot ? 'hot' : ''}"><time>${e.hot ? 'Due' : 'All day'}</time>${ok(e.app) ? `<button data-pk="open" data-v="${e.app}">` : '<div>'}<b>${esc(e.k)}</b><small>${esc(e.title)}${e.pwin != null ? ` · ${e.pwin}% win` : ''}${e.value ? ' · ' + moneyShort(e.value) : ''}</small>${ok(e.app) ? '</button>' : '</div>'}</li>`).join('')}
       ${!today.length && !evs.length ? '<li class="empty"><div><small>Nothing scheduled.</small></div></li>' : ''}</ul>
-      <h2 class="plh">Next two weeks</h2><ul class="pagenda small">${ev.filter(e => e.d > S.day + 6).slice(0, 8).map(e => `<li><time>${dateLabel(e.d, { month: 'short', day: 'numeric' })}</time><div><b>${esc(e.k)}</b><small>${esc(e.title)}</small></div></li>`).join('') || '<li class="empty"><div><small>Nothing further out.</small></div></li>'}</ul></div>`;
+      <h2 class="plh">After this week</h2><ul class="pagenda small">${ev.filter(e => e.d > S.day + 6).slice(0, 8).map(e => `<li><time>${dateLabel(e.d, { month: 'short', day: 'numeric' })}</time><div><b>${esc(e.k)}</b><small>${esc(e.title)}</small></div></li>`).join('') || '<li class="empty"><div><small>Nothing further out.</small></div></li>'}</ul></div>`;
   },
   maps() {
     const q = P.mapq.trim().toLowerCase();
