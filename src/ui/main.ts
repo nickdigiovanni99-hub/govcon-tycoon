@@ -2,7 +2,8 @@
 // GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
 import { openGym } from './gym';
 import * as A from '../api';
-import { sfx, setSound, soundOn, unlockAudio, audioTick } from './audio';
+import { sfx, setSound, soundOn, unlockAudio, audioTick, getVol, setVol } from './audio';
+import { musicTick, musicMood } from './music';
 import { weatherFor } from './weather';
 import { UI } from './hooks';
 import { portrait } from './people';
@@ -366,6 +367,9 @@ const c3Label = () => { $('#m3d').textContent = use3d() ? '3D graphics: on' : '3
 $('#m3d').onclick = () => { set3d(!use3d()); c3Label(); if (G.S?.scene === 'city') enterScene('city'); }; c3Label();
 // graphics preset for the 3D city (Low / Medium / High), saved in localStorage 'govcon-gfx'; the city applies it live
 $('#mGfx').value = gfxLevel(); $('#mGfx').onchange = (e) => { setGfx(e.target.value); postLabel(); };
+// mixer sliders in the menu (Master, Effects, Ambience, Music), saved in localStorage 'govcon-vol'
+for (const el of document.querySelectorAll('#menu input[data-vol]')) { const ch = el.dataset.vol; el.value = String(Math.round(getVol(ch) * 100)); el.oninput = () => setVol(ch, +el.value / 100); }
+setInterval(() => { try { musicTick(G); } catch (e) { /* audio is optional */ } }, 150); (globalThis as any).__musicMood = musicMood;
 const postLabel = () => { $('#mPost').textContent = `Post effects: ${postOn() ? 'on' : 'off'}`; };
 $('#mPost').onclick = () => { setPost(!postOn()); postLabel(); }; postLabel();
 addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);

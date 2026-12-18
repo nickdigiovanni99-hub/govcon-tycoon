@@ -46,7 +46,7 @@ export function uiSound(name: string) {
   const b = audioBus(); if (!b) return false;
   const t = b.ctx.currentTime, v = P().vol / 60;
   for (const [f, at, len, type, vol] of p[name]) {
-    const o = b.ctx.createOscillator(), g = b.ctx.createGain(); o.type = type as any; o.frequency.value = f; o.connect(g); g.connect(b.master);
+    const o = b.ctx.createOscillator(), g = b.ctx.createGain(); o.type = type as any; o.frequency.value = f; o.connect(g); g.connect((b as any).sfx || b.master);
     g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(vol * v, t + at + 0.008); g.gain.exponentialRampToValueAtTime(0.0006, t + at + len);
     o.start(t + at); o.stop(t + at + len + 0.04);
   }

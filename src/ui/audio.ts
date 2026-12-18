@@ -4,13 +4,25 @@
 // engine, tyre squeal, city and office room tone, and the chimes for good and bad news.
 
 const KEY = 'govcon-sound';
-const A = { ctx: null, master: null, on: localStorage.getItem(KEY) !== 'off', vol: 0.55, scene: '', layers: {}, noise: null };
+const A = { ctx: null, master: null, bus: null, on: localStorage.getItem(KEY) !== 'off', vol: 0.55, scene: '', layers: {}, noise: null };
+// Mixer: master plus effects, ambience and music channels (0..1 each), saved in localStorage 'govcon-vol'.
+const VKEY = 'govcon-vol', VDEF = { master: 0.8, sfx: 1, amb: 0.9, music: 0.55 };
+const V = (() => { try { return { ...VDEF, ...JSON.parse(localStorage.getItem(VKEY) || '{}') }; } catch { return { ...VDEF }; } })();
+export function getVol(ch) { return V[ch] ?? 1; }
+export function setVol(ch, v) {
+  V[ch] = Math.max(0, Math.min(1, +v || 0)); try { localStorage.setItem(VKEY, JSON.stringify(V)); } catch { /* ignore */ }
+  if (!A.ctx) return; const t = A.ctx.currentTime;
+  if (ch === 'master') A.master.gain.setTargetAtTime(A.on ? A.vol * V.master * 1.25 : 0, t, 0.05); else if (A.bus && A.bus[ch]) A.bus[ch].gain.setTargetAtTime(V[ch], t, 0.05);
+}
+/** The music channel (src/ui/music.ts), or null while sound is off or locked. */
+export function musicBus() { return A.on && ensure() && A.ctx.state === 'running' ? { ctx: A.ctx, out: A.bus.music } : null; }
 
 function ensure() {
   if (A.ctx || !A.on) return A.ctx;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
   A.ctx = new AC();
-  A.master = A.ctx.createGain(); A.master.gain.value = A.vol;
+  A.master = A.ctx.createGain(); A.master.gain.value = A.vol * V.master * 1.25;
+  A.bus = {}; for (const ch of ['sfx', 'amb', 'music']) { const g = A.ctx.createGain(); g.gain.value = V[ch]; g.connect(A.master); A.bus[ch] = g; }
   const comp = A.ctx.createDynamicsCompressor(); A.master.connect(comp); comp.connect(A.ctx.destination);
   // a shared buffer of brown-ish noise for ambience
   const len = A.ctx.sampleRate * 3, buf = A.ctx.createBuffer(1, len, A.ctx.sampleRate), d = buf.getChannelData(0);
@@ -21,18 +33,18 @@ function ensure() {
 }
 export function soundOn() { return A.on; }
 /** The shared audio graph for the 3D city ambience (src/ui/c3/ambience.ts): null while sound is off or locked. cityScale ducks the generic city bed. */
-export function audioBus() { return A.on && ensure() && A.ctx.state === 'running' ? { ctx: A.ctx, master: A.master, noise: A.noise } : null; }
+export function audioBus() { return A.on && ensure() && A.ctx.state === 'running' ? { ctx: A.ctx, master: A.bus.amb, sfx: A.bus.sfx, noise: A.noise } : null; }
 export function setCityBedScale(v) { A.cityScale = v; }
 export function setSound(on) {
   A.on = on; localStorage.setItem(KEY, on ? 'on' : 'off');
   if (!on && A.ctx) { A.master.gain.setTargetAtTime(0, A.ctx.currentTime, 0.05); }
-  if (on) { ensure(); if (A.ctx) { A.ctx.resume(); A.master.gain.setTargetAtTime(A.vol, A.ctx.currentTime, 0.05); } }
+  if (on) { ensure(); if (A.ctx) { A.ctx.resume(); A.master.gain.setTargetAtTime(A.vol * V.master * 1.25, A.ctx.currentTime, 0.05); } }
 }
 // browsers only allow audio after a gesture
 export function unlockAudio() { if (!A.on) return; ensure(); if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume(); }
 
 function noiseSrc() { const s = A.ctx.createBufferSource(); s.buffer = A.noise; s.loop = true; s.loopStart = Math.random(); s.start(0, Math.random() * 2); return s; }
-function gain(v, to) { const g = A.ctx.createGain(); g.gain.value = v; g.connect(to || A.master); return g; }
+function gain(v, to) { const g = A.ctx.createGain(); g.gain.value = v; g.connect(to || A.bus.sfx); return g; }
 function filt(type, f, q = 0.7) { const b = A.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
 
 // ---------- one-shots ----------
@@ -98,14 +110,14 @@ function play(name, vol = 0.5, pan = 0, rate = 1, when = 0, to = null) {
   const list = SMP.buf[name]; if (!list || !list.length || !A.ctx) return false;
   const s = A.ctx.createBufferSource(); s.buffer = list[Math.floor(Math.random() * list.length)];
   s.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
-  const g = gain(vol * (0.85 + Math.random() * 0.3), to || A.master);
+  const g = gain(vol * (0.85 + Math.random() * 0.3), to || A.bus.sfx);
   if (pan && A.ctx.createStereoPanner) { const p = A.ctx.createStereoPanner(); p.pan.value = pan; s.connect(p); p.connect(g); } else s.connect(g);
   s.start(A.ctx.currentTime + when); return true;
 }
 export function footstep(surface = 'carpet') { if (!live()) return; play('step_' + surface, 0.22); }
-function bed(name, build) {
+function bed(name, build, ch = 'amb') {
   if (A.layers[name]) return A.layers[name];
-  const out = gain(0); const L = { out, ...build(out) }; A.layers[name] = L; return L;
+  const out = gain(0, A.bus[ch]); const L = { out, ...build(out) }; A.layers[name] = L; return L;
 }
 function cityBed() {
   return bed('city', (out) => {
@@ -134,9 +146,9 @@ function engine() {
     const o = A.ctx.createOscillator(), o2 = A.ctx.createOscillator(); o.type = 'sawtooth'; o2.type = 'square';
     const lp = filt('lowpass', 380, 1.2), g = gain(0.5, out), g2 = gain(0.18, out);
     o.connect(lp); lp.connect(g); o2.connect(g2); o.start(); o2.start();
-    const sq = noiseSrc(), sbp = filt('bandpass', 2600, 6), sg = gain(0, A.master); sq.connect(sbp); sbp.connect(sg);
+    const sq = noiseSrc(), sbp = filt('bandpass', 2600, 6), sg = gain(0, A.bus.sfx); sq.connect(sbp); sbp.connect(sg);
     return { o, o2, lp, sg };
-  });
+  }, 'sfx');
 }
 function setLevel(L, v, tc = 0.4) { if (L) L.out.gain.setTargetAtTime(v, A.ctx.currentTime, tc); }
 

@@ -108,6 +108,7 @@ input[type=text],input[type=number],select{border:1px solid var(--line);backgrou
 #menu[hidden]{display:none}
 #menu button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:8px;font-weight:600}
 #menu button:hover{background:var(--paper)}
+#mMix{display:grid;gap:4px;padding:6px 12px 8px;font-weight:600;font-size:13px}#mMix label{display:flex;align-items:center;justify-content:space-between;gap:10px}#mMix input{width:120px;accent-color:var(--gold,#c9a227)}
 #mGfxRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;font-weight:600}
 #mGfx{font:inherit;font-weight:600;border:1px solid var(--line,#ccc);border-radius:6px;padding:3px 6px;background:var(--paper);color:var(--ink)}
 @media(max-width:900px){.hud .who small,.stat.rep,.busy span{display:none}.energy{width:100px}}
@@ -1028,7 +1029,7 @@ html:not([data-kbd]) #phone :focus-visible,html:not([data-kbd]) #phone .picon:fo
     <button class="iconbtn" id="btnSleep" title="Go to sleep" aria-label="Go to sleep"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg></button>
     <button class="iconbtn" id="btnMenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
     <div id="slots" hidden><div class="slotbox"><h2>Save slots</h2><div id="slotList"></div><button class="btn ghost" id="slotClose">Close</button></div></div>
-    <div id="menu" hidden><button id="mSave">Save game</button><button id="mSlots">Save slots</button><button id="mHelp">How to play</button><button id="mSound">Sound: on</button><button id="m3d">City: 3D</button><button id="mPost">Post effects: on</button><label id="mGfxRow">Graphics <select id="mGfx" aria-label="Graphics quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><button id="mQuit">Save and quit to title</button></div>
+    <div id="menu" hidden><button id="mSave">Save game</button><button id="mSlots">Save slots</button><button id="mHelp">How to play</button><button id="mSound">Sound: on</button><div id="mMix"><label>Master <input type="range" min="0" max="100" data-vol="master" aria-label="Master volume"></label><label>Effects <input type="range" min="0" max="100" data-vol="sfx" aria-label="Effects volume"></label><label>Ambience <input type="range" min="0" max="100" data-vol="amb" aria-label="Ambience volume"></label><label>Music <input type="range" min="0" max="100" data-vol="music" aria-label="Music volume"></label></div><button id="m3d">City: 3D</button><button id="mPost">Post effects: on</button><label id="mGfxRow">Graphics <select id="mGfx" aria-label="Graphics quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><button id="mQuit">Save and quit to title</button></div>
   </div>
   <div class="desk"><nav id="dock" aria-label="Apps"></nav><main id="pane" role="tabpanel" aria-label="App" tabindex="-1"></main></div>
   <div class="worldwrap">

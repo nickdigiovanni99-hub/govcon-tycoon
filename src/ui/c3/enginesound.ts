@@ -14,7 +14,7 @@ export interface EngineIn { rpm: number; thr: number; redline: number; idle: num
 export class EngineSound {
   bus: Bus | null = null; n: any = null; lastShift = 0; boost = 0; lastThr = 0; popT = 0; started = false;
   private build(b: Bus) {
-    const c = b.ctx, out = c.createGain(); out.gain.value = 0; out.connect(b.master);
+    const c = b.ctx, out = c.createGain(); out.gain.value = 0; out.connect(((b as any).sfx || b.master));
     const noise = () => { const s = c.createBufferSource(); s.buffer = b.noise; s.loop = true; s.start(0, Math.random() * 2); return s; };
     const filt = (type: BiquadFilterType, f: number, q = 0.7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
     const g = (v: number, to: AudioNode) => { const x = c.createGain(); x.gain.value = v; x.connect(to); return x; };
@@ -32,13 +32,13 @@ export class EngineSound {
     // turbo whistle
     const tw = c.createOscillator(); tw.type = 'sine'; const twg = g(0, out); tw.connect(twg); tw.start();
     // tyres: noise band + wavering tone
-    const tyre = g(0, b.master), tn = noise(), tbp = filt('bandpass', 2200, 4); tn.connect(tbp); tbp.connect(tyre);
+    const tyre = g(0, ((b as any).sfx || b.master)), tn = noise(), tbp = filt('bandpass', 2200, 4); tn.connect(tbp); tbp.connect(tyre);
     const to = c.createOscillator(); to.type = 'triangle'; to.frequency.value = 980; const tog = g(0.25, tyre); to.connect(tog); to.start();
     const vib = c.createOscillator(); vib.frequency.value = 11; const vibG = c.createGain(); vibG.gain.value = 60; vib.connect(vibG); vibG.connect(to.frequency); vib.start();
     // wind
-    const wind = g(0, b.master), wn = noise(), wlp = filt('lowpass', 700, 0.5); wn.connect(wlp); wlp.connect(wind);
+    const wind = g(0, ((b as any).sfx || b.master)), wn = noise(), wlp = filt('lowpass', 700, 0.5); wn.connect(wlp); wlp.connect(wind);
     // ABS buzz
-    const absF = filt('lowpass', 220); absF.connect(b.master);
+    const absF = filt('lowpass', 220); absF.connect(((b as any).sfx || b.master));
     const abs = c.createOscillator(); abs.type = 'square'; abs.frequency.value = 24; const absG = g(0, absF); abs.connect(absG); abs.start();
     this.n = { out, eng, lp, o1, o2, o3, o1g, o2g, ig, ibp, tw, twg, tyre, tbp, to, wind, absG, noise };
   }
@@ -46,7 +46,7 @@ export class EngineSound {
     const b = audioBus() as Bus | null;
     // audioBus() hands out a fresh wrapper each call: compare the graph itself
     if (!b) return null;
-    if (!this.bus || b.master !== this.bus.master || !this.n) { if (this.n && this.bus && b.master !== this.bus.master) this.dispose(); this.bus = b; this.started = false; this.build(b); }
+    if (!this.bus || ((b as any).sfx || b.master) !== this.bus.master || !this.n) { if (this.n && this.bus && ((b as any).sfx || b.master) !== this.bus.master) this.dispose(); this.bus = b; this.started = false; this.build(b); }
     return this.bus;
   }
   /** One-shot noise burst through a filter. */
@@ -54,12 +54,12 @@ export class EngineSound {
     const b = this.bus; if (!b || !this.n) return; const c = b.ctx, t = c.currentTime + delay;
     const s = c.createBufferSource(); s.buffer = b.noise; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    s.connect(fl); fl.connect(g); g.connect(b.master); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+    s.connect(fl); fl.connect(g); g.connect(((b as any).sfx || b.master)); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
   }
   private thump(f0: number, vol: number, dur: number, delay = 0) {
     const b = this.bus; if (!b) return; const c = b.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f0 * 0.35), t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); o.connect(g); g.connect(b.master); o.start(t); o.stop(t + dur + 0.05);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); o.connect(g); g.connect(((b as any).sfx || b.master)); o.start(t); o.stop(t + dur + 0.05);
   }
   /** A collision: sev 0..1. */
   impact(sev: number) {
@@ -76,7 +76,7 @@ export class EngineSound {
     o.type = 'sawtooth'; o.frequency.setValueAtTime(38, t); o.frequency.linearRampToValueAtTime(52, t + dur);
     const am = c.createOscillator(), amg = c.createGain(); am.frequency.value = 9; amg.gain.value = 0.06; am.connect(amg); amg.connect(g.gain);
     g.gain.setValueAtTime(0.09, t); g.gain.setValueAtTime(0.09, t + dur - 0.05); g.gain.linearRampToValueAtTime(0, t + dur);
-    o.connect(lp); lp.connect(g); g.connect(b.master); o.start(t); am.start(t); o.stop(t + dur + 0.05); am.stop(t + dur + 0.05);
+    o.connect(lp); lp.connect(g); g.connect(((b as any).sfx || b.master)); o.start(t); am.start(t); o.stop(t + dur + 0.05); am.stop(t + dur + 0.05);
   }
   click() { this.burst('highpass', 2500, 0.12, 0.04, 1); }
   update(dt: number, e: EngineIn) {
