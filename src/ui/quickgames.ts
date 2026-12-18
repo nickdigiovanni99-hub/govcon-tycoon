@@ -145,8 +145,38 @@ const steady: Game = { id: 'steady', name: 'Keep it flowing', verb: 'Interview',
   return () => { alive = false; window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview' };
+// ---------- triage: working a contract seat yourself ----------
+const TICKETS = ['VPN down for the regional office', 'Password reset for the deputy', 'Printer jam on 3', 'Patch Tuesday rollout', 'Database at 92% disk', 'New hire needs an account', 'Dashboard shows wrong totals', 'Phishing report from finance', 'Certificate expires tonight', 'Badge reader offline', 'Slow wifi in the SCIF hallway', 'Report the COR asked for'];
+const PR = [{ p: 1, t: 'P1', c: '#d9473a', life: 4.5 }, { p: 2, t: 'P2', c: '#e2b547', life: 7 }, { p: 3, t: 'P3', c: '#6b7a96', life: 11 }];
+const triage: Game = { id: 'triage', name: 'Ticket triage', verb: 'Delivery', how: 'Tickets pile into the queue. Close them by clicking, most urgent first: a P1 that times out breaches the SLA. Closing a P3 while a P1 waits costs you.', run(host, done) {
+  host.innerHTML = `<div class="qg-q"></div><div class="qg-sla"><span>Closed <b class="c">0</b></span><span>SLA breaches <b class="x">0</b></span></div>`;
+  const q = host.querySelector('.qg-q') as HTMLElement, cEl = host.querySelector('.c') as HTMLElement, xEl = host.querySelector('.x') as HTMLElement;
+  type T = { el: HTMLElement; p: number; born: number; life: number };
+  let list: T[] = [], closed = 0, pts = 0, breach = 0, wrong = 0, alive = true, last = 0; const t0 = performance.now();
+  const add = () => {
+    if (list.length >= 7) return; const r = Math.random(), pr = r < 0.28 ? PR[0] : r < 0.62 ? PR[1] : PR[2];
+    const el = document.createElement('button'); el.className = 'qg-tk'; el.style.setProperty('--c', pr.c);
+    el.innerHTML = `<b>${pr.t}</b><span>${pick(TICKETS)}</span><i></i>`; q.appendChild(el);
+    const t: T = { el, p: pr.p, born: performance.now(), life: pr.life * 1000 }; list.push(t);
+    el.onclick = () => {
+      if (!alive || !list.includes(t)) return; const top = Math.min(...list.map(x => x.p));
+      if (t.p > top) { wrong++; mgThud(); el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 200); return; }
+      list = list.filter(x => x !== t); closed++; pts += t.p === 1 ? 1.5 : t.p === 2 ? 1 : 0.6; cEl.textContent = String(closed); mgNote(closed % 4, t.p === 1, closed);
+      el.classList.add('done'); setTimeout(() => el.remove(), 160);
+    };
+  };
+  const loop = (ts: number) => {
+    if (!alive) return; const el = (ts - t0) / 1000;
+    if (ts - last > Math.max(520, 1100 - el * 40)) { last = ts; add(); }
+    for (const t of list.slice()) { const k = (ts - t.born) / t.life; (t.el.querySelector('i') as HTMLElement).style.width = Math.max(0, 100 - k * 100) + '%';
+      if (k >= 1) { list = list.filter(x => x !== t); if (t.p === 1) { breach++; xEl.textContent = String(breach); mgThud(); } t.el.classList.add('gone'); setTimeout(() => t.el.remove(), 200); } }
+    if (el < 15) requestAnimationFrame(loop); else { alive = false; done(Math.max(0, Math.min(1, pts / 14 - breach * 0.12 - wrong * 0.05))); }
+  };
+  add(); requestAnimationFrame(loop); return () => { alive = false; };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
@@ -243,5 +273,10 @@ const CSS = `
 #qg .qg-band{position:absolute;left:0;right:0;background:rgba(47,179,107,.45);box-shadow:inset 0 0 0 2px #2fb36b}
 #qg .qg-me{position:absolute;left:12px;right:12px;background:#8fb3ff;border-radius:6px}#qg .qg-me.in{background:#e2b547;box-shadow:0 0 14px #e2b547}
 #qg .qg-side{align-self:center}#qg .qg-cand{font:700 20px "Source Serif 4",Georgia,serif;margin:0 0 14px}#qg .qg-sub2{margin:0 0 6px;color:#a9b6cc;font-size:13px}#qg .qg-fill{height:14px;border-radius:7px;background:#2a3b5c}#qg .qg-fill i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#2fb36b,#e2b547)}
+#qg .qg-q{display:grid;gap:6px;min-height:236px;align-content:start}
+#qg .qg-tk{position:relative;overflow:hidden;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;border:0;border-left:5px solid var(--c);background:#18294a;color:#eef2f8;font:600 14px "Public Sans",sans-serif;text-align:left;cursor:pointer;animation:qgIn .15s ease-out}
+#qg .qg-tk b{color:var(--c);min-width:24px}#qg .qg-tk i{position:absolute;left:0;bottom:0;height:3px;background:var(--c);opacity:.8}
+#qg .qg-tk.done{background:#1d6b45;opacity:0;transition:opacity .16s}#qg .qg-tk.gone{background:#5a1d1a;opacity:0;transition:opacity .2s}#qg .qg-tk.shake{animation:qgShake .2s}
+#qg .qg-sla{display:flex;gap:18px;justify-content:flex-end;color:#a9b6cc;font-size:13px;margin-top:8px}#qg .qg-sla b{color:#fff}
 @media (prefers-reduced-motion:reduce){#qg .qg-item.in,#qg .qg-item.shake{animation:none}}
 `;

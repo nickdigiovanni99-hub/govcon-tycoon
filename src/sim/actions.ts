@@ -211,7 +211,8 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (used >= B.delivery.founderMaxDays) return `You have already billed ${used} days this month. Hire help.`;
     const e = spend(A.deliver.e, A.deliver.h); if (e) return e;
     const tech = ['swe', 'cyber', 'data', 'itops'].includes(c.lcats[0].fn);
-    c.selfDays += B.delivery.founderDaysPerSession * (S.player.bg === 'engineer' && tech ? B.delivery.engineerPerk : 1);
+    const qm = qgMult('deliver'); // ticket triage: a sharp day gets more done
+    c.selfDays += B.delivery.founderDaysPerSession * (S.player.bg === 'engineer' && tech ? B.delivery.engineerPerk : 1) * qm;
     gainXP(tech ? 'tech' : 'lead', 7); log(`You put in a day of delivery on ${c.title}.`); return '';
   },
   course: (skill) => {
