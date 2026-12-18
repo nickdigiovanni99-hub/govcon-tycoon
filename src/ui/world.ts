@@ -734,13 +734,16 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   // what the staff are up to, and names for people close by
   for (const n of sc.npcs) { const q = P3(n.x, n.y, n.sit ? 1.45 : 1.95); if (q) drawActivity(ctx, n, q[0], q[1], W.t); }
   ctx.font = '600 13px "Public Sans", sans-serif'; ctx.textAlign = 'center';
+  const tags: number[][] = []; // drawn name tags, so nearby ones stack instead of overlapping
   for (const n of sc.npcs) {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6 || (W.near && W.near.npc === n && !W.dialogOpen)) continue; // the E prompt already names them
     const q = P3(n.x, n.y, n.sit ? 1.5 : 2.05); if (!q) continue;
     const ee = n.emp && G.S.employees.find(e => e.id === n.emp), star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
     const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : n.name, tw = ctx.measureText(t).width + 14;
-    ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, q[1] - 22, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, q[0], q[1] - 8);
+    let y = q[1]; for (let k = 0; k < 4 && tags.some(r => Math.abs(r[0] - q[0]) < (r[2] + tw) / 2 && Math.abs(r[1] - y) < 21); k++) y -= 22;
+    tags.push([q[0], y, tw]);
+    ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, y - 22, tw, 20, 4); ctx.fill();
+    ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, q[0], y - 8);
   }
   // what E does right now, floating over the thing it acts on
   if (W.near && W.near.at && !W.dialogOpen) {
