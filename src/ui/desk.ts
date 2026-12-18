@@ -300,7 +300,8 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
   ] },
   games: { name: 'Quick games', intro: 'Everyday work you do yourself runs through a 15-second skill game. Your score turns into a result from 0.7x to 1.5x for that one action. Skipping (Esc) always gives 0.9x, and you can turn the games off in the Founder app.', steps: [
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
-    ['Intel grab', 'Researching an office or visiting an agency. Catch the useful documents and let the junk fall. A sharp run builds more relationship and intel.'],
+    ['Intel grab', 'Researching an office. Grab the useful documents as they flash up and leave the red folders alone. A sharp run builds more relationship and intel.'],
+    ['Badge in', 'Visiting an agency. Pull phones, smartwatches, USB sticks and earbuds off the security belt before they reach the end. A sharp run builds more relationship.'],
     ['Read the room', 'Meetings, lunches, networking, partners and LinkedIn. Land your line while the marker is in the green zone.'],
     ['Red pen', 'Color team reviews and sources sought answers. Click the weak phrases before the page scrolls past the evaluators.'],
     ['Keep it flowing', 'Interviews and one-on-ones. Hold Space to keep rapport in the green band. Good interviews make candidates likelier to accept; good check-ins lift morale more.'],
@@ -574,7 +575,7 @@ function todayStrip() {
   const meet = S.opps.find(o => o.tracked && o.stage !== 'rfp' && rel(o.office) >= BALANCE.capture.meetMinRel && (!o.lastMeet || S.day - o.lastMeet >= BALANCE.capture.meetCooldown));
   if (meet) tips.push([`Meet ${buyer(meet.office).short}`, 'meet', meet.id]);
   const msg = S.busy ? `<b>${esc(S.busy.label)}</b> until ${clockLabel(S.busy.until)}.` : `<b>${Math.round(S.energy)} energy</b> and <b>${Math.max(0, Math.floor(24 - S.hour))} hours</b> before midnight.`;
-  const qd = (S as any).qgDay || {}, warm = qgOff() ? 0 : 8 - Object.values(qd).filter(d => d === S.day).length;
+  const qd = (S as any).qgDay || {}, warm = qgOff() ? 0 : 9 - Object.values(qd).filter(d => d === S.day).length;
   const wm = warm > 0 && !S.busy ? ` <small style="color:rgba(255,255,255,.72);margin-left:6px" title="The first good run of each quick game today earns bonus XP">${warm} quick-game warmup${warm > 1 ? 's' : ''} left today</small>` : '';
   return `<div class="today"><p>${msg}${wm}</p>${tips.slice(0, 3).map(([l, a, id], i) => btn(esc(l), a, id, i === 0 ? 'gold sm' : 'sm', !!S.busy)).join('')}</div>`;
 }

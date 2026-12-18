@@ -9,7 +9,7 @@ import { careerAct } from './career';
 import { markFun } from './achievements';
 
 /** Which game goes with which action. */
-export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'intel', meet: 'room', network: 'room', mixer: 'room', lunch: 'room', partner: 'room', review: 'redpen', interview: 'steady', deliver: 'triage', books: 'ledger', linkedin: 'room', talk: 'steady', rfi: 'redpen' };
+export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'badge', meet: 'room', network: 'room', mixer: 'room', lunch: 'room', partner: 'room', review: 'redpen', interview: 'steady', deliver: 'triage', books: 'ledger', linkedin: 'room', talk: 'steady', rfi: 'redpen' };
 export function setQG(action: string, mult: number) { (G.S as any).qgm = { a: action, m: mult }; }
 /** The multiplier for this action, used once. */
 export function qgMult(action: string): number {
@@ -28,7 +28,7 @@ export function onboardResult(eid: string, mult: number) {
 }
 
 /** First play of each quick game per day earns a small XP warmup bonus. Returns the XP given (0 if already played today). */
-const QG_SKILL: Record<string, SkillId> = { radar: 'bd', intel: 'bd', room: 'bd', onboard: 'lead', redpen: 'prop', steady: 'lead', triage: 'tech', ledger: 'fin' };
+const QG_SKILL: Record<string, SkillId> = { radar: 'bd', intel: 'bd', room: 'bd', onboard: 'lead', redpen: 'prop', steady: 'lead', triage: 'tech', ledger: 'fin', badge: 'bd' };
 export function qgDaily(gid: string, mult: number): number {
   if (mult >= 1.15) careerAct('qgSharp');
   if (mult >= 1.35) markFun('qf:' + gid); else markFun('qp', 0);

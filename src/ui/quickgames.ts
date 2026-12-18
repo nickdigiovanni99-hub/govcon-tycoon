@@ -198,7 +198,37 @@ const ledger: Game = { id: 'ledger', name: 'Balance the books', verb: 'Finance',
   round(); requestAnimationFrame(loop); return () => { alive = false; };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger };
+// ---------- badge in: agency visits ----------
+const ALLOWED = ['Badge', 'Notebook', 'Pen', 'Coffee', 'Business cards', 'Laptop (cleared)', 'Folder', 'Reading glasses'];
+const BANNED = ['Personal phone', 'Smartwatch', 'USB stick', 'Fitness band', 'Wireless earbuds'];
+const badge: Game = { id: 'badge', name: 'Badge in', verb: 'Agency visits', how: 'Your bag rolls through security. Click every item that is not allowed in the building (phones, smartwatches, USB sticks, earbuds) before it reaches the end of the belt. Leave everything else alone.', run(host, done) {
+  host.innerHTML = `<div class="qg-belt"></div><div class="qg-sla"><span>Caught <b class="c">0</b></span><span>Slipped through <b class="x">0</b></span></div>`;
+  const belt = host.querySelector('.qg-belt') as HTMLElement, cEl = host.querySelector('.c') as HTMLElement, xEl = host.querySelector('.x') as HTMLElement;
+  type It = { el: HTMLElement; bad: boolean; x: number; v: number; done?: boolean };
+  let items: It[] = [], caught = 0, slip = 0, wrong = 0, bads = 0, alive = true, last = 0, lt = performance.now(); const t0 = lt;
+  const add = (el: number) => {
+    const bad = Math.random() < 0.38; if (bad) bads++;
+    const b = document.createElement('button'); b.className = 'qg-bag' + (bad ? ' bad' : ''); b.textContent = bad ? pick(BANNED) : pick(ALLOWED);
+    b.style.top = (8 + Math.floor(Math.random() * 3) * 46) + 'px'; belt.appendChild(b);
+    const it: It = { el: b, bad, x: -140, v: 150 + el * 9 + Math.random() * 40 }; items.push(it);
+    b.onclick = () => { if (!alive || it.done) return; it.done = true;
+      if (it.bad) { caught++; cEl.textContent = String(caught); mgNote(caught % 4, true, caught); b.classList.add('got'); }
+      else { wrong++; mgThud(); b.classList.add('oops'); }
+      setTimeout(() => b.remove(), 180); };
+  };
+  const loop = (ts: number) => {
+    if (!alive) return; const el = (ts - t0) / 1000, dt = Math.min(0.05, (ts - lt) / 1000); lt = ts;
+    if (el < 14 && ts - last > Math.max(380, 820 - el * 30)) { last = ts; add(el); }
+    const W = belt.clientWidth || 560;
+    for (const it of items) { if (it.done) continue; it.x += it.v * dt; it.el.style.transform = `translateX(${it.x}px)`;
+      if (it.x > W) { it.done = true; if (it.bad) { slip++; xEl.textContent = String(slip); mgThud(); } it.el.remove(); } }
+    items = items.filter(i => !i.done);
+    if (el < 15.5) requestAnimationFrame(loop); else { alive = false; done(Math.max(0, Math.min(1, caught / Math.max(1, bads) - wrong * 0.08))); }
+  };
+  requestAnimationFrame(loop); return () => { alive = false; };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge };
 const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought' };
 
 // ---------- the shell: intro, play, result ----------
@@ -305,7 +335,7 @@ const CSS = `
 #qg .qg-me{position:absolute;left:12px;right:12px;background:#8fb3ff;border-radius:6px}#qg .qg-me.in{background:#e2b547;box-shadow:0 0 14px #e2b547}
 #qg .qg-side{align-self:center}#qg .qg-cand{font:700 20px "Source Serif 4",Georgia,serif;margin:0 0 14px}#qg .qg-sub2{margin:0 0 6px;color:#a9b6cc;font-size:13px}#qg .qg-fill{height:14px;border-radius:7px;background:#2a3b5c}#qg .qg-fill i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#2fb36b,#e2b547)}
 #qg .qg-q{display:grid;gap:6px;min-height:236px;align-content:start}
-#qg .qg-lgt{font-size:15px;color:#a9b6cc;margin-bottom:10px}#qg .qg-lgt b{color:#e2b547;font-size:24px;margin-left:8px}#qg .qg-lgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}#qg .qg-rc.on{background:#2a4a7a;outline:2px solid #e2b547}#qg .qg-tk{position:relative;overflow:hidden;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;border:0;border-left:5px solid var(--c);background:#18294a;color:#eef2f8;font:600 14px "Public Sans",sans-serif;text-align:left;cursor:pointer;animation:qgIn .15s ease-out}
+#qg .qg-belt{position:relative;height:150px;overflow:hidden;border-radius:10px;background:repeating-linear-gradient(90deg,#14223d 0 38px,#182a4a 38px 40px);margin-bottom:10px}#qg .qg-bag{position:absolute;left:0;padding:8px 12px;border-radius:8px;border:0;background:#24406e;color:#eef2f8;font:600 13.5px "Public Sans",sans-serif;cursor:pointer;white-space:nowrap}#qg .qg-bag.got{background:#2fb36b}#qg .qg-bag.oops{background:#d9473a}#qg .qg-lgt{font-size:15px;color:#a9b6cc;margin-bottom:10px}#qg .qg-lgt b{color:#e2b547;font-size:24px;margin-left:8px}#qg .qg-lgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}#qg .qg-rc.on{background:#2a4a7a;outline:2px solid #e2b547}#qg .qg-tk{position:relative;overflow:hidden;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;border:0;border-left:5px solid var(--c);background:#18294a;color:#eef2f8;font:600 14px "Public Sans",sans-serif;text-align:left;cursor:pointer;animation:qgIn .15s ease-out}
 #qg .qg-tk b{color:var(--c);min-width:24px}#qg .qg-tk i{position:absolute;left:0;bottom:0;height:3px;background:var(--c);opacity:.8}
 #qg .qg-tk.done{background:#1d6b45;opacity:0;transition:opacity .16s}#qg .qg-tk.gone{background:#5a1d1a;opacity:0;transition:opacity .2s}#qg .qg-tk.shake{animation:qgShake .2s}
 #qg .qg-sla{display:flex;gap:18px;justify-content:flex-end;color:#a9b6cc;font-size:13px;margin-top:8px}#qg .qg-sla b{color:#fff}
