@@ -484,5 +484,5 @@ export function osKey(e: KeyboardEvent): boolean {
 /** Add an app to the launcher from another module: registerApp({ id, name, what, glyph, c: [from, to], w, h, grp, render, cmd?, mount?, key?, badge? }). */
 export function registerApp(a: any) { if (!APP_BY[a.id]) OSAPPS.push(a); else OSAPPS[OSAPPS.findIndex(x => x.id === a.id)] = a; APP_BY[a.id] = a; if (a.grp && !GROUPS.includes(a.grp)) GROUPS.push(a.grp); }
 export { openContextMenu, closeContextMenu, registerContextMenu, registerDesktopWidget };
-(window as any).__os = { OS, X, osOpen, osOpenDesk, closeWin, minWin, toggleMax, snapWin, showDesktop, setPref, openContextMenu, registerContextMenu, registerDesktopWidget, registerApp, lock };
+(window as any).__os = { OS, X, osOpen, osOpenDesk, closeWin, minWin, toggleMax, snapWin, showDesktop, setPref, openContextMenu, registerContextMenu, registerDesktopWidget, registerApp, lock, apps: () => Object.keys(APP_BY) };
 Object.assign(UI, { osRender, osOpen, osOpenDesk, osLauncher, osLauncherOpen, osNotify, osPrefs, osSetPref: setPref, osCloseAll: closeAll, osSave: savePrefs, osPaintApp: paintApp });

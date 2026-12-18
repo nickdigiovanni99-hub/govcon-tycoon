@@ -16,7 +16,7 @@ export class Air {
   constructor(scene: THREE.Scene, doy: () => number, ground: (x: number, z: number) => number) {
     this.doy = doy; this.ground = ground;
     const g = new THREE.PlaneGeometry(0.16, 0.12); g.translate(0, 0, 0);
-    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: false });
+    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: false, emissive: new THREE.Color('#3a2a1c') }); // a little self-light so leaves never read as black specks at night
     this.mesh = new THREE.InstancedMesh(g, mat, N); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.name = 'air';
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
     scene.add(this.mesh);

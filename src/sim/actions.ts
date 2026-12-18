@@ -429,8 +429,14 @@ export function doAction(name: string, arg?: string) {
   if (S.gameOver) return 'Game over.';
   // a quick skill game plays first when the UI has one for this action; it calls back here when done
   if (!G.instant && QG_FOR[name] && (G.S as any).qgm?.a !== name && (globalThis as any).__qgGate?.(name, arg)) return '';
+  if (!ACTIONS[name]) return 'Unknown action.';
+  // office actions need a real buying office (an agency id is fine for industry days): stale ids must not cost energy
+  if ((name === 'visit' || name === 'lunch' || name === 'research') && !BUYERS.some(b => b.id === arg)) { toast('That office is no longer on your list.', 'bad'); return 'That office is no longer on your list.'; }
+  if (name === 'industryDay' && !BUYERS.some(b => b.id === arg) && !officesOf(arg || '').length) { toast('No industry day there right now.', 'bad'); return 'No industry day there right now.'; }
   pendingHours = 0; curAct = name;
-  const err = ACTIONS[name](arg); curAct = ''; if (err) qgMult(name);
+  let err: string | void;
+  try { err = ACTIONS[name](arg); } catch (x) { console.error('action failed', name, arg, x); err = 'That did not work. Try again.'; }
+  curAct = ''; if (err) qgMult(name);
   if (err) { toast(err, 'bad'); return err; }
   recordTask(name, pendingHours, arg); careerAct(name); storyAct(name);
   if (name === 'mixer' || name === 'network' || name === 'coffee') lifeSocial(name);
