@@ -405,7 +405,8 @@ export const ACTIONS: Record<string, ActionFn> = {
   talk: (eid) => {
     const S = G.S, em = S.employees.find(x => x.id === eid); if (!em) return '';
     const e = spend(A.talk.e, A.talk.h); if (e) return e;
-    em.morale = clamp(em.morale + 6 + S.player.skills.lead, 0, 100); gainXP('lead', 3); return '';
+    const m = qgMult('talk'); em.morale = clamp(em.morale + (6 + S.player.skills.lead) * m, 0, 100); gainXP('lead', 3);
+    if (m >= 1.35) log(`${em.name} left the one-on-one fired up. That was a great conversation.`, 'good'); return '';
   },
 };
 export /** Furniture that does this, in the room you are standing in (or at home when you are at your desk). */

@@ -124,7 +124,7 @@ const redpen: Game = { id: 'redpen', name: 'Red pen', verb: 'Review', how: 'Prop
 } };
 
 // ---------- steady: candidate interviews ----------
-const steady: Game = { id: 'steady', name: 'Keep it flowing', verb: 'Interview', how: 'The candidate\'s comfort drifts up and down. Hold Space (or hold the mouse) to lift your rapport bar and let go to ease off. Keep it over the green band. The longer you hold it, the more they open up.', run(host, done) {
+const steady: Game = { id: 'steady', name: 'Keep it flowing', verb: 'Interviews and one-on-ones', how: 'The other person\'s comfort drifts up and down. Hold Space (or hold the mouse) to lift your rapport bar and let go to ease off. Keep it over the green band. The longer you hold it, the more they open up.', run(host, done) {
   host.innerHTML = `<div class="qg-steady"><div class="qg-track"><i class="qg-band"></i><i class="qg-me"></i></div><div class="qg-side"><p class="qg-cand">${pick(['Priya, senior cyber analyst', 'Marcus, cloud architect', 'Dana, proposal manager', 'Luis, program manager', 'Kim, data scientist'])}</p><p class="qg-sub2">Rapport</p><div class="qg-fill"><i></i></div></div></div><p class="qg-hint">Hold Space or the mouse button</p>`;
   const band = host.querySelector('.qg-band') as HTMLElement, me = host.querySelector('.qg-me') as HTMLElement, fill = host.querySelector('.qg-fill i') as HTMLElement;
   let pos = 0.3, vel = 0, bp = 0.5, bv = 0, held = false, inT = 0, alive = true, last = performance.now(); const t0 = last, BH = 0.24, MH = 0.12;
@@ -199,7 +199,7 @@ const ledger: Game = { id: 'ledger', name: 'Balance the books', verb: 'Finance',
 } };
 
 const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn' };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
