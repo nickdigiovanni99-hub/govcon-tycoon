@@ -11,6 +11,7 @@ import { addRel, rel, buyer } from './opps';
 import { terms } from './contracttypes';
 import { post, cents, monthIndex } from '../core/ledger';
 import { addXp } from './career';
+import { markFun } from './achievements';
 import { teamLog, first } from './leads';
 import { pstat, meta, ptier, pmOf, pmQuality, rnd, officeOfC, prog, addFx, grieve, relTier, STORY, phaseOutcome, type StoryKind } from './programs';
 import { divStaff, divById, divName } from './divisions';
@@ -177,14 +178,14 @@ export function resolveDEvent(id: string, choice: number, who: 'you' | Person | 
     case 'award': {
       const e = S.employees.find(p => p.id === ev.data.eid);
       if (!e) { msg = `the person the COR praised on ${c.title} already left.`; break; }
-      if (choice === 0) { e.morale = Math.min(100, e.morale + (q >= 0.7 ? 12 : 8)); addRel(off, 4); if (q >= 0.7) S.rep = Math.min(100, S.rep + 1); addXp(15, 'Nominated a star'); msg = q >= 0.7 ? `your nomination for ${e.name} won the agency team award. ${nm} put it in the newsletter.` : `you nominated ${e.name} for the agency team award. They are thrilled.`; kind = 'good'; }
+      if (choice === 0) { e.morale = Math.min(100, e.morale + (q >= 0.7 ? 12 : 8)); addRel(off, 4); if (q >= 0.7) S.rep = Math.min(100, S.rep + 1); addXp(15, 'Nominated a star'); if (q >= 0.7) markFun('kudos'); msg = q >= 0.7 ? `your nomination for ${e.name} won the agency team award. ${nm} put it in the newsletter.` : `you nominated ${e.name} for the agency team award. They are thrilled.`; kind = 'good'; }
       else if (choice === 1) { cost(c, 1500, `Spot bonus: ${e.name}`); e.morale = Math.min(100, e.morale + 8); for (const p of coverage(c).staff) if (p !== e) p.morale = Math.min(100, p.morale + 2); msg = `${e.name} got a spot bonus and a shout-out at the all-hands.`; kind = 'good'; }
       else { e.morale = Math.max(0, e.morale - 3); msg = `you thanked the COR for the note about ${e.name}. ${e.name} hoped for more.`; }
       break;
     }
     case 'outage':
       if (choice === 0) { for (const e of coverage(c).staff) e.morale = Math.max(0, e.morale - 3); addRel(off, 4); addFx(c, 'Outage restored fast', 0.1, 30); msg = `the team restored service on ${c.title} by noon. ${nm} noticed.`; kind = 'good'; }
-      else if (choice === 1) { addRel(off, q >= 0.7 ? 6 : 3); addFx(c, q >= 0.7 ? 'You ran a textbook incident response' : 'You ran the outage response', q >= 0.7 ? 0.2 : 0.05, 30); addXp(25, 'Ran an incident'); msg = q >= 0.7 ? `you ran the outage on ${c.title} like a pro: root cause found, service back in two hours.` : `you got ${c.title} back online by late afternoon.`; kind = 'good'; }
+      else if (choice === 1) { addRel(off, q >= 0.7 ? 6 : 3); addFx(c, q >= 0.7 ? 'You ran a textbook incident response' : 'You ran the outage response', q >= 0.7 ? 0.2 : 0.05, 30); addXp(25, 'Ran an incident'); if (q >= 0.7) markFun('outage'); msg = q >= 0.7 ? `you ran the outage on ${c.title} like a pro: root cause found, service back in two hours.` : `you got ${c.title} back online by late afternoon.`; kind = 'good'; }
       else { addRel(off, -5); addFx(c, 'Slow outage response', -0.3, 45); msg = `the outage on ${c.title} dragged on for two days. ${nm} is not happy.`; kind = 'bad'; }
       break;
     case 'kp': {

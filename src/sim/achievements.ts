@@ -35,6 +35,10 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'flawless', name: 'Flawless',          how: 'Score Flawless in any quick game', test: s => Object.keys(fun(s)).some(k => k.startsWith('qf:')) },
   { id: 'onfire',   name: 'On fire',           how: 'Reach a hot streak of 5 in the quick games', test: s => ((s as any).qgStreakBest || 0) >= 5 },
   { id: 'records',  name: 'Office champ',      how: 'Break 5 office records in the quick games', test: s => (fun(s).qrec || 0) >= 5 },
+  { id: 'incident', name: 'Incident commander', how: 'Run 3 system outages yourself, textbook style', test: s => (fun(s).outage || 0) >= 3 },
+  { id: 'protege',  name: 'Protege',           how: 'Sign an SBA mentor-protege agreement', test: s => !!(s as any).mpp },
+  { id: 'kudos',    name: 'Star maker',        how: 'Win the agency team award for one of your people', test: s => (fun(s).kudos || 0) >= 1 },
+  { id: 'seasons',  name: 'All four seasons',  how: 'Handle a seasonal office moment in spring, summer, fall and winter', test: s => [['q:march', 'q:spring'], ['q:july4'], ['q:halloween', 'q:thanksgiving'], ['q:holidayparty', 'q:whiteelephant']].every(g => g.some(k => fun(s)[k])) },
   { id: 'arcade',   name: 'Arcade legend',     how: 'Score Flawless in all ten quick games', test: s => Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length >= 10 },
   { id: 'ovation',  name: 'Standing ovation',  how: 'Reach a ×4 multiplier in an orals pitch', test: s => !!fun(s).x4 },
 ];
