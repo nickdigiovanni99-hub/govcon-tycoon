@@ -398,7 +398,10 @@ function layoutActs(id, d, mydeskU) {
 /** Who is at the office right now. Everyone keeps their own hours: in between 8:30 and 9:30, out between 4:45 and 6. */
 function officeHere() {
   // one schedule for everything: the same hours decide who is at their desk, online in chat and in the office scene
-  return G.S.employees.filter(e => A.atDeskNow(e));
+  // only HQ seats show here: people beyond them work from branch offices in other cities
+  const here = G.S.employees.filter(e => A.atDeskNow(e)), cap = A.office().seats;
+  if (here.length <= cap) return here;
+  return here.sort((a, b) => (a.hiredDay ?? 0) - (b.hiredDay ?? 0)).slice(0, cap);
 }
 /** Keep the office in step with the clock: people walk in from the door when they arrive and walk out when they leave. */
 function officeSync(sc) {
