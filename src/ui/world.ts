@@ -141,7 +141,7 @@ function empDialog(e) {
     happy: ['Honestly, best job I have had. The team is great.', 'Things are moving. I like that you are building something real.', 'I told my old boss about this place. He asked if we are hiring.', 'The customer said thank you today. Out loud. In a meeting.', 'I actually look forward to Mondays now. Do not tell anyone.'],
     steady: ['Busy week, but it is fine.', 'Could use a little more direction on priorities, but I am good.', 'Heads down on deliverables. Nothing exciting, nothing on fire.', 'If you have a minute later, I have ideas about the next recompete.', 'Coffee machine is making that noise again, but otherwise all good.'],
     frustrated: ['I feel like I am on the bench more than I am working.', 'I was promised a hybrid schedule, and it is not working for me.', 'I have asked about my promotion twice now.', 'Too many meetings, not enough doing.', 'Some days I am not sure anyone reads my status reports.'],
-    'about to quit': ['Can we talk? I have been getting a lot of recruiter calls.', 'I am not sure this is working out.'],
+    'about to quit': ['Can we talk? I have been getting a lot of recruiter calls.', 'I am not sure this is working out.', 'I updated my LinkedIn. Just, you know, keeping it current.', 'Do we have a counteroffer policy? Asking hypothetically.', 'I need a real conversation about my future here.'],
   };
   const asg = e.assign.startsWith('c:') ? (G.S.contracts.find(c => 'c:' + c.id === e.assign) || {}).title : WORKSTREAMS[e.assign]?.name;
   // their personality colors what they say
