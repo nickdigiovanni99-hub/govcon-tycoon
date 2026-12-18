@@ -20,7 +20,7 @@ import { prepareCar, cloneCar, CarFx } from './c3/carfx';
 import { type OnFoot, fixSkin } from './c3/onfoot';             // [onfoot]
 import type { StreetEvents } from './c3/streetevents';          // [onfoot]
 import { loadCrowd, stepCrowd, Patrons, type Ped } from './c3/crowd';
-import { Air } from './c3/air';                                       // falling leaves, petals, paper       // [chars] pedestrians
+import { Air } from './c3/air'; import { Holiday } from './c3/holiday'; import { holidayLights } from './c3/seasons';                                       // falling leaves, petals, paper       // [chars] pedestrians
 import { gfx, gfxLevel, setGfx, onGfx, type GfxLevel, type GfxPreset } from './c3/gfx';            // [perf] quality presets
 import { updateInstances, installShadowHooks, onShadowPass } from './c3/instancer'; // [perf] instanced props, culling, shadow pass hooks
 import { Surfaces } from './c3/weathering';                      // [surfaces]
@@ -430,6 +430,8 @@ export class City3D {
     if (this.surf) this.surf.update(dt, hour); // [surfaces]
     this.util?.update(dt); this.clutter?.update(dt); this.fauna?.update(dt); // [streetlife]
     if (!this.air) { try { const net = (this as any).net; this.air = new Air(this.scene, () => { const m = (this.sky as any).dbg?.month; if (m != null) return m * 30.4 + 15; try { const d = gameDate(G.S.day); return (d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5; } catch { return 170; } }, (x, z) => { const r = net?.walkableAt?.(x, z, 0.2); return r ? r.y : 0.2; }); } catch (e) { console.warn('air failed', e); this.air = false as any; } }
+    if (this.holiday === null) { try { this.holiday = new Holiday(this.scene, this.treeSpot()); } catch (e) { console.warn('holiday failed', e); this.holiday = false as any; } }
+    if (this.holiday) { let hl = 0; try { const m = (this.sky as any).dbg?.month; const gd = gameDate(G.S.day); hl = m != null ? holidayLights(m, 10) : holidayLights(gd.getMonth(), gd.getDate()); } catch { /* no game */ } this.holiday.update(dt, hl, (this as any).nightK || 0); }
     if (this.air) { const w = this.wx3 as any; this.air.update(dt, this.cam.position, w?.wet || 0, w?.snow || 0, w?.kind === 'storm' ? 2 : 1); }
     this.sky.update(dt); this.wx3.update(dt); this.amb.update(dt); // [atmos]
     this.carSys.lamps(); this.sites?.update(dt); // [cars] smashed headlights stay dark; sites and planes
@@ -532,7 +534,15 @@ export class City3D {
     // café patrons: their own small pool with other faces (seed), seated at tables near you
     try { const lv = gfxLevel(); this.patrons = new Patrons(await loadCrowd(this.base, this.scene, lots, this.map.grid, lv === 'low' ? 8 : lv === 'high' ? 24 : 16, undefined, 4242)); } catch (e) { console.warn('patrons failed', e); }
   }
-  patrons: Patrons | null = null; air: Air | null = null;
+  patrons: Patrons | null = null; air: Air | null = null; holiday: Holiday | null = null;
+  /** A clear patch of the Mall lawn for the holiday tree: away from monuments and paths, or null if this city has no Mall. */
+  treeSpot(): [number, number, number] | null {
+    const net = (this as any).net, mr = net && net.mallRect; if (!mr) return null;
+    const ok = (x: number, z: number) => { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, g = net.groundAt(x + Math.cos(a) * 9, z + Math.sin(a) * 9); if (!g || g.kind !== 'mall') return false; } return true; };
+    const zc = (mr[1] + mr[3]) / 2;
+    for (const f of [0.36, 0.64, 0.3, 0.7, 0.42, 0.58, 0.22, 0.78]) for (const dz of [0, -14, 14]) { const x = mr[0] + (mr[2] - mr[0]) * f, z = zc + dz; if (ok(x, z)) { const g = net.groundAt(x, z); return [x, g ? g.y : 0.2, z]; } }
+    return null;
+  }
   // position on the loop around a block (perimeter parameter in metres)
   pedAt(p: any) {
     const L = p.B * 4, d = ((p.t % L) + L) % L, side = Math.floor(d / p.B), f = d - side * p.B;
