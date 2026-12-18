@@ -245,7 +245,7 @@ export function interview(rid: string, aid: string) {
   return '';
 }
 export function acceptChance(r: Req, a: Person) {
-  if ((a as any).sure) return 1;
+  if ((a as any).sure || (a as any).ctOk) return 1;
   const rap = (a as any).rap ? ((a as any).rap - 1) * 0.3 : 0; // how the interview went (quick game)
   const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
   return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + workAccept(a.wantsMode, r.mode) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')) + rap, 0.05, 0.97);
@@ -259,14 +259,40 @@ export function offer(rid: string, aid: string) {
   if (!sure && r.posting === 'agency' && agencyLoad() >= agencyBandwidth()) { toast(`The staffing firms placed ${agencyLoad()} people with you in 30 days and have nobody else cleared and ready. Grow your own recruiting team.`, 'bad'); return; }
   if (!sure && r.posting !== 'agency' && hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Hire a recruiter or HR, or use a staffing agency.`, 'bad'); return; }
   r.applicants = r.applicants.filter(x => x.id !== aid);
-  if (!(a as any).sure && !G.rng.chance(acceptChance(r, a))) { recLog(r, 0, 0); log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
+  const ct = (a as any).ctOk ? (a as any).counter : null;
+  if (!(a as any).sure && !ct && !G.rng.chance(acceptChance(r, a))) {
+    // a declined candidate who wanted more money or another work mode often comes back with terms (once)
+    const wantsPay = (a.ask || 0) > r.salary, wantsMode = a.wantsMode !== 'any' && a.wantsMode !== r.mode;
+    if (!(a as any).counter && (wantsPay || wantsMode) && G.rng.chance(0.65)) {
+      const pay = Math.max(r.salary, Math.round((a.ask || r.salary) * (1 + G.rng.range(0, 0.04)) / 500) * 500);
+      const sign = pay > r.salary * 1.06 || G.rng.chance(0.3) ? Math.round(pay * G.rng.range(0.03, 0.08) / 500) * 500 : 0;
+      (a as any).counter = { pay, sign, mode: wantsMode ? a.wantsMode : r.mode, until: S.day + 3 };
+      r.applicants.push(a);
+      log(`${a.name} countered your offer: ${money(pay)}${sign ? ` plus a ${money(sign)} sign-on bonus` : ''}${wantsMode ? `, working ${a.wantsMode}` : ''}. They will wait three days.`);
+      toast(`${a.name} countered your offer`); changed(); return;
+    }
+    recLog(r, 0, 0); log(`${a.name} declined your offer${(a.ask || 0) > r.salary ? ` (they wanted ${money(a.ask!)})` : a.wantsMode !== r.mode && a.wantsMode !== 'any' ? ` (they wanted ${a.wantsMode})` : ''}.`, 'bad'); toast(`${a.name} declined`, 'bad'); return; }
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
-  a.salary = r.salary; a.mode = sure && r.mode !== 'remote' && seatsUsed() >= totalSeats() ? 'remote' : r.mode; delete (a as any).sure; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
+  if (ct && ct.sign) post(S, { d: S.day, a: 'recruiting', pl: -ct.sign, cash: -ct.sign, m: 'Sign-on bonus: ' + a.name });
+  a.salary = ct ? ct.pay : r.salary; const rmode = ct ? ct.mode : r.mode; if (ct) { delete (a as any).counter; delete (a as any).ctOk; }
+  a.mode = sure && rmode !== 'remote' && seatsUsed() >= totalSeats() ? 'remote' : rmode; delete (a as any).sure; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === rmode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); } else execSeat(a);
   S.employees.push(a); S.stats.hires++; if (!(G as any).instant) (globalThis as any).__qgHire?.(a.id); bringContacts(a); execHired(a); itJoin(a); lifeJoin(a); recLog(r, 1, fee);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
   r.seats--; if (r.seats <= 0) closeReq(r.id);
+}
+/** Accept a candidate's counteroffer: they join on their terms. */
+export function takeCounter(rid: string, aid: string) {
+  const S = G.S, r = S.reqs.find(x => x.id === rid), a: any = r?.applicants.find(x => x.id === aid);
+  if (!r || !a || !a.counter) return 'That counteroffer is gone.';
+  if (a.counter.sign && S.cash < a.counter.sign) return `The sign-on bonus is ${money(a.counter.sign)}. Not enough cash.`;
+  a.ctOk = true; const n0 = S.employees.length; offer(rid, aid); if (S.employees.length === n0) delete a.ctOk; return '';
+}
+/** Turn a counteroffer down: the candidate moves on. */
+export function passCounter(rid: string, aid: string) {
+  const S = G.S, r = S.reqs.find(x => x.id === rid), a: any = r?.applicants.find(x => x.id === aid); if (!r || !a) return '';
+  r.applicants = r.applicants.filter(x => x.id !== aid); recLog(r, 0, 0); log(`You passed on ${a.name}'s counteroffer.`); changed(); return '';
 }
 export function dailyReqs() {
   const S = G.S, P = B.people, screen = wsCount('recruit') >= 0.5;
@@ -275,7 +301,7 @@ export function dailyReqs() {
     while (r.acc >= 1) { r.acc -= 1; r.applicants.push(genApplicant(r)); if (screen) tally('recruit', 'apps', 1); }
     if (G.rng.chance(r.acc)) { r.acc = 0; r.applicants.push(genApplicant(r)); if (screen) tally('recruit', 'apps', 1); }
     for (const a of r.applicants) if (screen && !a.known && S.day - (a.applied || 0) >= P.screenDays) a.known = true;
-    const gone = r.applicants.filter(a => S.day - (a.applied || 0) > P.applicantDays);
+    const gone = r.applicants.filter(a => S.day - (a.applied || 0) > P.applicantDays || ((a as any).counter && S.day > (a as any).counter.until));
     if (gone.length) r.applicants = r.applicants.filter(a => !gone.includes(a));
     // a popular posting stops taking resumes once the pile is full (older ones are the screened ones; keep those)
     if (r.applicants.length > P.applicantsMax) r.applicants.length = P.applicantsMax;
@@ -288,7 +314,7 @@ export function dailyReqs() {
       if ((r as any).forP || (isExecLevel(r.level) && (r as any).auto !== true)) continue; // proposal positions wait on the award; you pick your own leaders
       if (r.posting !== 'agency' ? hiringLoad() >= hiringBandwidth() : agencyLoad() >= agencyBandwidth()) continue;
       const min = (r as any).minSkill || 5;
-      const best = r.applicants.filter(a => a.known && a.skill >= min).sort((a, b) => b.skill - a.skill)[0];
+      const best = r.applicants.filter(a => a.known && a.skill >= min && !(a as any).counter).sort((a, b) => b.skill - a.skill)[0];
       if (best && r.mode !== 'remote' && seatsUsed() >= totalSeats() && (r as any).forC) r.mode = 'remote'; // no desk free: the recruiter offers remote rather than stall
       if (best) { const rc = dc.e; const n0 = S.employees.length; offer(r.id, best.id); if (S.employees.length > n0) { tally('recruit', 'hires', 1); if (rc) personTally(rc.id, 'hires'); teamLog(`${rc ? rc.name : 'Your recruiter'} hired ${best.name} as ${titleOf(best)}${(r as any).forC ? ` for ${S.contracts.find(c => c.id === (r as any).forC)?.title || 'a contract'}` : ''}.`, rc, 'good', false); } }
     }

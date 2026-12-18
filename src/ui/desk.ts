@@ -891,7 +891,7 @@ const VIEWS = {
           return `<div class="appl"><canvas width="112" height="112" data-look="${a.id}" class="av big"></canvas><div><h4>${esc(a.name)}</h4>
             ${A.contactsText(a) ? `<p class="knows">Knows people at ${esc(A.contactsText(a))}</p>` : ''}<p>Skill ${skillGuess(a)}${a.known ? '' : ' (from resume)'} · asks ${money(a.ask)} · wants ${a.wantsMode === 'any' ? 'any mode' : a.wantsMode}${a.hub ? ' · lives in a HUBZone' : ''}</p>
             <p class="sub">Applied ${day(a.applied)}, moves on ${day(a.applied + BALANCE.people.applicantDays)}</p>
-            <div class="acts" style="margin-top:6px">${a.known ? '' : btn('Interview ' + cost('interview'), 'interview', r.id + ':' + a.id, 'sm', !!S.busy)} ${btn(`Offer (${ac}% yes)`, 'offer', r.id + ':' + a.id, 'pri sm')} <button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${a.id}" title="See their Rolodeck profile before you interview">Profile</button></div></div></div>`;
+            <div class="acts" style="margin-top:6px">${a.known ? '' : btn('Interview ' + cost('interview'), 'interview', r.id + ':' + a.id, 'sm', !!S.busy)} ${a.counter ? `<span class="ctr-note">Countered: ${money(a.counter.pay)}${a.counter.sign ? ` + ${money(a.counter.sign)} sign-on` : ''}, ${a.counter.mode}, answer by ${day(a.counter.until)}</span> ${btn('Accept their terms', 'ctake', r.id + ':' + a.id, 'pri sm')} ${btn('Pass', 'cpass', r.id + ':' + a.id, 'ghost sm')}` : btn(`Offer (${ac}% yes)`, 'offer', r.id + ':' + a.id, 'pri sm')} <button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${a.id}" title="See their Rolodeck profile before you interview">Profile</button></div></div></div>`;
         }).join('')}</div>` : `<p class="empty">No applicants yet.</p>`}</article>`).join('')}
       ${S.candidates.length ? `<section class="card"><h2>People you have met</h2>${S.candidates.map(c => `<div class="row"><div><b>${esc(c.name)}</b><small>${esc(titleOf(c))} · skill ${c.skill} · ${money(c.salary)}${A.contactsText(c) ? ` · knows people at ${esc(A.contactsText(c))}` : ''}</small></div><div class="acts" style="margin:0"><button class="btn ghost sm" data-os="open" data-v="web:rolodeck.web/p/p:${c.id}">Profile</button>${btn('Hire remote', 'hire', c.id + '|remote', 'sm')}${btn('On-site', 'hire', c.id + '|onsite', 'sm', free <= 0)}</div></div>`).join('')}</section>` : ''}
       <section class="card"><h2>Pay bands by level</h2><p class="sub">Before the function multiplier (engineering and cyber 1.15x, legal 1.25x, admin 0.75x) and clearance premium (Secret +10%, TS/SCI +25%).</p>
@@ -1119,6 +1119,8 @@ export function onDeskClick(ev) {
     case 'reqauto': { const r = S.reqs.find(x => x.id === id); if (r) A.setReqAuto(id, r.auto === false); break; }
     case 'interview': doAction('interview', id); break;
     case 'offer': { const [rid, aid] = id.split(':'); offer(rid, aid); break; }
+    case 'ctake': { const [rid, aid] = id.split(':'); const m = A.takeCounter(rid, aid); if (m) A.toast(m, 'bad'); break; }
+    case 'cpass': { const [rid, aid] = id.split(':'); A.passCounter(rid, aid); break; }
   }
   if (osOn() && APP !== before) { const to = APP; APP = before; (UI as any).osOpenDesk(to, id); }
   afterAction();
