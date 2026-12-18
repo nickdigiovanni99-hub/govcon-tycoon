@@ -82,7 +82,9 @@ function act(k: string, v: string) {
   if (k === 'later') { close(); return; }
   if (k === 'pipeline') { close(); UI.setMode && UI.setMode('desk'); (window as any).__os?.osOpenDesk('pipe'); return; }
   if (!d) { close(); return; }
-  if (k === 'opt') { const o = d.options[+v], c = o?.cost; const e = c ? A.adminTask(d.title, c[0], c[1]) : ''; if (e) { note = e; render(); return; } A.decide(id, +v); sfx('good'); close(); return; }
+  if (k === 'opt') { const o = d.options[+v], c = o?.cost; const e = c ? A.adminTask(d.title, c[0], c[1]) : ''; if (e) { note = e; render(); return; }
+    if (d.kind === 'datacall' && d.data?.acts?.[+v] === 'self') { const h = host(); h.hidden = true; playQG('redpen', `Answering ${d.co}'s data call`, m => { h.hidden = false; A.decide(id, +v, m); sfx(m >= 1.15 ? 'win' : 'good'); close(); }); return; }
+    A.decide(id, +v); sfx('good'); close(); return; }
   if (k === 'pass') { A.decide(id, d.options.length - 1); close(); return; }
   if (k === 'takeAsIs') { A.decide(id, 0); sfx('win'); close(); return; }
   if (k === 'counterYes') { A.acceptCounter(id); sfx('win'); close(); return; }

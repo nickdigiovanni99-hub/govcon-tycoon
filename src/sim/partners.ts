@@ -223,7 +223,7 @@ export function acceptCounter(id: string) {
   const d = decisions().find(x => x.id === id); if (!d?.data?.counter) return 'No counter on the table.';
   d.data.n = d.data.counter.n; d.data.annual = d.data.counter.annual; return decide(id, 0);
 }
-export function decide(id: string, choice: number): string {
+export function decide(id: string, choice: number, m = 1): string {
   const S = G.S as any, d = decisions().find(x => x.id === id); if (!d) return 'That offer expired.';
   S.decisions = decisions().filter(x => x.id !== id);
   const act: string = d.data?.acts?.[choice] ?? (choice === 0 ? 'yes' : 'no');
@@ -241,9 +241,9 @@ export function decide(id: string, choice: number): string {
     if (!yes) { addPrel(d.co, -2); log(`You skipped ${d.co}'s data call.`); changed(); return ''; }
     const x = d.data, r = prel(d.co), o = genOpp({ tier: 'sub', seen: 'network' }) as any;
     o.prime = d.co; o.tracked = true; o.office = x.office; o.agency = x.agency; o.value = Math.round(x.value * G.rng.pick([0.2, 0.25, 0.3]));
-    o.capture = Math.min(90, (act === 'self' ? 40 : 34) + r * 0.3); o.due = x.due; S.opps.push(o);
-    addPrel(d.co, act === 'self' ? 4 : 3);
-    log(`${d.co} put you on their team for ${o.title} (${money(o.value)} work share).`, 'good'); changed(); return '';
+    o.capture = Math.min(90, (act === 'self' ? 40 + Math.round((m - 1) * 30) : 34) + r * 0.3); // m: your Red pen run on the answer o.due = x.due; S.opps.push(o);
+    addPrel(d.co, act === 'self' ? (m >= 1.35 ? 6 : 4) : 3);
+    log(`${d.co} put you on their team for ${o.title} (${money(o.value)} work share).${act === 'self' && m >= 1.35 ? ' They called your answer the best they got.' : ''}`, 'good'); changed(); return '';
   }
   if (d.kind === 'poach') {
     const e = S.employees.find((x: any) => x.id === d.data.eid); if (!e) return 'They already left.';
