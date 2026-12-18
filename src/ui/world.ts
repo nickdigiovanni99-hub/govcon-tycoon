@@ -2,6 +2,7 @@
 // GovCon Tycoon: world mode. Pre-rendered isometric scenes (Blender) with depth-sorted
 // prop sprites and tinted character sprites walking in world metres.
 import * as A from '../api';
+import { qgName } from './quickgames';
 import { UI } from './hooks';
 import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { RB_DRESS } from '../config/rboutfits';
@@ -671,9 +672,10 @@ function drawWorld(ctx, cw, ch, dpr) {
   sc.npcs.forEach(n => {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) return;
     const [x, y] = P(d, n.x, n.y, 1.95); const ee = n.emp && G.S.employees.find(e => e.id === n.emp) as any, star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
-    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : n.name, tw = ctx.measureText(t).width + 14;
+    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, recG = !star && !fresh && ee ? recordOf(n.name) : '';
+    const t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : recG ? n.name + ' · ' + recG + ' champ' : n.name, tw = ctx.measureText(t).width + 14;
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 22, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, x, y - 8);
+    ctx.fillStyle = star ? '#ffd76a' : recG ? '#9fd8ff' : '#fff'; ctx.fillText(t, x, y - 8);
   });
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   dayTint(ctx, cw, ch, d.exterior);
@@ -739,11 +741,11 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6 || (W.near && W.near.npc === n && !W.dialogOpen)) continue; // the E prompt already names them
     const q = P3(n.x, n.y, n.sit ? 1.5 : 2.05); if (!q) continue;
     const ee = n.emp && G.S.employees.find(e => e.id === n.emp), star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
-    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : n.name, tw = ctx.measureText(t).width + 14;
+    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, recG = !star && !fresh && ee ? recordOf(n.name) : '', t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : recG ? n.name + ' · ' + recG + ' champ' : n.name, tw = ctx.measureText(t).width + 14;
     let y = q[1]; for (let k = 0; k < 4 && tags.some(r => Math.abs(r[0] - q[0]) < (r[2] + tw) / 2 && Math.abs(r[1] - y) < 21); k++) y -= 22;
     tags.push([q[0], y, tw]);
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, y - 22, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = star ? '#ffd76a' : '#fff'; ctx.fillText(t, q[0], y - 8);
+    ctx.fillStyle = star ? '#ffd76a' : recG ? '#9fd8ff' : '#fff'; ctx.fillText(t, q[0], y - 8);
   }
   // what E does right now, floating over the thing it acts on
   if (W.near && W.near.at && !W.dialogOpen) {
@@ -833,3 +835,6 @@ function worldFrame(ts) {
   else if (hide3d() || W.scene) { updateWorld(dt); if (W.scene) { if (!(room3dWanted() && drawWorld3d(ctx, cw, ch, dpr, dt))) { showRoom3d(false); W.basis3d = null; drawWorld(ctx, cw, ch, dpr); } } }
   else { ctx.fillStyle = '#17202b'; ctx.fillRect(0, 0, cv.width, cv.height); }
 }
+
+/** The quick game whose office record this person holds, if any (records are kept by first name). */
+function recordOf(full: string): string { const f = full.split(' ')[0], r = (G.S as any).qgRec || {}; for (const k in r) if (r[k] && r[k].who === f) return qgName(k); return ''; }
