@@ -233,6 +233,32 @@ const MORE: QuirkDef[] = [
       { label: 'Ring a gong in the office', note: 'Buy the gong once, ring it forever.', go: () => { spend(180, 'Office gong'); moraleAll(3); return 'The gong is now a tradition. Every win, one ring. Morale +3.'; } },
       { label: 'Send an email with lots of exclamation points', note: 'Free!!!', go: () => { moraleAll(1); return 'Twelve people replied all with "Congrats!!!" Morale +1.'; } },
     ] },
+  { id: 'golfinv', need: 'partner', title: c => `${c.co} invited you to a charity golf scramble`,
+    text: c => `${profileOf(c.co!)?.exec || 'Their CEO'} at ${c.co} has a spot in their foursome at a charity scramble on Friday. Half the Beltway will be there. Your swing is, generously, a work in progress.`,
+    choices: [
+      { label: 'Play, and buy the mulligans', note: '$150 to charity. Four hours.', go: c => { spend(150, 'Charity golf mulligans'); addPrel(c.co!, 6); S_().energy = Math.max(0, S_().energy - 10); return coin(0.3) ? 'You sank a 30-foot putt on 18. People will talk about it for years. Partner relationship +6.' : 'You lost three balls and won the "best attitude" award. Partner relationship +6.'; } },
+      { label: 'Drive the beverage cart', note: 'Everyone loves the cart.', go: c => { addPrel(c.co!, 3); return 'You met every foursome on the course. Partner relationship +3.'; } },
+      { label: 'Send a donation instead', note: '$100, no sunburn.', go: c => { spend(100, 'Charity golf donation'); addPrel(c.co!, 1); return 'They appreciated it. Next year, they said. Partner relationship +1.'; } },
+    ] },
+  { id: 'teamsdown', need: 'staff', title: () => 'The chat app is down',
+    text: () => 'Company chat has been down for an hour. Productivity is, oddly, way up. People are walking to each other\'s desks. Someone used the phone. Out loud.',
+    choices: [
+      { label: 'Call it "Focus Hour" and keep it', note: 'One hour a week, no chat.', go: () => { moraleAll(2); return 'Focus Hour is now on the calendar every Wednesday. Morale +2.'; } },
+      { label: 'Pay for the premium support plan', note: '$300 a month, starting now.', go: () => { spend(300, 'Chat app premium support'); return 'It came back in ten minutes. Everyone went back to sending gifs.'; } },
+      { label: 'Wait it out', note: 'It always comes back.', go: () => 'It came back. 412 unread messages, 300 of them reactions.' },
+    ] },
+  { id: 'lunchlearn', need: 'staff', title: () => 'Lunch and learn',
+    text: () => 'Someone volunteered to run a lunch and learn on "Acronyms of the FAR, Part 1 of 9." Attendance depends entirely on the food.',
+    choices: [
+      { label: 'Order the good tacos', note: '$180. Everyone will come.', go: () => { spend(180, 'Lunch and learn tacos'); moraleAll(3); return 'Full room. Someone asked a follow-up question about Part 2. Morale +3.'; } },
+      { label: 'Bring-your-own lunch', note: 'Free. Bold.', go: () => coin(0.5) ? 'Six people came. It was surprisingly good.' : (moraleAll(-1), 'Two people came. One was the presenter. Morale -1.') },
+    ] },
+  { id: 'coparking', need: 'office', title: () => 'You took the CO\'s parking spot',
+    text: c => `At ${officeName(c.office)}, you parked in the only open visitor spot. A contracting officer is now circling the lot for the fourth time. They are looking at your car.`,
+    choices: [
+      { label: 'Move your car and wave them in', note: 'You will be late.', go: c => { addRel(c.office!, 4); return 'They waved back. They remembered you at the meeting. Relationship +4.'; } },
+      { label: 'Pretend you did not see', note: 'Eyes on your phone.', go: c => coin(0.5) ? 'They found a spot. You got away with it.' : (addRel(c.office!, -3), 'It was the CO for your meeting. They mentioned the parking twice. Relationship -3.') },
+    ] },
 ];
 const ROAD: QuirkDef[] = [
   { id: 'parking', need: 'home', title: () => 'A ticket at the Pentagon',
