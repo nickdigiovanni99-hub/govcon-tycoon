@@ -287,7 +287,10 @@ function open(gid: string, title: string, onDone: (mult: number) => void, practi
       const sl = (beat ? `<em class="qg-streak rec">${beat === 'You' ? 'You beat your own office record' : `Office record! You beat ${beat}. Team morale +1`}</em>` : '') + (dxp ? `<em class="qg-streak daily">${feat ? 'Featured game, double ' : 'Daily '}warmup +${dxp} XP</em>` : '') + (streak >= 2 ? `<em class="qg-streak">Hot streak ${streak}${bonus ? ` · +${bonus.toFixed(2)}` : ''}</em>` : prev >= 2 && streak === 0 ? `<em class="qg-streak off">Streak of ${prev} ended</em>` : '');
       stage.innerHTML = `<div class="qg-res"><b class="g-${grade.toLowerCase()}">${grade}</b><span>${Math.round(score * 100)}% · result ×${m.toFixed(2)}${pb ? ' · new best' : ''}</span>${sl}<button class="qg-go">Continue</button></div>`;
       sfx(m >= 1.15 ? 'win' : m >= 0.95 ? 'good' : 'bad'); if (m >= 1.35 || (beat && beat !== 'You')) confetti(r.querySelector('.qg-card'), 50);
-      const c = stage.querySelector('.qg-go') as HTMLElement; c.focus(); c.onclick = () => finish(m);
+      const c = stage.querySelector('.qg-go') as HTMLElement; c.focus(); let done = false; const go = () => { if (done) return; done = true; finish(m); }; c.onclick = go;
+      // keep the grind snappy: the result moves on by itself after a few seconds unless you are reading it
+      c.insertAdjacentHTML('afterend', '<i class="qg-auto"></i>'); let hold = false; stage.onmouseenter = () => { hold = true; stage.querySelector('.qg-auto')?.remove(); };
+      setTimeout(() => { if (!hold && !r.hidden) go(); }, 3200);
     });
   };
 }
@@ -311,6 +314,7 @@ function hireGame(eid: string) {
 const CSS = `
 .qg-best.rec{background:rgba(120,190,255,.16);color:#bfe0ff}.qg-streak.rec{color:#9fd3ff}
 .qg-mx{display:grid;gap:10px;justify-items:center}.qg-mxs{margin:0;font-weight:700;color:#bfe0ff}.qg-mxg{display:grid;grid-template-columns:repeat(3,96px);gap:8px}.qg-mxc{height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe8f5;font:600 14px system-ui;cursor:pointer;transition:background .12s,transform .12s}.qg-mxc.lit{background:#4a8fd9;color:#fff;transform:scale(1.06)}.qg-mxc.hit{background:#3fa96b;color:#fff}.qg-mxc.bad{background:#c4453c;color:#fff}
+.qg-auto{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.35);margin-top:8px;transform-origin:left;animation:qgAuto 3.2s linear forwards}@keyframes qgAuto{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 #qg{position:fixed;inset:0;z-index:58;display:grid;place-items:center;padding:16px;background:rgba(4,10,20,.6)}
 #qg[hidden]{display:none}
 #qg .qg-card{position:relative;overflow:hidden;width:min(640px,100%);background:#101d35;color:#eef2f8;border:1px solid #2c4470;border-radius:16px;padding:22px 24px;font:15px/1.5 "Public Sans",system-ui,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.5)}
