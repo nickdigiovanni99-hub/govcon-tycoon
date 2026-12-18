@@ -58,12 +58,12 @@ export function qgRecord(gid: string): QgRec | null {
   const S = G.S as any, staff = (S.employees || []).filter((e: any) => !e.founder && !e.cofounder);
   if (!staff.length) return null;
   const recs = S.qgRec || (S.qgRec = {}); let r: QgRec = recs[gid];
-  const name = () => staff[Math.floor(Math.random() * staff.length)].name.split(' ')[0];
-  if (!r) r = recs[gid] = { who: name(), v: 0.78 + Math.random() * 0.2, day: S.day };
+  const name = () => staff[Math.floor(G.rng.next() * staff.length)].name.split(' ')[0];
+  if (!r) r = recs[gid] = { who: name(), v: 0.78 + G.rng.next() * 0.2, day: S.day };
   // a perfect run scores 100%, so a staffer's record stays at or below 98%: always beatable (older saves had up to 120%)
   else if (r.who !== 'You' && r.v > 0.98) r.v = 0.98;
-  else if (r.who === 'You' && S.day - r.day >= 7 && r.v < 0.97 && Math.random() < 0.35) {
-    r = recs[gid] = { who: name(), v: Math.min(0.98, r.v + 0.01 + Math.random() * 0.03), day: S.day };
+  else if (r.who === 'You' && S.day - r.day >= 7 && r.v < 0.97 && G.rng.next() < 0.35) {
+    r = recs[gid] = { who: name(), v: Math.min(0.98, r.v + 0.01 + G.rng.next() * 0.03), day: S.day };
     log(`${r.who} took back the office record in a quick game. It's ${Math.round(r.v * 100)}% now.`);
   }
   return r;

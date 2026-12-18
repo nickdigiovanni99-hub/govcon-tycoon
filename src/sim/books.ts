@@ -255,7 +255,7 @@ export function termSheet() {
 export function acceptTermSheet() {
   const ts = termSheet(); if (ts.why) return ts.why;
   const S = G.S as any; post(S, { d: S.day, a: 'equity', pl: 0, cash: ts.amt, m: `Growth equity: ${Math.round(ts.stake * 1000) / 10}% of the company` });
-  S.ownership = (S.ownership ?? 1) * (1 - ts.stake); fin().raised = S.day;
+  S.ownership = (S.ownership ?? 1) * (1 - ts.stake); fin().raised = S.day; (S.prefs ||= []).push({ d: S.day, amt: ts.amt });
   log(`You closed a growth equity round: ${money(ts.amt)} for ${Math.round(ts.stake * 1000) / 10}% of the company${ts.board ? ', and the investor takes a board seat' : ''}.`, 'big'); return '';
 }
 export { ttm };

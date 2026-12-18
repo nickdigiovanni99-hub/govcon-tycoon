@@ -5,9 +5,11 @@ import { BALANCE as B, LEVELS } from '../config/balance';
 import { AGENCIES, COMPANY_PREFIX, COMPANY_SUFFIX, FUNCTIONS, SERVICES, type ServiceDomain } from '../config/content';
 import { clamp } from '../core/modifiers';
 import { post } from '../core/ledger';
-import { branchSeats, seatsUsed, ttm, addRep } from './derived';
+import { branchSeats, seatsUsed, ttm, addRep, staffChanged } from './derived';
 import { genCandidate, salaryFor } from './people';
 import { checkAchievements } from './achievements';
+import { itJoin } from './itops';
+import { buyer } from './opps';
 
 export function leaseOffice(id: string) {
   const S = G.S, o = OFFICES.find(x => x.id === id)!;
@@ -39,12 +41,13 @@ export function acquire(tid: string) {
   post(S, { d: S.day, a: 'acquisition', pl: 0, cash: -t.price, m: 'Acquired ' + t.name });
   const fte = Math.max(1, Math.round(t.size * 0.85));
   const c = { id: G.rng.id(), title: `${SERVICES[t.domain][0]} (acquired)`, agency: t.agency, tier: 'sb', annual: t.rev, months: 36, monthsDone: 6,
-    lcats: [{ fn: t.domain, n: fte }], selfDays: 0, cpars: [4, 4, 3], avgCpars: 3.7, prime: null, setAside: 'SB', startDay: S.day, badMonths: 0 };
+    lcats: [{ fn: t.domain, n: fte }], ctype: 'tm', office: buyer(t.agency).id, selfDays: 0, cpars: [4, 4, 3], avgCpars: 3.7, prime: null, setAside: 'SB', startDay: S.day, badMonths: 0 };
   S.contracts.push(c as any);
   for (let i = 0; i < t.size; i++) {
     const p = genCandidate(); p.fn = i === 0 ? 'pm' : t.domain; p.salary = salaryFor(p.fn, p.level, p.clearance);
-    p.mode = 'remote'; p.morale = 55; p.hiredDay = S.day; p.assign = i < fte ? 'c:' + c.id : FUNCTIONS[p.fn].ws; S.employees.push(p);
+    p.mode = 'remote'; p.morale = 55; p.hiredDay = S.day; p.assign = i < fte ? 'c:' + c.id : FUNCTIONS[p.fn].ws; S.employees.push(p); itJoin(p); // laptops and accounts on day one
   }
+  staffChanged();
   S.pastPerf.push({ title: t.name + ' legacy work', agency: t.agency, rating: 4 });
   S.acqTargets = S.acqTargets.filter(x => x.id !== tid); S.stats.acquisitions++;
   addRep(6);

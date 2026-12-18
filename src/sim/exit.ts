@@ -141,9 +141,14 @@ export function acceptOffer(id: string): string {
   const earnPaid = Math.round(o.earnout * Math.max(0, Math.min(1, (cover * v.ttm / Math.max(1, o.earnTarget) - 0.8) / 0.2)) / 1000) * 1000;
   const atClose = o.price - o.earnout, gross = atClose + earnPaid - fee;
   const table = capTable(), payouts = table.map(r => ({ who: r.who, kind: r.kind, share: r.share, amt: Math.round(gross * r.share) }));
+  // growth equity carries a 1x non-participating preference: in a low sale the investors take their money back first
+  { const pref = ((S.prefs || []) as any[]).reduce((a, p) => a + p.amt, 0), inv = payouts.find(p => p.kind === 'investor');
+    if (inv && pref > inv.amt) { const take = Math.min(gross, pref), others = payouts.filter(p => p !== inv), os = others.reduce((a, p) => a + p.share, 0) || 1;
+      inv.amt = Math.round(take); (inv as any).pref = true; for (const p of others) p.amt = Math.round((gross - take) * p.share / os);
+      log(`The growth investors used their liquidation preference and took ${money(take)} off the top.`, 'bad'); } }
   const mine = payouts.find(p => p.kind === 'you')?.amt || 0, myShare = table.find(r => r.kind === 'you')?.share || 0;
   // the earnout is not cash at close: your share of it arrives in four quarterly payments after you start again
-  const earnMine = Math.round(earnPaid * myShare), closeMine = Math.max(0, mine - earnMine);
+  const earnMine = Math.min(mine, Math.round(earnPaid * myShare)), closeMine = Math.max(0, mine - earnMine);
   const months = S.months as any[], peak = months.reduce((a: number, m: any, i: number) => Math.max(a, months.slice(Math.max(0, i - 11), i + 1).reduce((s: number, q: any) => s + (q.pl.revenue || 0), 0)), 0);
   const sum = { company: S.player.company, buyer: o.buyer, kind: o.kind, day: S.day, years: Math.round(S.day / 36) / 10, price: o.price, cashAtClose: atClose, earnout: o.earnout, earnPaid, earnTarget: o.earnTarget, fee,
     retention: o.retention, retain: o.retain, nonCompete: o.nonCompete, agencies: o.agencies, gross, payouts, proceeds: mine, proceedsClose: closeMine, earnMine, peakRev: Math.round(Math.max(peak, v.ttm)), ttm: Math.round(v.ttm),
