@@ -173,6 +173,11 @@ export function weeklyRecap() {
   if (d('recs') > 0) lines.push(`Office records broken: ${d('recs')}.`);
   if (d('ach') > 0) lines.push(`Achievements unlocked: ${d('ach')}.`);
   if (!lines.length) return;
+  { // a target for next week: the weakest office record someone else holds
+    const recs = Object.entries(S.qgRec || {}) as [string, any][], mine = recs.filter(([, r]) => r.who === 'You').length;
+    const easy = recs.filter(([, r]) => r.who !== 'You').sort((a, b) => a[1].v - b[1].v)[0], nm = (globalThis as any).__qgName || ((g: string) => g);
+    if (easy) lines.push(`You hold ${mine} office record${mine === 1 ? '' : 's'}. Easiest one to take next: ${nm(easy[0])}, held by ${easy[1].who} at ${Math.round(easy[1].v * 100)}%.`);
+  }
   if (w.cash != null) { const dc = d('cash'), dr = Math.round(d('rep')), dh = d('heads'); lines.push(`Cash ${dc >= 0 ? 'up' : 'down'} ${money(Math.abs(dc))}${dr ? `, reputation ${dr > 0 ? '+' : ''}${dr}` : ''}${dh ? `, headcount ${dh > 0 ? '+' : ''}${dh} (now ${now.heads})` : ''}.`); }
   { const star = (S.employees as any[]).filter(e => !e.cof && (e.cpUp ?? -999) >= S.day - 7).sort((a, b) => b.skill - a.skill)[0]; if (star) lines.push(`Shout-out: ${star.name} leveled up to skill ${star.skill} this week.`); }
   sendMail({ t: 'note', f: 'x:GovOS|Weekly recap', s: `Your week: ${lines.length} things moved`, h: 7.5, b: lines.join('\n') + '\n\nNew weekly challenges are up in the Founder app.' });
