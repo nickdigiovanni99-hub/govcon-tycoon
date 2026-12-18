@@ -108,7 +108,7 @@ export function mailParts(w) {
   const unread = un(() => true), nfile = all.filter(it => it.sim?.att && !st.arch[it.id]).length;
   const side = `<p class="oside-h">Mailboxes</p>${sideItem('box', 'inbox', 'Inbox', I.inbox, box === 'inbox', cnt(unread, true))}${sideItem('box', 'unread', 'Unread', I.unread, box === 'unread')}${nfile || box === 'tofile' ? sideItem('box', 'tofile', 'To file', I.clip, box === 'tofile', cnt(nfile, true)) : ''}${sideItem('box', 'arch', 'Archive', I.archive, box === 'arch')}
     <p class="oside-h">Filters</p>${BOXES.map(([k, n, g]) => sideItem('box', k, n, g, box === k, cnt(un(it => inBox(it, k, st))))).join('')}
-    <p class="oside-h">Notices</p>${sideItem('box', 'sys', 'All notices', I.doc, box === 'sys', cnt(un(it => !!it.sys)))}${SYS_LABELS.map(([f, c]) => `<button class="oside-i sub ${box === 'from:' + f ? 'on' : ''}" data-os="box" data-v="from:${esc(f)}"><i class="odot" style="--c:${c}"></i><span>${esc(f)}</span>${cnt(un(it => it.from === f && !!it.sys))}</button>`).join('')}`;
+    <p class="oside-h">Notices</p>${sideItem('box', 'sys', 'All notices', I.doc, box === 'sys', cnt(un(it => !!it.sys)))}${SYS_LABELS.map(([f, c]) => `<button class="oside-i sub ${box === 'from:' + f ? 'on' : ''}" data-os="box" data-v="from:${esc(f)}"><i class="odot" style="--c:${c}"></i><span class="oside-t" title="${esc(f)}">${esc(f)}</span>${cnt(un(it => it.from === f && !!it.sys))}</button>`).join('')}`;
   // threads: one row per conversation, newest message on top
   const groups: { th: string; its: Item[] }[] = [], by = new Map<string, { th: string; its: Item[] }>();
   for (const it of list) { let g = by.get(it.th); if (!g) { by.set(it.th, g = { th: it.th, its: [] }); groups.push(g); } g.its.push(it); }
