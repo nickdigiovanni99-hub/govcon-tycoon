@@ -1094,7 +1094,7 @@ export function onDeskClick(ev) {
     case 'loan': { const [t, v] = id.split('|'); const r = A.takeLoan(t, +v); if (r) A.toast(r, 'bad'); break; }
     case 'payoff': { const r = A.payoffLoan(id); if (r) A.toast(r, 'bad'); break; }
     case 'issue': { const [i, c] = id.split('|'); const r = A.resolveIssue(i, +c); if (r) A.toast(r, 'bad'); break; }
-    case 'factor': { const m = A.factorInvoices(); if (m) A.toast(m, 'bad'); break; }
+    case 'factor': { const m = A.factorInvoices(id || undefined); if (m) A.toast(m, 'bad'); break; }
     case 'mg': openMinigame(id); return;
     case 'finday': FIN_DAY = FIN_DAY === +id ? null : +id; break;
     case 'applyveh': applyForVehicle(id); APP = 'pipe'; break;

@@ -42,16 +42,24 @@ export function bonusEveryone(amt: number) {
 
 // Invoice factoring: sell unpaid government invoices to a factor for cash today.
 // The fee is 1.5% plus 1% per 10 days the invoice still had to run. Common for small contractors bridging payroll.
-export function factorQuote() {
-  const S = S_(), open = (S.arq || []).filter((x: any) => x.due > S.day);
+/** The customer an invoice bills: its contract's buying office, or its agency. */
+function invCust(x: any) { const c = S_().contracts.find((k: any) => k.id === x.c) as any; return c ? (c.office || c.agency || '') : ''; }
+/** A factoring quote for every open invoice, or only one customer's (cust = buying office or agency id). */
+export function factorQuote(cust?: string) {
+  const S = S_(), open = (S.arq || []).filter((x: any) => x.due > S.day && !x.u && (!cust || invCust(x) === cust));
   let face = 0, fee = 0;
   for (const x of open) { face += x.amt; fee += x.amt * (0.015 + 0.01 * (x.due - S.day) / 10) * (hasPerk('cleanBooks') ? 0.5 : 1) * (hasCap('treasury') ? 0.7 : 1); }
   return { face: Math.round(face * 100) / 100, fee: Math.round(fee * 100) / 100, n: open.length };
 }
-export function factorInvoices() {
-  const S = S_(), q = factorQuote();
-  if (q.face < 1000) return 'There are no unpaid invoices worth factoring.';
-  S.arq = (S.arq || []).filter((x: any) => x.due <= S.day);
+/** Open invoices grouped by customer, biggest first, each with its own factoring quote. */
+export function factorByCustomer() {
+  const S = S_(), ids = new Set<string>(); for (const x of (S.arq || []) as any[]) if (x.due > S.day && !x.u) ids.add(invCust(x));
+  return [...ids].map(id => ({ id, ...factorQuote(id) })).filter(q => q.face >= 1000).sort((a, b) => b.face - a.face);
+}
+export function factorInvoices(cust?: string) {
+  const S = S_(), q = factorQuote(cust || undefined);
+  if (q.face < 1000) return cust ? 'That customer has no unpaid invoices worth factoring.' : 'There are no unpaid invoices worth factoring.';
+  S.arq = (S.arq || []).filter((x: any) => x.due <= S.day || x.u || (!!cust && invCust(x) !== cust));
   S.ar = Math.round(S.arq.reduce((a: number, x: any) => a + x.amt, 0) * 100) / 100;
   post(S, { d: S.day, a: 'collections', pl: 0, cash: q.face, m: `Invoices sold to a factor (${q.n})` });
   post(S, { d: S.day, a: 'interest', pl: -q.fee, cash: -q.fee, m: 'Factoring fee' });
