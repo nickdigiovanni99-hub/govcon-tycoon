@@ -241,7 +241,7 @@ export class CarSys {
     const s = this.c3.st, sp = this.spec, own = this.owned(), c = own ? this.cond() : null;
     const tank = c ? (A.TANK[c.model] || 15) : 1;
     return {
-      speed: s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h), rpm: s.rpm, redline: sp?.redline || 6500, gear: s.gear, manual: s.manual, on: s.engineOn || this.crankT > 0,
+      limit: (this as any).limit || 0, speed: s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h), rpm: s.rpm, redline: sp?.redline || 6500, gear: s.gear, manual: s.manual, on: s.engineOn || this.crankT > 0,
       fuel: c ? c.fuel / tank : 1, temp: c ? c.temp : 195, odo: c ? c.odo : 0, trip: this.trip, warn: c ? A.carWarnings(c) : [], dmg: c ? c.dmg : { front: 0, rear: 0, left: 0, right: 0 },
       tcs: s.tcsT > 0, abs: s.absT > 0, limiter: s.limiter, hb: s.hb > 0.5, denied: s.denied > 0, engine: sp ? `${sp.engine} · ${sp.drive === 'f' ? 'FWD' : sp.drive === 'r' ? 'RWD' : 'AWD'} · ${ratings(sp, (this.mods().tq || 1)).hp} hp` : '',
       tyresFlat: !!c && c.broken === 'flat', taxi: !own,

@@ -248,10 +248,25 @@ export function roadside(c: CarCond, kind: 'fuel' | 'jump' | 'tow' | 'spare'): s
   const e = pay(P.tow, 'Tow to Potomac Auto Care'); if (e) return e; return '';
 }
 
+/** Police-written speeding tickets in the last year (camera tickets are fines only and never touch insurance). */
+export function recentStops(): number { const S = S_() as any; return (S.tickets || []).filter((t: any) => t.k === 'police' && S.day - t.d < 365).length; }
 /** Insurance premium per month for a car. */
 export function insurance(c: CarCond) {
   const S = S_(), recent = c.claims > 0 && S.day - c.claimDay < 365 ? c.claims : 0;
-  return r2(58 + price(c.model) * 0.0011 * (1 + c.up.engine * 0.08) + recent * 32);
+  return r2(58 + price(c.model) * 0.0011 * (1 + c.up.engine * 0.08) + recent * 32 + recentStops() * 24);
+}
+/** D.C.-style fines by how far over the limit you were. */
+export function ticketFine(over: number, kind: 'camera' | 'police') { const f = over <= 15 ? 100 : over <= 20 ? 150 : over <= 25 ? 250 : 400; return kind === 'police' ? f + 50 : f; }
+/** A speeding ticket from a speed camera (mailed, fine only) or a police stop (fine plus higher insurance). */
+export function speedTicket(kind: 'camera' | 'police', mph: number, limit: number) {
+  const S = S_() as any, over = Math.round(mph - limit), fine = ticketFine(over, kind);
+  (S.tickets ||= []).push({ d: S.day, k: kind, mph: Math.round(mph), lim: limit, fine }); if (S.tickets.length > 40) S.tickets.shift();
+  payPersonal(fine, kind === 'camera' ? `Speed camera ticket: ${Math.round(mph)} in a ${limit}` : `Speeding ticket: ${Math.round(mph)} in a ${limit}`);
+  const n = recentStops();
+  if (kind === 'camera') { log(`Speed camera ticket in the mail: ${Math.round(mph)} mph in a ${limit} zone, ${money(fine)}.`, 'bad'); toast(`Speed camera flash: ${Math.round(mph)} in a ${limit}. ${money(fine)} ticket.`, 'bad'); }
+  else { log(`Pulled over for ${Math.round(mph)} mph in a ${limit}: ${money(fine)} fine. Car insurance goes up $24 a month for a year${n >= 2 ? ` (${n} stops this year)` : ''}.`, 'bad');
+    toast(`Pulled over: ${Math.round(mph)} in a ${limit}. ${money(fine)} fine, insurance up.`, 'bad'); }
+  return fine;
 }
 export const registration = (model: string) => REG[model] || 95;
 /** Month close: insurance on every car you own, registrations that came due. */

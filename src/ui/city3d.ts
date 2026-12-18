@@ -3,7 +3,7 @@
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
 import { sfx } from './audio';
-import { G, gameDate } from '../api';
+import { G, gameDate, speedTicket } from '../api';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -247,7 +247,7 @@ export class City3D {
     const tint = ['#a33b32', '#d9d6cf', '#1d1f23', '#8a9099', '#2f5d50', '#3d5677', '#c46a3c', '#e9e6df', '#2f4a6b', '#7a2230', '#5c6670', '#f1efe9'];
     for (let k = 0; k < n; k++) {
       let m = mix[k % mix.length]; if (!ok.includes(m)) m = ok[k % ok.length];
-      const o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
+      const o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o); o.userData.model = m;
       if (!this.traffic) { this.traffic = new Traffic(this.net); this.traffic.onHonk = c => { if (Math.hypot(c.x - this.st.x, c.z - this.st.z) < 45) sfx('horn'); }; }
       this.ai.push(this.traffic.add(o, this.st.x, this.st.z, k)); // ROADS
     }
@@ -325,6 +325,46 @@ export class City3D {
     if (u.wheels) for (const w of u.wheels as THREE.Object3D[]) { w.rotation.y = w.userData.front ? -s.steer : 0; w.rotation.z = -(w.userData.front ? s.spinF : s.spinR); }
     if (u.tail) (u.tail as THREE.MeshStandardMaterial).emissiveIntensity = s.braking ? 1.7 : 0.35 + this.night() * 0.9;
     this.carSys.after(dt, sp); // [cars] wear, damage, breakdowns, smoke, engine sound
+    this.enforce(dt);
+  }
+  // ---------- speed limits, speed cameras and police ----------
+  limitMph = 25; cams: { x: number; y: number; z: number; last: number }[] | null = null; overT = 0; stopCool = 0;
+  enforce(dt: number) {
+    const net = (this as any).net, s = this.st; if (!net || !net.surfaceAt) return;
+    const r = net.surfaceAt(s.x, s.z, s.y), e = r && r.edge;
+    if (e) this.limitMph = e.struct === 'tunnel' ? 30 : ({ local: 25, avenue: 30, parkway: 40, freeway: 55, ramp: 35 } as any)[e.cls] || 25;
+    (this.carSys as any).limit = e ? this.limitMph : (this.carSys as any).limit || 0;
+    if (!this.carSys.owned || !this.carSys.owned()) return; // taxis and rentals: the driver's problem
+    if (!this.cams) this.buildCams(net);
+    const mph = Math.abs(s.speed) * 2.237, over = mph - this.limitMph, now = this.roadT;
+    // speed cameras flash at 11+ over, like D.C.'s
+    for (const c of this.cams!) if (Math.abs(c.x - s.x) < 14 && Math.abs(c.z - s.z) < 14 && Math.abs(c.y - s.y) < 4 && over > 10 && now - c.last > 60) {
+      c.last = now; speedTicket('camera', mph, this.limitMph); this.camFlash();
+    }
+    // a police car that sees you 20+ over for a moment pulls you over
+    this.stopCool = Math.max(0, this.stopCool - dt);
+    const cop = over > 20 && (this.ai as any[]).some(a => a.o.userData.model === 'police' && Math.hypot(a.x - s.x, a.z - s.z) < 70);
+    this.overT = cop ? this.overT + dt : 0;
+    if (this.overT > 1.5 && this.stopCool <= 0) { this.overT = 0; this.stopCool = 180; speedTicket('police', mph, this.limitMph); s.vx *= 0.3; s.vz *= 0.3; sfx('bad'); }
+  }
+  buildCams(net: any) {
+    this.cams = [];
+    const poleM = new THREE.MeshStandardMaterial({ color: '#7d848c', roughness: 0.5, metalness: 0.4 }), boxM = new THREE.MeshStandardMaterial({ color: '#2a2e34', roughness: 0.6 });
+    const pole = new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), box = new THREE.BoxGeometry(0.5, 0.45, 0.7);
+    let k = 0;
+    for (const e of net.edges) {
+      if ((e.struct && e.struct !== 'grade') || (e.cls !== 'avenue' && e.cls !== 'parkway') || e.len < 60) continue;
+      if ((k++ % 5) !== 2) continue;
+      const q = net.at(e, e.len * 0.5, (e.width || 10) / 2 + 1.2), mid = net.at(e, e.len * 0.5, 0);
+      const g = new THREE.Group(), p = new THREE.Mesh(pole, poleM), b = new THREE.Mesh(box, boxM);
+      p.position.y = 1.7; b.position.set(0, 3.3, 0); g.add(p, b); g.position.set(q.x, q.y, q.z); g.rotation.y = -Math.atan2(q.dz, q.dx);
+      this.scene.add(g); this.cams.push({ x: mid.x, y: mid.y, z: mid.z, last: -999 });
+    }
+  }
+  camFlash() {
+    let f = document.getElementById('camFlash');
+    if (!f) { f = document.createElement('div'); f.id = 'camFlash'; f.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;z-index:40;opacity:0;transition:opacity .5s'; document.body.appendChild(f); }
+    f.style.transition = 'none'; f.style.opacity = '0.55'; requestAnimationFrame(() => { f!.style.transition = 'opacity .5s'; f!.style.opacity = '0'; });
   }
   night() { return this.sky ? this.sky.lightsOn : 0; } // [atmos] street lights on: c3/sky.ts
   // ---------- frame ----------

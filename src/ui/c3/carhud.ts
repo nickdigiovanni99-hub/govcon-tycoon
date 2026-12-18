@@ -5,7 +5,7 @@
 export interface HudData {
   speed: number; rpm: number; redline: number; gear: number; manual: boolean; on: boolean;
   fuel: number; temp: number; odo: number; trip: number; warn: string[]; dmg: { front: number; rear: number; left: number; right: number };
-  tcs: boolean; abs: boolean; limiter: boolean; hb: boolean; denied: boolean; engine: string; tyresFlat: boolean; taxi: boolean;
+  limit?: number; tcs: boolean; abs: boolean; limiter: boolean; hb: boolean; denied: boolean; engine: string; tyresFlat: boolean; taxi: boolean;
 }
 const RED = '#ff4b3a', AMBER = '#ffb321', DIM = 'rgba(255,255,255,0.12)';
 const LIGHTS: Record<string, { t: string; c: string }> = {
@@ -49,7 +49,15 @@ export function drawCarHud(g: CanvasRenderingContext2D, cw: number, ch: number, 
   g.fillStyle = 'rgba(255,255,255,0.5)'; g.font = '600 9px "Public Sans", sans-serif'; g.fillText('x1000 rpm', cx, cy + 34);
   // ---- speed ----
   const mph = Math.round(Math.abs(d.speed) * 2.237);
-  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 46px "Public Sans", sans-serif'; g.fillText(String(mph), 238, 58);
+  const lim = d.limit || 0, speeding = lim > 0 && mph > lim + 10;
+  g.textAlign = 'right'; g.fillStyle = speeding ? (Math.sin(t * 8) > 0 ? '#ff6b5a' : '#ffb0a6') : '#fff'; g.font = '800 46px "Public Sans", sans-serif'; g.fillText(String(mph), 238, 58);
+  // the posted speed limit, as a little U.S. sign above the panel's right corner
+  if (lim > 0 && !d.taxi) {
+    const sx = W - 52, sy = -70;
+    g.fillStyle = '#fff'; round(g, sx, sy, 44, 58, 5); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 2; round(g, sx + 3, sy + 3, 38, 52, 3); g.stroke();
+    g.fillStyle = '#111'; g.textAlign = 'center'; g.font = '800 8px "Public Sans", sans-serif'; g.fillText('SPEED', sx + 22, sy + 14); g.fillText('LIMIT', sx + 22, sy + 23);
+    g.font = '800 22px "Public Sans", sans-serif'; g.fillText(String(lim), sx + 22, sy + 42);
+  }
   g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = '700 12px "Public Sans", sans-serif'; g.fillText('MPH', 244, 68);
   // gearbox mode
   g.font = '700 11px "Public Sans", sans-serif'; const modes = d.manual ? ['M'] : ['P', 'R', 'N', 'D'];
