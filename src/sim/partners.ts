@@ -1,5 +1,6 @@
 // Big primes and their executives. Relationships with each prime's growth executive decide
 // whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
+import { addXp } from './career';
 import { G, log, toast, changed, money } from './ctx';
 import { qgMult } from './quickgames';
 import { mealBlock, mealTake } from './meals';
@@ -134,6 +135,7 @@ export function propose(): PartnerDecision | null {
   if (r >= 20) kinds.push('seat', 'seat');
   if (r >= 35) kinds.push('exclusive', 'drop');
   if (r >= 60) kinds.push('equity');
+  if (r >= 30 && !(S.mpp && S.mpp.until > S.day)) kinds.push('mpp');
   const kind = rng.pick(kinds);
   const base = { id: rng.id(), co, kind, until: S.day + 10 };
   if (kind === 'poach') {
@@ -157,6 +159,11 @@ export function propose(): PartnerDecision | null {
     return { ...base, title: `${co} offers ${n} seat${n > 1 ? 's' : ''} on a ${b.short} program`,
       text: `${p.exec} calls: "We are adding ${n} ${noun}${n > 1 ? 's' : ''} on our ${b.short} program and want your company to fill ${n > 1 ? 'them' : 'it'}. ${months} months, time and materials, about ${money(annual)} a year to you. You'd have about 30 days to get people in the seats."`,
       options: [{ label: `Take the ${n > 1 ? `${n} seats` : 'seat'}`, note: `A ${months}-month subcontract under ${co}: staff it to keep CPARS strong, and it becomes past performance. Relationship +6.` }, NEG_OPT(r, 'a higher rate'), { label: 'Pass this time', note: 'Relationship -2.' }], data: { fn, n, months, annual, office: b.id, agency: b.agency, acts: ['yes', 'neg', 'no'] } };
+  }
+  if (kind === 'mpp') {
+    return { ...base, title: `${co} offers to be your SBA mentor`,
+      text: `${p.exec} calls: "We'd like to sponsor you in the SBA Mentor-Protege Program. Two years: we coach your team, and when we bid together as a joint venture you keep your small business status on set-asides."`,
+      options: [{ label: 'Sign the mentor-protege agreement', note: `Two years. Bids teamed with ${co} get a joint-venture bonus, reputation +1, relationship +8.` }, { label: 'Not right now', note: 'Relationship -2.' }] };
   }
   if (kind === 'exclusive') {
     const rival = rng.pick(PRIMES.filter(c => c !== co));
@@ -272,6 +279,9 @@ export function decide(id: string, choice: number, m = 1): string {
     const o = S.opps.find((x: any) => x.id === d.data.oid); if (!o) return 'That pursuit is gone.';
     if (yes) { o.tier = 'sub'; o.prime = d.co; o.value = Math.round(o.value * (d.data.share || 0.3)); o.capture = Math.max(o.capture, 55); o.setAside = 'Sub'; o.lcats = o.lcats.map((l: any) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) })); addPrel(d.co, 8); log(`You joined ${d.co}'s team on ${o.title}.`, 'good'); }
     else { addPrel(d.co, -8); o.rivalPrime = d.co; log(`You will compete with ${d.co} on ${o.title}.`); }
+  } else if (d.kind === 'mpp') {
+    if (yes) { S.mpp = { co: d.co, until: S.day + 720 }; addPrel(d.co, 8); S.rep = Math.min(100, S.rep + 1); addXp(40, 'Signed a mentor-protege agreement'); log(`You signed an SBA mentor-protege agreement with ${d.co}. Team with them on bids for a joint-venture bonus.`, 'big'); }
+    else { addPrel(d.co, -2); log(`You passed on ${d.co}'s mentor-protege offer.`); }
   } else if (d.kind === 'equity') {
     if (yes) { post(S, { d: S.day, a: 'equity', pl: 0, cash: d.data.amt, m: `Equity investment from ${d.co} (20%)` }); S.ownership = (S.ownership ?? 1) * 0.8; addPrel(d.co, 10); log(`${d.co} invested ${money(d.data.amt)} for 20%. You now own ${Math.round(S.ownership * 100)}% of the company.`, 'big'); }
     else log(`You turned down ${d.co}'s investment.`);

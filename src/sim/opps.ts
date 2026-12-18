@@ -164,6 +164,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W.ghost);
     if ((opp.meets || 0) >= 2) b.add('You know the customer\'s pain points', W.painPoints);
     if (opp.team) { const ws = (opp as any).ws ?? 0.3; b.add(`Teamed with ${opp.team} (${Math.round(ws * 100)}% workshare)`, Math.round(W.teamed * (0.6 + ws * 4 / 3) * 10) / 10 + (pp < opp.reqPP ? W.ppEach : 0)); }
+    { const mp = (S as any).mpp; if (mp && mp.until > S.day && opp.team === mp.co) b.add(`Mentor-protege joint venture with ${mp.co}`, 4); }
     const kp = opp.kp && S.employees.find(e => e.id === opp.kp);
     if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})${kpw > 1 ? ', scored hard on an HTRO buy' : ''}`, (kp.skill >= 6 ? W.keyPersonnel : W.keyPersonnel / 2) * kpw);
     else if (opp.value >= W.kpMinValue && opp.tier !== 'micro' && opp.tier !== 'sub' && !hasPerk('founderKP')) b.add('No key personnel named', W.noKeyPersonnel * kpw);
