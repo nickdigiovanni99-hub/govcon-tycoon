@@ -292,6 +292,26 @@ const MORE: QuirkDef[] = [
       { label: 'Team walk at lunch', note: 'A long lunch. Good photos.', go: () => { moraleAll(3); return 'Great photos, one lost sunglasses. Morale +3.'; } },
       { label: 'Not this year', note: 'Deadlines.', go: () => 'The blossoms bloomed anyway.' },
     ] },
+  { id: 'certpass', need: 'emp', title: c => `${first(c.e)} passed the exam`,
+    text: c => `${c.e!.name} just passed a certification exam they have been studying for since spring. They are walking around the office holding the printout like a newborn.`,
+    choices: [
+      { label: 'Spot bonus, $500', note: 'Rewards the grind.', go: c => { coSpend(500, `Certification bonus: ${c.e!.name}`); moraleOf(c.e, 8); moraleAll(1); return `${first(c.e)} framed the printout. Their morale +8, and three people asked about the study guide.`; } },
+      { label: 'Cake in the break room', note: '$40.', go: c => { coSpend(40, 'Certification cake'); moraleOf(c.e, 4); return `"CONGRATS ON YOUR CERTIFICTION" (sic). ${first(c.e)} loved it anyway. Morale +4.`; } },
+      { label: 'A nice Slack message', note: 'Free.', go: c => { moraleOf(c.e, 1); return `Forty-one emoji reactions. ${first(c.e)} hoped for a little more.`; } },
+    ] },
+  { id: 'marathon', need: 'emp', title: c => `${first(c.e)} is running a marathon`,
+    text: c => `${c.e!.name} is running the Marine Corps Marathon for charity and asked if the company would sponsor them.`,
+    choices: [
+      { label: 'Sponsor them, $250', note: 'Good cause, good look.', go: c => { coSpend(250, 'Charity marathon sponsorship'); moraleOf(c.e, 6); rep(1); return `${first(c.e)} finished in 4:12 wearing your logo. Rep +1.`; } },
+      { label: 'Cheer at mile 20', note: 'Sunday morning, but worth it.', go: c => { moraleOf(c.e, 8); S_().energy = Math.max(0, S_().energy - 5); return `They saw your sign at mile 20 and nearly cried. Morale +8.`; } },
+      { label: 'Wish them luck', note: 'Free.', go: c => { moraleOf(c.e, 1); return `${first(c.e)} finished. Nobody from the company was there.`; } },
+    ] },
+  { id: 'remotecat', need: 'emp', title: c => `${first(c.e)}'s cat joined the call`,
+    text: c => `During a call with the CO, ${c.e!.name}'s cat walked across the keyboard and unmuted them mid-sneeze. The CO is now asking about the cat's name.`,
+    choices: [
+      { label: 'Make the cat the mascot', note: 'Brand moment.', go: c => { moraleAll(2); rep(1); return 'The cat now has a badge photo. The CO asks about it every meeting. Morale +2, rep +1.'; } },
+      { label: 'Remind everyone about mute', note: 'Professionalism.', go: c => { moraleOf(c.e, -2); return 'Everyone is muted now. Forever. Morale -2.'; } },
+    ] },
   { id: 'lunchlearn', need: 'staff', title: () => 'Lunch and learn',
     text: () => 'Someone volunteered to run a lunch and learn on "Acronyms of the FAR, Part 1 of 9." Attendance depends entirely on the food.',
     choices: [
