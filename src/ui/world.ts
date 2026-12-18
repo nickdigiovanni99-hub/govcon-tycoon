@@ -2,7 +2,7 @@
 // GovCon Tycoon: world mode. Pre-rendered isometric scenes (Blender) with depth-sorted
 // prop sprites and tinted character sprites walking in world metres.
 import * as A from '../api';
-import { qgName } from './quickgames';
+import { qgName, playPractice } from './quickgames';
 import { UI } from './hooks';
 import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { RB_DRESS } from '../config/rboutfits';
@@ -170,6 +170,8 @@ function empDialog(e) {
     UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: `You walked ${e.name.split(' ')[0]} around the floor: who sits where, which conference room has the working TV, and where the good coffee is.\n\nThey look a lot less lost. Morale +4.`, choices: [] });
   } });
   if (e.ready != null && !e.cof && !A.promoBlock(e)) choices.unshift({ label: 'Promote them', fn: () => { const r = A.promote(e.id); UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: r || `They are now ${titleOf(e)}. They look like they might cry. In a good way.` }); } });
+  { const f = e.name.split(' ')[0], r = (G.S as any).qgRec || {}, gid = Object.keys(r).find(k => r[k] && r[k].who === f);
+    if (gid) choices.push({ label: `Challenge their ${qgName(gid)} record (${Math.round(r[gid].v * 100)}%)`, fn: () => playPractice(gid, `${f} bets you can't beat ${Math.round(r[gid].v * 100)}%`) }); }
   if (!joked) choices.push({ label: 'Tell a dad joke', fn: () => {
     W.joked[tk] = 1; const J = ['Why did the contracting officer bring a ladder? To reach the ceiling price.', 'I would tell you a joke about the FAR, but it has 53 parts.', 'What do you call a proposal with no win themes? A Tuesday.', 'Why do program managers love trains? Critical path.'];
     const j = pick(J), hit = Math.random() < (tr === 'hothead' ? 0.35 : tr === 'teamPlayer' || tr === 'mentor' ? 0.85 : 0.6);

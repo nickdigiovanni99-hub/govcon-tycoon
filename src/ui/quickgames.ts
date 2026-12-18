@@ -527,6 +527,8 @@ export function playQG(gid: string, title: string, onDone: (mult: number) => voi
   open(gid, title, onDone);
 }
 export const qgName = (gid: string) => GAMES[gid]?.name || gid;
+/** Rematch a game for its office record (no XP), e.g. when a staffer challenges you. */
+export function playPractice(gid: string, title = 'Rematch for the office record') { if (GAMES[gid] && !qgOpen()) open(gid, title, () => A.changed(), true); }
 export function arcadeCard(): string {
   const S = A.G.S as any, b = best(), d = S.qgDay || {};
   const rows = Object.values(GAMES).map(g => {
