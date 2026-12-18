@@ -302,6 +302,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
     ['Intel grab', 'Researching an office. Grab the useful documents as they flash up and leave the red folders alone. A sharp run builds more relationship and intel.'],
     ['Win themes', 'Solution workshops. The customer lights up their hot buttons in order; click them back. Each clean round adds one more. A sharp run builds more capture and a bigger proposal head start.'],
+    ['Partner data calls and contract calls', 'Answering a partner data call yourself plays Red pen, and stepping in yourself on a contract problem plays Ticket triage. A sharp run means a stronger answer and extra goodwill.'],
     ['Keep it flowing (negotiations)', 'Countering a partner seat offer plays the same calm-conversation game. A sharp run raises the odds they agree by up to 25 points.'],
     ['Badge in', 'Visiting an agency. Pull phones, smartwatches, USB sticks and earbuds off the security belt before they reach the end. A sharp run builds more relationship.'],
     ['Read the room', 'Meetings, lunches, networking, partners and LinkedIn. Land your line while the marker is in the green zone.'],
