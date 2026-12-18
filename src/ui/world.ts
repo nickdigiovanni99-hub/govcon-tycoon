@@ -137,6 +137,9 @@ const LOGIC = {
   },
 };
 function empDialog(e) {
+  // if they have something waiting on you (raise ask, rival offer, feud), that is what they bring up
+  const iss = A.openIssues().find(i => { const d = i.data || {}; return d.eid === e.id || d.a === e.id || d.b === e.id; });
+  if (iss) return { text: `${iss.title}\n\n${iss.text}`, choices: [...iss.options.map((o, k) => ({ label: o.label, fn: () => { const r = A.resolveIssue(iss.id, k); if (r) A.toast(r, 'bad'); } }))] };
   const mood = e.morale > 75 ? 'happy' : e.morale > 50 ? 'steady' : e.morale > 30 ? 'frustrated' : 'about to quit';
   const lines = {
     happy: ['Honestly, best job I have had. The team is great.', 'Things are moving. I like that you are building something real.', 'I told my old boss about this place. He asked if we are hiring.', 'The customer said thank you today. Out loud. In a meeting.', 'I actually look forward to Mondays now. Do not tell anyone.'],
