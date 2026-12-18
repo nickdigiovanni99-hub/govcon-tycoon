@@ -168,6 +168,14 @@ function empDialog(e) {
   const say = NEW.length && Math.random() < 0.85 ? pick(NEW) : CAR.length && Math.random() < 0.6 ? pick(CAR) : Math.random() < 0.35 ? pickQuip({ fn: e.fn }) : Math.random() < 0.5 && TL.length ? pick(TL) : pick(lines[mood]);
   const tk = G.S.day + ':' + e.id, joked = (W.joked ||= {})[tk];
   const choices = [{ label: 'Check in', fn: () => doAction('talk', e.id) }, ...socialChoices(e)];
+  if (!e.cof && (e.askDay == null || G.S.day - e.askDay >= 7)) choices.push({ label: 'Ask what would make work better', fn: () => {
+    e.askDay = G.S.day; e.morale = clamp(e.morale + 1, 0, 100); A.changed && A.changed();
+    const parts = (A.moraleTarget(e).parts || []).filter(x => x.kind === 'add' && x.label !== 'Baseline');
+    const low = parts.filter(x => x.value < 0).sort((a, b) => a.value - b.value)[0], high = parts.filter(x => x.value > 0 && x.label !== 'HR team').sort((a, b) => b.value - a.value)[0];
+    const f = e.name.split(' ')[0];
+    const text = (low ? `"Honestly? ${low.label}. That is the thing that wears on me."` : `"Not much, honestly. I like it here."`) + (high ? ` "What I like most: ${high.label.charAt(0).toLowerCase() + high.label.slice(1)}."` : '') + `\n\n${f} seems glad you asked. Morale +1.`;
+    UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text });
+  } });
   if (newbie && !e.welcomed) choices.unshift({ label: 'Show them around', fn: () => {
     e.welcomed = G.S.day; e.morale = clamp(e.morale + 4, 0, 100); if (e.rap != null) e.rap += 1; A.changed && A.changed();
     UI.showDialog({ name: e.name, role: titleOf(e), look: e.look, text: `You walked ${e.name.split(' ')[0]} around the floor: who sits where, which conference room has the working TV, and where the good coffee is.\n\nThey look a lot less lost. Morale +4.`, choices: [] });
