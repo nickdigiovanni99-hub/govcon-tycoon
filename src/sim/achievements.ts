@@ -39,6 +39,8 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'protege',  name: 'Protege',           how: 'Sign an SBA mentor-protege agreement', test: s => !!(s as any).mpp },
   { id: 'kudos',    name: 'Star maker',        how: 'Win the agency team award for one of your people', test: s => (fun(s).kudos || 0) >= 1 },
   { id: 'seasons',  name: 'All four seasons',  how: 'Handle a seasonal office moment in spring, summer, fall and winter', test: s => [['q:march', 'q:spring'], ['q:july4'], ['q:halloween', 'q:thanksgiving'], ['q:holidayparty', 'q:whiteelephant', 'q:snowday', 'q:resolutions', 'q:valentine']].every(g => g.some(k => fun(s)[k])) },
+  { id: 'road',     name: 'Road warrior',      how: 'Handle six different moments while traveling', test: s => ['q:flight', 'q:hotel', 'q:rental', 'q:tsa', 'q:seatmate', 'q:hotelbar'].filter(k => fun(s)[k]).length >= 6 },
+  { id: 'officelore', name: 'Office lore',     how: 'Handle twenty different office moments', test: s => Object.keys(fun(s)).filter(k => k.startsWith('q:')).length >= 20 },
   { id: 'habit',    name: 'Creature of habit', how: 'Warm up in the quick games 7 days in a row', test: s => ((s as any).qgDayBest || 0) >= 7 },
   { id: 'variety',  name: 'Jack of all trades', how: 'Warm up on 5 different quick games in one day', test: s => !!fun(s).variety },
   { id: 'socialite', name: 'Social butterfly',  how: 'Score Flawless in Name game, Reply fast and Wait for it', test: s => ['names', 'replies', 'pause'].every(g => fun(s)['qf:' + g] != null) },
