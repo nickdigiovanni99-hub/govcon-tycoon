@@ -1,7 +1,7 @@
 // Quick skill games that sit in front of everyday capture, BD and HR work. The UI plays a 15-second game and
 // hands the score back as a multiplier (0.7 to 1.5) that the next matching action uses once. Without the UI
 // (harness, autopilot) every action runs at 1.
-import { G, log, changed } from './ctx';
+import { G, log, changed, isWeekend } from './ctx';
 import { staffChanged } from './derived';
 import type { SkillId } from '../config/content';
 import { gainXP } from './actions';
@@ -35,7 +35,7 @@ export function qgDaily(gid: string, mult: number): number {
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
   d[gid] = S.day; let xp = (mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5) * (gid === qgFeatured() ? 2 : 1);
   // daily warmup streak: the first warmup of each day keeps it alive, up to +7 XP a game at 7 days
-  const st = (S.qgDayStreak ||= { last: -9, n: 0 }); if (st.last !== S.day) { st.n = st.last === S.day - 1 ? st.n + 1 : 1; st.last = S.day; S.qgDayBest = Math.max(S.qgDayBest || 0, st.n); if (st.n === 7) markFun('habit', 0); }
+  const st = (S.qgDayStreak ||= { last: -9, n: 0 }); if (st.last !== S.day) { st.n = keptUp(st.last, S.day) ? st.n + 1 : 1; st.last = S.day; S.qgDayBest = Math.max(S.qgDayBest || 0, st.n); if (st.n === 7) markFun('habit', 0); }
   xp += Math.min(7, st.n - 1);
   // variety: warming up on 3 and then 5 different games in one day pays a bonus, so the grind is not one game on repeat
   const kinds = qgVariety(); if (kinds === 3) xp += 15; else if (kinds === 5) { xp += 30; markFun('variety'); }
@@ -43,10 +43,12 @@ export function qgDaily(gid: string, mult: number): number {
 }
 /** Today's featured quick game earns double warmup XP. Rotates daily. */
 export const QG_IDS = Object.keys(QG_SKILL).filter(k => k !== 'onboard'); // onboarding only plays when someone is hired
+/** The streak survives weekends: only skipped weekdays break it. */
+function keptUp(last: number, day: number) { if (last < 0 || last >= day) return false; for (let d = last + 1; d < day; d++) if (!isWeekend(d)) return false; return true; }
 /** Different quick games warmed up today. */
 export const qgVariety = () => { const S = G.S as any, d = S.qgDay || {}; return Object.keys(d).filter(k => d[k] === S.day).length; };
 /** Consecutive days with at least one warmup. */
-export const qgDayStreak = () => { const st = (G.S as any).qgDayStreak; return st && st.last >= (G.S as any).day - 1 ? st.n : 0; };
+export const qgDayStreak = () => { const st = (G.S as any).qgDayStreak, day = (G.S as any).day; return st && (st.last === day || keptUp(st.last, day)) ? st.n : 0; };
 export const qgFeatured = () => QG_IDS[((G.S as any).day * 7 + 3) % QG_IDS.length];
 
 /** Office records: each quick game has a record held by someone on staff. Beat it for a small team cheer;
