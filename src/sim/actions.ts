@@ -1,3 +1,4 @@
+import { carImpression, carImpressionNote } from './dealer';
 import { storyAct } from './story';
 import { QG_FOR, qgMult } from './quickgames';
 import { drinksGo } from './drinks';
@@ -111,10 +112,10 @@ export const ACTIONS: Record<string, ActionFn> = {
   visit: (office) => {
     const S = G.S, b = buyer(office!); const bd = badgeFor(b.agency); if (!bd.ok) return bd.why;
     const e = spend(A.visit.e, A.visit.h); if (e) return e;
-    const qm = qgMult('visit'); addRel(b.id, (B.capture.researchRel * 1.6 + S.player.skills.bd * 0.6) * Math.max(0, 1 - rel(b.id) / 90) * qm);
+    const qm = qgMult('visit') * carImpression('gov'); addRel(b.id, (B.capture.researchRel * 1.6 + S.player.skills.bd * 0.6) * Math.max(0, 1 - rel(b.id) / 90) * qm);
     let found = '';
     if (G.rng.chance(B.capture.researchForecast * 1.4)) { const o = genOpp({ office: b.id, stage: 'forecast', seen: 'forecast' }); S.opps.push(o); o.capture = 10; found = ` They mentioned ${o.title} is coming.`; }
-    gainXP('bd', 7); log(`You walked the halls at ${b.short} and met the program staff in person.${found}`, 'good'); return '';
+    gainXP('bd', 7); log(`You walked the halls at ${b.short} and met the program staff in person.${found}${carImpressionNote('gov')}`, 'good'); return '';
   },
   lunch: (office) => {
     const S = G.S, b = buyer(office!), cost = 92.4;
@@ -316,12 +317,12 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (rel(o.office) < C.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet (relationship ${Math.round(rel(o.office))} of ${C.meetMinRel} needed). Research them or go to an industry day first.`;
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C.meetCooldown, { month: 'short', day: 'numeric' })}.`;
     const e = spend(A.meet.e, A.meet.h); if (e) return e;
-    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * meetMult() * qgMult('meet');
+    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * meetMult() * qgMult('meet') * carImpression('gov');
     o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 1; addRel(o.office, C.meetRel);
     let learned = '';
     if (!o.evKnown && o.stage !== 'rfp') { o.evKnown = true; const ev = evalOf(o); learned = ev === 'lpta' ? ' They plan to buy on lowest price technically acceptable, so sharpen your rates.' : ev === 'tech' ? ' They care most about the technical approach and the team, more than price.' : ' They will trade off price against technical quality.'; }
     else if (o.meets === 2) learned = ' You now know their pain points.';
-    learned += learnIntel(o.office);
+    learned += learnIntel(o.office) + carImpressionNote('gov');
     gainXP('bd', 6); log(`You met the ${buyer(o.office).short} program team about ${o.title}. Capture +${Math.round(gain)}.${learned}`, 'good'); return '';
   },
   compIntel: (oid) => {

@@ -77,7 +77,7 @@ function render() {
       <label>Trade in <select id="dlTrade"><option value="">Nothing</option>${gar.map(g => `<option value="${g.model}" ${trade === g.model ? 'selected' : ''}>${esc(CAR_MODELS[g.model]?.name || g.model)} (${A.money(A.carValue(g.model) - A.owedOn(g.model))})</option>`).join('')}</select></label></div>
     <div class="grid">${cards}</div>
     <h4>Your garage</h4><table><thead><tr><th>Car</th><th>Worth today</th><th>Loan</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="fine">Cars lose about 15% when you drive them off the lot and about 12% a year after that. Miles and body damage lower the value. Loan payments come out at month close.</p></div>`;
+    <p class="fine">Cars lose about 15% when you drive them off the lot and about 12% a year after that. Miles and body damage lower the value. Loan payments come out at month close. What you pull up in matters: prime executives like a nice car, but agency staff side-eye a sports car or luxury SUV in the visitor lot and warm to a sensible sedan.</p></div>`;
 }
 function onClick(e) {
   const t = e.target.closest('button'); if (!t) { if (e.target.id === 'dealer') close(); return; }

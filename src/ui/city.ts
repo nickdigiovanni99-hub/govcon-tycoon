@@ -562,6 +562,9 @@ function openPlace(p) {
   const dlg = (text, choices = [], role) => UI.showDialog({ name: p.name, role: role || ({ agency: 'Federal agency', tower: 'Office tower', restaurant: 'Restaurant', venue: 'Event venue', hotel: 'Hotel', golf: 'Golf course', club: 'Private gym', local: 'Local government', landmark: 'Landmark', dealer: 'Car dealership', fedcenter: 'Federal building' }[p.kind] || ''), text, choices });
   const dow = A.gameDate(S.day).getDay(), h = S.hour;
   const fare = A.payTaxi(C.meter || 0); C.meter = 0; if (fare) A.toast(`Taxi fare ${A.money(fare)}`);
+  { const c3 = C3 as any, own = (S.city || 'dc') === A.homeCityOf() && !fare; let near = own;
+    if (c3 && c3.foot && c3.foot.active && c3.st) near = own && Math.hypot(c3.foot.x - c3.st.x, c3.foot.z - c3.st.z) < 80;
+    A.arriveBy(near && S.car ? S.car.model : null); }
   if (p.scene) { UI.enterScene(p.scene, 'spawn'); return; }
   const execs = (min) => A.PRIME_PROFILES.filter(x => A.prel(x.co) >= min).sort((a, b) => A.prel(b.co) - A.prel(a.co)).slice(0, 3);
   if (p.kind === 'airport') {

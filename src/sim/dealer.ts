@@ -87,3 +87,22 @@ export function autoLoanMonth() {
   }
   S.autoLoans = S.autoLoans.filter((l: AutoLoan) => l.bal > 0);
 }
+
+// ---------- what you arrive in ----------
+/** Called when you walk into a place: remembers whether you drove your own car there, and which one. */
+export function arriveBy(model: string | null) { const S = S_(); S.arrived = model ? { m: model, d: S.day, h: S.hour } : null; }
+const recentCar = (): string | null => { const S = S_(), a = S.arrived; return a && a.d === S.day && S.hour - a.h < 3 ? a.m : null; };
+/** Government buyers notice a flashy car in the visitor lot; prime executives notice a nice one. */
+export function carImpression(kind: 'gov' | 'partner'): number {
+  const m = recentCar(); if (!m) return 1;
+  if (kind === 'gov') return m === 'coupe' ? 0.95 : m === 'lux' ? 0.97 : m === 'hatch' || m === 'sedan' ? 1.03 : 1;
+  return m === 'lux' ? 1.1 : m === 'coupe' ? 1.08 : m === 'suv' || m === 'pickup' ? 1.02 : m === 'hatch' ? 0.97 : 1;
+}
+export function carImpressionNote(kind: 'gov' | 'partner'): string {
+  const m = recentCar(); if (!m) return '';
+  const f = carImpression(kind), n0 = (CAR_MODELS as any)[m]?.name || 'car', n = n0[0].toLowerCase() + n0.slice(1);
+  if (f > 1.04) return ` They noticed you pull up in the ${n}.`;
+  if (f > 1) return kind === 'gov' ? ` Pulling up in a sensible ${n} reads as careful with taxpayer money.` : '';
+  if (f < 1) return kind === 'gov' ? ` Someone made a crack about the ${n} in the visitor lot. Contractors who drive those must be charging too much.` : ` Nobody was impressed by the ${n}.`;
+  return '';
+}
