@@ -239,8 +239,9 @@ export function interview(rid: string, aid: string) {
 }
 export function acceptChance(r: Req, a: Person) {
   if ((a as any).sure) return 1;
+  const rap = (a as any).rap ? ((a as any).rap - 1) * 0.3 : 0; // how the interview went (quick game)
   const modeOk = a.wantsMode === 'any' || a.wantsMode === r.mode;
-  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + workAccept(a.wantsMode, r.mode) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')), 0.05, 0.97);
+  return clamp(0.55 + (r.salary - (a.ask || r.salary)) / (a.ask || r.salary) * 3 + (modeOk ? 0.15 : -0.25) + hrAccept(r, a) + workAccept(a.wantsMode, r.mode) + G.S.rep / 400 + Math.min(0.12, 0.06 * teamStat('r.accept')) + rap, 0.05, 0.97);
 }
 export function offer(rid: string, aid: string) {
   const S = G.S, r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid); if (!r || !a) return;

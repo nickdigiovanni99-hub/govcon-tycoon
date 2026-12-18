@@ -5,7 +5,7 @@ import { G, log, changed } from './ctx';
 import { staffChanged } from './derived';
 
 /** Which game goes with which action. */
-export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'intel', meet: 'room', network: 'room', mixer: 'room' };
+export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'intel', meet: 'room', network: 'room', mixer: 'room', lunch: 'room', partner: 'room', review: 'redpen', interview: 'steady' };
 export function setQG(action: string, mult: number) { (G.S as any).qgm = { a: action, m: mult }; }
 /** The multiplier for this action, used once. */
 export function qgMult(action: string): number {

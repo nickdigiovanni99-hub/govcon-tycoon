@@ -1,6 +1,7 @@
 // Big primes and their executives. Relationships with each prime's growth executive decide
 // whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
 import { G, log, toast, changed, money } from './ctx';
+import { qgMult } from './quickgames';
 import { mealBlock, mealTake } from './meals';
 import { PRIMES, FUNCTIONS, BUYERS } from '../config/content';
 import { post } from '../core/ledger';
@@ -71,7 +72,7 @@ export function partnerOuting(co: string, kind: string, spend: (e: number, h: nu
   const likes = (p.likes === 'golf' && kind === 'golf') || (p.likes === 'dinner' && (kind === 'dinner' || kind === 'casino')) || (p.likes === 'data' && kind === 'lunch');
   // a fine home impresses: dinner there lands better, and executives with expensive taste (the dinner and casino crowd) notice where you live
   const pres = homePrestige(), lux = p.likes === 'dinner' ? 1 + 0.03 * pres : 1, home = kind === 'home' ? 1 + 0.07 * pres : 1;
-  const gain = o.gain * (0.7 + bdSkill * 0.06) * (likes || (kind === 'home' && p.likes === 'dinner') ? 1.35 : 1) * (delegateName ? 0.8 : 1) * lux * home;
+  const gain = o.gain * (delegateName ? 1 : qgMult('partner')) * (0.7 + bdSkill * 0.06) * (likes || (kind === 'home' && p.likes === 'dinner') ? 1.35 : 1) * (delegateName ? 0.8 : 1) * lux * home;
   if (kind === 'home' && pres >= 3) { S.rep = Math.min(100, (S.rep || 0) + (pres >= 5 ? 1 : 0.5)); }
   addPrel(co, gain); S.partners[co].touch = S.day; S.partners[co].met = (S.partners[co].met || 0) + 1;
   // good outings sometimes turn into a teaming invitation

@@ -98,8 +98,55 @@ const onboard: Game = { id: 'onboard', name: 'Badge rush', verb: 'Onboarding', h
   return () => { alive = false; window.removeEventListener('keydown', key); };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night' };
+
+// ---------- redpen: color team reviews ----------
+const WEAK = ['synergy', 'best-in-class', 'world-class', 'we believe', 'leverage', 'robust', 'teh', 'recieve', 'TBD', 'insert name', 'cutting-edge', 'paradigm'];
+const SENTS = ['Our team stands up the help desk in 30 days with no gap in service.', 'Every ticket is measured against the SLA and reported to the COR weekly.', 'Our program manager has run three programs of this size for the Navy.', 'Cleared engineers are on staff today and can start on award.', 'We cut median resolution time by 41 percent on our VA contract.', 'The transition plan keeps the incumbent staff who want to stay.', 'Risks are tracked in a shared register the government can see.', 'Our cloud migration moved 212 applications without a single outage.', 'Key personnel have signed letters of commitment.', 'Monthly reviews tie every dollar to a mission outcome.'];
+const redpen: Game = { id: 'redpen', name: 'Red pen', verb: 'Review', how: 'Proposal pages scroll past. Weak phrases light up red: click them before they scroll off, and the evaluators never see them. Clicking clean text costs you.', run(host, done) {
+  host.innerHTML = `<div class="qg-page"><div class="qg-scroll"></div></div>`;
+  const sc = host.querySelector('.qg-scroll') as HTMLElement; let y = 0, bad = 0, fixed = 0, wrong = 0, alive = true, last = performance.now(); const t0 = last;
+  const addLine = () => {
+    const p = document.createElement('p'), words = pick(SENTS).split(' '), parts: string[] = []; const nb = Math.random() < 0.75 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0;
+    const slots = new Set<number>(); while (slots.size < nb) slots.add(1 + Math.floor(Math.random() * (words.length - 1)));
+    for (let i = 0; i < words.length; i++) { if (slots.has(i)) parts.push(`<span class="w">${pick(WEAK)}</span>`); parts.push(`<span>${words[i]}</span>`); }
+    bad += nb; p.innerHTML = parts.join(' '); sc.appendChild(p);
+  };
+  sc.onclick = ev => { const t = ev.target as HTMLElement; if (t.tagName !== 'SPAN' || t.dataset.x) return; t.dataset.x = '1'; if (t.classList.contains('w')) { fixed++; t.classList.add('fixed'); mgNote(fixed % 4, true, fixed); } else { wrong++; t.classList.add('oops'); mgThud(); } };
+  for (let i = 0; i < 6; i++) addLine();
+  const loop = (ts: number) => {
+    if (!alive) return; const dt = Math.min(0.05, (ts - last) / 1000); last = ts; const el = (ts - t0) / 1000;
+    y += dt * (34 + el * 3.2); sc.style.transform = `translateY(${-y}px)`;
+    const first = sc.firstElementChild as HTMLElement | null; if (first && first.offsetTop + first.offsetHeight < y) { y -= first.offsetHeight + 10; first.remove(); sc.style.transform = `translateY(${-y}px)`; addLine(); }
+    if (el < 15) requestAnimationFrame(loop); else { alive = false; done(Math.max(0, Math.min(1, fixed / Math.max(1, bad - 4) - wrong * 0.08))); }
+  };
+  requestAnimationFrame(loop); return () => { alive = false; };
+} };
+
+// ---------- steady: candidate interviews ----------
+const steady: Game = { id: 'steady', name: 'Keep it flowing', verb: 'Interview', how: 'The candidate\'s comfort drifts up and down. Hold Space (or hold the mouse) to lift your rapport bar and let go to ease off. Keep it over the green band. The longer you hold it, the more they open up.', run(host, done) {
+  host.innerHTML = `<div class="qg-steady"><div class="qg-track"><i class="qg-band"></i><i class="qg-me"></i></div><div class="qg-side"><p class="qg-cand">${pick(['Priya, senior cyber analyst', 'Marcus, cloud architect', 'Dana, proposal manager', 'Luis, program manager', 'Kim, data scientist'])}</p><p class="qg-sub2">Rapport</p><div class="qg-fill"><i></i></div></div></div><p class="qg-hint">Hold Space or the mouse button</p>`;
+  const band = host.querySelector('.qg-band') as HTMLElement, me = host.querySelector('.qg-me') as HTMLElement, fill = host.querySelector('.qg-fill i') as HTMLElement;
+  let pos = 0.3, vel = 0, bp = 0.5, bv = 0, held = false, inT = 0, alive = true, last = performance.now(); const t0 = last, BH = 0.24, MH = 0.12;
+  const dn = (e: KeyboardEvent) => { if (e.code === 'Space') { e.preventDefault(); held = true; } }, up = (e: KeyboardEvent) => { if (e.code === 'Space') held = false; };
+  window.addEventListener('keydown', dn); window.addEventListener('keyup', up);
+  host.onmousedown = () => { held = true; }; host.onmouseup = host.onmouseleave = () => { held = false; };
+  const loop = (ts: number) => {
+    if (!alive) return; const dt = Math.min(0.05, (ts - last) / 1000); last = ts; const el = (ts - t0) / 1000;
+    vel += (held ? 2.4 : -2.0) * dt; vel *= 0.94; pos = Math.max(0, Math.min(1 - MH, pos + vel * dt));
+    if (pos === 0 || pos === 1 - MH) vel *= -0.3;
+    if (Math.random() < dt * (0.9 + el * 0.08)) bv = rnd(-0.55, 0.55) * (1 + el * 0.05);
+    bp = Math.max(0, Math.min(1 - BH, bp + bv * dt));
+    const over = pos + MH > bp && pos < bp + BH; if (over) inT += dt;
+    band.style.bottom = bp * 100 + '%'; band.style.height = BH * 100 + '%'; me.style.bottom = pos * 100 + '%'; me.style.height = MH * 100 + '%';
+    me.classList.toggle('in', over); fill.style.width = Math.min(100, inT / 12 * 100) + '%';
+    if (el < 14) requestAnimationFrame(loop); else { alive = false; done(Math.max(0, Math.min(1, inT / 12))); }
+  };
+  requestAnimationFrame(loop);
+  return () => { alive = false; window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
@@ -137,6 +184,7 @@ function gate(name: string, arg: any): boolean {
   const gid = A.QG_FOR[name]; if (!gid || !GAMES[gid]) return false;
   const S = A.G.S as any, cost = (A.BALANCE.actions as any)[name]?.e || 0;
   if (S.busy || S.energy < cost) return false; // let the action explain why it can't run
+  if (name === 'partner' || name === 'lunch') { const k = name === 'lunch' ? 'lunch' : String(arg).split('|')[1]; if (A.mealBlock(k)) return false; }
   open(gid, ACT_NAME[name] || GAMES[gid].verb, m => { A.setQG(name, m); const err = A.doAction(name, arg); UI.afterAction && UI.afterAction(); if (!err && m !== 1) A.toast(`${ACT_NAME[name] || 'Done'}: ${A.qgBonusText(m)} (×${m.toFixed(2)})`, ''); });
   return true;
 }
@@ -186,5 +234,14 @@ const CSS = `
 #qg .qg-res{display:grid;place-items:center;gap:8px;min-height:240px;text-align:center}
 #qg .qg-res b{font:800 44px "Source Serif 4",Georgia,serif}#qg .qg-res .g-flawless{color:#e2b547}#qg .qg-res .g-sharp{color:#2fb36b}#qg .qg-res .g-solid{color:#8fb3ff}#qg .qg-res .g-rough{color:#d98a7a}
 #qg .qg-res span{color:#c5d0e2}
+#qg .qg-page{height:260px;overflow:hidden;background:#f6f3ea;border-radius:10px;padding:0 18px;position:relative;mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+#qg .qg-scroll{will-change:transform;padding-top:20px}#qg .qg-scroll p{margin:0 0 10px;color:#2a2f3a;font:17px/1.55 "Source Serif 4",Georgia,serif}
+#qg .qg-scroll span{cursor:pointer;border-radius:3px;padding:0 1px}#qg .qg-scroll span.w{color:#b3261e;text-decoration:underline wavy #d9473a;background:rgba(217,71,58,.08)}
+#qg .qg-scroll span.fixed{color:#1d7a46;text-decoration:line-through;background:rgba(47,179,107,.15)}#qg .qg-scroll span.oops{background:#d9473a;color:#fff}
+#qg .qg-steady{display:grid;grid-template-columns:80px 1fr;gap:18px;align-items:end;height:240px;cursor:pointer}
+#qg .qg-track{position:relative;height:100%;border-radius:12px;background:#1a2b4a;overflow:hidden}
+#qg .qg-band{position:absolute;left:0;right:0;background:rgba(47,179,107,.45);box-shadow:inset 0 0 0 2px #2fb36b}
+#qg .qg-me{position:absolute;left:12px;right:12px;background:#8fb3ff;border-radius:6px}#qg .qg-me.in{background:#e2b547;box-shadow:0 0 14px #e2b547}
+#qg .qg-side{align-self:center}#qg .qg-cand{font:700 20px "Source Serif 4",Georgia,serif;margin:0 0 14px}#qg .qg-sub2{margin:0 0 6px;color:#a9b6cc;font-size:13px}#qg .qg-fill{height:14px;border-radius:7px;background:#2a3b5c}#qg .qg-fill i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#2fb36b,#e2b547)}
 @media (prefers-reduced-motion:reduce){#qg .qg-item.in,#qg .qg-item.shake{animation:none}}
 `;

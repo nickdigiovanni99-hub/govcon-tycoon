@@ -123,7 +123,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     { const mb = mealBlock('lunch'); if (mb) return mb; }
     const e = spend(A.lunch.e, A.lunch.h); if (e) return e; mealTake('lunch', `the ${b.short} team`);
     charge(cost, `Lunch with ${b.short}`);
-    addRel(b.id, 5 + S.player.skills.bd * 0.5); S.energy = Math.min(S.maxEnergy, S.energy + 8);
+    addRel(b.id, (5 + S.player.skills.bd * 0.5) * qgMult('lunch')); S.energy = Math.min(S.maxEnergy, S.energy + 8);
     gainXP('bd', 6); log(`Lunch with a ${b.short} program manager. You learned what keeps them up at night.`, 'good'); return '';
   },
   eat: () => {
@@ -202,6 +202,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (!reviewReady(p, kind)) return `Not ready for a ${REVIEWS[kind]?.name.toLowerCase() || 'review'}.`;
     const half = hasPerk('colorTeams') ? 0.5 : 1;
     const e = spend(Math.round(A.review.e * half), A.review.h); if (e) return e;
+    { const m = qgMult('review'); if (m !== 1) ((p as any).rvq ||= {})[kind] = m; }
     runReview(p, kind); gainXP('prop', 5); return '';
   },
   deliver: (cid) => {
@@ -396,7 +397,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S, [rid, aid] = (key || '').split(':'), r = S.reqs.find(x => x.id === rid), a = r?.applicants.find(x => x.id === aid);
     if (!a) return 'That applicant moved on.'; if (a.known) return 'You already interviewed them.';
     const e = spend(A.interview.e, A.interview.h); if (e) return e;
-    a.known = true; gainXP('lead', 3); log(`You interviewed ${a.name}. Real skill: ${a.skill}/10. They are asking ${money(a.ask || a.salary)}.`); return '';
+    a.known = true; { const m = qgMult('interview'); if (m !== 1) (a as any).rap = m; } gainXP('lead', 3); log(`You interviewed ${a.name}. Real skill: ${a.skill}/10. They are asking ${money(a.ask || a.salary)}.`); return '';
   },
   talk: (eid) => {
     const S = G.S, em = S.employees.find(x => x.id === eid); if (!em) return '';
