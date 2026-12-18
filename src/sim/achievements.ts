@@ -10,7 +10,7 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'firstbid', name: 'First bid',         how: 'Submit your first proposal', test: s => s.stats.bids >= 1 },
   { id: 'firstwin', name: 'Ink on paper',      how: 'Win your first contract', test: s => s.stats.wins >= 1 },
   { id: 'gymrat',   name: 'Gym rat',           how: 'Work out 10 times', test: s => s.stats.workouts >= 10 , prog: s => [s.stats.workouts || 0, 10] },
-  { id: 'payroll',  name: 'Payroll',           how: 'Make your first hire', test: s => s.employees.length >= 1 },
+  { id: 'payroll',  name: 'Payroll',           how: 'Make your first hire', test: s => s.employees.some((e: any) => !e.cof) },
   { id: 'office',   name: 'Corner office',     how: 'Lease a real office', test: s => ['suite', 'floor', 'hq', 'penthouse'].includes(s.office) },
   { id: 'penthouse', name: 'Top floor', how: 'Buy the penthouse headquarters', test: s => s.office === 'penthouse' },
   { id: 'six',      name: 'Six figures',       how: 'Reach $100k trailing revenue', test: () => ttm() >= 100000 },

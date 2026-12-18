@@ -95,18 +95,27 @@ function processContracts(day: number) {
   }
   // good ratings build reputation, but a known name comes from years of it, not from holding many contracts at once
   if (goods) addRep(C.goodRep * Math.min(B.rep.cparsMonthlyMax, goods));
+  // the agency starts the follow-on buy while you still hold the work (about six months out, less on short jobs),
+  // so a recompete can be won before the incumbent team is benched
+  for (const c of S.contracts.filter(c => !c.terminated && !(c as any).recomp && c.months >= 6 && c.monthsDone >= c.months - Math.min(6, Math.floor(c.months / 3)) && c.monthsDone < c.months)) spawnRecompete(c);
   for (const c of S.contracts.filter(c => !c.terminated && c.monthsDone >= c.months)) {
     S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3, annual: c.annual });
     log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, 'good');
-    if (c.tier !== 'micro' && c.avgCpars >= 3 && !(c as any).favor) {
-      const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
-      Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length, req: (c as any).req ? { ...(c as any).req } : undefined }); S.opps.push(o);
-    }
+    if (!(c as any).recomp) spawnRecompete(c);
     (c as any).ended = true;
   }
   for (const c of S.contracts.filter(c => c.terminated || (c as any).ended)) S.employees.forEach(e => { const x = e as any; if (x.split === c.id) { delete x.split; staffChanged(); } if (e.assign === 'c:' + c.id) { e.assign = x.split ? 'c:' + x.split : 'bench'; delete x.split; staffChanged(); } });
   S.contracts = S.contracts.filter(c => !c.terminated && !(c as any).ended);
   return billed;
+}
+
+/** Open the follow-on competition for a contract (once): only for decent CPARS, never for micro or favor jobs. */
+function spawnRecompete(c: any) {
+  const S = G.S; c.recomp = true;
+  if (c.tier === 'micro' || c.avgCpars < 3 || c.favor) return;
+  const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
+  Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length, req: (c as any).req ? { ...(c as any).req } : undefined }); S.opps.push(o);
+  if (c.monthsDone < c.months) log(`${buyer(c.office || buyer(c.agency).id).short} posted a sources sought for the follow-on to ${c.title}. As the incumbent you start ahead: it is in your Pipeline.`, 'good');
 }
 
 /** Post an invoice line (or a credit, when negative) on a contract: revenue now, paid on the agency's terms. */
