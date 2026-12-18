@@ -71,7 +71,10 @@ export function hrQuit(e: Person) {
   return m;
 }
 /** Work on contracts: very unhappy people do less, and less carefully (CPARS reads the quality). */
-export function moraleWork(e: Person) { return e.morale >= 35 ? 1 : 0.85 + 0.15 * e.morale / 35; }
+/** Output multiplier from morale, continuous: 0.7x at 20 or below, 1.0x near 60, 1.15x at 90 or above. */
+export function moraleWork(e: Person) { return 0.7 + 0.45 * Math.max(0, Math.min(1, (e.morale - 20) / 70)); }
+/** How likely an unhappy person is to resign, relative to the old cliff at 30: 0 at 55 and above, 1x at 30, ~2x at 20. */
+export function quitCurve(m: number) { return m >= 55 ? 0 : ((55 - m) / 25) ** 2; }
 
 // ---------- engagement score and drivers ----------
 export const DRIVERS = ['Benefits and pay', 'Workload', 'Leadership', 'Office and culture', 'Incidents'] as const;

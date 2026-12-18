@@ -16,6 +16,7 @@ import { wsShare, areasOf, staffVersion, staffChanged, titleOf, personOutput, co
 import { talent, leadShare, leadSlots, leadLoads, leadPool, leadOf, teamLog } from './leads';
 import { hasAmenity, amenityList } from './amenities';
 import { hasCap } from './capabilities';
+import { moraleWork } from './engagement';
 import { addPrel, prel } from './partners';
 import { evalOf } from './opps';
 import type { Person, Proposal, Opp, Contract } from '../core/state';
@@ -71,7 +72,7 @@ function build() {
       const v = wsShare(e, ws); if (v <= 0) continue;
       const own = ws === home, rr = own ? r : areaRole(ws, e.level); if (!rr) continue;
       if (own) roles.add(r.id);
-      const working = selfDirected(e) || directed.has(ws), m = working ? 1 : 0.4, t = own && TALENT_FN.has(r.fn) ? talent(e) : 1;
+      const working = selfDirected(e) || directed.has(ws), m = (working ? 1 : 0.4) * (0.5 + moraleWork(e) / 2), t = own && TALENT_FN.has(r.fn) ? talent(e) : 1;
       for (const [s, f] of Object.entries(rr.fx)) { if (e.mode === 'remote' && ONSITE_STATS.has(s)) continue; real[s] = (real[s] || 0) + v * m * f * t; shown[s] = (shown[s] || 0) + v * m * f; }
       if (own && selfDirected(e)) for (const d of r.decides || []) { let a = deciders.get(d); if (!a) deciders.set(d, a = []); a.push(e); }
     }

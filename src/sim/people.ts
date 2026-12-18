@@ -22,7 +22,7 @@ import { teamStat, decider, roleOf } from './roles';
 import { levelLock, execPayFactor, benchBoost, pullFromBench, isExecLevel, execHired } from './execs';
 import { itJoin, itLeave } from './itops';
 import { lifeJoin, lifeLeave } from './lifecycle';
-import { hrQuit } from './engagement';
+import { hrQuit, quitCurve } from './engagement';
 import { appealMult, benefitValue } from './benefits';
 import { typeAccept } from './comp';
 /** Offer acceptance from the benefits package and the position's pay type (benefits.ts, comp.ts). */
@@ -140,8 +140,8 @@ export function dailyPeople() {
     const ex = e as any;
     if (ex.flight && S.day > ex.flight) { delete ex.flight; ex.quit = true; S.stats.quits++; const xs: any[] = ((S as any).exits ||= []); xs.push({ d: S.day, why: 'Took a competing offer', fn: e.fn }); if (xs.length > 60) xs.shift(); log(`${e.name} left for a competitor. Nobody countered.`, 'bad'); continue; }
     if (ex.flight) continue;
-    if (e.morale < P.quitBelow && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(quitP * hrQuit(e))) { counterIssue(e, rivalName()); continue; }
-    if (e.morale < P.quitBelow && G.rng.chance(quitP * hrQuit(e))) {
+    if (e.morale < 55 && e.skill >= 7 && !(ex.countered && S.day - ex.countered < 365) && openIssues().length < 3 && G.rng.chance(quitP * hrQuit(e) * quitCurve(e.morale))) { counterIssue(e, rivalName()); continue; }
+    if (e.morale < 55 && G.rng.chance(quitP * hrQuit(e) * quitCurve(e.morale))) {
       (e as any).quit = true; S.stats.quits++;
       const worst = moraleTarget(e, ctx).parts.filter(p => p.kind === 'add' && p.value < 0).sort((a, b) => a.value - b.value)[0];
       const why = worst ? worst.label : 'Pay and growth elsewhere';
