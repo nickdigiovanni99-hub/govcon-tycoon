@@ -1,7 +1,7 @@
 // Quick skill games that sit in front of everyday capture, BD and HR work. The UI plays a 15-second game and
 // hands the score back as a multiplier (0.7 to 1.5) that the next matching action uses once. Without the UI
 // (harness, autopilot) every action runs at 1.
-import { G, log, changed, isWeekend } from './ctx';
+import { G, log, changed, isWeekend, gameDate } from './ctx';
 import { staffChanged } from './derived';
 import type { SkillId } from '../config/content';
 import { gainXP } from './actions';
@@ -67,12 +67,15 @@ export function qgRecord(gid: string): QgRec | null {
   return r;
 }
 /** Returns the old holder's name when the run set a new office record. */
+/** Fridays are showdown day: beating a staffer's office record lifts team morale +2 instead of +1. */
+export const qgFriday = () => gameDate((G.S as any).day).getDay() === 5;
 export function qgBeatRecord(gid: string, score: number): string | null {
   const S = G.S as any, r = (S.qgRec || {})[gid] as QgRec | undefined;
   if (!r || score <= r.v) return null;
   const old = r.who; S.qgRec[gid] = { who: 'You', v: score, day: S.day };
   if (old !== 'You') {
-    for (const e of S.employees || []) if (!e.founder) e.morale = Math.min(100, (e.morale || 50) + 1);
+    const bump = qgFriday() ? 2 : 1; // Friday showdown: record breaks rally the office twice as much
+    for (const e of S.employees || []) if (!e.founder) e.morale = Math.min(100, (e.morale || 50) + bump);
     S.qgRecs = (S.qgRecs || 0) + 1; markFun('qrec'); changed();
   }
   return old;
