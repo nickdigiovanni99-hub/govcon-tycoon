@@ -15,9 +15,9 @@ import { teamLog, first } from './leads';
 import { pstat, meta, ptier, pmOf, pmQuality, rnd, officeOfC, prog, addFx, grieve, relTier, STORY, phaseOutcome, type StoryKind } from './programs';
 import { divStaff, divById, divName } from './divisions';
 
-export type DKind = 'scope' | 'lead' | 'fund' | 'defect' | 'urgent' | 'kp' | 'arc' | 'rivalry';
+export type DKind = 'scope' | 'lead' | 'fund' | 'defect' | 'urgent' | 'kp' | 'arc' | 'rivalry' | 'outage';
 export interface DEvent { id: string; cid: string; k: DKind; t: string; x: string; d: number; until: number; pmDay: number; o: { l: string; n: string; e?: number }[]; data: any }
-export const DKIND_NAME: Record<DKind, string> = { scope: 'Scope creep', lead: 'Customer leadership change', fund: 'Funding delay', defect: 'Quality defect', urgent: 'Urgent request', kp: 'Key person leaving', arc: 'Program milestone', rivalry: 'Internal competition' };
+export const DKIND_NAME: Record<DKind, string> = { scope: 'Scope creep', lead: 'Customer leadership change', fund: 'Funding delay', defect: 'Quality defect', urgent: 'Urgent request', kp: 'Key person leaving', arc: 'Program milestone', rivalry: 'Internal competition', outage: 'System outage' };
 const evs = (): DEvent[] => prog().ev as DEvent[];
 export const openDEvents = (): DEvent[] => { const S = G.S as any; if (!S.prog) return []; return ((S.prog.ev || []) as DEvent[]).filter(e => e.until >= S.day && (!e.cid || S.contracts.some((c: Contract) => c.id === e.cid))); };
 const md = () => B.time.monthDays;
@@ -60,6 +60,12 @@ export function fireDEvent(c: Contract, k: DKind, data: any = {}): DEvent | null
     case 'urgent': {
       t = `Urgent request on ${c.title}`; x = `${nm} needs a briefing package and analysis for their leadership by Friday. It is outside the normal rhythm and the team is already busy.`;
       o = [{ l: 'Pull people off other work', n: 'Team morale -4. Relationship +5, CPARS +0.15 for a month.' }, { l: 'Step in yourself', n: '15 energy. Relationship +6, CPARS +0.1 for a month.', e: 15 }, { l: 'Tell them it cannot be done this week', n: 'Relationship -4.' }];
+      break;
+    }
+    case 'outage': {
+      const sys = ['case management system', 'benefits portal', 'claims pipeline', 'data warehouse', 'mission dashboard', 'help desk queue'][Math.floor(rnd('osys' + c.id + S.day) * 6)];
+      t = `Outage on ${c.title}`; x = `The ${sys} that ${nm} depends on went down at 6 AM. Users are calling the COR, the ticket queue is filling up, and leadership wants an ETA.`;
+      o = [{ l: 'All hands on the war room', n: 'Team morale -3. Restored fast: relationship +4, CPARS +0.1 for a month.' }, { l: 'Run the incident yourself', n: '12 energy. Restored fast, relationship +6. Bigger win on a sharp run.', e: 12 }, { l: 'Normal priority, fix in the next sprint', n: `No cost now. Relationship -5, CPARS -0.3 for six weeks.` }];
       break;
     }
     case 'kp': {
@@ -162,6 +168,11 @@ export function resolveDEvent(id: string, choice: number, who: 'you' | Person | 
       else if (choice === 1) { addRel(off, 6); addFx(c, 'You personally met an urgent request', 0.1, 30); addXp(25, 'Urgent customer request'); msg = `you pulled the briefing together for ${c.title} yourself.`; kind = 'good'; }
       else { addRel(off, -4); msg = `${nm} heard no on the urgent request on ${c.title}.`; kind = 'bad'; }
       break;
+    case 'outage':
+      if (choice === 0) { for (const e of coverage(c).staff) e.morale = Math.max(0, e.morale - 3); addRel(off, 4); addFx(c, 'Outage restored fast', 0.1, 30); msg = `the team restored service on ${c.title} by noon. ${nm} noticed.`; kind = 'good'; }
+      else if (choice === 1) { addRel(off, q >= 0.7 ? 6 : 3); addFx(c, q >= 0.7 ? 'You ran a textbook incident response' : 'You ran the outage response', q >= 0.7 ? 0.2 : 0.05, 30); addXp(25, 'Ran an incident'); msg = q >= 0.7 ? `you ran the outage on ${c.title} like a pro: root cause found, service back in two hours.` : `you got ${c.title} back online by late afternoon.`; kind = 'good'; }
+      else { addRel(off, -5); addFx(c, 'Slow outage response', -0.3, 45); msg = `the outage on ${c.title} dragged on for two days. ${nm} is not happy.`; kind = 'bad'; }
+      break;
     case 'kp': {
       const e = S.employees.find(p => p.id === ev.data.eid);
       if (!e) { msg = `the key person on ${c.title} already left.`; break; }
@@ -233,7 +244,7 @@ export function monthlyDEventRoll(c: Contract) {
   const mo2 = monthIndex(S.day);
   if (rnd('dev' + c.id + mo2) >= p) return;
   const staff = (coverage(c).staff).length;
-  const w: [DKind, number][] = [['scope', 3], ['lead', 2], ['fund', terms(c).inc < c.months && monthsLeftOf(c) > 3 ? 2 : 0], ['defect', ptier(c) === 'staff' ? 1 : 2.5], ['urgent', 3], ['kp', staff >= 2 ? 2 : 0]];
+  const w: [DKind, number][] = [['scope', 3], ['lead', 2], ['fund', terms(c).inc < c.months && monthsLeftOf(c) > 3 ? 2 : 0], ['defect', ptier(c) === 'staff' ? 1 : 2.5], ['urgent', 3], ['kp', staff >= 2 ? 2 : 0], ['outage', c.lcats.some(l => l.fn === 'swe' || l.fn === 'itops' || l.fn === 'data' || l.fn === 'cyber') ? 2 : 0]];
   const tot = w.reduce((a, x) => a + x[1], 0); let r = rnd('devk' + c.id + mo2) * tot;
   for (const [k, v] of w) { if ((r -= v) < 0) { fireDEvent(c, k); return; } }
 }
@@ -253,7 +264,7 @@ export function dailyDEvents() {
     if (who) resolveDEvent(ev.id, pmChoice(ev, pm ? pmQuality(c) : Math.max(0.3, (who.skill - 2) / 8)), who);
   }
 }
-function defaultChoice(ev: DEvent) { return ({ scope: 0, lead: 2, fund: 0, defect: 1, urgent: 2, kp: 1, arc: ev.data?.step >= 2 ? 1 : 1, rivalry: 2 } as Record<DKind, number>)[ev.k]; }
+function defaultChoice(ev: DEvent) { return ({ scope: 0, lead: 2, fund: 0, defect: 1, urgent: 2, kp: 1, arc: ev.data?.step >= 2 ? 1 : 1, rivalry: 2, outage: 2 } as Record<DKind, number>)[ev.k]; }
 function pmChoice(ev: DEvent, q: number) {
   switch (ev.k) {
     case 'scope': return q >= 0.5 ? 1 : 0;
@@ -262,6 +273,7 @@ function pmChoice(ev: DEvent, q: number) {
     case 'defect': return q >= 0.4 ? 0 : 1;
     case 'urgent': return q >= 0.3 ? 0 : 2;
     case 'kp': return 2;
+    case 'outage': return q >= 0.35 ? 0 : 2;
     case 'arc': return ev.data?.step >= 2 ? 1 : q >= 0.55 ? 0 : 1;
   }
   return 0;
