@@ -1,6 +1,6 @@
 import { dailyPersonal } from './life';
 import { drinksCheck } from './drinks';
-import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
+import { careerAct, careerWin, dailyCareer, weeklyChallenges, weeklyRecap } from './career';
 import { dailySecurity } from './fcl';
 import { dailyExecsAll } from './execs';
 import { sched } from './schedule';
@@ -50,7 +50,7 @@ function dailyTick() {
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled(); dailyDelivery(); dailyRoles(); dailyApps(); dailyWeb(); dailyNet();
   dailyCareer(); dailyPersonal();
-  if (S.day % 7 === 1) { weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
+  if (S.day % 7 === 1) { weeklyRecap(); weeklyChallenges(); weeklyReport(); weeklyStaffing(); weeklyPolitics(); weeklyRapport(); }
   dailyChores();
   dailyPeople(); dailyCreds(); dailyExecsAll(); dailyIT(); dailyHR(); dailySecurity();
   dailyMeetings(); dailyReports(); pruneTalk();

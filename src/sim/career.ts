@@ -3,6 +3,7 @@
 import { promoBlock } from './lifecycle';
 import { mentorChoices } from './growth';
 import { G, log, toast, money, modal } from './ctx';
+import { sendMail } from './reports';
 import { ttm, pastPerfCount } from './derived';
 import { post } from '../core/ledger';
 import { APPS, appOwned, appBlock, appUsage, appMonthly } from './apps';
@@ -84,7 +85,7 @@ export const xpFor = (lvl: number) => Math.round(100 * Math.pow(lvl, 1.45));
 export function careerLevel() { return car().lvl as number; }
 export function careerXp() { const c = car(); return { lvl: c.lvl as number, xp: c.xp as number, need: xpFor(c.lvl) }; }
 export function addXp(n: number, why: string) {
-  const c = car(); c.xp += Math.round(n);
+  const c = car(); c.xp += Math.round(n); (c as any).tot = ((c as any).tot || 0) + Math.round(n);
   while (c.xp >= xpFor(c.lvl)) {
     c.xp -= xpFor(c.lvl); c.lvl++;
     const bonus = c.lvl % 5 === 0 ? { contacts: 2, energy: 5 } : c.lvl % 2 === 0 ? { contacts: 1 } : {};
@@ -157,3 +158,20 @@ export function dailyCareer() {
 }
 /** Called from award(): a win gives XP by size. */
 export function careerWin(value: number) { addXp(60 + Math.min(600, Math.sqrt(value / 1000) * 6), 'Contract win'); }
+
+/** Monday: a short "your week" recap mail, so progress is easy to feel. */
+export function weeklyRecap() {
+  const S = G.S as any, c = car() as any, st = S.stats, f = S.achievements ? Object.keys(S.achievements).length : 0;
+  const now = { tot: c.tot || 0, lvl: c.lvl, wins: st.wins, bids: st.bids, hires: st.hires, sharp: S.qgSharpN || 0, recs: S.qgRecs || 0, ach: f };
+  const w = S.wkSnap; S.wkSnap = now; if (!w || S.day < 8) return;
+  const d = (k: string) => (now as any)[k] - (w[k] || 0), lines: string[] = [];
+  if (d('tot') > 0) lines.push(`Career XP: +${d('tot')}${d('lvl') > 0 ? `, and you reached level ${now.lvl}` : ''}.`);
+  if (d('bids') > 0) lines.push(`Bids submitted: ${d('bids')}.`);
+  if (d('wins') > 0) lines.push(`Wins: ${d('wins')}. ${d('wins') > 1 ? 'A big week.' : 'Nice work.'}`);
+  if (d('hires') > 0) lines.push(`New hires: ${d('hires')}.`);
+  if (d('sharp') > 0) lines.push(`Sharp or better quick-game runs: ${d('sharp')}${S.qgStreak >= 2 ? `, and you are on a hot streak of ${S.qgStreak}` : ''}.`);
+  if (d('recs') > 0) lines.push(`Office records broken: ${d('recs')}.`);
+  if (d('ach') > 0) lines.push(`Achievements unlocked: ${d('ach')}.`);
+  if (!lines.length) return;
+  sendMail({ t: 'note', f: 'x:GovOS|Weekly recap', s: `Your week: ${lines.length} things moved`, h: 7.5, b: lines.join('\n') + '\n\nNew weekly challenges are up in the Founder app.' });
+}

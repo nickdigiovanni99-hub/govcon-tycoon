@@ -30,7 +30,7 @@ export function onboardResult(eid: string, mult: number) {
 /** First play of each quick game per day earns a small XP warmup bonus. Returns the XP given (0 if already played today). */
 const QG_SKILL: Record<string, SkillId> = { radar: 'bd', intel: 'bd', room: 'bd', onboard: 'lead', redpen: 'prop', steady: 'lead', triage: 'tech', ledger: 'fin', badge: 'bd', matrix: 'prop' };
 export function qgDaily(gid: string, mult: number): number {
-  if (mult >= 1.15) careerAct('qgSharp');
+  if (mult >= 1.15) { careerAct('qgSharp'); (G.S as any).qgSharpN = ((G.S as any).qgSharpN || 0) + 1; }
   if (mult >= 1.35) markFun('qf:' + gid); else markFun('qp', 0);
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
   d[gid] = S.day; const xp = (mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5) * (gid === qgFeatured() ? 2 : 1); gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
