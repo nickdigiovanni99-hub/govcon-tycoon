@@ -188,7 +188,7 @@ export class Interior3D {
         const m = new THREE.Mesh(POOL_GEO, POOL_MAT); m.position.set((i + 0.5) * d.w / nx, 0.015, -(j + 0.5) * d.d / ny); m.rotation.x = -Math.PI / 2; m.scale.setScalar(Math.max(d.w / nx, d.d / ny) * 1.5 / 3.4); m.renderOrder = 1; this.pools.add(m);
       }
       // December: a small holiday tree with twinkling lights in a front corner
-      { const g = (globalThis as any).__game, S = g?.G?.S; if (S && g.gameDate && g.gameDate(S.day).getMonth() === 11 && d.w >= 4 && d.d >= 4) this.room.add(holidayTree(0.7, -0.7, this.glows)); }
+      { const g = (globalThis as any).__game, S = g?.G?.S; const mo = S && g.gameDate ? g.gameDate(S.day).getMonth() : -1; if (mo === 11 && d.w >= 4 && d.d >= 4) this.room.add(holidayTree(0.7, -0.7, this.glows)); if (mo === 9 && d.w >= 4 && d.d >= 4) this.room.add(pumpkins(0.6, -0.6)); }
       this.ready = true;
     } catch (e) { console.warn('3D room unavailable', key, e); this.failed = true; }
   }
@@ -322,6 +322,13 @@ const POOL_MAT = new THREE.MeshBasicMaterial({ map: poolTex(), transparent: true
 const GHOST_BAD = new THREE.MeshStandardMaterial({ color: '#dc463c', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#5a1d1d', emissiveIntensity: 0.4 });
 const NIGHT_GLASS = new THREE.Color('#0d1626');
 let IV: Interior3D | null = null;
+function pumpkins(x: number, z: number) {
+  const t = new THREE.Group(); t.position.set(x, 0, z); t.scale.setScalar(1.6); t.name = 'pumpkins';
+  const skin = new THREE.MeshStandardMaterial({ color: '#e0741f', roughness: 0.7 }), stem = new THREE.MeshStandardMaterial({ color: '#4a5a22' });
+  [[0, 0, 0.2], [0.32, 0.12, 0.14], [0.1, 0.3, 0.11]].forEach(([px, pz, r]) => { const p = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), skin); p.scale.y = 0.78; p.position.set(px, r * 0.78, pz); p.castShadow = true; t.add(p);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, r * 0.4, 6), stem); st.position.set(px, r * 1.56 + r * 0.15, pz); t.add(st); });
+  return t;
+}
 function holidayTree(x: number, z: number, glows: any[]) {
   const t = new THREE.Group(); t.position.set(x, 0, z); t.name = 'holiday-tree';
   const green = new THREE.MeshStandardMaterial({ color: '#1f5a34', roughness: 0.9 });
