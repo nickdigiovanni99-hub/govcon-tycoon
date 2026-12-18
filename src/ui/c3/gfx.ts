@@ -39,3 +39,12 @@ export function setGfx(level: GfxLevel) {
   cur = PRESETS[level]; for (const f of subs) f(cur);
 }
 export function onGfx(fn: (p: GfxPreset) => void) { subs.push(fn); return () => { const i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; }
+
+// Post effects (bloom on lamps and neon, colour grading, vignette; ambient occlusion on High).
+// On by default on Medium and High, off on Low. 'govcon-post' = '1' / '0' overrides.
+const POST = 'govcon-post';
+export function postOn(): boolean {
+  try { const v = localStorage.getItem(POST); if (v === '1' || v === '0') return v === '1'; if (localStorage.getItem('govcon-3d-bloom') === '1') return true; } catch { /* private mode */ }
+  return gfxLevel() !== 'low';
+}
+export function setPost(on: boolean) { try { localStorage.setItem(POST, on ? '1' : '0'); } catch { /* ignore */ } for (const f of subs) f(gfx()); }

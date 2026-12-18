@@ -6,6 +6,20 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { makePerson, clipPack, Motion, type Person3D } from './people3d';
 import { RB_OUTFITS } from '../../config/rboutfits';
+import { gfxLevel } from './gfx';
+
+/** A soft contact shadow under each pedestrian, so people stand on the pavement instead of floating (they cast no real shadow). */
+let blobGeo: THREE.PlaneGeometry | null = null, blobMat: THREE.MeshBasicMaterial | null = null;
+export function contactShadow(r = 0.42): THREE.Mesh {
+  if (!blobMat) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  }
+  const m = new THREE.Mesh(blobGeo!, blobMat); m.scale.set(r * 2, 1, r * 2); m.position.y = 0.025; m.renderOrder = 1; m.name = 'contactShadow'; return m;
+}
 
 export interface Ped {
   o: THREE.Object3D; mo: Motion; g: string;
@@ -23,7 +37,7 @@ const HEADS = {
 const STOPS = ['Text', 'Phone', 'Look', 'Wait', 'Idle', 'Text', 'Talk2', 'Idle2'];
 
 /** Build n pedestrians from a handful of people (each a head on a body, some in a different outfit). */
-export async function loadCrowd(base: string, scene: THREE.Scene, blocks: { i: number; j: number }[], grid: { road: number; pitch: number; block: number }, n: number, kinds = 16): Promise<Ped[]> {
+export async function loadCrowd(base: string, scene: THREE.Scene, blocks: { i: number; j: number }[], grid: { road: number; pitch: number; block: number }, n: number, kinds = gfxLevel() === 'low' ? 16 : gfxLevel() === 'high' ? 36 : 28): Promise<Ped[]> {
   let r = 777; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const picks: [string, string, string][] = [];
   for (let k = 0; k < kinds; k++) {
@@ -41,7 +55,7 @@ export async function loadCrowd(base: string, scene: THREE.Scene, blocks: { i: n
   const out: Ped[] = [];
   for (let k = 0; k < n; k++) {
     const P = protos[k % protos.length], pack = packs[P.g]; if (!pack) continue;
-    const o = SkeletonUtils.clone(P.o) as THREE.Object3D; o.name = P.o.name; scene.add(o);
+    const o = SkeletonUtils.clone(P.o) as THREE.Object3D; o.name = P.o.name; o.add(contactShadow()); scene.add(o);
     const ht = (P.g === 'f' ? 0.95 : 0.97) + rnd() * 0.07; o.scale.setScalar(ht);
     const mo = new Motion(o, pack, ht, rnd());
     const b = blocks[Math.floor(rnd() * blocks.length)];

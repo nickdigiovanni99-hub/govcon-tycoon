@@ -12,6 +12,21 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { postOn, gfxLevel } from './gfx';
+
+/** Final grade in display space: gentle contrast and saturation, a time-of-day tint and a soft vignette. */
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uSat: { value: 1.06 }, uCon: { value: 1.05 }, uVig: { value: 0.28 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uTint; uniform float uSat, uCon, uVig; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 x = c.rgb * uTint;
+      float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, uSat);
+      x = (x - 0.5) * uCon + 0.5;
+      vec2 d = vUv - 0.5; x *= 1.0 - uVig * smoothstep(0.25, 0.85, dot(d, d) * 2.2);
+      gl_FragColor = vec4(clamp(x, 0.0, 1.0), c.a); }`,
+};
 
 /** Debug overrides for tests: force the weather or the month. */
 export interface AtmDebug { wx?: { kind: string; amt: number } | null; month?: number | null }
@@ -177,7 +192,7 @@ export class Sky {
   ledMat: THREE.MeshStandardMaterial | null = null; halo: THREE.Mesh | null = null; haloMat: THREE.ShaderMaterial | null = null;
   envScene: THREE.Scene; pmrem: THREE.PMREMGenerator | null = null; envRT: THREE.WebGLRenderTarget | null = null; envKey = '';
   season = 0; t = 0; scanT = 0; baseHemi = 1; baseExposure = 1;
-  composer: any = null; bloomOn = false;
+  composer: any = null; bloomOn = false; postKey = '';
   constructor(c3: City3D) {
     this.c3 = c3;
     const r = c3.renderer, scene = c3.scene;
@@ -204,7 +219,6 @@ export class Sky {
     // patch what other modules add later (cars, people) before its first compile; a slow rescan catches the rest
     const add = scene.add.bind(scene);
     scene.add = ((...objs: THREE.Object3D[]) => { for (const o of objs) patchScene(o); return add(...objs); }) as any;
-    try { this.bloomOn = localStorage.getItem('govcon-3d-bloom') === '1'; } catch { /* no storage */ }
   }
   envGround: THREE.MeshBasicMaterial;
   setHour(h: number) { this.hour = h; }
@@ -303,7 +317,7 @@ export class Sky {
     const me = this.sunAt(((h - age * 24.84) % 24 + 24) % 24, k, this.moonDir);
     const w = this.wx, cloud = Math.max(w.cloud, 0), dark = Math.min(1, cloud * 0.75 + w.rain * 0.35 + w.snow * 0.2);
     // phases of the day
-    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e), twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp); { const cm = (globalThis as any).__crownMat; if (cm) cm.emissiveIntensity = Math.max(night, 1 - sunUp) * 0.55; }
+    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e); (this as any).warmth = warmth * sunUp; const twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp); { const cm = (globalThis as any).__crownMat; if (cm) cm.emissiveIntensity = Math.max(night, 1 - sunUp) * 0.55; }
     const lights = this.lightsOn = Math.max(1 - sm(-3, 5, e), Math.min(0.8, dark) * (1 - sm(12, 30, e)));
     // season grade: warm summer, cool winter
     const grade = new THREE.Color().copy(k > 0 ? P.warm : P.cool).lerp(new THREE.Color(1, 1, 1), 1 - Math.abs(k) * 0.9);
@@ -372,23 +386,35 @@ export class Sky {
     if ((this.scanT -= dt) <= 0) { this.scanT = 2.5; patchScene(c3.scene); }
   }
   /**
-   * High quality only (localStorage 'govcon-3d-bloom' = '1', and the adaptive quality still at full): a cheap
-   * half-resolution bloom on lamps, neon and headlights. Returns false when the caller should render normally.
+   * Post effects (Medium and High by default, menu toggle): MSAA scene target, ambient occlusion on High,
+   * half-resolution bloom on lamps, neon and headlights, then a colour grade and vignette.
+   * Returns false when the caller should render normally (post off, or the adaptive quality stepped down twice).
    */
   render() {
     const c3 = this.c3;
-    if (!this.bloomOn || c3.q.level > 0) return false;
+    this.bloomOn = postOn() && c3.q.level <= 1;
+    if (!this.bloomOn) return false;
     const r = c3.renderer, cv = r.domElement, w = cv.width, h = cv.height;
-    if (!this.composer) {
+    const ao = gfxLevel() === 'high' && c3.q.level === 0, key = (ao ? 'ao' : 'no');
+    if (!this.composer || this.postKey !== key) {
       try {
-        const cp = new EffectComposer(r); cp.addPass(new RenderPass(c3.scene, c3.cam));
+        if (this.composer) { try { this.composer.cp.dispose(); } catch { /* old three */ } }
+        const rt = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, samples: 4 });
+        const cp = new EffectComposer(r, rt); cp.addPass(new RenderPass(c3.scene, c3.cam));
+        let gt: any = null;
+        if (ao) { try { gt = new GTAOPass(c3.scene, c3.cam, w, h); gt.blendIntensity = 0.85; try { gt.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1, scale: 1 }); } catch { /* defaults */ } cp.addPass(gt); } catch (e) { console.warn('AO unavailable', e); gt = null; } }
         const b = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.3, 0.45, 1.0); cp.addPass(b); cp.addPass(new OutputPass());
-        this.composer = { cp, b, w: 0, h: 0 };
-      } catch (e) { console.warn('bloom unavailable', e); this.bloomOn = false; return false; }
+        const g = new ShaderPass(GradeShader); cp.addPass(g);
+        this.composer = { cp, b, g, gt, w: 0, h: 0 }; this.postKey = key;
+      } catch (e) { console.warn('post effects unavailable', e); this.composer = null; return false; }
     }
     const C = this.composer;
     if (C.w !== w || C.h !== h) { C.w = w; C.h = h; C.cp.setPixelRatio(1); C.cp.setSize(w, h); C.b.resolution.set(w / 2, h / 2); }
-    C.b.strength = 0.15 + 0.3 * this.lightsOn;
+    C.b.strength = 0.12 + 0.32 * this.lightsOn;
+    // grade by light: warm at golden hour, cool blue at night, neutral at midday
+    const u = C.g.uniforms, n = this.lightsOn, warm = (this as any).warmth ?? 0;
+    u.uTint.value.setRGB(1 + 0.05 * warm - 0.03 * n, 1 + 0.01 * warm - 0.01 * n, 1 - 0.05 * warm + 0.05 * n);
+    u.uSat.value = 1.07 - 0.1 * n; u.uVig.value = 0.22 + 0.12 * n;
     C.cp.render(); return true;
   }
   riverNear(x: number) { const r = this.c3.net && this.c3.net.riverX; if (!r) return 0; const d = x < r[0] ? r[0] - x : x > r[1] ? x - r[1] : 0; return 1 - sm(40, 220, d); }

@@ -219,6 +219,12 @@ export class City3D {
       const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d')!;
       const gr = g.createRadialGradient(64, 128, 4, 64, 128, 128); gr.addColorStop(0, 'rgba(255,240,215,0.9)'); gr.addColorStop(0.5, 'rgba(255,236,205,0.35)'); gr.addColorStop(1, 'rgba(255,236,205,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      // feather every edge so the pool never shows a hard trapezoid outline (report bug 39)
+      g.globalCompositeOperation = 'destination-in';
+      const hx = g.createLinearGradient(0, 0, 128, 0); hx.addColorStop(0, 'rgba(0,0,0,0)'); hx.addColorStop(0.3, 'rgba(0,0,0,1)'); hx.addColorStop(0.7, 'rgba(0,0,0,1)'); hx.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = hx; g.fillRect(0, 0, 128, 128);
+      const hy = g.createLinearGradient(0, 0, 0, 128); hy.addColorStop(0, 'rgba(0,0,0,0)'); hy.addColorStop(0.35, 'rgba(0,0,0,1)'); hy.addColorStop(0.92, 'rgba(0,0,0,1)'); hy.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = hy; g.fillRect(0, 0, 128, 128); g.globalCompositeOperation = 'source-over';
       this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       this.beam.renderOrder = 2;
     }
@@ -364,7 +370,7 @@ export class City3D {
     const s = this.st; this.followCam(dt);
     const hidden = this.cullActors(); // [perf] far peds and AI cars are not drawn this frame
     if (this.carFx) this.carFx.update(dt, this.night(), this.cam);
-    if (this.beam) (this.beam.material as THREE.MeshBasicMaterial).opacity = this.night() * 0.55;
+    if (this.beam) { const n = this.night(), o = n < 0.35 ? 0 : Math.min(1, (n - 0.35) / 0.5) * 0.5; const m = this.beam.material as THREE.MeshBasicMaterial; m.opacity = o; this.beam.visible = o > 0.01; }
     if (this.foot) this.foot.frame(dt);   // [onfoot] walking camera replaces the chase camera; the driver sits in the car
     this.placeSun(); updateInstances(this.scene, this.cam, this.focus()); // [perf] tight shadow box, props and LODs near the player
     const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
