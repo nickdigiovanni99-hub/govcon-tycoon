@@ -8,7 +8,7 @@ import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { RB_DRESS } from '../config/rboutfits';
 import { sfx, audioTick, footstep } from './audio';
 import { drawWeather, weatherLabel } from './weather';
-import { walkTo, initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip } from './officelife';
+import { walkTo, initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip, wantsWord } from './officelife';
 import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d, cityKeysHint, drawCityMap, use3d } from './city';
 import { interior3d, showRoom3d } from './interior3d';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
@@ -672,10 +672,10 @@ function drawWorld(ctx, cw, ch, dpr) {
   sc.npcs.forEach(n => {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6) return;
     const [x, y] = P(d, n.x, n.y, 1.95); const ee = n.emp && G.S.employees.find(e => e.id === n.emp) as any, star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
-    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, recG = !star && !fresh && ee ? recordOf(n.name) : '';
-    const t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : recG ? n.name + ' · ' + recG + ' champ' : n.name, tw = ctx.measureText(t).width + 14;
+    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, ask = !!(ee && wantsWord(ee.id)), recG = !star && !fresh && !ask && ee ? recordOf(n.name) : '';
+    const t = star ? '★ ' + n.name + ' · Employee of the month' : ask ? n.name + ' · wants a word' : fresh ? n.name + ' · New this week' : recG ? n.name + ' · ' + recG + ' champ' : n.name, tw = ctx.measureText(t).width + 14;
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 22, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = star ? '#ffd76a' : recG ? '#9fd8ff' : '#fff'; ctx.fillText(t, x, y - 8);
+    ctx.fillStyle = star ? '#ffd76a' : ask ? '#ff9a8f' : recG ? '#9fd8ff' : '#fff'; ctx.fillText(t, x, y - 8);
   });
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   dayTint(ctx, cw, ch, d.exterior);
@@ -741,11 +741,11 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
     if (Math.hypot(n.x - G.S.px, n.y - G.S.py) > 2.6 || (W.near && W.near.npc === n && !W.dialogOpen)) continue; // the E prompt already names them
     const q = P3(n.x, n.y, n.sit ? 1.5 : 2.05); if (!q) continue;
     const ee = n.emp && G.S.employees.find(e => e.id === n.emp), star = ee && ee.eotmD != null && G.S.day - ee.eotmD < 30;
-    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, recG = !star && !fresh && ee ? recordOf(n.name) : '', t = star ? '★ ' + n.name + ' · Employee of the month' : fresh ? n.name + ' · New this week' : recG ? n.name + ' · ' + recG + ' champ' : n.name, tw = ctx.measureText(t).width + 14;
+    const fresh = ee && ee.hiredDay != null && G.S.day - ee.hiredDay <= 7, ask = !!(ee && wantsWord(ee.id)), recG = !star && !fresh && !ask && ee ? recordOf(n.name) : '', t = star ? '★ ' + n.name + ' · Employee of the month' : ask ? n.name + ' · wants a word' : fresh ? n.name + ' · New this week' : recG ? n.name + ' · ' + recG + ' champ' : n.name, tw = ctx.measureText(t).width + 14;
     let y = q[1]; for (let k = 0; k < 4 && tags.some(r => Math.abs(r[0] - q[0]) < (r[2] + tw) / 2 && Math.abs(r[1] - y) < 21); k++) y -= 22;
     tags.push([q[0], y, tw]);
     ctx.fillStyle = 'rgba(19,40,74,0.86)'; ctx.beginPath(); ctx.roundRect(q[0] - tw / 2, y - 22, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = star ? '#ffd76a' : recG ? '#9fd8ff' : '#fff'; ctx.fillText(t, q[0], y - 8);
+    ctx.fillStyle = star ? '#ffd76a' : ask ? '#ff9a8f' : recG ? '#9fd8ff' : '#fff'; ctx.fillText(t, q[0], y - 8);
   }
   // what E does right now, floating over the thing it acts on
   if (W.near && W.near.at && !W.dialogOpen) {

@@ -314,6 +314,12 @@ export function drawActivity(ctx, n, x, y, t) {
     return;
   }
   if (n.walking) return;
+  // someone with something on their mind (a raise ask, a rival offer, a feud) shows a red ! so you know who to talk to
+  if (n.emp && wantsWord(n.emp)) {
+    ctx.save(); const bx = x + 16, by = y - 10 + Math.sin(t * 4) * 1.5;
+    ctx.fillStyle = '#e0574a'; ctx.beginPath(); ctx.arc(bx, by, 10, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '800 14px "Public Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', bx, by + 1); ctx.restore(); return;
+  }
   const vis = n.state === 'lounge' || ((Math.sin(n.t * 0.5 + (n.x * 7 + n.y * 3)) + 1) / 2 > 0.62);
   if (!vis) return;
   const a = n.act || 'typing';
@@ -344,4 +350,9 @@ export function drawActivity(ctx, n, x, y, t) {
     ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(bx - 3, by - 6); ctx.quadraticCurveTo(bx - 1 + Math.sin(t * 3) * 2, by - 9, bx - 2, by - 12); ctx.stroke(); ctx.globalAlpha = 1;
   }
   ctx.restore();
+}
+
+/** True when this employee has an open issue waiting on the founder (raise ask, counteroffer, feud). */
+export function wantsWord(eid: string): boolean {
+  const S = (globalThis as any).__game?.G?.S; if (!S) return false; const day = S.day; for (const i of S.issues || []) { if (i.until < day) continue; const d = i.data || {}; if (d.eid === eid || d.a === eid || d.b === eid) return true; } return false;
 }
