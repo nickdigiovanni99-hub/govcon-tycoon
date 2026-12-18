@@ -286,6 +286,24 @@ const MORE: QuirkDef[] = [
       { label: 'Join the pool', note: 'You will lose to the intern.', go: () => { moraleAll(3); return 'The intern picked by mascot and won. Morale +3.'; } },
       { label: 'Ban streaming at desks', note: 'Productivity holds. Mood does not.', go: () => { moraleAll(-2); return 'Everyone streamed on their phones instead. Morale -2.'; } },
     ] },
+  { id: 'snowday', need: 'staff', when: inMonth(0), title: () => 'Snow day',
+    text: () => 'OPM says federal offices open two hours late. Four inches of snow, which in Washington means the city has stopped. Your team is asking what you want to do.',
+    choices: [
+      { label: 'Everyone works from home', note: 'Safe. Slow Wi-Fi.', go: () => { moraleAll(2); return 'Three people sent photos of their dogs in the snow on the team chat. Work got done anyway. Morale +2.'; } },
+      { label: 'Open the office, buy breakfast', note: '$120 of bagels.', go: () => { coSpend(120, 'Snow day breakfast'); const good = coin(0.5); moraleAll(good ? 2 : -1); return good ? 'The four people who made it in had the best day of the year. Morale +2.' : 'One person made it in and ate a dozen bagels alone. Everyone else resents the commute. Morale -1.'; } },
+    ] },
+  { id: 'resolutions', need: 'staff', when: inMonth(0), title: () => 'New Year resolutions',
+    text: () => 'The whiteboard by the coffee bar now says "2 more certs, 0 more reply-alls." Someone wants a team step challenge.',
+    choices: [
+      { label: 'Start a step challenge', note: 'Healthy, competitive.', go: () => { moraleAll(2); return 'The proposal manager won by pacing during every call. Morale +2.'; } },
+      { label: 'Write your own resolution', note: 'Lead by example.', go: () => { moraleAll(1); return 'You wrote "answer emails in under a day." It lasted until the 9th. Morale +1.'; } },
+    ] },
+  { id: 'valentine', need: 'staff', when: inMonth(1), title: () => 'Candy-gram fundraiser',
+    text: () => 'Someone is selling candy-grams for a charity run. Each one comes with a pun. "You are the prime to my sub."',
+    choices: [
+      { label: 'Buy one for everyone, $60', note: 'Corny. Popular.', go: () => { coSpend(60, 'Candy-grams'); moraleAll(3); return 'The puns got worse as the day went on. Morale +3.'; } },
+      { label: 'Pass', note: 'You are allergic to puns.', go: () => 'The candy-grams went to the contracts team, who are now insufferable.' },
+    ] },
   { id: 'spring', need: 'staff', when: inMonth(3), title: () => 'Cherry blossoms are out',
     text: () => 'Peak bloom is this week at the Tidal Basin. Half the team wants a walking meeting. The other half wants to avoid every tourist in North America.',
     choices: [
