@@ -5,11 +5,11 @@ import type { GameState } from '../core/state';
 import { clamp } from '../core/modifiers';
 import { ttm } from './derived';
 
-export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: GameState) => boolean }[] = [
+export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: GameState) => boolean; prog?: (s: GameState) => [number, number] }[] = [
   { id: 'sam',      name: 'Open for business', how: 'Register your company in SAM', test: s => s.registered },
   { id: 'firstbid', name: 'First bid',         how: 'Submit your first proposal', test: s => s.stats.bids >= 1 },
   { id: 'firstwin', name: 'Ink on paper',      how: 'Win your first contract', test: s => s.stats.wins >= 1 },
-  { id: 'gymrat',   name: 'Gym rat',           how: 'Work out 10 times', test: s => s.stats.workouts >= 10 },
+  { id: 'gymrat',   name: 'Gym rat',           how: 'Work out 10 times', test: s => s.stats.workouts >= 10 , prog: s => [s.stats.workouts || 0, 10] },
   { id: 'payroll',  name: 'Payroll',           how: 'Make your first hire', test: s => s.employees.length >= 1 },
   { id: 'office',   name: 'Corner office',     how: 'Lease a real office', test: s => ['suite', 'floor', 'hq'].includes(s.office) },
   { id: 'six',      name: 'Six figures',       how: 'Reach $100k trailing revenue', test: () => ttm() >= 100000 },
@@ -34,17 +34,17 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'ace',      name: 'Ace',               how: 'Make a hole in one', test: s => !!fun(s).ace },
   { id: 'flawless', name: 'Flawless',          how: 'Score Flawless in any quick game', test: s => Object.keys(fun(s)).some(k => k.startsWith('qf:')) },
   { id: 'onfire',   name: 'On fire',           how: 'Reach a hot streak of 5 in the quick games', test: s => ((s as any).qgStreakBest || 0) >= 5 },
-  { id: 'records',  name: 'Office champ',      how: 'Break 5 office records in the quick games', test: s => (fun(s).qrec || 0) >= 5 },
+  { id: 'records',  name: 'Office champ',      how: 'Break 5 office records in the quick games', test: s => (fun(s).qrec || 0) >= 5 , prog: s => [fun(s).qrec || 0, 5] },
   { id: 'incident', name: 'Incident commander', how: 'Run 3 system outages yourself, textbook style', test: s => (fun(s).outage || 0) >= 3 },
   { id: 'protege',  name: 'Protege',           how: 'Sign an SBA mentor-protege agreement', test: s => !!(s as any).mpp },
   { id: 'kudos',    name: 'Star maker',        how: 'Win the agency team award for one of your people', test: s => (fun(s).kudos || 0) >= 1 },
   { id: 'seasons',  name: 'All four seasons',  how: 'Handle a seasonal office moment in spring, summer, fall and winter', test: s => [['q:march', 'q:spring'], ['q:july4'], ['q:halloween', 'q:thanksgiving'], ['q:holidayparty', 'q:whiteelephant', 'q:snowday', 'q:resolutions', 'q:valentine']].every(g => g.some(k => fun(s)[k])) },
-  { id: 'road',     name: 'Road warrior',      how: 'Handle six different moments while traveling', test: s => ['q:flight', 'q:hotel', 'q:rental', 'q:tsa', 'q:seatmate', 'q:hotelbar'].filter(k => fun(s)[k]).length >= 6 },
-  { id: 'officelore', name: 'Office lore',     how: 'Handle twenty different office moments', test: s => Object.keys(fun(s)).filter(k => k.startsWith('q:')).length >= 20 },
-  { id: 'habit',    name: 'Creature of habit', how: 'Warm up in the quick games 7 days in a row', test: s => ((s as any).qgDayBest || 0) >= 7 },
+  { id: 'road',     name: 'Road warrior',      how: 'Handle six different moments while traveling', test: s => ['q:flight', 'q:hotel', 'q:rental', 'q:tsa', 'q:seatmate', 'q:hotelbar'].filter(k => fun(s)[k]).length >= 6 , prog: s => [['q:flight', 'q:hotel', 'q:rental', 'q:tsa', 'q:seatmate', 'q:hotelbar'].filter(k => fun(s)[k]).length, 6] },
+  { id: 'officelore', name: 'Office lore',     how: 'Handle twenty different office moments', test: s => Object.keys(fun(s)).filter(k => k.startsWith('q:')).length >= 20 , prog: s => [Object.keys(fun(s)).filter(k => k.startsWith('q:')).length, 20] },
+  { id: 'habit',    name: 'Creature of habit', how: 'Warm up in the quick games 7 days in a row', test: s => ((s as any).qgDayBest || 0) >= 7 , prog: s => [(s as any).qgDayBest || 0, 7] },
   { id: 'variety',  name: 'Jack of all trades', how: 'Warm up on 5 different quick games in one day', test: s => !!fun(s).variety },
   { id: 'socialite', name: 'Social butterfly',  how: 'Score Flawless in Name game, Reply fast and Wait for it', test: s => ['names', 'replies', 'pause'].every(g => fun(s)['qf:' + g] != null) },
-  { id: 'arcade',   name: 'Arcade legend',     how: 'Score Flawless in all fifteen quick games', test: s => Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length >= 15 },
+  { id: 'arcade',   name: 'Arcade legend',     how: 'Score Flawless in all fifteen quick games', test: s => Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length >= 15 , prog: s => [Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length, 15] },
   { id: 'ovation',  name: 'Standing ovation',  how: 'Reach a ×4 multiplier in an orals pitch', test: s => !!fun(s).x4 },
 ];
 export const fun = (s: any): Record<string, number> => (s.fun ||= {});

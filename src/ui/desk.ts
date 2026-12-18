@@ -942,7 +942,7 @@ const VIEWS = {
   ach() {
     const S = G.S, n = Object.keys(S.achievements).length;
     return `<header class="ph"><div><h1>Achievements</h1><p>${n} of ${ACHIEVEMENTS.length} unlocked. Each one adds a point of reputation.</p></div></header>
-      <div class="achs">${ACHIEVEMENTS.map(a => `<article class="ach ${S.achievements[a.id] ? 'on' : ''}"><div class="medal">${svgIc(APPS.find(x => x.id === 'ach').ic)}</div><div><h3>${a.name}</h3><p class="sub">${a.how}${S.achievements[a.id] ? ` · unlocked ${dateLabel(S.achievements[a.id], { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</p></div></article>`).join('')}</div>`;
+      <div class="achs">${ACHIEVEMENTS.map(a => `<article class="ach ${S.achievements[a.id] ? 'on' : ''}"><div class="medal">${svgIc(APPS.find(x => x.id === 'ach').ic)}</div><div><h3>${a.name}</h3><p class="sub">${a.how}${S.achievements[a.id] ? ` · unlocked ${dateLabel(S.achievements[a.id], { month: 'short', day: 'numeric', year: 'numeric' })}` : a.prog ? (([n, g]) => ` · ${Math.min(n, g)} of ${g}`)(a.prog(S)) : ''}</p></div></article>`).join('')}</div>`;
   },
   partners() {
     const S = G.S, O = A.PARTNER_OUTINGS;
