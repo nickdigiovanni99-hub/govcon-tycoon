@@ -191,7 +191,7 @@ function open(gid: string, title: string, onDone: (mult: number) => void) {
   const g = GAMES[gid], r = shell(), b = best()[gid];
   r.innerHTML = `<div class="qg-card"><header><p>${title}</p><h2>${g.name}</h2></header>
     <p class="qg-how">${g.how}</p><div class="qg-stage" hidden></div>
-    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}
+    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
     <label class="qg-off"><input type="checkbox"> Always skip</label></div></div>`;
   r.hidden = false; (r.querySelector('.qg-go') as HTMLElement).focus();
   const finish = (m: number) => { r.hidden = true; stop?.(); stop = null; onDone(m); };
@@ -200,9 +200,14 @@ function open(gid: string, title: string, onDone: (mult: number) => void) {
   (r.querySelector('.qg-go') as HTMLElement).onclick = () => {
     const stage = r.querySelector('.qg-stage') as HTMLElement; stage.hidden = false; (r.querySelector('.qg-acts') as HTMLElement).hidden = true; (r.querySelector('.qg-how') as HTMLElement).hidden = true;
     stop = g.run(stage, score => {
-      stop?.(); stop = null; const m = multOf(score), pb = saveBest(gid, score);
-      const grade = m >= 1.35 ? 'Flawless' : m >= 1.15 ? 'Sharp' : m >= 0.95 ? 'Solid' : 'Rough';
-      stage.innerHTML = `<div class="qg-res"><b class="g-${grade.toLowerCase()}">${grade}</b><span>${Math.round(score * 100)}% · result ×${m.toFixed(2)}${pb ? ' · new best' : ''}</span><button class="qg-go">Continue</button></div>`;
+      stop?.(); stop = null; const m0 = multOf(score), pb = saveBest(gid, score);
+      const grade = m0 >= 1.35 ? 'Flawless' : m0 >= 1.15 ? 'Sharp' : m0 >= 0.95 ? 'Solid' : 'Rough';
+      // Hot streak: back-to-back Sharp or better runs add +0.02 each (max +0.10); a Rough run breaks it.
+      const S = A.G.S as any, prev = S.qgStreak || 0;
+      const streak = m0 >= 1.15 ? prev + 1 : m0 >= 0.95 ? prev : 0; S.qgStreak = streak; S.qgStreakBest = Math.max(S.qgStreakBest || 0, streak);
+      const bonus = Math.min(0.1, Math.max(0, streak - 1) * 0.02), m = Math.min(1.6, m0 + bonus);
+      const sl = streak >= 2 ? `<em class="qg-streak">Hot streak ${streak}${bonus ? ` · +${bonus.toFixed(2)}` : ''}</em>` : prev >= 2 && streak === 0 ? `<em class="qg-streak off">Streak of ${prev} ended</em>` : '';
+      stage.innerHTML = `<div class="qg-res"><b class="g-${grade.toLowerCase()}">${grade}</b><span>${Math.round(score * 100)}% · result ×${m.toFixed(2)}${pb ? ' · new best' : ''}</span>${sl}<button class="qg-go">Continue</button></div>`;
       sfx(m >= 1.15 ? 'win' : m >= 0.95 ? 'good' : 'bad'); if (m >= 1.35) confetti(r.querySelector('.qg-card'), 50);
       const c = stage.querySelector('.qg-go') as HTMLElement; c.focus(); c.onclick = () => finish(m);
     });
@@ -234,7 +239,7 @@ const CSS = `
 #qg .qg-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#qg .qg-acts[hidden]{display:none}
 #qg button.qg-go{padding:11px 20px;border-radius:10px;border:0;background:#e2b547;color:#1b1405;font:700 15px "Public Sans",sans-serif;cursor:pointer}
 #qg button.qg-skip{padding:10px 14px;border-radius:10px;border:1px solid #3a5585;background:transparent;color:#c5d0e2;font:600 14px "Public Sans",sans-serif;cursor:pointer}#qg .qg-skip small{opacity:.7;font-weight:400}
-#qg .qg-best{color:#e2b547;font-size:13px}#qg .qg-off{margin-left:auto;font-size:12.5px;color:#8090aa;display:flex;gap:6px;align-items:center}
+#qg .qg-best{color:#e2b547;font-size:13px}#qg .qg-best.hot{color:#ff9a4a}#qg .qg-streak{display:block;font-style:normal;color:#ff9a4a;font-weight:600;margin:4px 0 8px;animation:qgPulse .9s ease-in-out 2}#qg .qg-streak.off{color:#8090aa;font-weight:400;animation:none}@keyframes qgPulse{50%{transform:scale(1.08)}}#qg .qg-off{margin-left:auto;font-size:12.5px;color:#8090aa;display:flex;gap:6px;align-items:center}
 #qg button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #qg .qg-stage{min-height:260px;position:relative;user-select:none}
 #qg .qg-lanes{display:grid;gap:8px}#qg .qg-lane{position:relative;height:54px;background:rgba(255,255,255,.04);border-radius:10px;overflow:hidden}
