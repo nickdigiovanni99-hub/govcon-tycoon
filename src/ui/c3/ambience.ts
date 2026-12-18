@@ -135,6 +135,30 @@ export class Ambience {
     let tt = t + 0.4; while (tt < t + dur) { g.gain.linearRampToValueAtTime((0.12 + Math.random() * 0.3) * (1 - (tt - t) / dur) * (0.6 + near), tt); tt += 0.15 + Math.random() * 0.35; }
     g.gain.linearRampToValueAtTime(0, t + dur + 0.5); n.start(t); n.stop(t + dur + 0.6);
   }
+  /** A car passing close by: a band of road noise that sweeps down in pitch as it goes past (a cheap Doppler), panned to its side. */
+  passBy(pan: number, vol: number, fast: number) {
+    const b = this.bus!, ctx = b.ctx, t = ctx.currentTime, dur = 1.1 - fast * 0.4;
+    const g = this.voice(pan, 4200), n = ctx.createBufferSource(); n.buffer = b.noise; n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.setValueAtTime(700 + fast * 500, t); bp.frequency.exponentialRampToValueAtTime(320 + fast * 200, t + dur);
+    n.connect(bp); bp.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    n.start(t, Math.random() * 2); n.stop(t + dur + 0.05);
+  }
+  private passD = new WeakMap<object, number>(); private passT = 0;
+  /** Listen for AI cars passing the camera (3D positional sound). */
+  passes(dt: number) {
+    this.passT -= dt; const ai = (this.c3 as any).ai as any[] | undefined, cam = this.c3.cam; if (!ai || !cam) return;
+    const e = cam.matrixWorld.elements, rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl; // camera right vector on the ground
+    for (const a of ai) {
+      if (!a || !a.o || !a.o.visible) continue;
+      const ddx = a.x - cam.position.x, ddz = a.z - cam.position.z, d = Math.hypot(ddx, ddz); if (d > 40) { this.passD.delete(a); continue; }
+      const prev = this.passD.get(a); this.passD.set(a, d);
+      if (prev != null && prev < d && prev < 14 && a.v > 4 && this.passT <= 0) { // it just went past its closest point
+        this.passT = 0.35; const pan = Math.max(-0.9, Math.min(0.9, (ddx * rx + ddz * rz) / Math.max(1, d)));
+        const fast = Math.min(1, a.v / 20); this.passBy(pan, (0.05 + 0.09 * fast) * (1 - prev / 16), fast);
+      }
+    }
+  }
   // ---------- per frame ----------
   update(dt: number) {
     const b = audioBus() as Bus | null; if (!b) return;
@@ -157,6 +181,7 @@ export class Ambience {
     const rain = w.rain * (1 - w.under);
     this.set('patter', rain * (foot ? 0.16 : 0.05), 0.8); this.set('roof', inCar ? rain * 0.22 : 0, 0.5);
     this.set('wind', Math.max(w.snow * 0.08, w.kind === 'storm' ? 0.1 : 0, w.cloud * 0.015), 2);
+    this.passes(dt);
     // thunder follows each lightning bolt
     if (w.bolt.n !== this.lastBolt) { this.lastBolt = w.bolt.n; this.thunder(w.bolt.dist); }
     // occasional events

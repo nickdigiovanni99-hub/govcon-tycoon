@@ -95,6 +95,11 @@ export function hire(cid: string, mode: Person['mode']) {
   S.employees.push(c); S.stats.hires++; bringContacts(c); execHired(c); itJoin(c); lifeJoin(c);
   log(`You hired ${c.name} as ${titleOf(c)} at ${money(c.salary)}${fee ? ` (placement fee ${money(fee)})` : ''}.`, 'good');
 }
+/** Everything a new hire goes through (contacts, IT kit and accounts, background check, onboarding, probation).
+ *  Hires that skip hire() (committed proposal hires) call this too (report bug 5). */
+export function joinHooks(c: Person) { bringContacts(c); itJoin(c); lifeJoin(c); }
+/** Off-boarding for anyone who leaves outside fire()/quits: IT access revoked, exit case opened (report bug 6). */
+export function offboard(e: Person, why = '') { itLeave(e); lifeLeave(e, 'resign', why); }
 export function fire(eid: string) {
   const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return;
   S.employees = S.employees.filter(x => x.id !== eid); itLeave(e); lifeLeave(e, 'fire');

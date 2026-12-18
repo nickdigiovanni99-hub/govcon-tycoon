@@ -20,7 +20,7 @@ import { roleOf } from './roles';
 import { org, sendMail, h01, weeklyStore } from './reports';
 import { titleOf, isCOO, staffChanged, levelOf } from './derived';
 import { adminTask } from './actions';
-import { openReq, fire } from './people';
+import { openReq, fire, joinHooks, offboard } from './people';
 import { post } from '../core/ledger';
 import { teamStat } from './roles';
 import type { Person, Req } from '../core/state';
@@ -364,7 +364,7 @@ function poach(e: Person, ids: string[], fired: boolean) {
   const n = Math.min(pool.length, 1 + Math.floor(h01(e.id + 'pn') * (risk + 1)));
   const gone = pool.filter(p => p.morale < 75 || h01(p.id + 'pp') < 0.3).slice(0, n);
   if (!gone.length) return;
-  const goneIds = new Set(gone.map(p => p.id)); S.employees = S.employees.filter(p => !goneIds.has(p.id)); S.stats.quits += gone.length; staffChanged();
+  const goneIds = new Set(gone.map(p => p.id)); S.employees = S.employees.filter(p => !goneIds.has(p.id)); for (const p of gone) offboard(p, `Followed ${e.name} out`); S.stats.quits += gone.length; staffChanged();
   const xs: any[] = ((S as any).exits ||= []); for (const p of gone) xs.push({ d: S.day, why: `Followed ${e.name} out`, fn: p.fn });
   log(`${e.name} took ${gone.map(p => p.name).join(', ')} with them.`, 'bad');
   sendMail({ t: 'note', f: 'x:HR notice|Exit paperwork', s: `${gone.length} ${gone.length === 1 ? 'person' : 'people'} followed ${e.name} out`, h: Math.min(17.5, S.hour + 1), b: `${gone.map(p => `${p.name} (${titleOf(p)})`).join(', ')} resigned this week to join ${e.name} at their new firm. Exit interviews all named ${first(e)}.` });
@@ -391,9 +391,9 @@ export function dailyExecs() {
     if (t.pip && day >= t.pip.u) {
       const pass = t.c >= 5 && t.flag !== 'toxic';
       if (pass) { delete t.pip; t.c = Math.min(10, t.c + 1); t.flag = t.flag === 'toxic' ? t.flag : undefined; e.morale = clamp(e.morale + 6, 0, 100); log(`${e.name} passed their performance plan. Competence now ${t.c}/10.`, 'good'); }
-      else { log(`${e.name} did not pass their performance plan and resigned.`, 'bad'); const ids = execOrg(e.id).slice(); S.employees = S.employees.filter((x: Person) => x !== e); roster.delete(e.id); staffChanged(); poach(e, ids, true); continue; }
+      else { log(`${e.name} did not pass their performance plan and resigned.`, 'bad'); const ids = execOrg(e.id).slice(); S.employees = S.employees.filter((x: Person) => x !== e); offboard(e, 'Did not pass a performance plan'); roster.delete(e.id); staffChanged(); poach(e, ids, true); continue; }
     }
-    if (t.leave && day >= t.leave) { log(`${e.name} (${titleOf(e)}) left for a competitor.`, 'bad'); const ids = execOrg(e.id).slice(); S.employees = S.employees.filter((x: Person) => x !== e); S.stats.quits++; ((S.exits ||= []) as any[]).push({ d: day, why: 'Took a bigger job elsewhere', fn: e.fn }); roster.delete(e.id); staffChanged(); poach(e, ids, false); continue; }
+    if (t.leave && day >= t.leave) { log(`${e.name} (${titleOf(e)}) left for a competitor.`, 'bad'); const ids = execOrg(e.id).slice(); S.employees = S.employees.filter((x: Person) => x !== e); offboard(e, 'Took a bigger job elsewhere'); S.stats.quits++; ((S.exits ||= []) as any[]).push({ d: day, why: 'Took a bigger job elsewhere', fn: e.fn }); roster.delete(e.id); staffChanged(); poach(e, ids, false); continue; }
   }
   // decisions nobody made by the deadline: the last option happens on its own
   for (const d of execDecisions().slice()) if (day > d.until) decideExec(d.id, d.opts.length - 1, true);
@@ -475,7 +475,7 @@ function settleProposalReqs() {
     const keep = r.applicants.filter((a: any) => a.commit), rest = r.applicants.filter((a: any) => !a.commit).sort((a: Person, b: Person) => b.skill - a.skill).slice(0, 2);
     S.reqs = S.reqs.filter(x => x !== r);
     if (won) {
-      let n = 0; for (const a of keep) { if (!G.rng.chance(0.9)) continue; a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; a.morale = 80; a.known = true; a.assign = 'c:' + won.id; delete a.commit; S.employees.push(a); S.stats.hires++; n++; }
+      let n = 0; for (const a of keep) { if (!G.rng.chance(0.9)) continue; a.salary = r.salary; a.mode = r.mode; a.hiredDay = S.day; a.morale = 80; a.known = true; a.assign = 'c:' + won.id; delete a.commit; S.employees.push(a); S.stats.hires++; joinHooks(a); n++; }
       if (n) { staffChanged(); log(`${n} committed ${n === 1 ? 'hire' : 'hires'} from the ${r.forT} proposal joined the new contract.`, 'good'); }
       for (const a of rest) addBench(a, r.forT);
     } else {

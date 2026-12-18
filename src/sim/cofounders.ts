@@ -3,6 +3,7 @@
 // they object to risky bids and big hires, push for bigger work, and live through a short arc of personal moments
 // over the first years. Trust is the thread through all of it: low trust ends in a buyout or a walkout.
 // Someone can also become a co-founder later: a partner executive buys in, or a key executive asks for equity.
+import { offboard } from './people';
 import { G, log, toast, money, changed } from './ctx';
 import { post } from '../core/ledger';
 import { ttm, burn, titleOf, coverage, staffChanged } from './derived';
@@ -229,7 +230,7 @@ export function departCof(e: any, bought: boolean, why: string) {
   if (bought) { const cost = buyoutCost(e); post(S, { d: S.day, a: 'equity', pl: 0, cash: -cost, m: `Bought out co-founder ${e.name}` }); S.ownership = (S.ownership ?? 1) + e.cof.equity; log(`You bought out ${e.name} for ${money(cost)}. Their ${Math.round(e.cof.equity * 100)}% is yours again.`, 'big'); }
   else { st().outside.push({ name: e.name, share: e.cof.equity, why }); log(`${e.name} ${why}. They still own ${Math.round(e.cof.equity * 100)}% of the company.`, 'bad'); }
   note(`${f} ${why}.`);
-  S.employees = S.employees.filter((x: any) => x.id !== e.id); S.stats.quits++;
+  S.employees = S.employees.filter((x: any) => x.id !== e.id); offboard(e, 'Co-founder left'); S.stats.quits++;
   for (const p of S.props) if (p.lead === e.id) p.lead = undefined;
   for (const o of S.opps) if (o.lead === e.id) o.lead = undefined;
   changed();

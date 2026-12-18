@@ -1,5 +1,6 @@
 // Big primes and their executives. Relationships with each prime's growth executive decide
 // whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
+import { offboard } from './people';
 import { addXp } from './career';
 import { G, log, toast, changed, money } from './ctx';
 import { qgMult } from './quickgames';
@@ -263,7 +264,7 @@ export function decide(id: string, choice: number, m = 1): string {
   }
   if (d.kind === 'poach') {
     const e = S.employees.find((x: any) => x.id === d.data.eid); if (!e) return 'They already left.';
-    if (yes) { S.employees = S.employees.filter((x: any) => x !== e); post(S, { d: S.day, a: 'fees', pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` }); addPrel(d.co, 12); log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, 'good'); }
+    if (yes) { S.employees = S.employees.filter((x: any) => x !== e); offboard(e, `Joined ${d.co}`); post(S, { d: S.day, a: 'fees', pl: d.data.fee, cash: d.data.fee, m: `Placement fee from ${d.co}: ${e.name}` }); addPrel(d.co, 12); log(`${e.name} joined ${d.co}. They paid ${money(d.data.fee)} and owe you a favor.`, 'good'); }
     else { addPrel(d.co, -4); e.morale = Math.min(100, e.morale + 8); log(`You kept ${e.name}. Word got around that you fought for them.`); }
   } else if (d.kind === 'favor') {
     const e = S.employees.find((x: any) => x.id === d.data.eid);

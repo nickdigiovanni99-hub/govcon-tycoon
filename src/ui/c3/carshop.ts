@@ -9,7 +9,7 @@ const PAINTS: [string, string][] = [['Graphite black', '#1d1f23'], ['Alpine whit
 
 export function carPlace(p: { name: string; kind: string; blurb: string }, opts: { onPaint: (c: string) => void }) {
   const S = A.G.S as any;
-  if ((S.city || 'dc') !== 'dc') return UI.showDialog({ name: p.name, role: '', text: 'You came by taxi. Your car is back in D.C.', choices: [] });
+  if ((S.city || 'dc') !== A.homeCityOf()) return UI.showDialog({ name: p.name, role: '', text: `You came by taxi. Your car is back in ${A.cityOf(A.homeCityOf()).name}.`, choices: [] });
   if (p.kind === 'gas') return gas(p);
   return shop(p, opts);
 }

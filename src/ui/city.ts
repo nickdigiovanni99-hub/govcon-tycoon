@@ -481,7 +481,7 @@ export function enterCity(spot) {
   if (S.cx == null) { const h = C.places.find(q => q.id === 'home') || C.places.find(q => q.kind === 'airport'); S.cx = h.ex; S.cy = h.ey; S.ca = 0; }
   // face along the road, not into the building
   if (p) S.ca = p.side === 'S' ? 0 : Math.PI / 2;
-  const away = (S.city || 'dc') !== 'dc';
+  const away = (S.city || 'dc') !== A.homeCityOf(); // your car lives in your home city; elsewhere you ride taxis
   // [onfoot] went into a place on foot: come back out on foot at its door, with the car where you parked it
   const rf = C.resumeFoot; C.resumeFoot = null;
   let walkOut = rf && rf.city === (S.city || 'dc') && use3d() && !C.no3d ? { x: S.cx, y: S.cy } : null;

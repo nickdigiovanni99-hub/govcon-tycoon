@@ -61,7 +61,7 @@ export class CarSys {
   shiftQ = false; lastQ = false; crankT = 0; spec: CarSpec | null = null;
   constructor(c3: City3D) { this.c3 = c3; this.cam = new CarCam(c3); this.smoke = new Smoke(c3.scene); }
   /** True when the car you drive is your own (away from home you ride in a taxi). */
-  owned() { const S = A.G.S as any; return !!S && (S.city || 'dc') === 'dc' && this.c3.playerModel !== 'taxi'; }
+  owned() { const S = A.G.S as any; return !!S && (S.city || 'dc') === A.homeCityOf() && this.c3.playerModel !== 'taxi'; }
   cond() { return A.carCond(this.c3.playerModel); }
   mods(): CarMods { return this.owned() ? A.carMods(this.cond()) : {}; }
   /** Getting into the car: days parked drain the battery; a flat battery won't crank. */

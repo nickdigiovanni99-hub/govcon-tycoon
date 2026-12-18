@@ -58,11 +58,11 @@ export function sfx(name) {
   const t = A.ctx.currentTime;
   if (name === 'click') { if (!play('click', 0.35)) tone(1800, t, 0.035, 'triangle', 0.035); }
   else if (name === 'select') { play('select', 0.35); }
-  else if (name === 'door') { if (!play('open', 0.4)) { const s = noiseSrc(), f = filt('lowpass', 500), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); s.stop(t + 0.45); } play('close', 0.3, 0, 1, 0.35); }
-  else if (name === 'good') { tone(784, t, 0.35, 'sine', 0.09); tone(1175, t + 0.09, 0.45, 'sine', 0.08); }
+  else if (name === 'door') { if (!play('door', 0.35) && !play('open', 0.4)) { const s = noiseSrc(), f = filt('lowpass', 500), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); s.stop(t + 0.45); } play('close', 0.3, 0, 1, 0.35); }
+  else if (name === 'good') { play('good', 0.3); tone(784, t, 0.35, 'sine', 0.05); tone(1175, t + 0.09, 0.45, 'sine', 0.045); } // recorded chime with a soft tonal tail
   else if (name === 'trophy') { [659, 880, 1319].forEach((f, i) => tone(f, t + i * 0.07, 0.5, 'sine', 0.07)); tone(1760, t + 0.24, 0.7, 'triangle', 0.03); } // a bright three-note sparkle for challenges and achievements
   else if (name === 'win') { [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.6, 'triangle', 0.08)); }
-  else if (name === 'bad') { tone(330, t, 0.25, 'sine', 0.09); tone(262, t + 0.12, 0.35, 'sine', 0.08); }
+  else if (name === 'bad') { if (!play('bad', 0.32)) { tone(330, t, 0.25, 'sine', 0.09); tone(262, t + 0.12, 0.35, 'sine', 0.08); } }
   else if (name === 'door') { const s = noiseSrc(), f = filt('lowpass', 500), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); s.stop(t + 0.5); tone(140, t + 0.02, 0.18, 'sine', 0.12); }
   else if (name === 'bump') { tone(70, t, 0.3, 'sine', 0.3); const s = noiseSrc(), f = filt('lowpass', 900), g = gain(0); s.connect(f); f.connect(g); g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); s.stop(t + 0.3); }
   else if (name === 'cash') { tone(2093, t, 0.12, 'square', 0.025); tone(2637, t + 0.06, 0.25, 'square', 0.022); }
