@@ -68,6 +68,18 @@ const QUIRKS: QuirkDef[] = [
       { label: 'Award the Golden Hook trophy', note: 'A spray-painted fishing lure, passed on each quarter.', go: c => { moraleAll(2); moraleOf(c.e, 2); return `${first(c.e)} accepts the trophy with grace. Nobody will click a link again. Morale +2.`; } },
       { label: 'Pretend you did not see it', note: 'Your CMMC assessor would like a word.', go: () => coin(0.75) ? 'Nothing came of it this time.' : (rep(-2), 'It came up in a customer security review. Reputation -2.') },
     ] },
+  { id: 'coretire', need: 'office', title: c => `A contracting officer at ${officeName(c.office)} is retiring`,
+    text: c => `A long-time contracting officer at ${officeName(c.office)} is retiring after 31 years. There is a sheet cake in the break room and a card going around. Several contractors are already circling.`,
+    choices: [
+      { label: 'Sign the card, keep it simple', note: 'Classy and appropriate.', go: c => { addRel(c.office!, 3); return `Their deputy, who is taking over the portfolio, noticed your note. Relationship with ${officeName(c.office)} +3.`; } },
+      { label: 'Send a giant fruit basket', note: '$150. Gifts to federal staff have limits.', go: c => { spend(150, 'Fruit basket'); return coin(0.5) ? (addRel(c.office!, -2), 'Ethics politely returned the basket with a copy of the gift rules. Relationship -2.') : (addRel(c.office!, 1), 'It went to the whole office, which made it fine. Relationship +1.'); } },
+    ] },
+  { id: 'partnerlunchmix', need: 'partner', title: c => `${c.co} double-booked you`,
+    text: c => `You showed up for lunch with ${profileOf(c.co!)?.exec || 'an executive'} at ${c.co}. So did a competitor. The host booked you both and is pretending this was the plan.`,
+    choices: [
+      { label: 'Make it a three-way lunch', note: 'Awkward. Possibly useful.', go: c => coin(0.6) ? (addPrel(c.co!, 4), 'The competitor talked too much. You listened. The host picked up the check and called you after. Relationship +4.') : (addPrel(c.co!, 1), 'Nobody said anything real. The tacos were good. Relationship +1.') },
+      { label: 'Gracefully reschedule', note: 'Leave on a high note.', go: c => { addPrel(c.co!, 2); return `They apologized twice and rebooked you for a one-on-one next week. Relationship with ${c.co} +2.`; } },
+    ] },
   { id: 'deck', need: 'partner', title: c => `${c.co} sent a teaming deck`,
     text: c => `${profileOf(c.co!)?.exec || 'An executive'} at ${c.co} sent you a 96-slide teaming deck for review by end of day. Slide 71 is just their logo, larger.`,
     choices: [
