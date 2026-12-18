@@ -302,7 +302,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
     ['Intel grab', 'Researching an office or visiting an agency. Catch the useful documents and let the junk fall. A sharp run builds more relationship and intel.'],
     ['Read the room', 'Meetings, lunches, networking, partners and LinkedIn. Land your line while the marker is in the green zone.'],
-    ['Red pen', 'Color team reviews. Click the weak phrases before the page scrolls past the evaluators.'],
+    ['Red pen', 'Color team reviews and sources sought answers. Click the weak phrases before the page scrolls past the evaluators.'],
     ['Keep it flowing', 'Interviews and one-on-ones. Hold Space to keep rapport in the green band. Good interviews make candidates likelier to accept; good check-ins lift morale more.'],
     ['Ticket triage', 'A day on a contract seat. Close tickets most urgent first before a P1 breaches its SLA.'],
     ['Balance the books', 'Doing the books. Pick the two receipts that add up to each bank line.'],

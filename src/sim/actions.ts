@@ -368,7 +368,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (o.stage !== 'sources') return 'There is no RFI or sources sought open on this one.';
     if (o.rfiDone) return 'You already answered this sources sought.';
     const e = spend(A.rfi.e, A.rfi.h); if (e) return e;
-    o.rfiDone = true; o.tracked = true; o.capture = Math.min(100, o.capture + (C.rfiBase + S.player.skills.prop) * quizMult());
+    o.rfiDone = true; o.tracked = true; o.capture = Math.min(100, o.capture + (C.rfiBase + S.player.skills.prop) * quizMult() * qgMult('rfi'));
     let shaped = '';
     const mine = S.player.certs.filter(c => c !== 'SB' && hasCert(c));
     if ((o.setAside === 'F&O' || o.setAside === 'SB') && o.tier !== 'micro' && o.tier !== 'sub' && mine.length && rel(o.office) >= C.rfiShapeMinRel && (hasPerk('shaper') || G.rng.chance(rel(o.office) / 100))) {

@@ -236,7 +236,7 @@ export class Interior3D {
       // mood ring: staff near you show how they feel (green good, amber so-so, red unhappy)
       const showRing = p.mood != null && dist < 2.6 && !p.moving;
       if (showRing && !b.ring) { b.ring = new THREE.Mesh(RING_GEO, RING_MAT[0]); b.ring.rotation.x = -Math.PI / 2; b.ring.renderOrder = 2; this.scene.add(b.ring); }
-      if (b.ring) { b.ring.visible = showRing; if (showRing) { b.ring.material = RING_MAT[p.mood! >= 65 ? 0 : p.mood! >= 40 ? 1 : 2]; { const ox = b.o.position.x, oz = b.o.position.z; b.ring.position.set((ox + p.x) / 2, 0.02, (oz - p.y) / 2); } } }
+      if (b.ring) { b.ring.visible = showRing; if (showRing) { b.ring.material = RING_MAT[p.mood! > 50 ? 0 : p.mood! > 30 ? 1 : 2]; { const ox = b.o.position.x, oz = b.o.position.z; b.ring.position.set((ox + p.x) / 2, 0.02, (oz - p.y) / 2); } } }
     }
     for (const [id, b] of this.bodies) if (!live.has(id)) { if (b.o) b.o.visible = false; if (b.ring) b.ring.visible = false; if (now - b.seen > 60000) { if (b.o) b.o.removeFromParent(); if (b.ring) b.ring.removeFromParent(); this.bodies.delete(id); } }
     for (const o of this.room.children) if (o.userData.u) o.visible = o.userData.u !== this.hideU;
