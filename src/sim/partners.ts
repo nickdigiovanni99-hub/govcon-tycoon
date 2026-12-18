@@ -163,7 +163,7 @@ export function propose(): PartnerDecision | null {
   if (kind === 'mpp') {
     return { ...base, title: `${co} offers to be your SBA mentor`,
       text: `${p.exec} calls: "We'd like to sponsor you in the SBA Mentor-Protege Program. Two years: we coach your team, and when we bid together as a joint venture you keep your small business status on set-asides."`,
-      options: [{ label: 'Sign the mentor-protege agreement', note: `Two years. Bids teamed with ${co} get a joint-venture bonus, reputation +1, relationship +8.` }, { label: 'Not right now', note: 'Relationship -2.' }] };
+      options: [{ label: 'Sign the mentor-protege agreement', note: `Two years. Bids teamed with ${co} get a joint-venture bonus, their mentors coach two of your people a month, reputation +1, relationship +8.` }, { label: 'Not right now', note: 'Relationship -2.' }] };
   }
   if (kind === 'exclusive') {
     const rival = rng.pick(PRIMES.filter(c => c !== co));

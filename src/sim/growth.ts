@@ -85,6 +85,8 @@ export function monthlyGrowth() {
   for (const e of S.employees) { const x = e as any; if (x.mentor && !S.employees.some(o => o.id === x.mentor)) { log(`${e.name} lost their mentor when they left the company.`); delete x.mentor; } }
   recount();
   for (const e of S.employees) { let a = byTeam.get(e.assign); if (!a) byTeam.set(e.assign, a = []); a.push(e); }
+  // SBA mentor-protege (partners.ts 'mpp'): the mentor's people coach two of yours a month
+  { const mp = (S as any).mpp; if (mp && mp.until > S.day) { const pool = S.employees.filter(e => e.skill < 10 && !(e as any).cof && !(e as any).pre).sort((a, b) => ((a as any).cp || 0) - ((b as any).cp || 0)).slice(0, 2); for (const e of pool) (e as any).cp = r1(((e as any).cp || 0) + 3); if (pool.length) log(`Mentors from ${mp.co} coached ${pool.map(e => e.name).join(' and ')} this month.`); } }
   for (const e of S.employees) {
     const x = e as any; if (e.skill >= 10) continue;
     const g = growthOf(e, byTeam); if (!g.pts) continue;
