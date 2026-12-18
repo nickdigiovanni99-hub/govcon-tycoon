@@ -105,9 +105,11 @@ export function pnl(m: MonthSummary) {
   const ga = g('ga') + g('recruiting') + g('training') + g('severance') + g('personal') + g('bonus');
   const bpbd = g('bp') + g('bd');
   const grossProfit = revenue - direct - fringe * (direct / Math.max(1, direct + g('ga') + g('bp') + g('bd') + g('bench')));
-  const operating = revenue - direct - fringe - overhead - ga - bpbd;
+  // other income and charges (fees, acquisition costs) count the same way as in books.ts incomeStatement, so every app agrees
+  const other = ((m.pl as any).fees || 0) + ((m.pl as any).acquisition || 0);
+  const operating = revenue - direct - fringe - overhead - ga - bpbd + other;
   const interest = g('interest');
-  return { revenue, direct, fringe, overhead, ga, bpbd, grossProfit, operating, ebitda: operating, interest, net: operating - interest };
+  return { revenue, direct, fringe, overhead, ga, bpbd, other, grossProfit, operating, ebitda: operating, interest, net: operating - interest };
 }
 export function rates(m: MonthSummary) {
   const g = (a: string) => -((m.pl as any)[a] || 0);
