@@ -241,10 +241,10 @@ function shell() {
 }
 const multOf = (s: number) => Math.round((0.7 + s * 0.8) * 100) / 100;
 function open(gid: string, title: string, onDone: (mult: number) => void) {
-  const g = GAMES[gid], r = shell(), b = best()[gid];
+  const g = GAMES[gid], r = shell(), b = best()[gid], rec = A.qgRecord(gid);
   r.innerHTML = `<div class="qg-card"><header><p>${title}</p><h2>${g.name}</h2></header>
     <p class="qg-how">${g.how}</p><div class="qg-stage" hidden></div>
-    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result · Esc</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
+    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result · Esc</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${rec ? `<span class="qg-best rec">Office record ${Math.round(rec.v * 100)}% · ${rec.who === 'You' ? 'yours' : rec.who}</span>` : ''}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
     <label class="qg-off"><input type="checkbox"> Always skip</label></div></div>`;
   r.hidden = false; (r.querySelector('.qg-go') as HTMLElement).focus();
   const finish = (m: number) => { r.hidden = true; stop?.(); stop = null; onDone(m); };
@@ -261,10 +261,10 @@ function open(gid: string, title: string, onDone: (mult: number) => void) {
       const S = A.G.S as any, prev = S.qgStreak || 0;
       const streak = m0 >= 1.15 ? prev + 1 : m0 >= 0.95 ? prev : 0; S.qgStreak = streak; S.qgStreakBest = Math.max(S.qgStreakBest || 0, streak);
       const bonus = Math.min(0.1, Math.max(0, streak - 1) * 0.02), m = Math.min(1.6, m0 + bonus);
-      const dxp = A.qgDaily(gid, m0);
-      const sl = (dxp ? `<em class="qg-streak daily">Daily warmup +${dxp} XP</em>` : '') + (streak >= 2 ? `<em class="qg-streak">Hot streak ${streak}${bonus ? ` · +${bonus.toFixed(2)}` : ''}</em>` : prev >= 2 && streak === 0 ? `<em class="qg-streak off">Streak of ${prev} ended</em>` : '');
+      const dxp = A.qgDaily(gid, m0), beat = A.qgBeatRecord(gid, score);
+      const sl = (beat ? `<em class="qg-streak rec">${beat === 'You' ? 'You beat your own office record' : `Office record! You beat ${beat}. Team morale +1`}</em>` : '') + (dxp ? `<em class="qg-streak daily">Daily warmup +${dxp} XP</em>` : '') + (streak >= 2 ? `<em class="qg-streak">Hot streak ${streak}${bonus ? ` · +${bonus.toFixed(2)}` : ''}</em>` : prev >= 2 && streak === 0 ? `<em class="qg-streak off">Streak of ${prev} ended</em>` : '');
       stage.innerHTML = `<div class="qg-res"><b class="g-${grade.toLowerCase()}">${grade}</b><span>${Math.round(score * 100)}% · result ×${m.toFixed(2)}${pb ? ' · new best' : ''}</span>${sl}<button class="qg-go">Continue</button></div>`;
-      sfx(m >= 1.15 ? 'win' : m >= 0.95 ? 'good' : 'bad'); if (m >= 1.35) confetti(r.querySelector('.qg-card'), 50);
+      sfx(m >= 1.15 ? 'win' : m >= 0.95 ? 'good' : 'bad'); if (m >= 1.35 || (beat && beat !== 'You')) confetti(r.querySelector('.qg-card'), 50);
       const c = stage.querySelector('.qg-go') as HTMLElement; c.focus(); c.onclick = () => finish(m);
     });
   };
@@ -287,6 +287,7 @@ function hireGame(eid: string) {
 (globalThis as any).__qgHire = hireGame;
 
 const CSS = `
+.qg-best.rec{background:rgba(120,190,255,.16);color:#bfe0ff}.qg-streak.rec{color:#9fd3ff}.arc-rec{display:block;opacity:.7}
 #qg{position:fixed;inset:0;z-index:58;display:grid;place-items:center;padding:16px;background:rgba(4,10,20,.6)}
 #qg[hidden]{display:none}
 #qg .qg-card{position:relative;overflow:hidden;width:min(640px,100%);background:#101d35;color:#eef2f8;border:1px solid #2c4470;border-radius:16px;padding:22px 24px;font:15px/1.5 "Public Sans",system-ui,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.5)}
@@ -346,8 +347,8 @@ const CSS = `
 export function arcadeCard(): string {
   const S = A.G.S as any, b = best(), d = S.qgDay || {};
   const rows = Object.values(GAMES).map(g => {
-    const v = b[g.id], warm = d[g.id] === S.day;
-    return `<div class="arc-r"><span><b>${g.name}</b><small>${g.verb}</small></span><span class="arc-b">${v != null ? `Best ${Math.round(v * 100)}%` : '<small>Not played yet</small>'}</span><span class="arc-w ${warm ? 'on' : ''}">${warm ? 'Warmed up today' : 'Warmup XP ready'}</span></div>`;
+    const v = b[g.id], warm = d[g.id] === S.day, rc = (S.qgRec || {})[g.id];
+    return `<div class="arc-r"><span><b>${g.name}</b><small>${g.verb}</small></span><span class="arc-b">${v != null ? `Best ${Math.round(v * 100)}%` : '<small>Not played yet</small>'}${rc ? `<small class="arc-rec">Office record ${Math.round(rc.v * 100)}% · ${rc.who === 'You' ? 'you' : rc.who}</small>` : ''}</span><span class="arc-w ${warm ? 'on' : ''}">${warm ? 'Warmed up today' : 'Warmup XP ready'}</span></div>`;
   }).join('');
   return `<section class="card arcade"><h2>Arcade <small class="sub">Hot streak ${S.qgStreak || 0} · best streak ${S.qgStreakBest || 0}</small></h2>
     <p class="sub">Everyday work runs through 15-second skill games. Sharp runs in a row stack up to +0.10, and the first good run of each game every day earns warmup XP.</p>

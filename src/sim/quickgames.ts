@@ -35,3 +35,30 @@ export function qgDaily(gid: string, mult: number): number {
   const S = G.S as any, d = (S.qgDay ||= {}); if (d[gid] === S.day || mult < 0.95) return 0;
   d[gid] = S.day; const xp = mult >= 1.35 ? 12 : mult >= 1.15 ? 8 : 5; gainXP(QG_SKILL[gid] || 'bd', xp); return xp;
 }
+
+/** Office records: each quick game has a record held by someone on staff. Beat it for a small team cheer;
+ *  a record you hold for a week may get taken back by a staffer, so there is always a number to chase. */
+export interface QgRec { who: string; v: number; day: number; }
+export function qgRecord(gid: string): QgRec | null {
+  const S = G.S as any, staff = (S.employees || []).filter((e: any) => !e.founder && !e.cofounder);
+  if (!staff.length) return null;
+  const recs = S.qgRec || (S.qgRec = {}); let r: QgRec = recs[gid];
+  const name = () => staff[Math.floor(Math.random() * staff.length)].name.split(' ')[0];
+  if (!r) r = recs[gid] = { who: name(), v: 0.78 + Math.random() * 0.2, day: S.day };
+  else if (r.who === 'You' && S.day - r.day >= 7 && r.v < 1.15 && Math.random() < 0.35) {
+    r = recs[gid] = { who: name(), v: Math.min(1.2, r.v + 0.02 + Math.random() * 0.05), day: S.day };
+    log(`${r.who} took back the office record in a quick game. It's ${Math.round(r.v * 100)}% now.`);
+  }
+  return r;
+}
+/** Returns the old holder's name when the run set a new office record. */
+export function qgBeatRecord(gid: string, score: number): string | null {
+  const S = G.S as any, r = (S.qgRec || {})[gid] as QgRec | undefined;
+  if (!r || score <= r.v) return null;
+  const old = r.who; S.qgRec[gid] = { who: 'You', v: score, day: S.day };
+  if (old !== 'You') {
+    for (const e of S.employees || []) if (!e.founder) e.morale = Math.min(100, (e.morale || 50) + 1);
+    S.qgRecs = (S.qgRecs || 0) + 1; markFun('qrec'); changed();
+  }
+  return old;
+}
