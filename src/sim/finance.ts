@@ -21,7 +21,7 @@ import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/l
 import { branchList, coverage, creditLimit, office, overheadSavings, wsCount, staffByContract, staffChanged, bureaucracy, isSmall, sizeReceipts, addRep } from './derived';
 import { cityOf } from '../config/cities';
 import { netDaysFor, txFeeFor } from './sled';
-import { agency, buyer, addRel, genOpp } from './opps';
+import { agency, buyer, addRel, genOpp, field } from './opps';
 import { teamStat, deliveryLines } from './roles';
 import { monthlyApps, appCparsLine, appBoost } from './apps';
 import { itBillMult, itMonthLoss } from './itops';
@@ -116,7 +116,8 @@ function spawnRecompete(c: any) {
   const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
   { const d = (c as any).domain || (c.lcats && c.lcats[0] && c.lcats[0].fn); if (d && (NAICS as any)[d]) { o.domain = d; o.naics = (NAICS as any)[d]; } } // the follow-on is the same kind of work
   Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length, req: (c as any).req ? { ...(c as any).req } : undefined }); S.opps.push(o);
-  if (c.monthsDone < c.months) log(`${buyer(c.office || buyer(c.agency).id).short} posted a sources sought for the follow-on to ${c.title}. As the incumbent you start ahead: it is in your Pipeline.`, 'good');
+  const ch = field(o).challenger;
+  if (c.monthsDone < c.months) log(`${buyer(c.office || buyer(c.agency).id).short} posted a sources sought for the follow-on to ${c.title}. As the incumbent you start ahead: it is in your Pipeline.${ch ? ` Word is ${ch} wants this one badly. Research them and run a solution workshop to answer them.` : ''}`, 'good');
 }
 
 /** Post an invoice line (or a credit, when negative) on a contract: revenue now, paid on the agency's terms. */

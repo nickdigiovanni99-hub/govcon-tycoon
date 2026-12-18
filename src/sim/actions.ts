@@ -332,7 +332,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const e = spend(A.compIntel.e, A.compIntel.h); if (e) return e;
     const f = field(o), cm = qgMult('compIntel'); o.compKnown = true; o.tracked = true; o.capture = Math.min(100, o.capture + Math.round(3 * cm));
     gainXP('bd', 4);
-    log(`Competitive research on ${o.title}: about ${f.n} firms will bid${f.rival ? `, and ${f.rival} holds the work today. A solution workshop can ghost their weak spots` : ', with no incumbent'}.`, 'good'); return '';
+    log(`Competitive research on ${o.title}: about ${f.n} firms will bid${f.rival ? `, and ${f.rival} holds the work today. A solution workshop can ghost their weak spots` : o.recompete ? `. You hold the work${f.challenger ? `, and ${f.challenger} is going after it. A solution workshop answers their pitch` : ''}` : ', with no incumbent'}.`, 'good'); return '';
   },
   teamUp: (arg) => {
     const S: any = G.S, [oid, co] = (arg || '').split('|'), o = S.opps.find((x: any) => x.id === oid); if (!o) return 'That pursuit is gone.';

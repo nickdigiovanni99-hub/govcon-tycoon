@@ -105,7 +105,12 @@ export function field(o: Opp) {
       o.rival = o.tier === 'fo' && o.value > 2e7 ? PRIMES[Math.floor(h(3) * PRIMES.length)] : pickRival(o, h(3));
     }
   }
-  return { n: o.comp, rival: o.rival };
+  // a recompete has you as the incumbent, and often one firm that has made taking it from you its mission (null: nobody)
+  if (o.recompete && (o as any).challenger === undefined) {
+    const h = (k: number) => { const s = Math.sin([...o.id].reduce((a, c) => a * 31 + c.charCodeAt(0), k) * 12.9898) * 43758.5453; return s - Math.floor(s); };
+    (o as any).challenger = !['micro', 'sub'].includes(o.tier) && h(4) < 0.6 ? pickRival(o, h(5)) : null;
+  }
+  return { n: o.comp, rival: o.rival, challenger: ((o as any).challenger || undefined) as string | undefined };
 }
 export const isBlueBird = (o: Opp) => o.capture < 1 && !o.recompete && !o.sole && o.tier !== 'vehicle';
 
@@ -167,6 +172,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     if (f.n > W.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W.fieldMax, (f.n - W.fieldPivot) * W.fieldEach));
     if (f.rival) { const rv = rivalByName(f.rival), m = (rv ? 0.6 + rv.str / 100 : 1) * (hasPerk('ghostwriter') ? 0.67 : 1); b.add(opp.compKnown ? `${f.rival} is the incumbent${rv ? ` (strength ${Math.round(rv.str)})` : ''}` : 'An incumbent is defending this work', W.rivalIncumbent * m); }
     if (f.rival && opp.compKnown && opp.lastSolution) b.add(`Your solution ghosts ${f.rival}'s weak spots`, W.ghost);
+    if (f.challenger) { const rv = rivalByName(f.challenger), m = (rv ? 0.6 + rv.str / 100 : 1) * (hasPerk('ghostwriter') ? 0.67 : 1) * (opp.compKnown && opp.lastSolution ? 0.5 : 1); b.add(opp.compKnown ? `${f.challenger} is going after your incumbency${rv ? ` (strength ${Math.round(rv.str)})` : ''}${opp.lastSolution ? ', and your solution answers them' : ''}` : 'A challenger is going after your incumbency', W.rivalIncumbent * 0.5 * m); }
     if ((opp.meets || 0) >= 2) b.add('You know the customer\'s pain points', W.painPoints);
     if (opp.team) { const ws = (opp as any).ws ?? 0.3; b.add(`Teamed with ${opp.team} (${Math.round(ws * 100)}% workshare)`, Math.round(W.teamed * (0.6 + ws * 4 / 3) * 10) / 10 + (pp < opp.reqPP ? W.ppEach : 0)); }
     { const mp = (S as any).mpp; if (mp && mp.until > S.day && opp.team === mp.co) b.add(`Mentor-protege joint venture with ${mp.co}`, 4); }

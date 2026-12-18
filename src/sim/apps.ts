@@ -365,7 +365,7 @@ export function dailyApps() {
     const hid = S.opps.filter(o => o.tracked && !o.compKnown && o.tier !== 'vehicle' && o.tier !== 'micro');
     if (hid.length && rng.chance((pro ? 0.5 : 0.14) * u.adoption)) {
       const o = rng.pick(hid), f = field(o); o.compKnown = true; appCredit('intel.comp', 1);
-      log(`${intel.name}: ${f.rival ? `${f.rival} holds the work behind ${o.title} today` : `${o.title} is new work with no incumbent`}, and about ${f.n} firms are expected to bid.`);
+      log(`${intel.name}: ${f.rival ? `${f.rival} holds the work behind ${o.title} today` : o.recompete ? `you hold ${o.title} today${f.challenger ? ` and ${f.challenger} is going after it` : ''}` : `${o.title} is new work with no incumbent`}, and about ${f.n} firms are expected to bid.`);
     }
   }
 }
