@@ -162,7 +162,7 @@ export function careerWin(value: number) { addXp(60 + Math.min(600, Math.sqrt(va
 /** Monday: a short "your week" recap mail, so progress is easy to feel. */
 export function weeklyRecap() {
   const S = G.S as any, c = car() as any, st = S.stats, f = S.achievements ? Object.keys(S.achievements).length : 0;
-  const now = { tot: c.tot || 0, lvl: c.lvl, wins: st.wins, bids: st.bids, hires: st.hires, sharp: S.qgSharpN || 0, recs: S.qgRecs || 0, ach: f, cash: Math.round(S.cash), rep: Math.round(S.rep), heads: S.employees.length };
+  const now = { tot: c.tot || 0, lvl: c.lvl, wins: st.wins, bids: st.bids, hires: st.hires, sharp: S.qgSharpN || 0, recs: S.qgRecs || 0, ach: f, lore: Object.keys(S.fun || {}).filter(k => k.startsWith('q:')).length, cash: Math.round(S.cash), rep: Math.round(S.rep), heads: S.employees.length };
   const w = S.wkSnap; S.wkSnap = now; if (!w || S.day < 8) return;
   const d = (k: string) => (now as any)[k] - (w[k] || 0), lines: string[] = [];
   if (d('tot') > 0) lines.push(`Career XP: +${d('tot')}${d('lvl') > 0 ? `, and you reached level ${now.lvl}` : ''}.`);
@@ -172,6 +172,7 @@ export function weeklyRecap() {
   if (d('sharp') > 0) lines.push(`Sharp or better quick-game runs: ${d('sharp')}${S.qgStreak >= 2 ? `, and you are on a hot streak of ${S.qgStreak}` : ''}.`);
   if (d('recs') > 0) lines.push(`Office records broken: ${d('recs')}.`);
   if (d('ach') > 0) lines.push(`Achievements unlocked: ${d('ach')}.`);
+  if (w.lore != null && d('lore') > 0) { const nx = Math.ceil((now.lore + 1) / 10) * 10; lines.push(`New office moments handled: ${d('lore')} (${now.lore} total). ${nx - now.lore} more for the next reputation bonus.`); }
   if (!lines.length) return;
   { // a target for next week: the weakest office record someone else holds
     const recs = Object.entries(S.qgRec || {}) as [string, any][], mine = recs.filter(([, r]) => r.who === 'You').length;
