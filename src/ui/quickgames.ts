@@ -344,6 +344,11 @@ const CSS = `
 `;
 
 /** Founder app card: personal bests, streaks and today's warmups. */
+/** Play a quick game for a UI flow outside the action gate (e.g. negotiating). With games off, the result is neutral. */
+export function playQG(gid: string, title: string, onDone: (mult: number) => void) {
+  if (qgOff() || qgOpen() || !GAMES[gid]) { onDone(1); return; }
+  open(gid, title, onDone);
+}
 export function arcadeCard(): string {
   const S = A.G.S as any, b = best(), d = S.qgDay || {};
   const rows = Object.values(GAMES).map(g => {

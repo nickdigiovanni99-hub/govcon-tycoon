@@ -198,13 +198,14 @@ export function seatAnnual(id: string, n: number, pct: number) {
   const d = decisions().find(x => x.id === id); if (!d) return 0; return Math.round(d.data.annual / d.data.n * n * (1 + pct) / 1000) * 1000;
 }
 /** One counter-offer per deal. Yes: you get your terms. No: half the time they meet you in the middle, else they walk. */
-export function negotiateSeat(id: string, n: number, pct: number): { ok: boolean; msg: string; counter?: { n: number; pct: number } } {
+export function negotiateSeat(id: string, n: number, pct: number, m = 1): { ok: boolean; msg: string; counter?: { n: number; pct: number } } {
   const S = G.S as any, d = decisions().find(x => x.id === id); if (!d || d.kind !== 'seat') return { ok: false, msg: 'That offer expired.' };
   if (d.data.negd) return { ok: false, msg: 'You already countered once.' };
   if (S.energy < 6) return { ok: false, msg: 'Negotiating takes 6 energy.' };
   S.energy -= 6; d.data.negd = true;
   const p = profileOf(d.co)!, first = p.exec.split(' ')[0];
-  if (G.rng.chance(seatOdds(id, n, pct))) {
+  // m is the negotiation quick-game result (0.7-1.6): a calm, sharp pitch moves the odds up to about +0.25
+  if (G.rng.chance(clampN(seatOdds(id, n, pct) + (m - 1) * 0.5, 0.03, 0.95))) {
     d.data.annual = seatAnnual(id, n, pct); d.data.n = n; addPrel(d.co, 1);
     log(`${first} agreed: ${n} seat${n > 1 ? 's' : ''} at ${money(d.data.annual)} a year.`, 'good');
     decide(id, 0); return { ok: true, msg: `${first} agreed to your terms.` };

@@ -5,6 +5,7 @@ import { UI as UI0 } from './hooks';
 const UI = UI0 as any;
 import { sfx } from './audio';
 import { confetti } from './minigames';
+import { playQG, qgOff } from './quickgames';
 
 const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const queue: { level: 'bid' | 'seats'; data: any }[] = [];
@@ -53,7 +54,7 @@ function render() {
       <div class="ba-neg">
         <div class="ba-step"><span>Seats</span><button data-ba="n" data-v="-1" aria-label="Fewer seats">−</button><b>${terms.n}</b><button data-ba="n" data-v="1" aria-label="More seats">+</button><small>they offered ${x.n}</small></div>
         <div class="ba-step"><span>Your rate</span><button data-ba="pct" data-v="-0.05" aria-label="Lower rate">−</button><b>${terms.pct > 0 ? '+' : ''}${Math.round(terms.pct * 100)}%</b><button data-ba="pct" data-v="0.05" aria-label="Higher rate">+</button><small>more margin for you</small></div>
-        <div class="ba-odds"><i style="--p:${Math.round(odds * 100)}%"></i><span>${asked ? `${Math.round(odds * 100)}% chance ${esc(p ? p.exec.split(' ')[0] : co)} agrees` : 'Their offer as it stands'}</span></div>
+        <div class="ba-odds"><i style="--p:${Math.round(odds * 100)}%"></i><span>${asked ? `${Math.round(odds * 100)}% chance ${esc(p ? p.exec.split(' ')[0] : co)} agrees${qgOff() ? '' : '. A sharp pitch adds up to 25 points.'}` : 'Their offer as it stands'}</span></div>
       </div>`}
       ${note && !x.counter ? `<p class="ba-note">${esc(note)}</p>` : ''}`;
     acts = x.counter ? `<button class="ba-go" data-ba="counterYes">Take their counter</button><button data-ba="pass">Pass</button>`
@@ -87,7 +88,11 @@ function act(k: string, v: string) {
   if (k === 'counterYes') { A.acceptCounter(id); sfx('win'); close(); return; }
   if (k === 'take') {
     if (terms.n === d.data.n && terms.pct === 0) { A.decide(id, 0); sfx('win'); close(); return; }
-    const res = A.negotiateSeat(id, terms.n, terms.pct);
+    const who = (A.profileOf(d.co)?.exec || d.co).split(' ')[0], h = host(); h.hidden = true;
+    playQG('steady', `Negotiating with ${who}`, m => { h.hidden = false; settle(A.negotiateSeat(id, terms.n, terms.pct, m)); });
+    return;
+  }
+  function settle(res: { ok: boolean; msg: string; counter?: any }) {
     if (res.ok) { sfx('win'); UI.toast && UI.toast(res.msg, 'good'); close(); return; }
     note = res.msg; if (!res.counter) { sfx('bad'); setTimeout(close, 2200); } render(); return;
   }
