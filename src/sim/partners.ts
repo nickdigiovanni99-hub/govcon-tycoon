@@ -7,7 +7,7 @@ import { mealBlock, mealTake } from './meals';
 import { PRIMES, FUNCTIONS, BUYERS } from '../config/content';
 import { post } from '../core/ledger';
 import { BALANCE as B } from '../config/balance';
-import { genOpp } from './opps';
+import { genOpp, addRel } from './opps';
 import { invite } from './actions';
 import { towerFor } from '../config/city';
 import { hash01 } from '../core/rng';
@@ -136,6 +136,7 @@ export function propose(): PartnerDecision | null {
   if (r >= 35) kinds.push('exclusive', 'drop');
   if (r >= 60) kinds.push('equity');
   if (r >= 30 && !(S.mpp && S.mpp.until > S.day)) kinds.push('mpp');
+  if (r >= 25) kinds.push('gala');
   const kind = rng.pick(kinds);
   const base = { id: rng.id(), co, kind, until: S.day + 10 };
   if (kind === 'poach') {
@@ -159,6 +160,12 @@ export function propose(): PartnerDecision | null {
     return { ...base, title: `${co} offers ${n} seat${n > 1 ? 's' : ''} on a ${b.short} program`,
       text: `${p.exec} calls: "We are adding ${n} ${noun}${n > 1 ? 's' : ''} on our ${b.short} program and want your company to fill ${n > 1 ? 'them' : 'it'}. ${months} months, time and materials, about ${money(annual)} a year to you. You'd have about 30 days to get people in the seats."`,
       options: [{ label: `Take the ${n > 1 ? `${n} seats` : 'seat'}`, note: `A ${months}-month subcontract under ${co}: staff it to keep CPARS strong, and it becomes past performance. Relationship +6.` }, NEG_OPT(r, 'a higher rate'), { label: 'Pass this time', note: 'Relationship -2.' }], data: { fn, n, months, annual, office: b.id, agency: b.agency, acts: ['yes', 'neg', 'no'] } };
+  }
+  if (kind === 'gala') {
+    const b = rng.pick(BUYERS.filter((x: any) => x.agency !== 'sled'));
+    return { ...base, until: S.day + 5, title: `${co} invites you to its gala`, data: { office: b.id },
+      text: `${p.exec} has a seat for you at ${co}'s annual industry gala on Thursday night. Black tie, a bad comedian, and half the ${b.short} front office at the next table.`,
+      options: [{ label: 'Rent the tux and go', note: `25 energy and a late night. Relationship +8 with ${co}, and a good shot at meeting ${b.short} leadership.` }, { label: 'Send regrets and a bottle of wine', note: '$90. Relationship +2.' }] };
   }
   if (kind === 'mpp') {
     return { ...base, title: `${co} offers to be your SBA mentor`,
@@ -279,6 +286,9 @@ export function decide(id: string, choice: number, m = 1): string {
     const o = S.opps.find((x: any) => x.id === d.data.oid); if (!o) return 'That pursuit is gone.';
     if (yes) { o.tier = 'sub'; o.prime = d.co; o.value = Math.round(o.value * (d.data.share || 0.3)); o.capture = Math.max(o.capture, 55); o.setAside = 'Sub'; o.lcats = o.lcats.map((l: any) => ({ ...l, n: Math.max(0.5, Math.round(l.n * 0.3 * 2) / 2) })); addPrel(d.co, 8); log(`You joined ${d.co}'s team on ${o.title}.`, 'good'); }
     else { addPrel(d.co, -8); o.rivalPrime = d.co; log(`You will compete with ${d.co} on ${o.title}.`); }
+  } else if (d.kind === 'gala') {
+    if (yes) { if (S.energy < 25) { S.decisions.push(d); return 'You need 25 energy for a night in black tie.'; } S.energy -= 25; addPrel(d.co, 8); addXp(20, 'Worked the gala'); const met = G.rng.chance(0.6); if (met) addRel(d.data.office, 6); log(`You worked the ${d.co} gala.${met ? ' You ended up talking budgets with the deputy CIO by the dessert table. Relationship +6 with that office.' : ' Great dinner, terrible comedian.'}`, 'good'); }
+    else { post(S, { d: S.day, a: 'personal', pl: -90, cash: -90, m: `Wine for ${d.co}` }); addPrel(d.co, 2); log(`You sent ${d.co} your regrets and a nice bottle.`); }
   } else if (d.kind === 'mpp') {
     if (yes) { S.mpp = { co: d.co, until: S.day + 720 }; addPrel(d.co, 8); S.rep = Math.min(100, S.rep + 1); addXp(40, 'Signed a mentor-protege agreement'); log(`You signed an SBA mentor-protege agreement with ${d.co}. Team with them on bids for a joint-venture bonus.`, 'big'); }
     else { addPrel(d.co, -2); log(`You passed on ${d.co}'s mentor-protege offer.`); }
