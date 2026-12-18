@@ -129,6 +129,8 @@ function releaseLounge(sc, n) { if (n.loungeI != null) sc.loungeUsed.delete(n.lo
 // Office chatter: short, dry lines from life inside a federal contractor. Some are for everyone,
 // some only come out of certain departments.
 const QUIPS_ALL = [
+  'Focus Hour is the best hour of my week.', 'Who parked in the visitor spot again?', 'The tacos made the FAR make sense.',
+  'Featured game today. Double XP. Do not bother me.', 'Did anyone else get the weekly recap? I moved eleven things.', 'The chat app is down. I am finally free.',
   'I am one point off the red pen record. One.', 'Who keeps beating my ticket triage score?', 'Hot streak of four. Do not talk to me.',
   'HTRO means price does not matter, right? Right?', 'The COR is coming. Hide the flamingo.', 'Is the standup a sitdown now?',
   'Who moved my CAC reader?', 'Someone replied-all to the whole agency. Again.', 'SharePoint is down. SharePoint is always down.',
