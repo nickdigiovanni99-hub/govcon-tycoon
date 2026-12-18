@@ -262,6 +262,30 @@ const ROAD: QuirkDef[] = [
       { label: 'Take the suite', note: 'Per diem, baby.', go: () => { S_().energy = Math.min(S_().maxEnergy, S_().energy + 15); return 'The suite had a hot tub and a slightly concerning smell. You slept great. Energy +15.'; } },
       { label: 'Find another hotel', note: 'Twenty minutes in a taxi.', go: () => { spend(45, 'Taxi between hotels'); return 'The other hotel was fine. You will be writing a review.'; } },
     ] },
+  { id: 'escooter', need: 'home', title: () => 'The scooter situation',
+    text: () => 'Your 2 PM is across town. There is a rental scooter at your feet with 11% battery, and a cab rank across the street with one very bored driver.',
+    choices: [
+      { label: 'Ride the scooter', note: 'Fast, cheap, undignified.', go: () => coin(0.7) ? (S_().energy = Math.min(S_().maxEnergy, S_().energy + 4), 'You arrived windswept and early. The CO asked if you were okay. Energy +4.') : (spend(40, 'Scooter ran out, cab the rest'), 'The battery died at Dupont Circle. You took a cab the rest of the way. $40.') },
+      { label: 'Take the cab', note: '$28 and his whole life story.', go: () => { spend(28, 'Cab across town'); return 'Twenty minutes of opinions about the Nationals bullpen. You arrived on time.'; } },
+    ] },
+  { id: 'carpool', need: 'home', title: () => 'A slug line opportunity',
+    text: () => 'At the commuter lot, a stranger in a Prius is holding a sign for the Pentagon. Two seats left. The HOV lanes are moving; the regular lanes are a parking lot.',
+    choices: [
+      { label: 'Slug in', note: 'Silence is the rule.', go: () => coin(0.5) ? (S_().contacts = (S_().contacts || 0) + 1, 'The rule was silence, but the driver turned out to be a program manager at DISA. Contacts +1.') : 'Twenty-two silent minutes of NPR. You were early.' },
+      { label: 'Drive yourself', note: 'Your car, your podcast.', go: () => { S_().energy = Math.max(0, S_().energy - 5); return 'You sat in traffic and finished an entire podcast about the Federal Register. Energy -5.'; } },
+    ] },
+  { id: 'rental', need: 'away', title: () => 'The rental car upgrade',
+    text: () => 'The rental counter is out of compacts. They offer a free upgrade to a lime-green convertible or a twelve-passenger van.',
+    choices: [
+      { label: 'Convertible', note: 'You are a serious professional.', go: () => { S_().energy = Math.min(S_().maxEnergy, S_().energy + 8); return 'You pulled into the base visitor lot with the top down. The guard at the gate gave you a nod of respect. Energy +8.'; } },
+      { label: 'The van', note: 'Room for the whole customer team.', go: () => { if (coin(0.5)) { rep(1); return 'You offered the customer team a ride to lunch. All nine of them came. Reputation +1.'; } return 'You parked it across three spaces and felt every inch of it.'; } },
+    ] },
+  { id: 'tsa', need: 'away', title: () => 'Randomly selected',
+    text: () => 'Security has randomly selected you for additional screening. This is the fourth trip in a row. You are starting to think it is not random.',
+    choices: [
+      { label: 'Smile and comply', note: 'Fifteen minutes and a pat-down.', go: () => { S_().energy = Math.max(0, S_().energy - 4); return 'They swabbed your laptop and found nothing but crumbs. Energy -4.'; } },
+      { label: 'Finally apply for PreCheck', note: '$78, good for five years.', go: () => { spend(78, 'TSA PreCheck'); S_().energy = Math.min(S_().maxEnergy, S_().energy + 6); return 'You applied on the spot. Future you is grateful. Energy +6.'; } },
+    ] },
 ];
 // Culture moments: only when the dress code makes them make sense.
 const DC = () => (G.S as any).dress || 'none';
