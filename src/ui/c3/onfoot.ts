@@ -40,8 +40,9 @@ export class OnFoot {
 
   // ---------- avatar ----------
   /** Load the player: Rocketbox avatar id (their head), gender, and the outfit they wear ('own' or an RB_OUTFITS id). */
-  load(id: string, g: string, outfit?: string | null) {
-    const body = rbBody(id, outfit || null), key = id + '/' + body;
+  load(id: string, g: string, outfit?: string | null, ht = 1) {
+    ht = Math.max(0.9, Math.min(1.1, ht || 1));
+    const body = rbBody(id, outfit || null), key = id + '/' + body + '/' + ht;
     if (this.avatar === key && this.loading) return this.loading;
     this.avatar = key;
     const base = this.c3.base || 'assets/car3d/';
@@ -49,7 +50,8 @@ export class OnFoot {
       const [p, pack] = await Promise.all([makePerson(base, id, body), clipPack(base, g)]);
       if (this.avatar !== key) return;
       const o = p.o; o.userData.g = p.g;
-      const mo = new Motion(o, pack, 1, 0.3); mo.variants = true;
+      o.scale.setScalar(ht); // the founder's height from the creator
+      const mo = new Motion(o, pack, ht, 0.3); mo.variants = true;
       const old = this.o;
       if (old) old.removeFromParent();
       this.o = o; this.mo = mo; this.person = p;

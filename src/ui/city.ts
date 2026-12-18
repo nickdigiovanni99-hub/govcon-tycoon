@@ -703,11 +703,11 @@ function after(dt, k, m, up, is3d) {
 /** Where the player is: the walker on foot, otherwise the car. */
 function here() { return C.foot && C3 && C3.foot && C3.foot.active ? { x: C3.foot.x, y: C3.foot.z, v: 0, a: C3.foot.face } : C.car; }
 /** Your own avatar for walking: the Rocketbox id your look maps to, and its gender. */
-function footAvatar(): [string, string, string] {
+function footAvatar(): [string, string, string, number] {
   const look = G.S.player.look || {}, a = rbOf(look), g = a ? a.g : String(look.body || 'm')[0] === 'f' ? 'f' : 'm';
   // every Rocketbox head ships in 3D even when its room sprites are not loaded yet
   const id = a ? a.id : /^(Business|Male|Female)_/.test(look.rb || '') ? look.rb : g === 'f' ? 'Business_Female_01' : 'Business_Male_01';
-  return [id, g, look.rbo || ''];
+  return [id, g, look.rbo || '', look.ht || 1];
 }
 // The Mall (blocks 7-10, rows 2-3) and the riverwalk along the east bank are for people, not cars.
 const MALL = { i0: 7, i1: 10, j0: 2, j1: 3 };

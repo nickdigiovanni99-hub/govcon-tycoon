@@ -9,3 +9,11 @@
   Avatars (Adults, Business, Sports) and motion-capture animations. Used for the interior sprites (art/rbpeople.py, art/rbpack.py -> assets/rb2),
   the 3D city heads, bodies and outfits (art/rbparts.py -> assets/people3d/head_*.json, body_*.json) and the shared animation clips
   (art/rbanim.py, art/rbclips.py, art/glbslim.py -> assets/people3d/rb_clips_m.json, rb_clips_f.json). Outfits put one avatar's head on another's clothed body.
+
+## Sound and music
+- Kenney interface and impact sounds (CC0). https://kenney.nl
+- Keystroke samples by Lumea via Freesound (check each file's licence before a commercial release).
+- Music (src/ui/music.ts), engine, city and office ambience are synthesized live with the Web Audio API.
+
+## Software
+- three.js (MIT), Electron (MIT), esbuild (MIT). Full licence texts are in LICENSES/ and in the in-game Credits screen.

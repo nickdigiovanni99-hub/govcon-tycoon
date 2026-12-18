@@ -208,7 +208,8 @@ export class Interior3D {
       let p; try { p = await makePerson('assets/car3d/', head, bodyId); } catch { p = await makePerson('assets/car3d/', head, head); }
       const pack = await clipPack('assets/car3d/', p.g || g);
       if (this.bodies.get(id) !== bb) return;
-      bb.o = p.o; bb.mo = new Motion(p.o, pack, 1, Math.random()); bb.loading = false;
+      const ht = Math.max(0.9, Math.min(1.1, (look && look.ht) || 1)); p.o.scale.setScalar(ht); // tall and short people, as in their look
+      bb.o = p.o; bb.mo = new Motion(p.o, pack, ht, Math.random()); bb.loading = false;
       p.o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       this.scene.add(p.o);
     })().catch(e => { console.warn('3D person failed', e); bb.loading = false; });

@@ -1,0 +1,8 @@
+CC0 1.0 (public domain dedication) assets. No attribution is required; we credit them anyway.
+
+- Kenney (www.kenney.nl): Car Kit models, interface and impact sounds.
+- Quaternius (quaternius.com): Ultimate Modular Men and Women.
+- MakeHuman base mesh and targets (via the ara3d-data npm package).
+
+Everything else in the game (music, synthesized sounds, procedural buildings, roads, furniture and interiors made
+in Blender by the art/ scripts) was made for GovCon Tycoon.

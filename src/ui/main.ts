@@ -4,6 +4,7 @@ import { openGym } from './gym';
 import * as A from '../api';
 import { sfx, setSound, soundOn, unlockAudio, audioTick, getVol, setVol } from './audio';
 import { musicTick, musicMood } from './music';
+import { VERSION } from '../config/version';
 import { weatherFor } from './weather';
 import { UI } from './hooks';
 import { portrait } from './people';
@@ -385,6 +386,13 @@ function showSlots(canSave) {
 }
 $('#mSlots').onclick = () => { $('#menu').hidden = true; showSlots(true); };
 $('#btnSlots').onclick = () => showSlots(false);
+// credits and licence notices (title screen and menu)
+const openCredits = () => { $('#crVer').textContent = `GovCon Tycoon ${VERSION}`; $('#credits').hidden = false; setTimeout(() => $('#crClose').focus(), 30); };
+$('#btnCredits').onclick = openCredits; $('#mCredits').onclick = () => { $('#menu').hidden = true; openCredits(); };
+$('#mVer').textContent = `Version ${VERSION.replace(/^v/, '')}`;
+$('#crClose').onclick = () => { $('#credits').hidden = true; };
+$('#credits').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $('#credits').hidden = true; } });
+$('#credits').addEventListener('click', (e) => { if (e.target === $('#credits')) $('#credits').hidden = true; });
 $('#slotClose').onclick = () => { $('#slots').hidden = true; };
 $('#slotList').onclick = ev => {
   const t = ev.target.closest('button'); if (!t) return;
