@@ -302,6 +302,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
     ['Intel grab', 'Researching an office. Grab the useful documents as they flash up and leave the red folders alone. A sharp run builds more relationship and intel.'],
     ['Win themes', 'Solution workshops. The customer lights up their hot buttons in order; click them back. Each clean round adds one more. A sharp run builds more capture and a bigger proposal head start.'],
+    ['Keep it flowing (negotiations)', 'Countering a partner seat offer plays the same calm-conversation game. A sharp run raises the odds they agree by up to 25 points.'],
     ['Badge in', 'Visiting an agency. Pull phones, smartwatches, USB sticks and earbuds off the security belt before they reach the end. A sharp run builds more relationship.'],
     ['Read the room', 'Meetings, lunches, networking, partners and LinkedIn. Land your line while the marker is in the green zone.'],
     ['Red pen', 'Color team reviews and sources sought answers. Click the weak phrases before the page scrolls past the evaluators.'],
@@ -310,6 +311,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Balance the books', 'Doing the books. Pick the two receipts that add up to each bank line.'],
     ['Badge rush', 'Every new hire. Sort their onboarding items fast to get them productive sooner.'],
     ['Streaks and rewards', 'Back-to-back Sharp runs build a hot streak worth up to +0.10. The first good run of each game every day earns warmup XP. Bests and streaks live on the Arcade card in the Founder app.'],
+    ['Office records and featured game', 'Every game has an office record held by someone on staff. Beat it for a small team morale boost, or rematch them for free from the Arcade card (rematches earn no XP). Each day one game is featured and pays double warmup XP.'],
   ] },
 };
 function guideLive(t: string) {
