@@ -96,7 +96,7 @@ export function addXp(n: number, why: string) {
 /** XP for things you do: small, frequent, and a bit more for the things that move the company. */
 const ACT_XP: Record<string, number> = { meet: 14, zoom: 8, rfi: 12, solution: 16, visit: 8, lunch: 10, research: 6, scan: 4, writeProp: 10, review: 12, qa: 8, network: 8, mixer: 10, industryDay: 12,
   teaming: 10, partner: 12, host: 14, interview: 6, workout: 6, clubWorkout: 6, course: 10, deliver: 8, compIntel: 8, teamUp: 10, keyPerson: 8, soleSource: 14, talk: 4 };
-const CNT_KEY: Record<string, string> = { meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network',
+const CNT_KEY: Record<string, string> = { qgSharp: 'sharp', meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network',
   partner: 'partner', host: 'partner', teaming: 'partner', workout: 'gym', clubWorkout: 'gym', course: 'learn', talk: 'talk', interview: 'interview' };
 export function careerAct(name: string) {
   const x = ACT_XP[name]; if (x) addXp(x, '');
@@ -113,6 +113,7 @@ const DEFS: Def[] = [
   { id: 'write', key: 'c:write', text: n => `Write ${n} proposal pages`, n: () => 2 + G.rng.int(0, 2), xp: 80, ok: () => G.S.props.some(p => !p.submitted) || G.S.opps.some(o => o.stage === 'rfp') },
   { id: 'bid', key: 's:bids', text: n => `Submit ${n} proposal${n > 1 ? 's' : ''}`, n: () => G.S.employees.length >= 8 ? 2 : 1, xp: 120, ok: () => G.S.registered },
   { id: 'win', key: 's:wins', text: () => 'Win a contract', n: () => 1, xp: 200, ok: () => G.S.props.some(p => p.submitted) },
+  { id: 'sharp', key: 'c:sharp', text: n => `Land ${n} Sharp or better quick-game runs`, n: () => 3 + G.rng.int(0, 2), xp: 70, ok: () => { const f = (globalThis as any).__qgSkipping; return !!f && !f(); } },
   { id: 'gym', key: 'c:gym', text: n => `Work out ${n} times`, n: () => 2 + G.rng.int(0, 1), xp: 60 },
   { id: 'network', key: 'c:network', text: n => n > 1 ? `Go to ${n} networking events` : 'Go to a networking event', n: () => 1 + G.rng.int(0, 1), xp: 70 },
   { id: 'partner', key: 'c:partner', text: n => n > 1 ? `Spend time with ${n} partner execs` : 'Spend time with a partner exec', n: () => 1 + G.rng.int(0, 1), xp: 80 },

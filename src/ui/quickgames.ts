@@ -13,6 +13,7 @@ const UI = UI0 as any;
 type Game = { id: string; name: string; verb: string; how: string; run: (host: HTMLElement, done: (score: number) => void) => () => void };
 const OFF_KEY = 'govcon-qg';
 export const qgOff = () => localStorage.getItem(OFF_KEY) === 'off';
+(globalThis as any).__qgSkipping = qgOff;
 export function setQgOff(off: boolean) { localStorage.setItem(OFF_KEY, off ? 'off' : 'on'); }
 const best = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem('govcon-qg-best') || '{}'); } catch { return {}; } };
 const saveBest = (id: string, v: number) => { const b = best(); if (v > (b[id] || 0)) { b[id] = v; localStorage.setItem('govcon-qg-best', JSON.stringify(b)); return true; } return false; };
