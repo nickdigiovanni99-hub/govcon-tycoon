@@ -102,6 +102,33 @@ const QUIRKS: QuirkDef[] = [
     ] },
 ];
 const MORE: QuirkDef[] = [
+  { id: 'arcade', need: 'emp', title: c => `${first(c.e)} set a new office high score`,
+    text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They are two points off your record.`,
+    choices: [
+      { label: 'Defend your record', note: 'Thirty minutes of your evening. Pride is on the line.', go: c => coin(0.5) ? (moraleOf(c.e, 4), 'You kept the record by one point. They demand a rematch at the holiday party. Morale +4 for them anyway.') : (moraleAll(2), `${first(c.e)} took the record. They printed it and taped it to the coffee machine. Team morale +2.`) },
+      { label: 'Start an office league', note: 'Leaderboard on the whiteboard. Productivity may wobble.', go: () => { moraleAll(3); return 'The league has a trophy, a commissioner and a rules committee already. Morale +3.'; } },
+      { label: 'Ask them to fill in their timesheet', note: 'The boring, correct answer.', go: c => { moraleOf(c.e, -2); return 'Timesheets are in. The high score will have to wait. Their morale -2.'; } },
+    ] },
+  { id: 'replyall', need: 'staff', title: () => 'Reply-all storm',
+    text: () => 'Someone sent the holiday potluck sign-up to the whole company and three partner distribution lists. Forty-one people have now replied "please remove me from this list" to everyone.',
+    choices: [
+      { label: 'Send one firm email', note: 'To everyone. The irony is not lost on you.', go: () => coin(0.6) ? 'Silence fell. It was beautiful.' : (moraleAll(-1), 'Six people replied-all to thank you for the email. Morale -1.') },
+      { label: 'Sign up for the potluck', note: 'If you cannot beat them, bring a casserole.', go: () => { moraleAll(2); return 'Your casserole was a hit. Two partners asked for the recipe. Morale +2.'; } },
+      { label: 'Have IT lock the list', note: '$200 of IT time.', go: () => { spend(200, 'IT: lock distribution list'); return 'The list is locked. Someone has already started a new one.'; } },
+    ] },
+  { id: 'badgephoto', need: 'emp', title: c => `${first(c.e)} hates their badge photo`,
+    text: c => `${c.e!.name}'s new building badge photo was taken mid-sneeze. They have to show it to the guard every morning for the next three years.`,
+    choices: [
+      { label: 'Pay for a retake', note: '$35 and a trip back to security.', go: c => { spend(35, 'Badge photo retake'); moraleOf(c.e, 4); return `${first(c.e)} now looks like a movie star at the turnstile. Their morale +4.`; } },
+      { label: 'Tell them it builds character', note: 'Free.', go: c => coin(0.5) ? 'They laughed. The guard has started saying "bless you" every morning.' : (moraleOf(c.e, -3), 'They did not laugh. Their morale -3.') },
+    ] },
+  { id: 'standupchair', need: 'staff', title: () => 'The standing meeting',
+    text: () => 'Your morning standup has quietly turned into a 45-minute sitting meeting. Someone brought a beanbag.',
+    choices: [
+      { label: 'Remove the chairs', note: 'Standups are for standing.', go: () => { moraleAll(-1); return 'The meeting is now eleven minutes long. People are grumbling, but it is eleven minutes. Morale -1.'; } },
+      { label: 'Embrace it, add donuts', note: '$40 a week in donuts.', go: () => { spend(40, 'Standup donuts'); moraleAll(3); return 'The standup is now the best-attended meeting in the company. Morale +3.'; } },
+      { label: 'Do nothing', note: 'It is fine. Probably.', go: () => 'The beanbag now has a name. It is Gerald.' },
+    ] },
   { id: 'protest', need: 'win', title: c => `Protest filed on ${c.c.title}`,
     text: c => `A losing bidder filed a GAO protest on ${c.c.title}. Their filing is 40 pages long. Twelve of those pages are about your font choice.`,
     choices: [
