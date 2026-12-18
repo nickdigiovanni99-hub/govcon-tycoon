@@ -99,6 +99,9 @@ function processContracts(day: number) {
   // so a recompete can be won before the incumbent team is benched
   for (const c of S.contracts.filter(c => !c.terminated && !(c as any).recomp && c.months >= 6 && c.monthsDone >= c.months - Math.min(6, Math.floor(c.months / 3)) && c.monthsDone < c.months)) spawnRecompete(c);
   for (const c of S.contracts.filter(c => !c.terminated && c.monthsDone >= c.months)) {
+    // the follow-on has not been awarded yet: the agency bridges the incumbent for three months (twice at most)
+    { const x = c as any, rid = x.recompOpp, live = rid && (S.opps.some(o => o.id === rid) || S.props.some(p => p.opp && p.opp.id === rid));
+      if (live && (x.bridges || 0) < 2 && c.avgCpars >= 3) { x.bridges = (x.bridges || 0) + 1; c.months += 3; log(`The follow-on to ${c.title} is not awarded yet, so ${buyer(c.office || buyer(c.agency).id).short} extended your contract three months on a bridge${x.bridges === 2 ? ' (the last one they will give)' : ''}.`, 'good'); continue; } }
     S.pastPerf.push({ title: c.title, agency: c.agency, rating: Math.round(c.avgCpars) || 3, annual: c.annual });
     log(`${c.title} completed with an average ${CPARS[Math.round(c.avgCpars) || 3]} rating. It now counts as past performance.`, 'good');
     if (!(c as any).recomp) spawnRecompete(c);
@@ -116,6 +119,7 @@ function spawnRecompete(c: any) {
   const o = genOpp({ tier: c.tier === 'to' ? 'sb' : c.tier, office: c.office || buyer(c.agency).id, stage: 'sources', seen: 'recompete' });
   { const d = (c as any).domain || (c.lcats && c.lcats[0] && c.lcats[0].fn); if (d && (NAICS as any)[d]) { o.domain = d; o.naics = (NAICS as any)[d]; } } // the follow-on is the same kind of work
   Object.assign(o, { title: c.title.replace(/( \(recompete\))+$/, '') + ' (recompete)', value: c.annual, lcats: c.lcats, recompete: true, tracked: true, capture: 40, incCpars: c.avgCpars, incStaff: S.employees.filter(e => e.assign === 'c:' + c.id).length, req: (c as any).req ? { ...(c as any).req } : undefined }); S.opps.push(o);
+  (c as any).recompOpp = o.id;
   const ch = field(o).challenger;
   if (c.monthsDone < c.months) log(`${buyer(c.office || buyer(c.agency).id).short} posted a sources sought for the follow-on to ${c.title}. As the incumbent you start ahead: it is in your Pipeline.${ch ? ` Word is ${ch} wants this one badly. Research them and run a solution workshop to answer them.` : ''}`, 'good');
 }
