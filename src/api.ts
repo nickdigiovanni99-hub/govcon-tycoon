@@ -49,6 +49,7 @@ export * from './sim/hosting';
 export * from './sim/travel';
 export * from './sim/carcare';
 export * from './sim/dealer';
+export * from './sim/driving';
 export * from './config/cities';
 export * from './sim/time';
 export * from './sim/capture';

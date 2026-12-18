@@ -463,9 +463,15 @@ function draw3d(ctx, cw, ch, dpr) {
   }
   if (C.target) {
     const dist = Math.hypot(C.target.ex - car.x, C.target.ey - car.y);
-    if (dist < 12) C.target = null;
-    else { ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(currentRoute()?.len ?? dist)} m`, tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 50, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 66); }
+    const S = G.S as any, driving = !C.foot && (S.car || A.rentalHere());
+    if (C.run && (C.run.id !== C.target.id || !driving)) C.run = null;
+    if (dist < 12) { if (C.run) C.runMsg = { t: 4, msg: A.finishRun(C.target.id, C.target.name, C.run.el, C.run.par, C.run.tk) }; C.run = null; C.target = null; }
+    else {
+      if (!C.run && driving && !C.runDone?.[C.target.id + ':' + S.day]) { const len = currentRoute()?.len ?? dist; if (len > 150) { C.run = { id: C.target.id, el: 0, par: A.parFor(len), tk: A.ticketCount() }; (C.runDone ||= {})[C.target.id + ':' + S.day] = 1; } }
+      if (C.run) C.run.el += C.dt || 0;
+      ctx.fillStyle = 'rgba(19,40,74,0.88)'; const t = `${C.target.name} · ${Math.round(currentRoute()?.len ?? dist)} m` + (C.run ? ` · ${Math.floor(C.run.el)}s / par ${C.run.par}s` : ''), tw = ctx.measureText(t).width + 16; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 50, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, 66); }
   }
+  if (C.runMsg) { C.runMsg.t -= C.dt || 0.016; if (C.runMsg.t <= 0) C.runMsg = null; else { ctx.font = '600 13px "Public Sans", sans-serif'; const t = C.runMsg.msg, tw = ctx.measureText(t).width + 20; ctx.fillStyle = 'rgba(19,40,74,0.92)'; ctx.beginPath(); ctx.roundRect(cw / 2 - tw / 2, 80, tw, 26, 6); ctx.fill(); ctx.fillStyle = '#f3d98a'; ctx.fillText(t, cw / 2, 97); } }
   ctx.textAlign = 'left'; ctx.font = '700 22px "Public Sans", sans-serif'; ctx.fillStyle = 'rgba(19,40,74,0.85)';
   if (C.foot) { const f = c3.foot, run = f.speed > 2.4; ctx.beginPath(); ctx.roundRect(16, ch - 58, 132, 42, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 15px "Public Sans", sans-serif'; ctx.fillText(run ? 'Running' : f.speed > 0.2 ? 'Walking' : 'On foot', 28, ch - 32); ctx.font = '600 11px "Public Sans", sans-serif'; ctx.fillStyle = '#c9d3df'; ctx.fillText(`Car ${Math.round(Math.hypot(C.car.x - car.x, C.car.y - car.y))} m away`, 28, ch - 19); return true; }
   c3.carSys.drawHud(ctx, cw, ch); // [cars] dashboard: tach, speed, gear, fuel, temp, warning lights, damage (c3/carhud.ts)
