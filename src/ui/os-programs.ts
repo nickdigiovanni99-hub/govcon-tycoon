@@ -291,7 +291,7 @@ function cmd(w, c, v) {
     case 'pgpm': { const [id, e] = v.split('|'); return run(A.assignPM(id, e)); }
     case 'pgdec': { const [id, i] = v.split('|'), ev: any = A.openDEvents().find((e: any) => e.id === id), o = ev?.o?.[+i];
       // hands-on calls (the ones that cost you energy) play Ticket triage: a sharp run makes it a better call
-      if (o?.e && (A.G.S as any).energy >= o.e && !qgOff()) { playQG('triage', `${ev.t}`, m => run(A.resolveDEvent(id, +i, 'you', m))); return false; }
+      if (o?.e && (A.G.S as any).energy >= o.e && !qgOff()) { playQG(ev.k === 'award' ? 'redpen' : 'triage', `${ev.t}`, m => run(A.resolveDEvent(id, +i, 'you', m))); return false; }
       return run(A.resolveDEvent(id, +i, 'you')); }
     case 'pgdivnew': { const s = document.getElementById('pglead-' + v); w.sub.pick = ''; return run(A.createDivision(v, s ? s.value : '')); }
     case 'pgdivlead': { const s = document.getElementById('pglead-L' + v); return run(A.setDivLead(v, s ? s.value : '')); }
