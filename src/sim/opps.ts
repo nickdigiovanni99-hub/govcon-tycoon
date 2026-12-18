@@ -81,7 +81,10 @@ export function genOpp(opts: OppOpts | string = {}): Opp {
 /** A contract-vehicle competition (on-ramp or application) is bid like any proposal; winning grants the vehicle. */
 export function genVehicleOpp(vid: string, stage: Opp['stage']): Opp {
   const S = G.S, v = vehicle(vid), rng = G.rng;
-  const owner = BUYERS.find(b => b.short.includes(v.owner) || b.name.includes(v.owner)) || BUYERS.find(b => b.agency === 'gsa')!;
+  // the buying office that runs the vehicle: by its agency, not a name substring (SeaPort and PACTS used to land at GSA TTS)
+  const OWN: Record<string, string> = { GSA: 'gsa.fas', 'NIH NITAAC': 'nih.cit' };
+  const ag = Array.isArray(v.agencies) ? v.agencies[0] : String(v.owner).toLowerCase().split(' ')[0];
+  const owner = BUYERS.find(b => b.id === OWN[v.owner]) || BUYERS.find(b => b.agency === ag && !(b as any).city) || BUYERS.find(b => b.agency === ag) || BUYERS.find(b => b.agency === 'gsa')!;
   const rfpDay = stage === 'rfp' ? S.day : S.day + 30;
   return {
     id: rng.id(), tier: 'vehicle', title: v.how === 'apply' ? `${v.name} offer` : `${v.name} on-ramp`, agency: owner.agency, office: owner.id, domain: 'pm', value: 0, months: 0,

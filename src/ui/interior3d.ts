@@ -285,6 +285,24 @@ export class Interior3D {
     return null;
   }
   /** The piece being placed, as a see-through green (fits) or red (does not) model. */
+  // ---------- office mess (tidiness under 75) ----------
+  private mess = new THREE.Group(); private messSig = '';
+  setClutter(items: { x: number; y: number; k: number; r: number }[]) {
+    const sig = this.key + ':' + items.length; if (sig === this.messSig) return; this.messSig = sig;
+    this.mess.clear(); if (!this.mess.parent) this.scene.add(this.mess);
+    const M = (c: string, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+    const paper = M('#f6f3ea'), cup = M('#efe8dc', 0.6), sleeve = M('#7a4b2a'), card = M('#b98b55', 0.9), grease = M('#d9c9a8', 0.9);
+    for (const it of items) {
+      const g = new THREE.Group(); g.position.set(it.x, 0, -it.y); g.rotation.y = it.r;
+      if (it.k === 0) for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.003, 0.297), paper); m.position.set(i * 0.06 - 0.06, 0.003 + i * 0.002, i * 0.03); m.rotation.y = i * 0.5; g.add(m); }
+      else if (it.k === 1) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.13, 12), cup); c.position.y = 0.065; const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.043, 0.045, 12), sleeve); sl.position.y = 0.07; g.add(c, sl); if (it.r > 1.6) { g.rotation.z = Math.PI / 2; g.position.y = 0.045; } }
+      else if (it.k === 2) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.22), card); b.position.y = 0.025; g.add(b); }
+      else if (it.k === 3) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.045, 0), paper); b.position.y = 0.04; g.add(b); }
+      else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.36), grease); b.position.y = 0.02; g.add(b); }
+      g.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      this.mess.add(g);
+    }
+  }
   setGhost(parts: { s: string; r: number; x: number; y: number }[] | null, ok: boolean) {
     const sig = parts ? parts.map(p => `${p.s}@${p.x.toFixed(2)},${p.y.toFixed(2)},${p.r}`).join(';') + (ok ? '+' : '-') : '';
     if (sig === this.ghostSig) return; this.ghostSig = sig;

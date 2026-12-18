@@ -575,8 +575,9 @@ function frameOf(moving, t, sit, speed = 1.3, act = '') {
 }
 
 /** Papers, cups, takeout and boxes on the floor, more of them the messier the office. Placed once per scene and mess level. */
-function drawClutter(ctx, d) {
-  const t = A.tidy(), n = t >= 75 ? 0 : Math.min(22, Math.round((75 - t) / 3.2)); if (!n) return;
+/** Mess on the office floor when tidiness drops below 75: shared by the 2D room and the 3D room (report bug 15). */
+function clutterItems(d) {
+  const t = A.tidy(), n = t >= 75 ? 0 : Math.min(22, Math.round((75 - t) / 3.2)); if (!n) return [];
   const sc = W.scene;
   if (!sc.clutter || sc.clutter.n !== n) {
     const items = []; let k = 0, base = 0; for (const ch of sceneKey('office')) base = (base * 31 + ch.charCodeAt(0)) % 9973;
@@ -588,6 +589,10 @@ function drawClutter(ctx, d) {
     }
     sc.clutter = { n, items };
   }
+  return sc.clutter.items;
+}
+function drawClutter(ctx, d) {
+  const sc = W.scene; if (!clutterItems(d).length) return;
   const s = d.ppm / 144 * 2.6;
   for (const it of sc.clutter.items) {
     const [px, py] = P(d, it.x, it.y, 0);
@@ -733,6 +738,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   showRoom3d(true);
   const people = sc.npcs.map(n => ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.state === 'meet' || n.state === 'party' ? n.laim : n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : ''), mood: n.emp ? (G.S.employees.find(e => e.id === n.emp) as any)?.morale : undefined }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
+  iv.setClutter && iv.setClutter(sc.id === 'office' && G.S.office !== 'home' ? clutterItems(d) : []);
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
   W.basis3d = iv.basis(); W.cw = cw; W.ch = ch;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
