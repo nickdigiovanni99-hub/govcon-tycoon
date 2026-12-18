@@ -83,6 +83,9 @@ const LOGIC = {
     const LINES = ['Do not tell anyone, but the RFP slipped again.', 'Third coffee today. Orals at two.', 'My clearance came through last week. Finally.', 'Our recompete is next spring. Nobody is sleeping.', 'I hear the Navy is moving everything to the cloud. Again.'];
     seats.slice(0, h < 6 || h >= 20 ? 0 : busy ? 3 : 1).forEach((c, k) => { const sd = G.S.day * 7 + k * 3 + 11;
       npcs.push({ name: randomNameSeed(sd), role: 'Regular', at: { x: c.x, y: c.y }, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(G.S.day + k) % LINES.length], choices: [] }) }); });
+    // a short line at the counter during the rushes
+    if (busy) ['Large oat latte, please.', 'Can I get that to go? I have a debrief at nine.'].forEach((line, k) => { const sd = G.S.day * 5 + k * 13 + 29;
+      npcs.push({ name: randomNameSeed(sd), role: 'In line', at: { x: 3.0 + k * 0.15, y: 4.35 - k * 0.7, aim: [3.0, 5.3] }, face: dirOf(0, 1), look: randomLookSeed(sd), talk: () => ({ text: line, choices: [] }) }); });
     if (G.S.day % 2 === 1) npcs.push({ name: randomNameSeed(G.S.day + 2), role: 'Job seeker', spot: 'seeker', sit: true, look: randomLookSeed(G.S.day + 2),
       talk: () => ({ text: 'I am looking for my next role. Are you hiring?', choices: [{ label: 'Take their resume', fn: () => {
         if (G.S.candidates.some(c => c.name === randomNameSeed(G.S.day + 2))) { toast('You already have their resume.'); return; }
