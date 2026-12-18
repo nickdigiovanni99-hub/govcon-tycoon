@@ -102,6 +102,26 @@ const QUIRKS: QuirkDef[] = [
     ] },
 ];
 const MORE: QuirkDef[] = [
+  { id: 'thermostat', need: 'staff', title: () => 'The thermostat war',
+    text: () => 'One side of the office says it is a meat locker. The other side says it is a sauna. Someone has taped a handwritten "DO NOT TOUCH" sign over the thermostat, and someone else has taped a sign over that sign.',
+    choices: [
+      { label: 'Set it to 72 and lock it', note: '$90 for a locking cover. Nobody is happy, so it is fair.', go: () => { spend(90, 'Thermostat lock box'); return 'Peace, of a kind. Both sides now bring sweaters and fans as a form of protest.'; } },
+      { label: 'Buy space heaters and desk fans', note: '$240. Everyone gets their own climate.', go: () => { spend(240, 'Space heaters and desk fans'); moraleAll(3); return 'Microclimates for all. The breaker tripped once. Morale +3.'; } },
+      { label: 'Stay out of it', note: 'Not your war.', go: () => { moraleAll(-1); return 'The sign war escalated to laminated signs. Morale -1.'; } },
+    ] },
+  { id: 'kudos', need: 'emp', title: c => `A customer emailed about ${first(c.e)}`,
+    text: c => `A government customer sent an unprompted email praising ${c.e!.name} for fixing a problem at 6 PM on a Friday. It uses the phrase "above and beyond" twice.`,
+    choices: [
+      { label: 'Share it with the whole company', note: 'Public praise.', go: c => { moraleOf(c.e, 6); moraleAll(1); return `${first(c.e)} turned bright red and has reread the email nine times. Their morale +6, everyone else +1.`; } },
+      { label: 'Spot bonus', note: '$500 straight to them.', go: c => { spend(500, `Spot bonus: ${c.e!.name}`); moraleOf(c.e, 10); return `${first(c.e)} bought the team donuts with part of it. Their morale +10.`; } },
+      { label: 'Add it to past performance', note: 'Quietly useful for the next bid.', go: () => { rep(1); return 'The quote went straight into your past performance library. Reputation +1.'; } },
+    ] },
+  { id: 'printer', need: 'staff', title: () => 'The printer has become self-aware',
+    text: () => 'The office printer jams on every proposal page with a table on it. It prints everything else fine. Proposal deadlines are approaching, and the team has started speaking to it softly.',
+    choices: [
+      { label: 'Buy a new printer', note: '$650. Problem gone.', go: () => { spend(650, 'New office printer'); moraleAll(2); return 'The new printer works. The old one sits in the hallway like a warning. Morale +2.'; } },
+      { label: 'Go paperless', note: 'Submissions are electronic anyway.', go: () => coin(0.6) ? (moraleAll(1), 'Nobody missed the printer. Morale +1.') : (moraleAll(-2), 'Two reviewers insist on red-lining paper. They are printing at the library now. Morale -2.') },
+    ] },
   { id: 'arcade', need: 'emp', title: c => `${first(c.e)} set a new office high score`,
     text: c => `${c.e!.name} has been "testing" the timesheet system for an hour. It turns out they were going for a high score on the red pen game you all play during color reviews. They are two points off your record.`,
     choices: [
