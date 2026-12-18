@@ -182,9 +182,9 @@ function personProfile(p: Person, where: 'staff' | 'applicant'): NetProfile {
 const RIVAL_TITLES = ['Chief Executive Officer', 'President and CEO', 'Founder and CEO', 'Managing Partner'];
 function meProfile(): NetProfile {
   const S = G.S, n = net(), t = careerTier(), y0 = Y0(), bg = S.player.bg || 'tech';
-  const prior: Record<string, [string, string]> = { tech: ['Senior Software Engineer', 'Leidar Systems'], bd: ['Capture Manager', 'Booz Ridgeway'], finance: ['Pricing Manager', 'Northgate Solutions'], military: ['Operations Officer', 'U.S. Army'], gov: ['Contracting Officer', 'Defense Logistics Agency'],
-    capture: ['Capture Manager', 'Booz Ridgeway'], co: ['Contracting Officer', 'Defense Logistics Agency'], engineer: ['Senior Systems Engineer', 'Leidar Systems'], consulting: ['Senior Consultant', 'Peraton Hill'], sales: ['Account Executive', 'ManTek Federal'], grad: ['Analyst Intern', 'Northgate Solutions'] };
-  const pj = prior[bg] || ['Program Manager', 'SAIX Federal'];
+  const prior: Record<string, [string, string]> = { tech: ['Senior Software Engineer', 'Larkspur Systems'], bd: ['Capture Manager', 'Corbel Ridgeway'], finance: ['Pricing Manager', 'Graywater Solutions'], military: ['Operations Officer', 'U.S. Army'], gov: ['Contracting Officer', 'Defense Logistics Agency'],
+    capture: ['Capture Manager', 'Corbel Ridgeway'], co: ['Contracting Officer', 'Defense Logistics Agency'], engineer: ['Senior Systems Engineer', 'Larkspur Systems'], consulting: ['Senior Consultant', 'Pembrook Hill'], sales: ['Account Executive', 'Merrow Federal'], grad: ['Analyst Intern', 'Graywater Solutions'] };
+  const pj = prior[bg] || ['Program Manager', 'Saltmarsh Federal'];
   const lj = legacyJobs(), y1 = lj.length ? Math.min(y0, ...lj.map(j => j.from)) : y0; // jobs before your first company end when it started
   return { id: 'me', kind: 'me', name: S.player.name, title: 'Founder and CEO', org: S.player.company, orgKind: 'you', headline: n.head || `Founder and CEO at ${S.player.company}`, about: n.about || `Running ${S.player.company}, a ${t.name.toLowerCase()}. ${S.employees.length ? `${S.employees.length + 1} people` : 'One person so far'}${S.stats.wins ? `, ${S.stats.wins} contract award${S.stats.wins === 1 ? '' : 's'}` : ''}.`,
     fn: 'pm', fnName: 'Executive', level: 'c', loc: (S as any).homeCity && (S as any).homeCity !== 'dc' ? `${cityOf((S as any).homeCity).name}, ${cityOf((S as any).homeCity).state}` : 'Washington, DC', years: 10 + yearNow() - y1, clearance: S.player.clearance || 'None',

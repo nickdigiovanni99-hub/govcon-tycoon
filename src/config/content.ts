@@ -110,7 +110,10 @@ export const NAICS: Record<ServiceDomain, string> = { swe: '541511', cyber: '541
 export const MICRO_TASKS = ['Section 508 Accessibility Audit', 'Training Workshop Delivery', 'Dashboard Prototype', 'Process Assessment', 'Data Cleanup Sprint', 'Cyber Tabletop Exercise'];
 // Small and mid-size firms you bid against (the primes compete on the biggest work too).
 export const RIVALS = ['Apex Mission Solutions', 'Brightline Federal', 'Copperleaf IT', 'Delta Bridge Consulting', 'Ironclad Systems', 'Keystone Digital', 'Liberty Grid', 'Meridian Ops', 'Northstar Analytics', 'Paragon Federal', 'Quantum Pathways', 'Redwood Mission IT', 'Sentinel Data Group', 'Tidewater Tech', 'Vanguard Civic', 'Willow Creek Federal'];
-export const PRIMES = ['Lockridge Dynamics', 'Booz Ridgeway', 'Leidar Systems', 'SAIX Federal', 'Northgate Solutions', 'Peraton Hill', 'CACIQ Group', 'ManTek Federal'];
+/** Prime names changed in v0.19.223 so none echo real companies; old saves are rewritten on load. */
+export const PRIME_RENAMES: Record<string, string> = {"Lockridge Dynamics": "Halvorsen Dynamics", "Booz Ridgeway": "Corbel Ridgeway", "Leidar Systems": "Larkspur Systems", "SAIX Federal": "Saltmarsh Federal", "Northgate Solutions": "Graywater Solutions", "Peraton Hill": "Pembrook Hill", "CACIQ Group": "Cairnmoor Group", "ManTek Federal": "Merrow Federal"};
+export function renamePrimes(t: string) { for (const k in PRIME_RENAMES) if (t.includes(k)) t = t.split(k).join(PRIME_RENAMES[k]); return t; }
+export const PRIMES = ['Halvorsen Dynamics', 'Corbel Ridgeway', 'Larkspur Systems', 'Saltmarsh Federal', 'Graywater Solutions', 'Pembrook Hill', 'Cairnmoor Group', 'Merrow Federal'];
 
 export const FIRST = ['Alex','Jordan','Taylor','Morgan','Casey','Riley','Avery','Quinn','Jamie','Devon','Priya','Marcus','Elena','Andre','Mei','Omar','Grace','Diego','Hannah','Kwame','Sofia','Liam','Aisha','Noah','Chloe','Raj','Tessa','Victor','Nadia','Ben','Leah','Hector','Yuki','Sam','Imani','Owen','Zara','Caleb','Rosa','Ethan'];
 export const LAST = ['Nguyen','Patel','Johnson','Okafor','Garcia','Kim','Williams','Brooks','Haddad','Romero','Chen','Fischer','Morales','Bennett','Singh','Walker','Diaz','Coleman','Park','Murphy','Alvarez','Reed','Shah','Turner','Ito','Price','Hughes','Ramos','Foster','Barnes'];
