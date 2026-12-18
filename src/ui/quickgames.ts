@@ -214,11 +214,13 @@ function open(gid: string, title: string, onDone: (mult: number) => void) {
   const g = GAMES[gid], r = shell(), b = best()[gid];
   r.innerHTML = `<div class="qg-card"><header><p>${title}</p><h2>${g.name}</h2></header>
     <p class="qg-how">${g.how}</p><div class="qg-stage" hidden></div>
-    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
+    <div class="qg-acts"><button class="qg-go">Play (15 seconds)</button><button class="qg-skip">Skip <small>0.9x result · Esc</small></button>${b ? `<span class="qg-best">Best ${Math.round(multOf(b) * 100)}%</span>` : ''}${((A.G.S as any).qgStreak || 0) >= 2 ? `<span class="qg-best hot">Streak ${(A.G.S as any).qgStreak}</span>` : ''}
     <label class="qg-off"><input type="checkbox"> Always skip</label></div></div>`;
   r.hidden = false; (r.querySelector('.qg-go') as HTMLElement).focus();
   const finish = (m: number) => { r.hidden = true; stop?.(); stop = null; onDone(m); };
   (r.querySelector('.qg-skip') as HTMLElement).onclick = () => finish(0.9);
+  // Esc skips from the intro; it does nothing mid-game so a stray key never throws a run
+  r.onkeydown = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !(r.querySelector('.qg-acts') as HTMLElement)?.hidden) { ev.preventDefault(); ev.stopPropagation(); finish(0.9); } };
   (r.querySelector('.qg-off input') as HTMLInputElement).onchange = e => { setQgOff((e.target as HTMLInputElement).checked); if ((e.target as HTMLInputElement).checked) finish(0.9); };
   (r.querySelector('.qg-go') as HTMLElement).onclick = () => {
     const stage = r.querySelector('.qg-stage') as HTMLElement; stage.hidden = false; (r.querySelector('.qg-acts') as HTMLElement).hidden = true; (r.querySelector('.qg-how') as HTMLElement).hidden = true;
