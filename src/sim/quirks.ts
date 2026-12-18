@@ -157,6 +157,20 @@ const MORE: QuirkDef[] = [
       { label: 'Make it mandatory', note: 'Fun, by order.', go: () => { moraleAll(-4); return 'Mandatory fun was had. Nobody had fun. Morale -4.'; } },
       { label: 'Not this quarter', note: 'Maybe next quarter. (It will not be next quarter.)', go: () => { moraleAll(-1); return 'The engineers held it anyway, on Discord. Morale -1.'; } },
     ] },
+  { id: 'corvisit', need: 'contract', title: c => `Surprise site visit on ${c.c.title}`,
+    text: c => `The contracting officer's representative on ${c.c.title} is "in the neighborhood" and would love to stop by in twenty minutes. The conference room currently contains a bike, three monitors in boxes and a very large inflatable flamingo.`,
+    choices: [
+      { label: 'Speed clean', note: 'Everyone drops what they are doing for 20 minutes.', go: c => { moraleAll(-1); (c.c.office && addRel(c.c.office, 3)); return 'The room was spotless. The flamingo is in the supply closet, watching. Relationship +3, morale -1.'; } },
+      { label: 'Lean into it', note: 'The flamingo stays. It is culture.', go: c => coin(0.5) ? ((c.c.office && addRel(c.c.office, 4)), moraleAll(2), 'The COR took a selfie with the flamingo. Relationship +4, morale +2.') : ((c.c.office && addRel(c.c.office, -3)), 'The COR wrote "workspace concerns" in the visit report. Relationship -3.') },
+      { label: 'Meet them at the coffee shop', note: '$18 in lattes.', go: c => { spend(18, 'Coffee with the COR'); (c.c.office && addRel(c.c.office, 2)); return 'A good talk over coffee. They never saw the flamingo. Relationship +2.'; } },
+    ] },
+  { id: 'shutdown', need: 'contract', title: () => 'Shutdown rumors',
+    text: () => 'Congress is three days from a funding deadline and the news is running a countdown clock. Your team keeps asking whether they will get paid if the government shuts down.',
+    choices: [
+      { label: 'Promise to keep paying everyone', note: 'Reassuring, and a real cash risk if it happens.', go: () => { moraleAll(4); return 'The team relaxed. Congress passed a continuing resolution at 11:58 PM, as is tradition. Morale +4.'; } },
+      { label: 'Explain stop-work rules honestly', note: 'Clear, not cheerful.', go: () => { moraleAll(1); return 'People appreciated the straight answer. The deadline passed with a stopgap bill. Morale +1.'; } },
+      { label: 'Say nothing', note: 'It will probably be fine.', go: () => { moraleAll(-3); return 'It was fine, but the rumor mill ran for three days. Morale -3.'; } },
+    ] },
   { id: 'emoji', need: 'contract', title: c => `Emoji concerns on ${c.c.title}`,
     text: c => `The government program manager on ${c.c.title} asked, in writing, why your weekly status report has 31 emojis. One of them is a rocket. Another is a skull.`,
     choices: [
