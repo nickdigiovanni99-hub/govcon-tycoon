@@ -175,6 +175,18 @@ const ECHO: Record<string, string[]> = {
   'c:firedrill:1': ['Parking lot standup again? I liked that one.'],
   'c:juryduty:0': ['Paying people during jury duty was a classy move.', 'Nice that jury duty does not cost you a paycheck here.'],
   'c:printer:1': ['Paperless office. I miss the printer noises a little.'],
+  'c:thermostat:0': ['72 degrees. Locked. Peace in our time.', 'I tried the thermostat. It said no.'],
+  'c:thermostat:1': ['My desk fan and her space heater are at war.', 'Microclimates. Every desk has weather now.'],
+  'c:kudos:0': ['I still have that customer kudos email pinned.'],
+  'c:standupchair:1': ['Standup with donuts is the only meeting I run to.', 'Is it a donut standup today?'],
+  'c:standupchair:0': ['No chairs in standup. It is efficient and my legs hate it.'],
+  'c:holidayparty:0': ['That rooftop party was the best night of the year.'],
+  'c:holidayparty:1': ['The holiday potluck had four kinds of hummus.'],
+  'c:whiteelephant:0': ['Two espresso machines. We are unstoppable.'],
+  'c:snowday:1': ['Snow day breakfast at the office was elite.'],
+  'c:remotecat:0': ['All hail the mascot. The cat attended three meetings today.', 'Did the mascot join the client call again?'],
+  'c:marathon:0': ['The company sponsored a marathon. Next year I am walking a 5K. Probably.'],
+  'c:marathon:1': ['You were at mile 20 with a sign? That is commitment.'],
 };
 function echoQuip() {
   const S = (globalThis as any).__game?.G?.S, f = S?.fun; if (!f || Math.random() > 0.12) return null;
