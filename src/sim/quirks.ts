@@ -551,6 +551,13 @@ const LIFE_Q: QuirkDef[] = [
     ] },
 ];
 QUIRKS.push(...MORE, ...ROAD, ...CULTURE, ...LIFE_Q);
+/** Collection log for the Achievements app: every office moment you have handled, by its title. */
+export function quirkLog(): { seen: string[]; total: number } {
+  const f = (S_().fun || {}) as Record<string, number>, stub: any = { e: { name: 'Someone' }, e2: { name: 'Someone else' }, office: '', co: 'a partner', c: { title: 'a contract' }, p: { title: 'a proposal' }, rival: 'a rival' };
+  const seen: string[] = [];
+  for (const q of QUIRKS) if (f['q:' + q.id]) { try { seen.push(q.title(stub)); } catch { seen.push(q.id); } }
+  return { seen, total: QUIRKS.length };
+}
 function misspell(name: string) { const w = name.split(''); const i = Math.max(1, Math.min(w.length - 2, Math.floor(w.length / 2))); [w[i], w[i + 1]] = [w[i + 1], w[i]]; return w.join(''); }
 
 export interface Quirk { id: string; day: number; ctx: { e?: string; e2?: string; office?: string; co?: string } }
