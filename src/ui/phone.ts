@@ -2,6 +2,7 @@
 // GovCon Tycoon: GovPhone, the founder's smartphone. Away from your desk it is the whole dashboard; at the desk
 // it slides up over the laptop (H). Home screen with an icon grid and a dock, plus Phone, Messages, Mail,
 // Huddle (team chat), Calendar and Maps, and the phone-friendly desk apps rendered inside the device.
+import { playQG, qgOff } from './quickgames';
 import * as A from '../api';
 import { UI } from './hooks';
 import { APPS, PHONE_APPS, APP as DESK_APP, appBadge, comingUpEvents, setApp, deskOpen, renderDesk } from './desk';
@@ -129,7 +130,7 @@ function liveTexts(): Live[] {
   for (const d of A.openDecisions()) {
     const p = A.profileOf(d.co);
     out.push({ key: 'dec:' + d.id, t: 'p:' + d.co, name: p ? `${p.exec} (${d.co})` : d.co, text: d.text,
-      replies: d.options.map((o, i) => ({ label: o.label, note: o.note, run: () => A.adminTask('Partner call', o.cost ? o.cost[0] : 5, o.cost ? o.cost[1] : 0.5) || A.decide(d.id, i) })) });
+      replies: d.options.map((o, i) => ({ label: o.label, note: o.note, run: () => { if ((d as any).kind === 'gala' && i === 0 && !qgOff() && S.energy >= 25) { playQG('room', d.title, m => { const r = A.decide(d.id, 0, m); if (r) A.toast(r, 'bad'); }); return ''; } return A.adminTask('Partner call', o.cost ? o.cost[0] : 5, o.cost ? o.cost[1] : 0.5) || A.decide(d.id, i); } })) });
   }
   for (const i of A.openIssues()) {
     const eid = i.data?.eid || i.data?.a, e = S.employees.find(x => x.id === eid);
