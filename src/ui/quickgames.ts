@@ -319,7 +319,37 @@ const replies: Game = { id: 'replies', name: 'Reply fast', verb: 'LinkedIn', how
   return () => { alive = false; window.removeEventListener('keydown', key); };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies };
+// ---------- pause: lunches and partner time ----------
+const TALK = ['...so the program office wants it by spring...', '...and honestly the incumbent has been slipping...', '...my boss keeps asking about cloud costs...', '...we tried agile once, it was a mess...', '...the budget might move to next year...', '...our last vendor never returned calls...', '...the kids are in travel soccer now...'];
+const YOU = ['"How can we help with that?"', '"What would good look like?"', '"Who else should I talk to?"', '"Can I send you a one-pager?"', '"That sounds rough. What changed?"', '"Want to grab coffee next month?"', '"What does your boss care about most?"'];
+const pause: Game = { id: 'pause', name: 'Wait for it', verb: 'Lunches and partner time', how: 'Let them talk. When they pause (the bubble turns green), jump in with Space or a click, fast. Jump in while they are still talking, or on an "um...", and you have interrupted them.', run(host, done) {
+  host.innerHTML = `<div class="qg-talk"><p class="qg-say"></p></div><p class="qg-line qg-you" style="min-height:28px;font-size:16px"></p><div class="qg-pips">${Array.from({ length: 7 }, () => '<i></i>').join('')}</div><p class="qg-hint">Space or click when the bubble turns green</p>`;
+  const bub = host.querySelector('.qg-talk') as HTMLElement, say = host.querySelector('.qg-say') as HTMLElement, you = host.querySelector('.qg-you') as HTMLElement, pips = Array.from(host.querySelectorAll('.qg-pips i')) as HTMLElement[];
+  let round = 0, total = 0, alive = true, state: 'talk' | 'um' | 'pause' | 'wait' = 'wait', since = 0; const timers: number[] = [];
+  const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(() => alive && f(), ms)); };
+  const finish = (acc: number) => { state = 'wait'; total += Math.max(0, acc); pips[round].className = acc >= 0.85 ? 'perfect' : acc > 0 ? 'ok' : 'miss';
+    round++; if (round >= 7) { alive = false; setTimeout(() => done(Math.max(0, Math.min(1, total / 7))), 450); } else later(start, 650); };
+  const start = () => {
+    bub.className = 'qg-talk on'; say.textContent = TALK[round % TALK.length]; you.textContent = ''; state = 'talk';
+    let t = rnd(1100, 2400); const ums = round >= 2 ? Math.floor(rnd(0, Math.min(3, round))) : 0;
+    for (let i = 0; i < ums; i++) { const at = rnd(500, t - 300); later(() => { if (state !== 'talk') return; state = 'um'; bub.className = 'qg-talk um'; say.textContent = 'um...'; later(() => { if (state !== 'um') return; state = 'talk'; bub.className = 'qg-talk on'; say.textContent = TALK[round % TALK.length]; }, 320); }, at); }
+    later(() => { if (state === 'wait') return; state = 'pause'; since = performance.now(); bub.className = 'qg-talk go'; say.textContent = '...';
+      const win = Math.max(420, 900 - round * 75); later(() => { if (state !== 'pause') return; mgThud(); you.textContent = 'They moved on.'; bub.className = 'qg-talk'; finish(0); }, win); }, t);
+  };
+  const press = () => {
+    if (!alive) return;
+    if (state === 'talk' || state === 'um') { mgThud(); bub.className = 'qg-talk bad'; say.textContent = '"Sorry, go ahead..."'; you.textContent = 'You cut them off.'; finish(-0.2); return; }
+    if (state !== 'pause') return;
+    const rt = performance.now() - since, acc = Math.max(0.3, 1 - Math.max(0, rt - 180) / 700);
+    mgNote(round % 4, acc >= 0.85, round); bub.className = 'qg-talk'; say.textContent = '"Mm-hm."'; you.textContent = YOU[round % YOU.length]; finish(acc);
+  };
+  const key = (e: KeyboardEvent) => { if (e.code === 'Space') { e.preventDefault(); press(); } };
+  host.onclick = press; window.addEventListener('keydown', key);
+  later(start, 400);
+  return () => { alive = false; timers.forEach(clearTimeout); window.removeEventListener('keydown', key); };
+} };
+
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix, names, replies, pause };
 const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research' };
 
 // ---------- the shell: intro, play, result ----------
@@ -382,6 +412,7 @@ function hireGame(eid: string) {
 (globalThis as any).__qgHire = hireGame;
 
 const CSS = `
+.qg-talk{margin:18px auto 6px;max-width:440px;padding:18px 20px;border-radius:18px;background:#1c2a45;border:2px solid #2a3b5c;text-align:center;transition:background .08s,border-color .08s}.qg-talk.on{border-color:#5a6b8c}.qg-talk.um{border-color:#e2b547;background:#3a3320}.qg-talk.go{border-color:#2fb36b;background:#173d2a}.qg-talk.bad{border-color:#d9534f;background:#3d1b1b}.qg-say{margin:0;font:600 17px "Public Sans",sans-serif;color:#e6ecf6;min-height:24px}
 .qg-rp{display:flex;flex-direction:column;gap:6px}.qg-rs{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid #23324f;min-height:34px;cursor:pointer;position:relative;overflow:hidden}.qg-rs kbd{min-width:24px;text-align:center}.qg-rs span{font-size:13px;color:#dfe6f2}.qg-rs.on.gd{border-color:#3d7bff;background:rgba(61,123,255,.12)}.qg-rs.on.bd{border-color:#d9534f;background:rgba(217,83,79,.1)}.qg-rs.on::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--l,0)*100%);background:currentColor;opacity:.5}.qg-rs.got{background:rgba(47,179,107,.25)}.qg-rs.bad,.qg-rs.oops{background:rgba(217,83,79,.25)}
 .qg-guests{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;min-height:120px}.qg-guest{width:108px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px}.qg-guest i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 22px "Public Sans",sans-serif;color:#fff;font-style:normal}.qg-guest b{font-size:15px;color:#fff}.qg-guest span{font-size:12px;color:#aab6cc}.qg-picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .qg-best.rec{background:rgba(120,190,255,.16);color:#bfe0ff}.qg-streak.rec{color:#9fd3ff}
