@@ -572,7 +572,12 @@ const valid = (d: QuirkDef, c: Ctx) => !((d.need === 'emp' && !c.e) || (d.need =
 export function answerQuirk(i: number) {
   const q = pendingQuirk(); if (!q) return ''; const d = QUIRKS.find(x => x.id === q.id); S_().quirk = null; if (!d || !valid(d, ctxOf(q)) || (LIFE_Q.includes(d) && d.when && !d.when())) return '';
   const ci = Math.max(0, Math.min(d.choices.length - 1, i)), ch = d.choices[ci], r = ch.go(ctxOf(q));
-  if (i !== 99) { markFun('q:' + d.id); markFun(`c:${d.id}:${ci}`); }
+  if (i !== 99) {
+    const first = !(S_().fun || {})['q:' + d.id]; markFun('q:' + d.id); markFun(`c:${d.id}:${ci}`);
+    // collection milestones: every 10 different moments handled earns a little reputation
+    const n = Object.keys(S_().fun || {}).filter(k => k.startsWith('q:')).length;
+    if (first && n % 10 === 0) { rep(1); toast(`Office lore: ${n} different moments handled. Reputation +1`, 'trophy'); }
+  }
   log(`${d.title(ctxOf(q))}: ${r}`); if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`); bus.emit({ type: 'changed' }); return r;
 }
 /** Daily: maybe start a new moment; let an unanswered one play out with its last option. */
