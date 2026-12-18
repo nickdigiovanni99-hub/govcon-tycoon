@@ -14,6 +14,12 @@ const QUIPS: ((w: number) => string)[] = [
   () => 'Recruiters are already calling around for cleared talent.',
 ];
 const FLUFF: [string, string][] = [
+  ['Local firm wins contract, immediately posts 40 job openings', 'Recruiters across Northern Virginia report a sudden spike in LinkedIn messages that begin with "Hope this finds you well."'],
+  ['Industry day overflows into the parking garage', 'Attendees watched the slides on their phones while a CO repeated "please submit questions in writing."'],
+  ['SAM.gov goes down for maintenance during peak bid season', 'Proposal managers describe the experience as "character building." Several have taken up meditation.'],
+  ['Study finds 87% of capability statements use the word "synergy"', 'The remaining 13% use "mission-focused." Researchers are seeking funding for a follow-up.'],
+  ['Pentagon cafeteria introduces a $14 salad', 'Program officers say it is the most competitive pricing they have seen all year.'],
+  ['Color team review runs six hours over', 'The red team found one comma they could not let go of.'],
   ['Agency declares "Year of Zero Trust" for fifth straight year', 'The CIO said this year it is really happening. Industry nodded politely.'],
   ['GSA renames a schedule again', 'Contractors across the region spent the week updating slide decks and email signatures.'],
   ['Continuing resolution expected to keep continuing', 'Budget analysts say the government will be funded through roughly "a while."'],
