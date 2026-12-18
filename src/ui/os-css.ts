@@ -126,6 +126,7 @@ export const OS_CSS = `
 .oside-h{margin:12px 8px 4px;font-size:11.5px;font-weight:700;color:var(--os-mut);letter-spacing:.02em}.oside-h:first-child{margin-top:2px}
 .oside-e{margin:4px 10px 8px;font-size:12.5px;color:var(--os-mut)}
 .oside-i{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;padding:6px 9px;border-radius:8px;text-align:left;font-size:13.5px;font-weight:500;cursor:pointer;min-height:32px;color:var(--ink)}
+.oside-i>span.oside-t.oside-t:not(.oav){display:block}
 .oside-i>svg{width:16px;height:16px;flex:none;opacity:.75}
 .oside-i>span:not(.oav):not(.avw){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column}
 .oside-i>span:not(.oav):not(.avw) small{font-size:11.5px;color:var(--os-mut);font-weight:400;overflow:hidden;text-overflow:ellipsis}
