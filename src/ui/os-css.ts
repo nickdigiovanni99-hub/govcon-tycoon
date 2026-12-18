@@ -126,8 +126,8 @@ export const OS_CSS = `
 .oside-e{margin:4px 10px 8px;font-size:12.5px;color:var(--os-mut)}
 .oside-i{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;padding:6px 9px;border-radius:8px;text-align:left;font-size:13.5px;font-weight:500;cursor:pointer;min-height:32px;color:var(--ink)}
 .oside-i>svg{width:16px;height:16px;flex:none;opacity:.75}
-.oside-i>span:not(.oav){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column}
-.oside-i>span:not(.oav) small{font-size:11.5px;color:var(--os-mut);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.oside-i>span:not(.oav):not(.avw){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column}
+.oside-i>span:not(.oav):not(.avw) small{font-size:11.5px;color:var(--os-mut);font-weight:400;overflow:hidden;text-overflow:ellipsis}
 .oside-i:hover{background:var(--os-hov)}.oside-i.on{background:var(--os-sel);font-weight:650}.oside-i.on>svg{opacity:1;color:var(--os-acc)}
 .oside-i.unread b,.oside-i.unread>span{font-weight:700}
 .ocnt{margin-left:auto;font-size:11px;font-weight:700;background:light-dark(#e3e8ef,#26344c);color:var(--ink);border-radius:9px;padding:0 7px;line-height:18px}.ocnt.hot{background:#e5484d;color:#fff}

@@ -33,7 +33,7 @@ export function relayParts(w) {
     st.tread[k] = S.day * 24 + S.hour;
     const open = live.filter(l => l.t === k && l.replies && !st.done[l.key]);
     const bub = ms.map((m, i) => { const prev = ms[i - 1]; return `${!prev || prev.d !== m.d ? `<p class="rl-stamp">${phoneWhen(m.d)}</p>` : ''}<div class="rl-b ${m.from === 'me' ? 'me' : ''}"><p>${esc(m.text)}</p><time>${clockLabel(m.h)}</time></div>`; }).join('');
-    const tag = e ? `${A.titleOf(e)} · ${A.TRAITS[A.traitOf(e)].name} · morale ${Math.round(e.morale)}` : /\(/.test(name) ? name.replace(/^.*\((.*)\)$/, '$1') : k.startsWith('e:') ? 'No longer with the company' : k.startsWith('p:') ? 'Partner' : 'Text message';
+    const tag = e ? `${presLine(e)} · ${A.titleOf(e)} · ${A.TRAITS[A.traitOf(e)].name} · morale ${Math.round(e.morale)}` : /\(/.test(name) ? name.replace(/^.*\((.*)\)$/, '$1') : k.startsWith('e:') ? 'No longer with the company' : k.startsWith('p:') ? 'Partner' : 'Text message';
     main = `<div class="rl"><header class="rl-h">${avatar(bare(name), eid)}<span><b>${esc(bare(name))}</b><small>${esc(tag)}</small></span>${e ? `<span class="osp"></span><button class="obtn" data-os="meetwith" data-v="${eid}">${ic(I.cal)}Meet</button><button class="obtn" data-os="person" data-v="${eid}">${ic(I.team)}Roster</button>` : ''}</header>
       <div class="rl-conv" data-keep="conv" data-bottom="${esc(t)}|${ms.length}">${bub || `<p class="rl-stamp">${e ? `No messages with ${esc(e.name.split(' ')[0])} yet. Pick something to say below.` : 'No messages.'}</p>`}</div>
       <footer class="rl-f">${open.map(l => `<div class="rl-replies">${l.replies.map((r, i) => `<button class="rl-chip" data-os="reply" data-v="${esc(l.key)}|${i}">${esc(r.label)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</button>`).join('')}</div>`).join('')}${e ? composer(w, 'e:' + eid) : open.length ? '' : '<p class="rl-none">Nothing to answer. Replies show up here when someone needs one.</p>'}</footer></div>`;
@@ -58,4 +58,12 @@ export function relayCmd(w, c, v) {
   if (c === 'person') { openPerson(v); return true; }
   if (c === 'meetwith') { UI.osOpen('cal', { sub: { nm: { grp: 'One-on-one', t: 'one', who: [v], tg: '', team: '', slot: '' }, pq: '' } }); return true; }
   return false;
+}
+/** "Online", "In a meeting", "Offline until 9 AM" and their local time when they live in another time zone. */
+function presLine(e) {
+  const p = A.presenceOf(e), tz = A.tzOf(e), S = G.S;
+  let t = A.PRESENCE_TEXT[p];
+  if (p === 'offline') { const w = A.workWindow(e); if (S.hour < w.start) t += ` until ${A.fmtHour(Math.round(w.start * 4) / 4)}`; }
+  if (tz.d) t += ` · ${A.fmtHour(Math.floor(((S.hour - tz.d) + 24) % 24 * 4) / 4)} their time (${tz.id})`;
+  return t;
 }

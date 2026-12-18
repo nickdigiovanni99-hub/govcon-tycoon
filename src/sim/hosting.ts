@@ -2,6 +2,8 @@
 // own staff, throw a team social. What you can do, and how well it lands, depends on the spaces you built
 // (build mode furniture tagged with a `space`). Plus the home gym: workouts at home on equipment you own.
 import { G, log, toast, changed, money, gameDate, isWeekend, dateLabel } from './ctx';
+import { atDeskNow } from './presence';
+import { mealBlock, mealTake } from './meals';
 import { FURN_BY_ID } from '../config/furniture';
 import { roomItems, hasFurniture, roomKey } from './rooms';
 import { post } from '../core/ledger';
@@ -105,9 +107,7 @@ export const SOCIAL = {
 export const TEAM_SOCIAL = { e: 8, h: 1.5, perHead: 15, morale: 4, rap: 3, every: 7 };
 /** Is this person in the office right now? */
 export function inOfficeNow(e: Person) {
-  const S = G.S as any; if (S.office === 'home' || isWeekend(S.day) || !officeOpen(S.hour)) return false;
-  const dow = gameDate(S.day).getDay();
-  return e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(dow));
+  return (G.S as any).office !== 'home' && atDeskNow(e);
 }
 /** How much a dedicated space boosts a social kind (1 = nothing special). */
 export function socialMult(kind: string, sp = officeSpaces()) {
@@ -132,6 +132,7 @@ export function socialBlock(eid: string, kind: string) {
   if (!inOfficeNow(e)) return `${e.name.split(' ')[0]} is not in the office right now.`;
   if ((S.social || {})[eid] === S.day) return `You already spent time with ${e.name.split(' ')[0]} today. Let them work.`;
   if (kind === 'lunch' && (S.hour < 11 || S.hour > 14.5)) return 'Lunch is between 11 AM and 2:30 PM.';
+  { const mb = mealBlock(kind); if (mb) return mb; }
   const own = k.needs && officeSpaces()[k.needs as Space], cost = own ? k.costOwn : k.cost;
   if (cost && S.cash < cost) return `Not enough cash (${money(cost)}).`;
   return '';
@@ -140,7 +141,7 @@ export function socialBlock(eid: string, kind: string) {
 export function socialize(eid: string, kind: string, spend: Spend, leadSkill: number): string {
   const S = G.S as any, why = socialBlock(eid, kind); if (why) return why;
   const e = S.employees.find((x: Person) => x.id === eid) as Person, k = SOCIAL[kind], sp = officeSpaces();
-  const err = spend(k.e, k.h); if (err) return err;
+  const err = spend(k.e, k.h); if (err) return err; mealTake(kind, e.name.split(' ')[0]);
   const own = k.needs && sp[k.needs as Space], cost = own ? k.costOwn : k.cost;
   if (cost) post(S, { d: S.day, a: 'overhead', pl: -cost, cash: -cost, m: `${k.label} with ${e.name}` });
   (S.social ||= {})[eid] = S.day;

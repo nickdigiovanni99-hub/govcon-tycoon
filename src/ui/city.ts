@@ -601,6 +601,8 @@ function openPlace(p) {
   }
   if (p.kind === 'restaurant') {
     if (h < 11 || h > 22) return dlg('Closed. Lunch starts at 11.');
+    const dk = A.drinksToday();
+    if (p.id === A.DRINKS_PLACE.id && dk && dk.st === 'yes' && !A.drinksBlock()) return dlg(`${dk.f} waves you over to a booth in the back.`, [{ label: `Drinks with ${dk.f} (2 hours)`, fn: () => doA('drinks', 'here') }]);
     const known = BUYERS.filter(b => A.rel(b.id) >= 15).sort((a, b) => A.rel(b.id) - A.rel(a.id)).slice(0, 4);
     return dlg(`${p.blurb}${known.length ? '' : '\n\nNobody in government knows you well enough for lunch yet. Build relationships (15+) first.'}`,
       [...known.map(b => ({ label: `Take ${b.short} to lunch ($92.40)`, fn: () => doA('lunch', b.id) })),

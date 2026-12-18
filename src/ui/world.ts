@@ -380,13 +380,8 @@ function layoutActs(id, d, mydeskU) {
 }
 /** Who is at the office right now. Everyone keeps their own hours: in between 8:30 and 9:30, out between 4:45 and 6. */
 function officeHere() {
-  const S = G.S, day = gameDate(S.day).getDay(), oh = A.officeHours(); if (weekend()) return [];
-  return S.employees.filter(e => {
-    if (!(e.mode === 'onsite' || (e.mode === 'hybrid' && [2, 3, 4].includes(day)))) return false;
-    let k = 0; for (let i = 0; i < e.id.length; i++) k = (k * 31 + e.id.charCodeAt(i)) % 100003;
-    const inH = oh.start - 0.5 + hash01(k + S.day * 0.37) * 1.0, outH = oh.end - 0.25 + hash01(k * 1.7 + S.day * 0.11) * 1.25;
-    return S.hour >= inH && S.hour < outH;
-  });
+  // one schedule for everything: the same hours decide who is at their desk, online in chat and in the office scene
+  return G.S.employees.filter(e => A.atDeskNow(e));
 }
 /** Keep the office in step with the clock: people walk in from the door when they arrive and walk out when they leave. */
 function officeSync(sc) {

@@ -1,6 +1,7 @@
 // Big primes and their executives. Relationships with each prime's growth executive decide
 // whether you get invited onto their teams, how much work share you get, and later mentor-protege help.
 import { G, log, toast, changed, money } from './ctx';
+import { mealBlock, mealTake } from './meals';
 import { PRIMES, FUNCTIONS, BUYERS } from '../config/content';
 import { post } from '../core/ledger';
 import { BALANCE as B } from '../config/balance';
@@ -64,7 +65,8 @@ export function partnerOuting(co: string, kind: string, spend: (e: number, h: nu
     if (S.scene && S.scene !== 'apartment' && S.scene !== 'city') return 'Host dinner from home.';
   }
   if (S.cash < o.cost) return `Not enough cash (${money(o.cost)}).`;
-  if (!delegateName) { const e = spend(o.e, o.h); if (e) return e; }
+  if (!delegateName) { const mb = mealBlock(kind); if (mb) return mb; }
+  if (!delegateName) { const e = spend(o.e, o.h); if (e) return e; mealTake(kind, p.exec); }
   if (o.cost) post(S, { d: S.day, a: 'bd', pl: -o.cost, cash: -o.cost, m: `${o.label} with ${p.exec} (${co})` });
   const likes = (p.likes === 'golf' && kind === 'golf') || (p.likes === 'dinner' && (kind === 'dinner' || kind === 'casino')) || (p.likes === 'data' && kind === 'lunch');
   // a fine home impresses: dinner there lands better, and executives with expensive taste (the dinner and casino crowd) notice where you live

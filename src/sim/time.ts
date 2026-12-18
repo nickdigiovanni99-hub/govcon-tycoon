@@ -1,4 +1,5 @@
 import { dailyPersonal } from './life';
+import { drinksCheck } from './drinks';
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { dailySecurity } from './fcl';
 import { dailyExecsAll } from './execs';
@@ -44,7 +45,7 @@ function dailyTick() {
   dailyFinance(S.day - 1);
   dailyBids();
   dailyCapture(); dailyFiscal(); dailyBidRules(); dailyQuirks();
-  dailyPartners();
+  dailyPartners(); drinksCheck();
   dailyDecisions();
   dailyReqs(); dailyCrossTrain(); dailyBench(); founderHiring();
   dailySled(); dailyDelivery(); dailyRoles(); dailyApps(); dailyWeb(); dailyNet();

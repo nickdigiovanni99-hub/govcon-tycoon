@@ -1,4 +1,6 @@
 import { storyAct } from './story';
+import { drinksGo } from './drinks';
+import { mealBlock, mealTake } from './meals';
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
 import { sched, fmtHour } from './schedule';
 import { hasFurniture, roomKey, hasDiningTable } from './rooms';
@@ -110,7 +112,8 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S, b = buyer(office!), cost = 92.4;
     if (rel(b.id) < 15) return `Nobody at ${b.short} knows you well enough for lunch yet (relationship 15 needed).`;
     if (S.cash < cost) return 'Not enough cash for lunch.';
-    const e = spend(A.lunch.e, A.lunch.h); if (e) return e;
+    { const mb = mealBlock('lunch'); if (mb) return mb; }
+    const e = spend(A.lunch.e, A.lunch.h); if (e) return e; mealTake('lunch', `the ${b.short} team`);
     charge(cost, `Lunch with ${b.short}`);
     addRel(b.id, 5 + S.player.skills.bd * 0.5); S.energy = Math.min(S.maxEnergy, S.energy + 8);
     gainXP('bd', 6); log(`Lunch with a ${b.short} program manager. You learned what keeps them up at night.`, 'good'); return '';
@@ -148,6 +151,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   life: (arg) => lifeAct(String(arg), spend),
   lifeStep: (arg) => lifeStep(String(arg), spend),
   endLeave: () => endLeaveEarly(),
+  drinks: (arg) => drinksGo(String(arg || 'here'), spend),
   partner: (arg) => { const [co, kind] = String(arg).split('|'); const r = partnerOuting(co, kind, spend, G.S.player.skills.bd); if (!r) gainXP('bd', 5); return r; },
   minigame: (id) => { const d = MINIGAMES[id || '']; if (!d) return 'Unknown game.'; return spend(d.e, d.h); },
   register: () => {
@@ -398,7 +402,7 @@ function haveHere(act: string) {
 }
 const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
-  cook: 'Cooking', moveHome: 'Moving house', friendDinner: 'Dinner with friends', life: 'With family and friends', lifeStep: 'Personal life', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', fly: 'Traveling', clubWorkout: 'Working out',
+  cook: 'Cooking', moveHome: 'Moving house', friendDinner: 'Dinner with friends', life: 'With family and friends', lifeStep: 'Personal life', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', drinks: 'Drinks with a friend', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
   interview: 'Interviewing', host: 'Hosting a partner at the office', socialize: 'Spending time with your team', teamSocial: 'At the team social', stretch: 'Stretching', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
 };

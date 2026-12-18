@@ -2,6 +2,8 @@
 export const MAIL_CSS = `
 canvas.av.mav{width:30px;height:30px;flex:none;border-radius:50%;background:light-dark(#e3e8ef,#22314a);object-fit:cover}
 canvas.av.mav.sm{width:26px;height:26px}canvas.av.mav.lg{width:40px;height:40px}
+.avw{position:relative;display:inline-flex;flex:none;line-height:0}.avw>.pres{position:absolute;right:-1px;bottom:-1px;box-shadow:0 0 0 2px light-dark(#fff,#16213a)}
+.avw.avlg>.pres{width:12px;height:12px}.avw>.pres.offline{background:light-dark(#fff,#16213a);box-shadow:inset 0 0 0 2px #8b95a7,0 0 0 2px light-dark(#fff,#16213a)}
 .oav.grp{background:linear-gradient(150deg,#6475ef,#3a46b8)}.oav.grp svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:1.8}
 .oside-i.sub{padding-left:26px;min-height:28px;font-size:13px}.oside-i.warn{color:var(--amber)}.oside-i.warn>svg{opacity:1}
 .warnt{color:var(--amber);font-weight:650}

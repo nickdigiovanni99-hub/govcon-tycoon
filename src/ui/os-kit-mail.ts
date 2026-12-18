@@ -14,7 +14,8 @@ const initials = (n: string) => String(n).split(/\s+/).filter(Boolean).slice(0, 
 const hue = (s: string) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
 /** A face for an employee who still works here, initials for anyone else. */
 export function avatar(name: string, eid = '', cls = '') {
-  if (eid && G.S.employees.some(e => e.id === eid)) return `<canvas width="56" height="56" data-look="${eid}" class="av mav ${cls}"></canvas>`;
+  const e = eid ? G.S.employees.find(x => x.id === eid) : null;
+  if (e) { const p = A.presenceOf(e); return `<span class="avw${/\blg\b/.test(cls) ? " avlg" : ""}"><canvas width="56" height="56" data-look="${eid}" class="av mav ${cls}"></canvas><i class="pres ${p}" title="${A.PRESENCE_TEXT[p]}"></i></span>`; }
   return `<span class="oav ${cls}" style="--h:${hue(name)}">${esc(initials(name))}</span>`;
 }
 export const I = {

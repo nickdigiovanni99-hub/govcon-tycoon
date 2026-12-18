@@ -43,6 +43,11 @@ export function setAutonomy(eid: string, on: boolean) {
 }
 
 // ---------- team stats ----------
+/** The standard role for someone working an area outside their own function (first function whose home is that area). */
+function areaRole(ws: WsId, level: string): RoleDef | null {
+  const fn = (Object.keys(FUNCTIONS) as FnId[]).find(f => FUNCTIONS[f].ws === ws); if (!fn) return null;
+  const r = ROLE[roleIdFor(fn, level)]; return r && r.fn !== 'delivery' ? r : null;
+}
 type Stats = Record<string, number>;
 let cache: { k: string; real: Stats; shown: Stats; directed: Set<string>; deciders: Map<string, Person[]>; roles: Set<string> } | null = null;
 const TALENT_FN = new Set(['prop', 'bd', 'mkt']);
@@ -59,11 +64,17 @@ function build() {
     // delivery roles bill on contracts; their leaders' company-wide effects (oversight, technical direction, IT) count wherever they sit
     if (r.fn === 'delivery') { let v = 0; for (const [s, f] of Object.entries(r.fx)) { if (s === 'd.cpars' || s === 'd.staff') continue; v ||= personOutput(e); real[s] = (real[s] || 0) + v * f; shown[s] = (shown[s] || 0) + v * f; } continue; }
     if (e.assign.startsWith('c:')) continue;
-    const ws = roleWs(r)!; const v = wsShare(e, ws); if (v <= 0) continue;
-    roles.add(r.id);
-    const working = selfDirected(e) || directed.has(ws), m = working ? 1 : 0.4, t = TALENT_FN.has(r.fn) ? talent(e) : 1;
-    for (const [s, f] of Object.entries(r.fx)) { if (e.mode === 'remote' && ONSITE_STATS.has(s)) continue; real[s] = (real[s] || 0) + v * m * f * t; shown[s] = (shown[s] || 0) + v * m * f; }
-    if (selfDirected(e)) for (const d of r.decides || []) { let a = deciders.get(d); if (!a) deciders.set(d, a = []); a.push(e); }
+    // every area they work counts: their own role in their home area, that area's standard role anywhere else
+    // (a capture manager helping out in HR onboards like an HR generalist, at their cross-function credit)
+    const home = roleWs(r)!;
+    for (const ws of new Set([home, ...areasOf(e)]) as Set<WsId>) {
+      const v = wsShare(e, ws); if (v <= 0) continue;
+      const own = ws === home, rr = own ? r : areaRole(ws, e.level); if (!rr) continue;
+      if (own) roles.add(r.id);
+      const working = selfDirected(e) || directed.has(ws), m = working ? 1 : 0.4, t = own && TALENT_FN.has(r.fn) ? talent(e) : 1;
+      for (const [s, f] of Object.entries(rr.fx)) { if (e.mode === 'remote' && ONSITE_STATS.has(s)) continue; real[s] = (real[s] || 0) + v * m * f * t; shown[s] = (shown[s] || 0) + v * m * f; }
+      if (own && selfDirected(e)) for (const d of r.decides || []) { let a = deciders.get(d); if (!a) deciders.set(d, a = []); a.push(e); }
+    }
   }
   return (cache = { k, real, shown, directed, deciders, roles });
 }

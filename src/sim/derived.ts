@@ -1,4 +1,5 @@
 import { hybridShare, workMorale, workPolicy, WORK } from './culture';
+import { tzMorale, tzOf } from './presence';
 import { politicsMorale, traitOf } from './politics';
 import { hrMorale, moraleWork } from './engagement';
 import { fringeRate } from './benefits';
@@ -177,6 +178,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   if (e.mode === 'remote' && e.wantsMode === 'onsite') b.add('Wants to be in the office', P.moraleWrongMode);
   if (e.wantsMode !== 'any' && e.wantsMode !== e.mode && !(e.mode === 'remote' && e.wantsMode === 'onsite')) b.add('Not their preferred work mode', -4);
   { const wm = workMorale(e.wantsMode || 'any', e.mode); if (wm) b.add(`Work policy: ${WORK[workPolicy()].name.toLowerCase()}`, wm); }
+  { const tz = tzMorale(e); if (tz) b.add(`Works Eastern hours from ${tzOf(e).name} time`, tz); }
   for (const [l, v] of hrMorale(e)) b.add(l, v); // benefits, pay, programs and incidents (src/sim/engagement.ts)
   return b;
 }

@@ -6,7 +6,7 @@ import { away } from './travel';
 import { G, log, toast, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
 
-const REC = new Set(['coffee', 'eat', 'lunch', 'workout', 'clubWorkout', 'minigame', 'talk', 'mixer', 'unwind', 'nap', 'cook', 'socialize', 'teamSocial', 'stretch', 'life', 'lifeStep']);
+const REC = new Set(['coffee', 'eat', 'lunch', 'workout', 'clubWorkout', 'minigame', 'talk', 'mixer', 'unwind', 'nap', 'cook', 'socialize', 'teamSocial', 'stretch', 'life', 'lifeStep', 'drinks']);
 type Day = { work: number; rec: boolean; lunch: boolean };
 function W() { const S = G.S as any; S.wb ||= { burn: 0, day: { work: 0, rec: false, lunch: false } as Day, hist: [] as number[] }; return S.wb; }
 export const burnout = () => Math.round(W().burn);

@@ -149,8 +149,17 @@ function liveTexts(): Live[] {
   if (dow === 5) {
     const f = friendName();
     out.push({ key: 'fr:' + S.day, t: 'friend', name: f, text: 'Drinks tonight? The usual place, 7ish. You have earned one.',
-      replies: [{ label: 'I\'m in.', note: '2 hours, counts as time for yourself and eases burnout.', run: () => { const e = A.adminTask('Drinks with friends', 0, 2); if (e) return e; const wb = S.wb; if (wb) { wb.day.rec = true; wb.burn = Math.max(0, wb.burn - 4); } A.changed(); return ''; } }, { label: 'Can\'t tonight, work.', run: () => '' }] });
+      replies: [{ label: 'I\'m in.', note: `${A.DRINKS_PLACE.name}, 7 PM. Show up and it eases burnout.`, run: () => { A.drinksAnswer(f, true); return ''; } }, { label: 'Can\'t tonight, work.', run: () => { A.drinksAnswer(f, false); return ''; } }] });
   }
+  // the plan, after you said yes: where and when, a nudge that evening, and what happens if you never show
+  A.drinksCheck();
+  const dk = S.drinks;
+  if (dk && dk.d === S.day && dk.st === 'yes') {
+    out.push({ key: 'frok:' + S.day, t: 'friend', name: dk.f, text: `Perfect. ${A.DRINKS_PLACE.name} on 14th, 7 PM. I will grab a booth.` });
+    if (S.hour >= 18) out.push({ key: 'frnow:' + S.day, t: 'friend', name: dk.f, text: S.hour >= 19.25 ? 'I am here. Booth in the back. You coming?' : 'Heading over soon. Still on?',
+      replies: [{ label: 'On my way.', note: `Cab over now ($${A.DRINKS_CAB}), 2 hours, eases burnout. Or walk into ${A.DRINKS_PLACE.short} yourself.`, run: () => A.doAction('drinks', 'cab') }, { label: 'Sorry, stuck at work.', note: 'They will understand. Mostly.', run: () => { dk.st = 'no'; A.changed(); return ''; } }] });
+  } else if (dk && dk.d >= S.day - 1 && dk.st === 'stood') out.push({ key: 'frstood:' + dk.d, t: 'friend', name: dk.f, text: 'Waited till 10. Guess the company won again. Next Friday?' });
+  else if (dk && dk.d === S.day && dk.st === 'done') out.push({ key: 'frdone:' + dk.d, t: 'friend', name: dk.f, text: 'That was great. Same time next week. No excuses.' });
   // news from the log, texted by the people involved
   const byName = (t: string) => S.employees.find(e => t.includes(e.name));
   const bdLead = S.employees.filter(e => e.assign === 'bd' || e.assign === 'prop').sort((a, b) => b.skill - a.skill)[0];

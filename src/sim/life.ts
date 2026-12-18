@@ -3,6 +3,7 @@
 // trouble at home, and in the end a breakup. Single founders can meet someone, date, get serious, propose
 // and marry; married founders can start a family. Everything here costs time, energy or personal money.
 import { G, log, toast, changed, gameDate } from './ctx';
+import { mealBlock, mealTake } from './meals';
 import { hash01 } from '../core/rng';
 import { payPersonal, personal } from './money';
 
@@ -82,14 +83,14 @@ export function lifeBlock(pid: string, act: string) {
   if (act === 'call' && (S.plifeCalls || {})[pid] === S.day) return `You already talked to ${first(p)} today.`;
   if (act === 'gift' && (S.plifeGifts || {})[pid] && S.day - S.plifeGifts[pid] < 30) return `You sent ${first(p)} something recently.`;
   if (p.rel === 'kid' && act === 'call' && S.day - (p.born ?? -9999) < 365 * 4) return 'They are a little young for phone calls.';
-  return a.when ? a.when() : '';
+  return (a.when ? a.when() : '') || mealBlock(act);
 }
 export function lifeAct(arg: string, spend: Spend): string {
   const [pid, act, where] = String(arg).split('|'), why = lifeBlock(pid, act); if (why) return why;
   const S = S_(), L = myLife(), p = L.ppl.find(x => x.id === pid)!, a = LIFE_ACTS.find(x => x.id === act)!;
   const bday = isBday(p, S.day);
   if (a.cost && personal() + S.cash < a.cost) return `That costs ${a.cost.toLocaleString()} dollars you do not have.`;
-  const err = spend(a.e, a.h); if (err) return err;
+  const err = spend(a.e, a.h); if (err) return err; mealTake(act, first(p));
   if (a.cost) payPersonal(a.cost, `${a.label} with ${first(p)}`);
   if (act === 'call') (S.plifeCalls ||= {})[pid] = S.day; else p.seen = S.day;
   if (act === 'call') p.seen = Math.max(p.seen, S.day); if (act === 'gift') (S.plifeGifts ||= {})[pid] = S.day;
@@ -131,7 +132,8 @@ export function lifeStep(act: string, spend: Spend): string {
   }
   if (act === 'askOut') {
     const c = L.crush!; if (personal() + S.cash < 120) return 'You cannot afford dinner right now.';
-    const err = spend(5, 2.5); if (err) return err; payPersonal(120, `First date with ${c.name.split(' ')[0]}`);
+    { const mb = mealBlock('askOut'); if (mb) return mb; }
+    const err = spend(5, 2.5); if (err) return err; mealTake('askOut', c.name.split(' ')[0]); payPersonal(120, `First date with ${c.name.split(' ')[0]}`);
     L.crush = undefined;
     if (h(S.day * 5.3) < 0.7) { L.ppl.push({ id: 'partner', name: c.name, rel: 'partner', bond: 55, ...bdayOf(S.day % 97 + 40), seen: S.day }); L.status = 'dating'; L.since = S.day; relief(6); log(`First date with ${c.name}. You closed the restaurant. There will be a second one.`, 'big'); toast(`You are dating ${c.name.split(' ')[0]}`, 'trophy'); }
     else { relief(2); log(`First date with ${c.name}. Nice, polite, no spark. You both knew by dessert.`); }
