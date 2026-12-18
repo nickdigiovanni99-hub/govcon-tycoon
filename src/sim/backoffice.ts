@@ -66,9 +66,9 @@ export function doChore(id: string) {
   const { e, h } = choreCost(c), cost = Math.round(e * burnoutCostMult());
   if (S.energy < cost) return `${c.name} takes ${cost} energy. You have ${Math.floor(S.energy)}. Hire for it or outsource it.`;
   S.energy -= cost;
-  if (G.instant) S.hour += h; else S.busy = { label: c.name, from: S.hour, until: S.hour + h };
-  recordTask('chore', h); c.run?.('you'); st.pend = false; st.late = 0; st.due = S.day + c.every;
-  tally('you', c.id, 1); log(`You did it yourself: ${c.name.toLowerCase()} (${cost} energy, ${h} h).`); return '';
+  // desk paperwork takes energy, not clock time
+  recordTask('chore', 0); c.run?.('you'); st.pend = false; st.late = 0; st.due = S.day + c.every;
+  tally('you', c.id, 1); log(`You did it yourself: ${c.name.toLowerCase()} (${cost} energy).`); return '';
 }
 export function dailyChores() {
   const S = G.S as any, st = chores(), n = heads();

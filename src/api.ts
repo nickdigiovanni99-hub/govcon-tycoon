@@ -4,6 +4,7 @@ export * from './sim/ctx';
 export * from './sim/wellbeing';
 export * from './sim/life';
 export * from './sim/drinks';
+export * from './sim/quickgames';
 export * from './sim/presence';
 export * from './sim/meals';
 export * from './sim/backoffice';

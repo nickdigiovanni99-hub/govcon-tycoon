@@ -1,0 +1,24 @@
+// Quick skill games that sit in front of everyday capture, BD and HR work. The UI plays a 15-second game and
+// hands the score back as a multiplier (0.7 to 1.5) that the next matching action uses once. Without the UI
+// (harness, autopilot) every action runs at 1.
+import { G, log, changed } from './ctx';
+import { staffChanged } from './derived';
+
+/** Which game goes with which action. */
+export const QG_FOR: Record<string, string> = { scan: 'radar', research: 'intel', visit: 'intel', meet: 'room', network: 'room', mixer: 'room' };
+export function setQG(action: string, mult: number) { (G.S as any).qgm = { a: action, m: mult }; }
+/** The multiplier for this action, used once. */
+export function qgMult(action: string): number {
+  const S = G.S as any, q = S.qgm; if (!q || q.a !== action) return 1;
+  S.qgm = undefined; return q.m;
+}
+export const qgBonusText = (m: number) => m >= 1.3 ? 'a great run' : m >= 1.05 ? 'a good run' : m >= 0.9 ? 'an ok run' : 'a rough run';
+/** New hire onboarding: the badge-rush score sets their first-month morale and a ramp-up boost. */
+export function onboardResult(eid: string, mult: number) {
+  const S = G.S as any, e = S.employees.find((x: any) => x.id === eid); if (!e) return;
+  e.morale = Math.max(0, Math.min(100, e.morale + Math.round((mult - 1) * 16)));
+  if (mult >= 1) { e.pu = S.day + Math.round(10 + (mult - 1) * 60); staffChanged(); }
+  e.onb = Math.round(mult * 100) / 100;
+  log(mult >= 1.3 ? `${e.name} had a flawless first day: laptop, badge and training all ready. Morale up, and they ramp faster.` : mult >= 1 ? `${e.name}'s onboarding went smoothly.` : `${e.name}'s first day was a scramble: no laptop until noon. Morale dips a little.`, mult >= 1 ? 'good' : '');
+  changed();
+}

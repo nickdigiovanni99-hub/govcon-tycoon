@@ -18,7 +18,7 @@ const TIERS = A.BALANCE.tiers;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const afterAction = () => UI.afterAction();
 const ACT = BALANCE.actions;
-const cost = (k, extra) => `<small>${ACT[k].e} energy · ${ACT[k].h}h${extra ? ' · ' + extra : ''}</small>`;
+const cost = (k, extra) => `<small>${ACT[k].e} energy${A.clockKind(k) === 'instant' ? '' : ` · ${ACT[k].h}h`}${extra ? ' · ' + extra : ''}</small>`;
 const day = d => dateLabel(d, { month: 'short', day: 'numeric' });
 
 export const APPS = [
@@ -370,7 +370,7 @@ function staffTag(o) {
 function oppTags(o) {
   const sa = o.sole ? '8(a) sole source' : o.setAside === 'F&O' ? 'Full and open' : o.setAside;
   const tn = o.vehicle && o.tier === 'to' ? vehicle(o.vehicle).name + ' task order' : TIERS[o.tier].name;
-  return `${tag(tn)} ${o.tier !== 'vehicle' ? tag(A.CTYPES[A.oppCType(o)].short, 'ghost', `title="${esc(A.CTYPES[A.oppCType(o)].name)}: ${esc(A.CTYPES[A.oppCType(o)].billing)}"`) : ''} ${staffTag(o)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'Technical first' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
+  return `${tag(tn)} ${o.tier !== 'vehicle' ? tag(A.CTYPES[A.oppCType(o)].short, 'ghost', `title="${esc(A.CTYPES[A.oppCType(o)].name)}: ${esc(A.CTYPES[A.oppCType(o)].billing)}"`) : ''} ${staffTag(o)} ${o.tier !== 'vehicle' && sa !== tn ? tag(sa, o.sole ? 'gold' : eligibleSetAside(o.setAside) || o.sole ? '' : 'bad') : ''} ${o.reqClear ? tag('Clearance', G.S.player.clearance === 'None' ? 'bad' : '') : ''} ${o.recompete ? tag('Recompete', 'good') : ''} ${o.tier !== 'vehicle' && evalVisible(o) ? tag(evalOf(o) === 'lpta' ? 'LPTA' : evalOf(o) === 'tech' ? 'HTRO' : 'Best value', evalOf(o) === 'lpta' ? 'warn' : '', `title="${EVAL_NAME[evalOf(o)]}"`) : o.tier !== 'vehicle' ? tag('Eval method unknown: meet them', 'ghost') : ''} ${isBlueBird(o) && o.stage === 'rfp' ? tag('Blue bird', 'bad') : ''}`;
 }
 // Generic explainer: any Breakdown renders as an expandable list of named parts.
 function bdHTML(b, summary, total, totalLabel) {
@@ -1135,7 +1135,7 @@ function capPlan(o) {
   const rfp = o.stage === 'rfp';
   return `<ul class="capplan">
     ${step((o.meets || 0) >= 2, `Learn the customer's pain points: ${Math.min(2, o.meets || 0)} of 2 meetings`)}
-    ${o.tier === 'micro' ? '' : step(evalVisible(o), evalVisible(o) ? `Evaluation: ${EVAL_NAME[evalOf(o)].toLowerCase()}${evalOf(o) === 'lpta' ? ', so price aggressively' : evalOf(o) === 'tech' ? ', so a premium price is fine' : ''}` : 'Learn how they will evaluate (one meeting)')}
+    ${o.tier === 'micro' ? '' : step(evalVisible(o), evalVisible(o) ? `Evaluation: ${EVAL_NAME[evalOf(o)].toLowerCase()}${evalOf(o) === 'lpta' ? ', so price aggressively' : evalOf(o) === 'tech' ? ', so quality and key personnel decide it and price barely matters' : ''}` : 'Learn how they will evaluate (one meeting)')}
     ${o.stage === 'sources' || o.rfiDone ? step(o.rfiDone, 'Answer the sources sought') : ''}
     ${step(o.compKnown, o.compKnown ? `Competition mapped: ${f.n} bidders${f.rival ? `, ${esc(f.rival)} is the incumbent` : ', no incumbent'}` : 'Map the competition', btn('Research ' + cost('compIntel'), 'compIntel', o.id, 'sm ghost'))}
     ${step(!!o.lastSolution, f.rival && o.compKnown ? 'Solution and price-to-win that ghosts the incumbent' : 'Solution and price-to-win')}

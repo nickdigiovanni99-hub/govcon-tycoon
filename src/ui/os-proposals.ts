@@ -150,7 +150,7 @@ function reviewHint(p) {
 function priceLabel(p) { const m = A.priceSheetOf(p); return `${p.px ? 'Custom' : cap(p.price)} · ${p.opp.months < 12 ? money(m.price * p.opp.months / 12) + ' total' : moneyShort(m.price) + ' a year'}`; }
 function priceHint(p) {
   const o = p.opp, ptw = A.priceToWin(o), ev = A.evalVisible(o) ? A.EVAL_NAME[A.evalOf(o)] : '';
-  return `${ev ? esc(ev) + ': ' + (A.evalOf(o) === 'lpta' ? 'the lowest acceptable price wins, so price low.' : A.evalOf(o) === 'tech' ? 'the technical score matters most, so a premium price can pay for itself.' : 'price and quality are weighed together.') : 'You do not know how this will be scored yet. Ask RFP questions to find out.'} ${ptw ? `Price to win: <b>${ptw}</b>.` : 'Price to win is unknown: a pricing analyst on the crew or a solution workshop during capture finds it.'}`;
+  return `${ev ? esc(ev) + ': ' + (A.evalOf(o) === 'lpta' ? 'the lowest acceptable price wins, so price low.' : A.evalOf(o) === 'tech' ? 'the highest technically rated offer wins as long as its price is fair, so put your effort into quality, key personnel and a red team. Price barely moves your odds.' : 'best value: price and quality are traded off against each other.') : 'You do not know how this will be scored yet. Ask RFP questions to find out.'} ${ptw ? `Price to win: <b>${ptw}</b>.` : 'Price to win is unknown: a pricing analyst on the crew or a solution workshop during capture finds it.'}`;
 }
 function priceChips(p) {
   const o = p.opp, ptw = A.priceToWin(o), chs = A.priceChances(p), custom = !!p.px, m = A.priceSheetOf(p), dis = p.submitted ? 'disabled' : '';

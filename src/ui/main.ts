@@ -15,6 +15,8 @@ import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, d
 import { phoneKey, phoneAway, openPhone, phoneVisible, closeOverlay, focusPhone, PHONE_KEYS, phoneUnread } from './phone';
 import { spatialMove, activate } from './keynav';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
+import { bigAlertOpen } from './bigalert';
+import { qgOpen } from './quickgames';
 import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, use3d, set3d, cityFoot, cityMapClick, cityMapWheel, cityMapKey, cityMapOpen } from './city';
 import { initHudTips } from './hudtips';
 import { osKey } from './os';
@@ -211,11 +213,11 @@ function renderSpeed() {
   $('#speed').innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? 'on' : ''}" data-i="${i}" aria-label="${v ? v + 'x speed' : 'Pause'}" title="${v ? v + 'x (key ' + (i + 1) + ')' : 'Pause (P)'}">${v ? v + '×' : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join('');
 }
 function setSpeed(i) { SPEED = i; renderSpeed(); }
-function paused() { return MG.open || !$('#event').hidden || W.dialogOpen || $('#s-game').hidden || G.S.gameOver; }
+function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || W.dialogOpen || $('#s-game').hidden || G.S.gameOver; }
 function clockLoop(ts) {
   const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
   if (G.S && !paused()) {
-    const rate = G.S.busy ? Math.max(A.BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED];
+    const rate = G.S.busy && !G.S.busy.rt ? Math.max(A.BALANCE.time.busyRate, SPEEDS[SPEED]) : SPEEDS[SPEED]; // meetings skip ahead; writing runs in real time
     if (rate) {
       const before = G.S.day; A.advance(dt * rate * (A.BALANCE.time.minPerSec || 1));
       if (G.S.day !== before) { if (MODE === 'world' && G.S.scene !== 'apartment') enterScene('apartment', 'sleep'); W.fade = 1; toast(`Good morning. ${dateLabel(G.S.day)}`); A.save(); afterAction(); }
@@ -266,7 +268,7 @@ function renderHUD() {
   $('#energyBar').style.width = pct + '%'; $('#energyBar').dataset.low = pct < 25 ? '1' : '';
   $('#energyTxt').textContent = `${Math.round(G.S.energy)}/${G.S.maxEnergy}`;
   const b = G.S.busy; $('#busy').hidden = !b;
-  if (b) { $('#busyTxt').textContent = b.label; $('#busyBar').style.setProperty('--p', Math.min(100, (G.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + '%'); }
+  if (b) { $('#busyTxt').textContent = b.rt ? `${b.label} (desk tasks still work)` : b.label; $('#busyBar').style.setProperty('--p', Math.min(100, (G.S.hour - b.from) / Math.max(0.01, b.until - b.from) * 100) + '%'); }
   if (!renderHUD.av) { renderHUD.av = 1; portrait($('#hudAvatar'), G.S.player.look, {}); }
 }
 const TOAST_APPS: [RegExp, string, string][] = [

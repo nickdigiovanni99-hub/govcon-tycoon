@@ -92,7 +92,7 @@ export function dailyPartners() {
     if (r >= 35 && G.rng.chance((r - 25) / 1400)) {
       const o = genOpp({ tier: 'sub', seen: 'network' }); o.prime = co; o.tracked = true;
       o.capture = r >= 60 ? 55 + r * 0.3 : 30 + r * 0.3; o.due = S.day + G.rng.int(14, 24); S.opps.push(o);
-      log(`${profileOf(co)!.exec} at ${co} wants you on their team for ${o.title}${r >= 60 ? ' with a guaranteed work share' : ''}.`, 'good'); toast(`${co} invited you to a bid`);
+      log(`${profileOf(co)!.exec} at ${co} wants you on their team for ${o.title}${r >= 60 ? ' with a guaranteed work share' : ''}.`, 'good'); bigAlert('bid', { co, oid: o.id });
     }
   }
 }
@@ -179,7 +179,47 @@ export function dailyDecisions() {
   (S as any).decisions = decisions().filter(d => d.until >= S.day);
   if (openDecisions().length >= 3) return;
   const d = G.rng.chance(1 / 30) ? dataCall() : G.rng.chance(1 / 45) ? propose() : null; if (!d) return;
-  decisions().push(d); log(`${d.title}. Open Partners to decide.`, 'big'); toast(d.title);
+  decisions().push(d); log(`${d.title}. Open Partners to decide.`, 'big');
+  if (d.kind === 'seat') bigAlert('seats', { id: d.id }); else if (d.kind === 'datacall') bigAlert('bid', { id: d.id }); else toast(d.title);
+}
+/** A full-screen alert in the UI: 'bid' for a partner asking you onto a bid, 'seats' (bigger) for seats on a live program. */
+export function bigAlert(level: 'bid' | 'seats', data: any) { const f = (globalThis as any).__bigAlert; if (f && !(G as any).instant) f(level, data); }
+
+// ---------- negotiating program seats: how many, and at what rate ----------
+const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Chance the prime agrees to n seats at a pct rate uplift (0.05 = 5% more margin for you). */
+export function seatOdds(id: string, n: number, pct: number) {
+  const d = decisions().find(x => x.id === id); if (!d) return 0; const base = d.data.n, r = prel(d.co);
+  if (n === base && pct <= 0) return 1;
+  return clampN(0.38 + r / 180 - Math.max(0, n - base) * 0.17 + Math.max(0, base - n) * 0.06 - pct * 3.4, 0.03, 0.95);
+}
+export function seatAnnual(id: string, n: number, pct: number) {
+  const d = decisions().find(x => x.id === id); if (!d) return 0; return Math.round(d.data.annual / d.data.n * n * (1 + pct) / 1000) * 1000;
+}
+/** One counter-offer per deal. Yes: you get your terms. No: half the time they meet you in the middle, else they walk. */
+export function negotiateSeat(id: string, n: number, pct: number): { ok: boolean; msg: string; counter?: { n: number; pct: number } } {
+  const S = G.S as any, d = decisions().find(x => x.id === id); if (!d || d.kind !== 'seat') return { ok: false, msg: 'That offer expired.' };
+  if (d.data.negd) return { ok: false, msg: 'You already countered once.' };
+  if (S.energy < 6) return { ok: false, msg: 'Negotiating takes 6 energy.' };
+  S.energy -= 6; d.data.negd = true;
+  const p = profileOf(d.co)!, first = p.exec.split(' ')[0];
+  if (G.rng.chance(seatOdds(id, n, pct))) {
+    d.data.annual = seatAnnual(id, n, pct); d.data.n = n; addPrel(d.co, 1);
+    log(`${first} agreed: ${n} seat${n > 1 ? 's' : ''} at ${money(d.data.annual)} a year.`, 'good');
+    decide(id, 0); return { ok: true, msg: `${first} agreed to your terms.` };
+  }
+  if (G.rng.chance(0.5)) {
+    const cn = Math.max(1, Math.round((n + d.data.n) / 2)), cp = Math.round(pct / 2 * 100) / 100;
+    d.data.counter = { n: cn, pct: cp, annual: seatAnnual(id, cn, cp) };
+    return { ok: false, msg: `${first} came back with ${cn} seat${cn > 1 ? 's' : ''} at ${money(d.data.counter.annual)} a year.`, counter: { n: cn, pct: cp } };
+  }
+  S.decisions = decisions().filter(x => x.id !== id); addPrel(d.co, -4);
+  log(`${d.co} gave the seats to another sub after your counter.`, 'bad'); changed();
+  return { ok: false, msg: `${first} passed. They gave the seats to another sub.` };
+}
+export function acceptCounter(id: string) {
+  const d = decisions().find(x => x.id === id); if (!d?.data?.counter) return 'No counter on the table.';
+  d.data.n = d.data.counter.n; d.data.annual = d.data.counter.annual; return decide(id, 0);
 }
 export function decide(id: string, choice: number): string {
   const S = G.S as any, d = decisions().find(x => x.id === id); if (!d) return 'That offer expired.';

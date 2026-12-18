@@ -106,7 +106,7 @@ export const isBlueBird = (o: Opp) => o.capture < 1 && !o.recompete && !o.sole &
 
 // Section M: how the government will pick a winner. Fixed per opportunity (seeded by its id).
 export type EvalMethod = 'lpta' | 'tradeoff' | 'tech';
-export const EVAL_NAME: Record<EvalMethod, string> = { lpta: 'Lowest price technically acceptable', tradeoff: 'Best value tradeoff', tech: 'Technical factors most important' };
+export const EVAL_NAME: Record<EvalMethod, string> = { lpta: 'Lowest price technically acceptable', tradeoff: 'Best value tradeoff', tech: 'Highest technically rated offeror (HTRO)' };
 export function evalOf(o: Opp): EvalMethod {
   if (o.tier === 'micro') return 'lpta';
   let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -156,6 +156,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     else if (opp.agency === 'sled') b.add(`No office in ${cityOf(bc).state}: state buyers favor local firms`, W.noLocalSled);
   }
   { const hq = remoteHQPenalty(opp.office); if (hq) b.add(hq[0], hq[1]); } // founder based outside D.C. (sim/setup.ts)
+  const ev0 = opp.tier === 'vehicle' ? 'tradeoff' : evalOf(opp), kpw = ev0 === 'tech' ? 1.5 : ev0 === 'lpta' ? 0.5 : 1;
   if (opp.tier !== 'vehicle' && !opp.sole) {
     const f = field(opp);
     if (f.n > W.fieldPivot) b.add(opp.compKnown ? `${f.n} firms are bidding` : `A crowded field (you have not researched the competition)`, Math.max(W.fieldMax, (f.n - W.fieldPivot) * W.fieldEach));
@@ -164,22 +165,25 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     if ((opp.meets || 0) >= 2) b.add('You know the customer\'s pain points', W.painPoints);
     if (opp.team) { const ws = (opp as any).ws ?? 0.3; b.add(`Teamed with ${opp.team} (${Math.round(ws * 100)}% workshare)`, Math.round(W.teamed * (0.6 + ws * 4 / 3) * 10) / 10 + (pp < opp.reqPP ? W.ppEach : 0)); }
     const kp = opp.kp && S.employees.find(e => e.id === opp.kp);
-    if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})`, kp.skill >= 6 ? W.keyPersonnel : W.keyPersonnel / 2);
-    else if (opp.value >= W.kpMinValue && opp.tier !== 'micro' && opp.tier !== 'sub' && !hasPerk('founderKP')) b.add('No key personnel named', W.noKeyPersonnel);
+    if (kp) b.add(`Key personnel: ${kp.name} (skill ${kp.skill})${kpw > 1 ? ', scored hard on an HTRO buy' : ''}`, (kp.skill >= 6 ? W.keyPersonnel : W.keyPersonnel / 2) * kpw);
+    else if (opp.value >= W.kpMinValue && opp.tier !== 'micro' && opp.tier !== 'sub' && !hasPerk('founderKP')) b.add('No key personnel named', W.noKeyPersonnel * kpw);
   }
   const st = opp.agency === 'sled' ? stateOf(opp.office) : undefined;
   if (st && stateCert(st)) b.add(STATES[st].cert!.name, W.stateCert);
   b.add('Company reputation', (S.rep - W.repPivot) * W.repWeight);
-  b.add('Relevant past performance', Math.min(W.ppMax, pp) * W.ppEach);
+  b.add(ev0 === 'lpta' ? 'Relevant past performance (LPTA: pass or fail)' : 'Relevant past performance', Math.min(W.ppMax, pp) * W.ppEach * (ev0 === 'lpta' ? 0.5 : ev0 === 'tech' ? 1.25 : 1));
   if (pp < opp.reqPP) b.add(`Missing required past performance (${pp} of ${opp.reqPP})`, W.ppMissing);
   const ev = opp.tier === 'vehicle' ? 'tradeoff' : evalOf(opp);
-  const qw = ev === 'lpta' ? 0.5 : ev === 'tech' ? 1.4 : 1;
-  b.add(ev === 'lpta' ? 'Proposal quality (LPTA: only has to be acceptable)' : 'Proposal quality vs. competitors', (quality - W.qualityPivot) * W.qualityWeight * (quality < W.qualityPivot ? 1 : qw));
+  // LPTA: technically acceptable or not, nothing more; HTRO: the best technical proposal wins if its price is fair
+  { const d = (quality - W.qualityPivot) * W.qualityWeight;
+    if (ev === 'lpta') b.add(d >= 0 ? 'Proposal quality (LPTA: acceptable, and that is all that counts)' : 'Proposal quality below acceptable: LPTA can rule you out', d >= 0 ? d * 0.2 : d * 1.6);
+    else if (ev === 'tech') b.add('Proposal quality (HTRO: the best technical proposal wins)', d * 1.7);
+    else b.add('Proposal quality vs. competitors (best value)', d); }
   if ((prop as any)?.qa) b.add('Asked the CO good questions during Q&A', 1);
   for (const k of prop?.reviews || []) b.add(k === 'pink' ? 'Pink team review: compliant outline' : k === 'red' ? 'Red team review: fixed what evaluators would mark down' : 'Gold team review: final polish', k === 'pink' ? 2 : k === 'red' ? (ev === 'tech' ? 4 : 3) : 1);
   const price = prop ? prop.price : 'balanced';
-  if (ev === 'lpta') b.add(price === 'aggressive' ? 'Low price on an LPTA buy' : price === 'premium' ? 'Premium price on an LPTA buy: lowest price wins' : 'Middle-of-the-pack price on an LPTA buy', price === 'aggressive' ? W.priceAggressive + 4 : price === 'premium' ? -16 : -4);
-  else if (ev === 'tech') { if (price !== 'balanced') b.add(price === 'aggressive' ? 'Low price on a technical buy reads as risky' : 'Premium price buys a stronger team on a technical buy', price === 'aggressive' ? -2 : 3); }
+  if (ev === 'lpta') b.add(price === 'aggressive' ? 'Lowest price on an LPTA buy: price decides it' : price === 'premium' ? 'Premium price on an LPTA buy: lowest price wins' : 'Middle-of-the-pack price on an LPTA buy', price === 'aggressive' ? W.priceAggressive + 7 : price === 'premium' ? -18 : -5);
+  else if (ev === 'tech') { if (price !== 'balanced') b.add(price === 'aggressive' ? 'HTRO: price only has to be fair, a low bid barely registers' : 'HTRO: premium price is still fair and reasonable', price === 'aggressive' ? 0.5 : 0.5); }
   else if (price !== 'balanced') b.add('Price strategy', price === 'aggressive' ? W.priceAggressive : W.pricePremium);
   if (opp.evKnown && opp.lastSolution && opp.tier !== 'vehicle') b.add('Solution written to the evaluation criteria before the RFP', 3);
   if (ev === 'tech' && hasPerk('winThemes')) b.add('Win themes (founder perk)', 4);

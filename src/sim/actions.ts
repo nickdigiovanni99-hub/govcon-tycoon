@@ -1,4 +1,5 @@
 import { storyAct } from './story';
+import { QG_FOR, qgMult } from './quickgames';
 import { drinksGo } from './drinks';
 import { mealBlock, mealTake } from './meals';
 import { careerAct, careerWin, dailyCareer, weeklyChallenges } from './career';
@@ -39,9 +40,16 @@ import { hostPartner, socialize, teamSocial, stretch, homeGymExercises, HOME_GYM
 export const courseCost = () => Math.round((B.actions as any).course.cost * (1 - appBoost('train.cost')));
 // Actions cost energy now and take game time: the CEO is busy until the clock catches up.
 let pendingHours = 0;
+/** How each action uses the clock. Meetings, outings, travel and the gym skip ahead; writing and contract work
+ *  keep you busy while the clock runs at normal speed (desk tasks still work meanwhile); desk tasks take no time. */
+export const INSTANT_ACTS = new Set(['register', 'scan', 'research', 'qa', 'books', 'linkedin', 'compIntel', 'admin', 'chore', 'applyveh', 'cred', 'keyPerson', 'workshare', 'buyCar', 'clubJoin', 'dayPass']);
+export const REALTIME_ACTS = new Set(['writeProp', 'review', 'deliver', 'rfi', 'solution', 'vehicleProp']);
+let curAct = '';
+export const clockKind = (name: string) => INSTANT_ACTS.has(name) ? 'instant' : REALTIME_ACTS.has(name) ? 'realtime' : 'skip';
 export function spend(energy: number, hours: number) {
   const S = G.S;
-  if (S.busy) return `You are busy (${S.busy.label}) until ${clockLabel(S.busy.until)}.`;
+  if (INSTANT_ACTS.has(curAct)) hours = 0;
+  if (S.busy && !((S.busy as any).rt && hours === 0)) return `You are busy (${S.busy.label}) until ${clockLabel(S.busy.until)}.`;
   if (founderOnLeave()) return `You are on parental leave until ${dateLabel((S as any).leaveUntil)}. Your team has it. (Founder app: come back early.)`;
   energy = Math.round(energy * burnoutCostMult());
   if (S.energy < energy) return `Not enough energy (need ${energy}). Hit the gym, grab a coffee, take a break, or sleep.`;
@@ -103,7 +111,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   visit: (office) => {
     const S = G.S, b = buyer(office!); const bd = badgeFor(b.agency); if (!bd.ok) return bd.why;
     const e = spend(A.visit.e, A.visit.h); if (e) return e;
-    addRel(b.id, (B.capture.researchRel * 1.6 + S.player.skills.bd * 0.6) * Math.max(0, 1 - rel(b.id) / 90));
+    const qm = qgMult('visit'); addRel(b.id, (B.capture.researchRel * 1.6 + S.player.skills.bd * 0.6) * Math.max(0, 1 - rel(b.id) / 90) * qm);
     let found = '';
     if (G.rng.chance(B.capture.researchForecast * 1.4)) { const o = genOpp({ office: b.id, stage: 'forecast', seen: 'forecast' }); S.opps.push(o); o.capture = 10; found = ` They mentioned ${o.title} is coming.`; }
     gainXP('bd', 7); log(`You walked the halls at ${b.short} and met the program staff in person.${found}`, 'good'); return '';
@@ -138,7 +146,8 @@ export const ACTIONS: Record<string, ActionFn> = {
     const e = spend(A.mixer.e, A.mixer.h); if (e) return e;
     charge(cost, 'Networking night ticket');
     let met = 0;
-    for (let i = 0; i < 2; i++) { if (G.rng.next() < 0.35 + S.player.skills.bd * 0.04) { const o = genOpp({ tier: 'sub', seen: 'network' }); o.capture = 15; o.tracked = true; o.due = S.day + G.rng.int(12, 20); S.opps.push(o); invite(o.prime as string, 21); addPrel(o.prime as string, 4); met++; } }
+    const qm = qgMult('mixer');
+    for (let i = 0; i < 2; i++) { if (G.rng.next() < (0.35 + S.player.skills.bd * 0.04) * qm) { const o = genOpp({ tier: 'sub', seen: 'network' }); o.capture = 15; o.tracked = true; o.due = S.day + G.rng.int(12, 20); S.opps.push(o); invite(o.prime as string, 21); addPrel(o.prime as string, 4); met++; } }
     S.contacts += 3; gainXP('bd', 10);
     log(met ? `Networking night: ${met} prime${met > 1 ? 's' : ''} invited you to their offices to talk teaming.` : 'Networking night: three new cards in your pocket, no teaming leads yet.', met ? 'good' : ''); return '';
   },
@@ -161,16 +170,16 @@ export const ACTIONS: Record<string, ActionFn> = {
   },
   scan: () => {
     const S = G.S, e = spend(A.scan.e, A.scan.h); if (e) return e;
-    const n = 1 + (G.rng.chance(0.3 + S.player.skills.bd * 0.07) ? 1 : 0) + (G.rng.chance(0.15) ? 1 : 0);
+    const qm = qgMult('scan'), n = Math.max(1, Math.round((1 + (G.rng.chance(0.3 + S.player.skills.bd * 0.07) ? 1 : 0) + (G.rng.chance(0.15) ? 1 : 0)) * qm + (qm >= 1.35 ? 1 : 0)));
     for (let i = 0; i < n; i++) S.opps.push(genOpp({ stage: G.rng.chance(B.capture.samSourcesShare) ? 'sources' : 'rfp', seen: 'sam' }));
     gainXP('bd', 6); log(`You scanned SAM and found ${n} new opportunit${n > 1 ? 'ies' : 'y'}.`); return '';
   },
   research: (office) => {
     const S = G.S, C = B.capture, e = spend(A.research.e, A.research.h); if (e) return e;
-    const b = buyer(office!); addRel(b.id, (C.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C.researchCap));
+    const b = buyer(office!), qm = qgMult('research'); addRel(b.id, (C.researchRel + S.player.skills.bd * 0.5) * Math.max(0, 1 - rel(b.id) / C.researchCap) * qm);
     let found = '';
-    if (G.rng.chance(C.researchForecast)) { const o = genOpp({ office: b.id, stage: 'forecast', seen: 'forecast' }); S.opps.push(o); found = ` Their forecast lists ${o.title}, RFP expected around ${dateLabel(o.rfpDay, { month: 'short', day: 'numeric' })}.`; }
-    const intel = G.rng.chance(0.5) ? learnIntel(b.id) : '';
+    if (G.rng.chance(C.researchForecast * qm)) { const o = genOpp({ office: b.id, stage: 'forecast', seen: 'forecast' }); S.opps.push(o); found = ` Their forecast lists ${o.title}, RFP expected around ${dateLabel(o.rfpDay, { month: 'short', day: 'numeric' })}.`; }
+    const intel = G.rng.chance(Math.min(0.95, 0.5 * qm)) ? learnIntel(b.id) : '';
     gainXP('bd', 4); log(`You studied ${b.short}: budget justifications, org chart, procurement forecast.${found}${intel}`, found || intel ? 'good' : ''); return '';
   },
   writeProp: (arg) => {
@@ -281,7 +290,7 @@ export const ACTIONS: Record<string, ActionFn> = {
   },
   network: () => {
     const S = G.S, e = spend(A.network.e, A.network.h); if (e) return e;
-    const r = G.rng.next();
+    const r = G.rng.next() / qgMult('network');
     if (r < 0.25 + S.player.skills.bd * 0.04) {
       S.contacts++; const o = genOpp({ tier: 'sub', seen: 'network' }); o.capture = 15; o.tracked = true; o.due = S.day + G.rng.int(12, 20); S.opps.push(o);
       invite(o.prime as string, 21); addPrel(o.prime as string, 4);
@@ -303,7 +312,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     if (rel(o.office) < C.meetMinRel) return `${buyer(o.office).short} won't take a meeting yet (relationship ${Math.round(rel(o.office))} of ${C.meetMinRel} needed). Research them or go to an industry day first.`;
     if (o.lastMeet && S.day - o.lastMeet < C.meetCooldown) return `You met them ${S.day - o.lastMeet} day(s) ago. Give it until ${dateLabel(o.lastMeet + C.meetCooldown, { month: 'short', day: 'numeric' })}.`;
     const e = spend(A.meet.e, A.meet.h); if (e) return e;
-    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * meetMult();
+    const gain = (C.meetBase + S.player.skills.bd * C.meetPerBd) * (1 - o.capture / 120) * (hasPerk('warmIntro') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * meetMult() * qgMult('meet');
     o.capture = Math.min(100, o.capture + gain); o.lastMeet = S.day; o.tracked = true; o.meets = (o.meets || 0) + 1; addRel(o.office, C.meetRel);
     let learned = '';
     if (!o.evKnown && o.stage !== 'rfp') { o.evKnown = true; const ev = evalOf(o); learned = ev === 'lpta' ? ' They plan to buy on lowest price technically acceptable, so sharpen your rates.' : ev === 'tech' ? ' They care most about the technical approach and the team, more than price.' : ' They will trade off price against technical quality.'; }
@@ -409,14 +418,16 @@ const ACTION_LABELS: Record<string, string> = {
 export function doAction(name: string, arg?: string) {
   const S = G.S;
   if (S.gameOver) return 'Game over.';
-  pendingHours = 0;
-  const err = ACTIONS[name](arg);
+  // a quick skill game plays first when the UI has one for this action; it calls back here when done
+  if (!G.instant && QG_FOR[name] && (G.S as any).qgm?.a !== name && (globalThis as any).__qgGate?.(name, arg)) return '';
+  pendingHours = 0; curAct = name;
+  const err = ACTIONS[name](arg); curAct = ''; if (err) qgMult(name);
   if (err) { toast(err, 'bad'); return err; }
   recordTask(name, pendingHours, arg); careerAct(name); storyAct(name);
   if (name === 'mixer' || name === 'network' || name === 'coffee') lifeSocial(name);
   if (pendingHours > 0) {
     if (G.instant) S.hour += pendingHours;
-    else S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours };
+    else S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours, ...(REALTIME_ACTS.has(name) ? { rt: true } : {}) } as any;
   }
   checkAchievements(); changed(); return '';
 }
@@ -430,7 +441,7 @@ export function advance(mins: number) {
 
 }
 /** doAction without the error toast, for automation. */
-function doActionQuiet(name: string, arg?: string) { const S = G.S; pendingHours = 0; const err = ACTIONS[name](arg); if (err) return err; recordTask(name, pendingHours, arg); if (pendingHours > 0) S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours }; checkAchievements(); changed(); return ''; }
+function doActionQuiet(name: string, arg?: string) { const S = G.S; pendingHours = 0; curAct = name; const err = ACTIONS[name](arg); curAct = ''; if (err) return err; recordTask(name, pendingHours, arg); if (pendingHours > 0) S.busy = { label: ACTION_LABELS[name] || 'Working', from: S.hour, until: S.hour + pendingHours, ...(REALTIME_ACTS.has(name) ? { rt: true } : {}) } as any; checkAchievements(); changed(); return ''; }
 
 /** Management work done from the desk (hiring, decisions, paperwork): every task you do yourself takes time and energy. */
 // Can you start a workout right now? '' if yes, otherwise the reason (nothing is spent).
@@ -441,7 +452,7 @@ export function workoutBlock() {
   return '';
 }
 export function adminTask(label: string, energy: number, hours: number) {
-  const S = G.S; pendingHours = 0; const err = spend(energy, hours); if (err) return err;
+  const S = G.S; pendingHours = 0; curAct = 'admin'; const err = spend(energy, hours); curAct = ''; if (err) return err;
   if (pendingHours > 0) { if (G.instant) S.hour += pendingHours; else S.busy = { label, from: S.hour, until: S.hour + pendingHours }; }
   recordTask('admin', pendingHours); changed(); return '';
 }

@@ -255,7 +255,7 @@ export function offer(rid: string, aid: string) {
   if (fee) { post(S, { d: S.day, a: 'recruiting', pl: -fee, cash: -fee, m: 'Recruiting firm fee: ' + a.name }); appCredit('rec.saved', r.salary * B.people.reqAgencyFee - fee); }
   a.salary = r.salary; a.mode = sure && r.mode !== 'remote' && seatsUsed() >= totalSeats() ? 'remote' : r.mode; delete (a as any).sure; a.hiredDay = S.day; if (r.posting === 'agency') (a as any).viaAgency = true; a.morale = a.wantsMode === r.mode || a.wantsMode === 'any' ? 78 : 64; a.known = true;
   if ((r as any).forC && S.contracts.some(c => c.id === (r as any).forC && !c.terminated)) { a.assign = 'c:' + (r as any).forC; staffChanged(); } else execSeat(a);
-  S.employees.push(a); S.stats.hires++; bringContacts(a); execHired(a); itJoin(a); lifeJoin(a); recLog(r, 1, fee);
+  S.employees.push(a); S.stats.hires++; if (!(G as any).instant) (globalThis as any).__qgHire?.(a.id); bringContacts(a); execHired(a); itJoin(a); lifeJoin(a); recLog(r, 1, fee);
   log(`${a.name} accepted: ${titleOf(a)} at ${money(a.salary)}${fee ? ` (firm fee ${money(fee)})` : ''}.`, 'good');
   toast(`${a.name} accepted your offer`);
   r.seats--; if (r.seats <= 0) closeReq(r.id);
