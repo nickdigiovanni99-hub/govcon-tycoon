@@ -35,7 +35,7 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'flawless', name: 'Flawless',          how: 'Score Flawless in any quick game', test: s => Object.keys(fun(s)).some(k => k.startsWith('qf:')) },
   { id: 'onfire',   name: 'On fire',           how: 'Reach a hot streak of 5 in the quick games', test: s => ((s as any).qgStreakBest || 0) >= 5 },
   { id: 'records',  name: 'Office champ',      how: 'Break 5 office records in the quick games', test: s => (fun(s).qrec || 0) >= 5 },
-  { id: 'arcade',   name: 'Arcade legend',     how: 'Score Flawless in all nine quick games', test: s => Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length >= 9 },
+  { id: 'arcade',   name: 'Arcade legend',     how: 'Score Flawless in all ten quick games', test: s => Object.keys(fun(s)).filter(k => k.startsWith('qf:')).length >= 10 },
   { id: 'ovation',  name: 'Standing ovation',  how: 'Reach a ×4 multiplier in an orals pitch', test: s => !!fun(s).x4 },
 ];
 export const fun = (s: any): Record<string, number> => (s.fun ||= {});

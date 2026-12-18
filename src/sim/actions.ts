@@ -328,7 +328,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S, o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
     if (o.compKnown) return 'You already mapped the competition.';
     const e = spend(A.compIntel.e, A.compIntel.h); if (e) return e;
-    const f = field(o); o.compKnown = true; o.tracked = true; o.capture = Math.min(100, o.capture + 3);
+    const f = field(o), cm = qgMult('compIntel'); o.compKnown = true; o.tracked = true; o.capture = Math.min(100, o.capture + Math.round(3 * cm));
     gainXP('bd', 4);
     log(`Competitive research on ${o.title}: about ${f.n} firms will bid${f.rival ? `, and ${f.rival} holds the work today. A solution workshop can ghost their weak spots` : ', with no incumbent'}.`, 'good'); return '';
   },
@@ -381,7 +381,7 @@ export const ACTIONS: Record<string, ActionFn> = {
     const S = G.S, C = B.capture, o = S.opps.find(x => x.id === oid); if (!o) return 'That pursuit is gone.';
     if (o.lastSolution && S.day - o.lastSolution < C.solutionCooldown) return 'You workshopped this solution recently. Let it breathe.';
     const e = spend(A.solution.e, A.solution.h); if (e) return e;
-    const gain = (C.solutionBase + S.player.skills.prop * C.solutionPerProp) * (1 - o.capture / 120) * (hasPerk('architect') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1);
+    const gain = (C.solutionBase + S.player.skills.prop * C.solutionPerProp) * (1 - o.capture / 120) * (hasPerk('architect') ? 1.25 : 1) * (hasCap('crm') ? 1.15 : 1) * qgMult('solution');
     o.capture = Math.min(100, o.capture + gain); o.lastSolution = S.day; o.tracked = true; o.qualityBoost = (o.qualityBoost || 0) + C.solutionQuality;
     gainXP('prop', 5); log(`You built win themes and a price-to-win for ${o.title}. Capture +${Math.round(gain)}, proposal head start.`); return '';
   },

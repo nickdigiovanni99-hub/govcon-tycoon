@@ -198,6 +198,27 @@ const ledger: Game = { id: 'ledger', name: 'Balance the books', verb: 'Finance',
   round(); requestAnimationFrame(loop); return () => { alive = false; };
 } };
 
+// ---------- win themes: solution workshops (memory sequence) ----------
+const THEMES = ['Cost', 'Speed', 'Security', 'Agile', 'Cloud', 'Staffing', 'Quality', 'Risk', 'Data'];
+const matrix: Game = { id: 'matrix', name: 'Win themes', verb: 'Solution workshops', how: 'The customer lights up their hot buttons one at a time. Click them back in the same order. Each round adds one more. A wrong click ends the round.', run(host, done) {
+  host.innerHTML = `<div class="qg-mx"><p class="qg-mxs">Watch</p><div class="qg-mxg">${THEMES.map((t, i) => `<button class="qg-mxc" data-i="${i}">${t}</button>`).join('')}</div><div class="qg-sla"><span>Rounds <b class="c">0</b></span><span>Misses <b class="x">0</b></span></div></div>`;
+  const cells = Array.from(host.querySelectorAll('.qg-mxc')) as HTMLElement[], st = host.querySelector('.qg-mxs') as HTMLElement, cEl = host.querySelector('.c') as HTMLElement, xEl = host.querySelector('.x') as HTMLElement;
+  let seq: number[] = [], pos = 0, ok = 0, miss = 0, alive = true, input = false, len = 3; const t0 = performance.now(); const timers: any[] = [];
+  const flash = (i: number, cls = 'lit', ms = 360) => { cells[i].classList.add(cls); timers.push(setTimeout(() => cells[i].classList.remove(cls), ms)); };
+  const show = () => {
+    input = false; st.textContent = 'Watch'; seq = []; pos = 0;
+    while (seq.length < len) { const n = Math.floor(Math.random() * 9); if (n !== seq[seq.length - 1]) seq.push(n); }
+    seq.forEach((n, k) => timers.push(setTimeout(() => { if (!alive) return; flash(n); mgTick(true); }, 350 + k * 430)));
+    timers.push(setTimeout(() => { if (alive) { input = true; st.textContent = 'Your turn'; } }, 350 + seq.length * 430));
+  };
+  cells.forEach((c, i) => c.onclick = () => { if (!alive || !input) return;
+    if (i === seq[pos]) { flash(i, 'hit', 200); mgNote(pos % 4, false, ok); pos++; if (pos === seq.length) { ok++; len++; cEl.textContent = String(ok); input = false; st.textContent = 'Nice'; timers.push(setTimeout(show, 450)); } }
+    else { miss++; xEl.textContent = String(miss); mgThud(); flash(i, 'bad', 300); input = false; st.textContent = 'Missed it'; len = Math.max(3, len - 1); timers.push(setTimeout(show, 600)); }
+  });
+  const loop = () => { if (!alive) return; if (performance.now() - t0 < 15000) requestAnimationFrame(loop); else { alive = false; done(Math.max(0, Math.min(1, ok / 3 - miss * 0.06))); } };
+  show(); requestAnimationFrame(loop); return () => { alive = false; timers.forEach(clearTimeout); };
+} };
+
 // ---------- badge in: agency visits ----------
 const ALLOWED = ['Badge', 'Notebook', 'Pen', 'Coffee', 'Business cards', 'Laptop (cleared)', 'Folder', 'Reading glasses'];
 const BANNED = ['Personal phone', 'Smartwatch', 'USB stick', 'Fitness band', 'Wireless earbuds'];
@@ -228,8 +249,8 @@ const badge: Game = { id: 'badge', name: 'Badge in', verb: 'Agency visits', how:
   requestAnimationFrame(loop); return () => { alive = false; };
 } };
 
-const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge };
-const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought' };
+const GAMES: Record<string, Game> = { radar, intel, room, onboard, redpen, steady, triage, ledger, badge, matrix };
+const ACT_NAME: Record<string, string> = { scan: 'Scan SAM', research: 'Research the office', visit: 'Agency visit', meet: 'Customer meeting', network: 'Networking', mixer: 'Networking night', lunch: 'Customer lunch', partner: 'Time with a partner executive', review: 'Color team review', interview: 'Candidate interview', deliver: 'A day on the contract', books: 'Doing the books', linkedin: 'LinkedIn', talk: 'One-on-one check-in', rfi: 'Answering a sources sought', solution: 'Solution workshop', compIntel: 'Competitive research' };
 
 // ---------- the shell: intro, play, result ----------
 let root: HTMLElement | null = null, stop: (() => void) | null = null;
@@ -288,6 +309,7 @@ function hireGame(eid: string) {
 
 const CSS = `
 .qg-best.rec{background:rgba(120,190,255,.16);color:#bfe0ff}.qg-streak.rec{color:#9fd3ff}.arc-rec{display:block;opacity:.7}
+.qg-mx{display:grid;gap:10px;justify-items:center}.qg-mxs{margin:0;font-weight:700;color:#bfe0ff}.qg-mxg{display:grid;grid-template-columns:repeat(3,96px);gap:8px}.qg-mxc{height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe8f5;font:600 14px system-ui;cursor:pointer;transition:background .12s,transform .12s}.qg-mxc.lit{background:#4a8fd9;color:#fff;transform:scale(1.06)}.qg-mxc.hit{background:#3fa96b;color:#fff}.qg-mxc.bad{background:#c4453c;color:#fff}
 #qg{position:fixed;inset:0;z-index:58;display:grid;place-items:center;padding:16px;background:rgba(4,10,20,.6)}
 #qg[hidden]{display:none}
 #qg .qg-card{position:relative;overflow:hidden;width:min(640px,100%);background:#101d35;color:#eef2f8;border:1px solid #2c4470;border-radius:16px;padding:22px 24px;font:15px/1.5 "Public Sans",system-ui,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.5)}
