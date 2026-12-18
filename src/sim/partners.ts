@@ -6,7 +6,7 @@ import { addXp } from './career';
 import { G, log, toast, changed, money } from './ctx';
 import { qgMult } from './quickgames';
 import { mealBlock, mealTake } from './meals';
-import { PRIMES, FUNCTIONS, BUYERS } from '../config/content';
+import { PRIMES, FUNCTIONS, BUYERS, AGENCIES } from '../config/content';
 import { post } from '../core/ledger';
 import { BALANCE as B } from '../config/balance';
 import { genOpp, addRel } from './opps';
@@ -272,7 +272,7 @@ export function decide(id: string, choice: number, m = 1): string {
     if (!yes) { addPrel(d.co, -3); log(`You told ${d.co} you could not spare anyone right now.`); }
     else if (!e || e.assign !== 'bench') return 'They are no longer on the bench.';
     else {
-      const c = { id: G.rng.id(), title: `Staff support for ${d.co}`, agency: 'army', tier: 'sub', annual: d.data.annual, months: d.data.months, monthsDone: 0, lcats: [{ fn: e.fn, n: 1 }], selfDays: 0, cpars: [], avgCpars: 0, prime: d.co, setAside: 'Sub', startDay: S.day, badMonths: 0, favor: true };
+      const c = { id: G.rng.id(), title: `Staff support for ${d.co}`, agency: G.rng.pick(AGENCIES.filter(a => a.id !== 'sled').map(a => a.id)), tier: 'sub', annual: d.data.annual, months: d.data.months, monthsDone: 0, lcats: [{ fn: e.fn, n: 1 }], selfDays: 0, cpars: [], avgCpars: 0, prime: d.co, setAside: 'Sub', startDay: S.day, badMonths: 0, favor: true };
       S.contracts.push(c); e.assign = 'c:' + c.id; staffChanged(); addPrel(d.co, 8);
       log(`${e.name} is helping ${d.co} for ${d.data.months} months on a time-and-materials subcontract.`, 'good');
     }

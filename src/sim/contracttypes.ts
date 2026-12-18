@@ -23,7 +23,7 @@ export const typeShort = (t: CType) => CTYPES[t].short;
 export function hr(key: string) { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 const pickW = (u: number, w: [CType, number][]) => { const tot = w.reduce((a, x) => a + x[1], 0); let r = u * tot; for (const [k, v] of w) { if ((r -= v) < 0) return k; } return w[w.length - 1][0]; };
 
-const DEFENSE = new Set(['army', 'navy', 'usaf', 'disa', 'dhs', 'dla']);
+const DEFENSE = new Set(['army', 'navy', 'usaf', 'disa', 'dla']);
 const isDef = (agency: string) => DEFENSE.has(agency);
 
 /** The type an opportunity will be awarded as. Decided once from its tier, buyer, size and work, then kept. */

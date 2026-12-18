@@ -26,7 +26,7 @@ import { staffChanged } from './derived';
 export const hs32 = (s: string, k = 7) => { let h = (k * 2654435761) >>> 0; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 0x5bd1e995) >>> 0; h ^= h >>> 13; } h = Math.imul(h ^ (h >>> 15), 0x27d4eb2d) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
 const u01 = (s: string, k = 7) => hs32(s, k) / 4294967296;
 const maxL = (a: ClrLvl, b: ClrLvl): ClrLvl => clrRank(a) >= clrRank(b) ? a : b;
-const DEF = new Set(AGENCIES.filter(a => a.defense).map(a => a.id));
+const DEF = new Set(AGENCIES.filter(a => a.defense || (a as any).clears).map(a => a.id));
 const INTEL = new Set(['army', 'navy', 'usaf', 'disa']);
 const PT_AG = new Set(['va', 'cms', 'irs', 'doj', 'state', 'nih', 'faa', 'gsa', 'dhs', 'dla']);
 

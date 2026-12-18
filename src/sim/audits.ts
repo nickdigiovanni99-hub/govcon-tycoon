@@ -12,6 +12,7 @@ import { liftCpars } from './meetings';
 import { teamStat, issueOwner } from './roles';
 import { terms, ctypeOf, hr } from './contracttypes';
 import { fin } from './rates';
+import { burnoutCostMult } from './wellbeing';
 import { finTeam, controlRisk } from './finstaff';
 
 export type CheckKind = 'acct' | 'ics' | 'floor' | 'purch' | 'pitch';
@@ -69,8 +70,9 @@ export function dailyAudits(day: number) {
 export function answerCheck(id: string, i: number): string {
   const c = openChecks().find(x => x.id === id); if (!c) return 'That check is already closed.';
   const o = c.opts[i]; if (!o) return '';
-  if (o.e && G.S.energy < o.e) return `You need ${o.e} energy for that.`;
-  if (o.e) G.S.energy -= o.e;
+  const oe = o.e ? Math.round(o.e * burnoutCostMult()) : 0;
+  if (oe && G.S.energy < oe) return `You need ${oe} energy for that.`;
+  if (oe) G.S.energy -= oe;
   resolve(c, i, false); return '';
 }
 function resolve(ch: Check, i: number, auto: boolean) {

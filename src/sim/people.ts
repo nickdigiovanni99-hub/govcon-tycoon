@@ -68,6 +68,7 @@ export function streetCandidate(fn?: Person['fn']): Person {
 export function hireOffStreet(c: Person, contractId: string | null) {
   const S = G.S;
   if (S.cash < c.salary / 26) return `You can't cover ${c.name}'s first paycheck right now.`;
+  if (hiringLoad() >= hiringBandwidth()) return `Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Put someone on HR or recruiting, or use a staffing agency.`;
   const ct = contractId ? S.contracts.find(x => x.id === contractId && !x.terminated) : null;
   c.mode = c.wantsMode === 'onsite' || c.wantsMode === 'hybrid' ? (seatsUsed() < totalSeats() ? c.wantsMode as any : 'remote') : 'remote';
   c.assign = ct ? 'c:' + ct.id : 'bench'; c.hiredDay = S.day; c.morale = 76; (c as any).street = true;
@@ -86,6 +87,7 @@ export function hire(cid: string, mode: Person['mode']) {
   const S = G.S, c = S.candidates.find(x => x.id === cid); if (!c) return;
   { const lk = levelLock(c.fn, c.level, c.title); if (lk) { toast(`${c.name}: ${lk}`, 'bad'); return; } }
   if (mode !== 'remote' && seatsUsed() >= totalSeats()) { toast('No free seats. Lease a bigger office or hire remote.', 'bad'); return; }
+  if (hiringLoad() >= hiringBandwidth()) { toast(`Your team has onboarded ${hiringLoad()} people in 30 days and is at capacity (${hiringBandwidth()}). Put someone on HR or recruiting, or use a staffing agency.`, 'bad'); return; }
   if (c.wantsMode !== 'any' && c.wantsMode !== mode && G.rng.chance(0.5)) { toast(`${c.name} turned it down. They wanted ${c.wantsMode}.`, 'bad'); S.candidates = S.candidates.filter(x => x.id !== cid); return; }
   const fee = hireFee(c);
   if (S.cash < fee) { toast(`The placement fee is ${money(fee)}. Not enough cash.`, 'bad'); return; }

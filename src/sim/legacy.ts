@@ -42,7 +42,7 @@ function lessons(sum: any, S: any): string[] {
 export function recordExit(sum: any) {
   const S: any = G.S;
   const L: Legacy = S.legacy ||= { gen: 0, fame: 0, age: 0, companies: [], alumni: [] };
-  L.gen = (L.gen || 0) + 1; L.age = (L.age || 38) + Math.round(sum.years);
+  L.gen = (L.gen || 0) + 1; L.age = (L.age || ({ grad: 23, engineer: 34, sales: 33, consulting: 35, capture: 38, finance: 39, co: 42, military: 41 } as any)[S.player?.bg] || 38) + Math.round(sum.years);
   L.fame = Math.round((L.fame || 0) + Math.max(5, Math.log10(Math.max(1, sum.price) / 1e5 + 1) * 22));
   L.companies.push({ gen: L.gen, company: sum.company, buyer: sum.buyer, kind: sum.kind, foundedYear: yearOf(S.founding?.day || 1), years: sum.years, price: sum.price, proceeds: sum.proceeds, peakRev: sum.peakRev, wins: sum.wins, heads: sum.heads, cofs: sum.cofs, lesson: lessons(sum, S) });
   const net = S.net?.conn || {}, keepNet: Record<string, number> = {};

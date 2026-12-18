@@ -35,13 +35,13 @@ export const BACKGROUNDS: Background[] = [
     blurb: 'A degree, a laptop and boundless energy. Nothing else.' },
 ];
 
-export interface Agency { id: string; name: string; color: string; defense?: boolean }
+export interface Agency { id: string; name: string; color: string; defense?: boolean; clears?: boolean }
 export const AGENCIES: Agency[] = [
   { id: 'army', name: 'U.S. Army', color: '#5b6b3a', defense: true },
   { id: 'navy', name: 'U.S. Navy', color: '#1d3a6b', defense: true },
   { id: 'usaf', name: 'U.S. Air Force', color: '#2f5fa8', defense: true },
   { id: 'disa', name: 'DISA', color: '#3b4f7a', defense: true },
-  { id: 'dhs', name: 'Homeland Security', color: '#24527a', defense: true },
+  { id: 'dhs', name: 'Homeland Security', color: '#24527a', defense: false, clears: true },
   { id: 'va', name: 'Veterans Affairs', color: '#7a2f2f' },
   { id: 'cms', name: 'CMS', color: '#2b7a78' },
   { id: 'nih', name: 'NIH', color: '#2a6f97' },

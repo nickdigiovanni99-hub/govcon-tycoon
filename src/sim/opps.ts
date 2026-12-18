@@ -53,7 +53,7 @@ export function genOpp(opts: OppOpts | string = {}): Opp {
   const tier = opts.tier || (veh ? 'to' : chooseTier());
   const T = B.tiers[tier];
   const domain = rng.pick(Object.keys(SERVICES) as ServiceDomain[]);
-  const agId = opts.office ? buyer(opts.office).agency : opts.agency || (veh && veh.agencies !== 'all' ? rng.pick(veh.agencies) : rng.pick(AGENCIES).id);
+  const agId = opts.office ? buyer(opts.office).agency : opts.agency || (veh && veh.agencies !== 'all' ? rng.pick(veh.agencies) : rng.pick(AGENCIES.filter(a => a.id !== 'sled')).id);
   const office = opts.office || rng.pick(officesOf(agId)).id;
   let value = veh ? Math.round(Math.exp(rng.range(Math.log(veh.toValue[0]), Math.log(veh.toValue[1]))) / 1000) * 1000 : Math.round(rng.range(T.val[0], T.val[1]) / 1000) * 1000;
   if (tier === 'fo' && S.rep > 60) value *= 3;
@@ -73,7 +73,7 @@ export function genOpp(opts: OppOpts | string = {}): Opp {
     id: rng.id(), tier, title, agency: agId, office, domain, value: annual, months, setAside, lcats: lcats as Opp['lcats'],
     prime: tier === 'sub' ? rng.pick(PRIMES) : null,
     due: rfpDay + rng.int(T.dueDays[0], T.dueDays[1]), reqPP: T.reqPP + (tier === 'fo' && value > 50e6 ? 2 : 0),
-    reqClear: !!agency(agId).defense && tier !== 'micro' && rng.chance(0.4),
+    reqClear: !!(agency(agId).defense || (agency(agId) as any).clears) && tier !== 'micro' && rng.chance(0.4),
     naics: NAICS[domain], effort: T.effort * (tier === 'fo' || tier === 'to' ? 1 + value / 1e8 : 1),
     stage, rfpDay, capture: 0, seen: opts.seen || 'sam', vehicle: opts.vehicle,
   };

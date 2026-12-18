@@ -12,7 +12,7 @@ export const STAFF_CERTS: StaffCert[] = [
 type SC = { pmp: Record<string, number>; agile: Record<string, number>; prep: Record<string, [string, number]> };
 const st = (): SC => { const S = G.S as any; const x = (S.staffCerts ||= {}); x.pmp ||= {}; x.agile ||= {}; x.prep ||= {}; return x; };
 const h = (s: string) => { let v = 2166136261; for (let i = 0; i < s.length; i++) v = Math.imul(v ^ s.charCodeAt(i), 16777619) >>> 0; return v % 1000 / 1000; };
-const LV: Record<string, number> = { intern: 0, junior: 0.1, mid: 0.3, senior: 0.55, manager: 0.7, director: 0.75, svp: 0.6, c: 0.5 };
+const LV: Record<string, number> = { intern: 0, junior: 0.1, mid: 0.3, senior: 0.55, manager: 0.7, director: 0.75, vp: 0.68, svp: 0.6, c: 0.5 };
 /** Does this person hold it: arrived with it (by seniority, stable per person) or earned it with your sponsorship. */
 export function holdsStaffCert(e: Person, id: 'pmp' | 'agile') {
   const d = STAFF_CERTS.find(x => x.id === id)!; if (!d.fns.includes(e.fn)) return false;

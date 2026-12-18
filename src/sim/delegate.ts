@@ -11,7 +11,7 @@ import { partnerOuting } from './partners';
 import { cityOf } from '../config/cities';
 import type { Person } from '../core/state';
 
-const SENIOR = ['manager', 'director', 'svp', 'c'];
+const SENIOR = ['manager', 'director', 'vp', 'svp', 'c'];
 const FIELD_FNS = ['bd', 'mkt', 'pm', 'ba'];
 export const TRIP_COST = { visit: 34.5, meet: 34.5, lunch: 126.9, teaming: 41.2 } as Record<string, number>;
 export const TRIP_LABEL: Record<string, string> = { visit: 'Office visit', meet: 'Customer meeting', lunch: 'Client lunch', teaming: 'Teaming meeting' };
