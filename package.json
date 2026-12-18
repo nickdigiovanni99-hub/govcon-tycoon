@@ -1,6 +1,6 @@
 {
   "name": "govcon-tycoon",
-  "version": "0.19.226",
+  "version": "0.19.227",
   "description": "Federal contracting business sim",
   "scripts": {
     "build": "esbuild src/ui/main.ts --bundle --format=iife --target=es2020 --outfile=game.js",
