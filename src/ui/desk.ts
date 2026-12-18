@@ -64,6 +64,8 @@ const CTR_PAGE = 12, LOG_PAGE = 60;
 function chips(act: string, cur: string, items: [string, string, number][]) { return `<div class="wsum teamf" role="group">${items.map(([k, l, n]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-id="${k}" aria-pressed="${cur === k}"><b>${n}</b> ${l}</button>`).join('')}</div>`; }
 function pagerHTML(act: string, page: number, pages: number, total: number, size: number, noun: string) { if (pages <= 1) return ''; const a = page * size + 1, b = Math.min(total, (page + 1) * size); return `<div class="pager">${btn('Previous', act, String(page - 1), 'sm ghost', page === 0)}<span>${a}–${b} of ${total} ${noun}</span>${btn('Next', act, String(page + 1), 'sm ghost', page >= pages - 1)}</div>`; } let JUMP_FOCUS = ''; const TEAM_PAGE_SIZE = 40;
 export function setApp(a) { APP = a; }
+/** Open an app and flash the row whose data-id matches focus. */
+export function deskJump(app: string, focus = '') { JUMP_FOCUS = focus; deskOpen(app); }
 const svgIc = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 /** Badge count for a desk app, and whether it needs attention. */

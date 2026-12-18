@@ -110,15 +110,16 @@ function award(p: Proposal) {
   // no pink team on a big bid: sometimes the contracting officer finds it non-compliant and never scores it
   const noncompliant = complianceRisk(p) > 0 && G.rng.chance(complianceRisk(p));
   const win = !noncompliant && G.rng.next() * 100 < (p.chance || 0);
+  const reveal = { chance: p.chance || 0, win, title: o.title, agency: buyer(o.office).short };
   if (noncompliant) { S.stats.losses++; log(`${o.title} was rejected as non-compliant before evaluation: a page limit and a missing form in Volume II. A pink team review would have caught it.`, 'bad'); modal('Rejected as non-compliant', `${buyer(o.office).short} set aside your proposal for ${o.title} without scoring it: it broke a Section L instruction. On big bids, a pink team review checks the outline against the RFP before the heavy writing.`); onResultProp(p, 'rejected', 'Broke a Section L instruction: a page limit and a missing form.'); return; }
   if (o.tier === 'vehicle') {
     const v = vehicle(o.vehicle!);
     if (win) { S.vehicles[v.id] = { status: 'held', day: S.day }; addRep(5); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
-      modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}\n\nTask orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true); }
+      modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}\n\nTask orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true, reveal); }
     onResultProp(p, win ? 'won' : 'lost', win ? '' : 'Past performance, CPARS and reputation carry the most weight on vehicles');
     if (win) return;
     else { delete S.vehicles[v.id]; S.stats.losses++; log(`Not selected for ${v.name}. ${v.how === 'apply' ? 'GSA rejected the offer; fix the gaps and reapply.' : 'Wait for the next on-ramp.'}`, 'bad');
-      modal('Not selected', `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`); }
+      modal('Not selected', `${v.name} did not select you this time. Past performance, CPARS and reputation carry the most weight on vehicles.`, false, reveal); }
     return;
   }
   if (!win) {
@@ -128,7 +129,7 @@ function award(p: Proposal) {
     const worst = winBreakdown(o, p).parts.filter(i => i.kind === 'add' && i.value < 0).sort((a, b) => a.value - b.value)[0];
     const why = worst ? `the evaluators marked you down most for: ${worst.label.toLowerCase()}` : `your ${G.rng.pick(['price was a little high', 'technical approach was generic', 'management plan was thin'])}`;
     log(`Lost: ${o.title} went to ${rv.name}. In the debrief, ${why}.`, 'bad'); onResultProp(p, 'lost', why, rv.name);
-    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the sections you wrote stay in your proposal library for the next bid.`);
+    modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the sections you wrote stay in your proposal library for the next bid.`, false, reveal);
     return;
   }
   S.stats.wins++; recordWin(o); careerWin(o.value);
@@ -146,7 +147,7 @@ function award(p: Proposal) {
   const firstWin = S.stats.wins === 1;
   // the office celebrates a real win: whoever is in gathers by the coffee bar for a bit
   if (o.tier !== 'micro' && S.hour >= 8.5 && S.hour < 17.5 && !((S as any).party && (S as any).party.day === S.day)) (S as any).party = { day: S.day, eid: null, from: S.hour + 0.15, until: S.hour + 0.75, win: true };
-  modal(firstWin ? 'Your first contract!' : 'You won!', `${firstWin ? `Every firm inside the Beltway started with one award, and this is yours. Frame the award letter. Call your mother. Then staff it.\n\n` : ''}${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true);
+  modal(firstWin ? 'Your first contract!' : 'You won!', `${firstWin ? `Every firm inside the Beltway started with one award, and this is yours. Frame the award letter. Call your mother. Then staff it.\n\n` : ''}${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true, reveal);
 }
 export function dailyBids() {
   const S = G.S;

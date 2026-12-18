@@ -13,7 +13,7 @@ export function log(text: string, kind: '' | 'good' | 'bad' | 'big' = '') {
   bus.emit({ type: 'log', text, kind });
 }
 export const toast = (text: string, kind: '' | 'bad' | 'trophy' = '') => bus.emit({ type: 'toast', text, kind });
-export const modal = (title: string, text: string, celebrate = false) => bus.emit({ type: 'modal', title, text, celebrate });
+export const modal = (title: string, text: string, celebrate = false, reveal?: { chance: number; win: boolean; title: string; agency?: string }) => bus.emit({ type: 'modal', title, text, celebrate, reveal } as any);
 export const changed = () => bus.emit({ type: 'changed' });
 
 export const money = (v: number) => (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');

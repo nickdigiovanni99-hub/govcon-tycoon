@@ -6,7 +6,7 @@
 import * as A from '../api';
 import { UI } from './hooks';
 import { sfx } from './audio';
-import { deskOpen } from './desk';
+import { deskOpen, deskJump } from './desk';
 import { registerApp } from './os';
 const { G } = A;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -115,7 +115,7 @@ function chip() {
   c = document.createElement('div'); c.id = 'storyChip'; c.hidden = true; c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Current objective');
   who.after(c);
   c.addEventListener('click', e => {
-    const go = e.target.closest('.st-go'); if (go) { e.stopPropagation(); goBeat(go.dataset.b); return; }
+    const go = e.target.closest('.st-go'); if (go) { e.stopPropagation(); if (go.dataset.adv != null) goAdv(+go.dataset.adv); else goBeat(go.dataset.b); return; }
     if (e.target.closest('.st-main')) { e.stopPropagation(); togglePop(); }
   });
   return c;
@@ -123,9 +123,10 @@ function chip() {
 function renderChip() {
   const c = chip(); if (!c) return;
   const S = G.S, list = S && S.story ? A.activeBeats() : [], b = list[0];
-  const show = !!b; if (c.hidden === show) c.hidden = !show;
+  const show = !!b || advShow(); if (c.hidden === show) c.hidden = !show;
   $('.hud .who').classList.toggle('st-on', show); $('.hud').classList.toggle('st-has', show);
-  if (!b) { if (popOpen && !(S && S.story)) closePop(); chipKey = ''; return; }
+  if (!b) { renderAdvisor(c); return; }
+  advMode = false;
   const pr = A.beatProgress(b), cast = A.CAST[b.who];
   const key = b.id + '|' + (pr ? pr.join('/') : '') + '|' + list.length;
   if (key === chipKey) return; chipKey = key;
@@ -169,13 +170,15 @@ function pop() {
     else if (c === 'skip') { A.skipBeat(id); popBeat = ''; chipKey = ''; renderChip(); if (!A.activeBeats().length) closePop(); else renderPop(); }
     else if (c === 'pick') { popBeat = id; renderPop(); }
     else if (c === 'free') { setFree(true); closePop(); }
+    else if (c === 'advgo') goAdv(+id);
+    else if (c === 'advoff') { A.setAdvisorOff(true); closePop(); chipKey = ''; renderChip(); menuLabel(); UI.toast('Next-step tips are off. Turn them back on from the menu.'); }
   });
   addEventListener('pointerdown', e => { if (popOpen && !e.target.closest('#storyPop,#storyChip')) closePop(); }, true);
   addEventListener('keydown', e => { if (popOpen && e.key === 'Escape') { e.stopPropagation(); closePop(); $('#storyChip .st-main')?.focus(); } }, true);
   return p;
 }
 function renderPop() {
-  const p = pop(), c = $('#storyChip'); p.innerHTML = popHTML();
+  const p = pop(), c = $('#storyChip'); p.innerHTML = advMode ? advPopHTML() : popHTML();
   const r = c.getBoundingClientRect(); p.style.left = Math.max(12, Math.min(innerWidth - p.offsetWidth - 12, r.left)) + 'px'; p.style.top = (r.bottom + 8) + 'px';
 }
 function togglePop() { if (popOpen) closePop(); else { popOpen = true; pop().hidden = false; renderPop(); pop().focus(); $('#storyChip .st-main')?.setAttribute('aria-expanded', 'true'); } }
@@ -209,6 +212,9 @@ function setFree(free) { A.setStoryOn(!free); menuLabel(); chipKey = ''; renderC
 function menuLabel() {
   let m = $('#mStory');
   if (!m) { const q = $('#mQuit'); if (!q) return; m = document.createElement('button'); m.id = 'mStory'; q.before(m); m.onclick = () => { setFree(!!G.S.story.on); $('#menu').hidden = true; }; }
+  let t = $('#mTips');
+  if (!t) { t = document.createElement('button'); t.id = 'mTips'; m.before(t); t.onclick = () => { A.setAdvisorOff(!A.advisorOff()); chipKey = ''; renderChip(); menuLabel(); $('#menu').hidden = true; UI.toast(A.advisorOff() ? 'Next-step tips are off.' : 'Next-step tips are on.'); }; }
+  if (G.S) { t.textContent = A.advisorOff() ? 'Next-step tips: off' : 'Next-step tips: on'; t.title = 'The top bar suggests the most useful thing to do next'; }
   const s = G.S && G.S.story; m.hidden = !s; if (s) { m.textContent = s.on ? 'Story guide: on' : 'Story guide: off (free play)'; m.title = s.on ? 'Switch to free play: no objectives, no story messages' : 'Turn the story guide back on'; }
 }
 
@@ -253,11 +259,39 @@ export function storyIntro(done) {
 }
 
 // ---------- boot ----------
+// ---------- the advisor: next steps after the story ----------
+let advMode = false, advList = [];
+const TONE = { bad: 0, warn: 32, good: 150 };
+const advShow = () => { const S = G.S; return !!S && !A.advisorOff() && !(S.story && A.activeBeats().length) && advList.length > 0 && !document.querySelector('#tut:not([hidden])'); };
+function renderAdvisor(c) {
+  advMode = true;
+  if (!advList.length || !advShow()) { c.hidden = true; $('.hud .who').classList.remove('st-on'); $('.hud').classList.remove('st-has'); if (popOpen) closePop(); chipKey = ''; return; }
+  const s = advList[0], key = 'adv|' + advList.map(x => x.id).join(',');
+  if (key === chipKey) return; chipKey = key;
+  c.innerHTML = `<button class="st-main" aria-haspopup="dialog" aria-expanded="${popOpen}" title="Next step: ${esc(s.title)}. Click for details."><span class="st-dot" style="--h:${TONE[s.tone]}">${s.tone === 'bad' ? '!' : '→'}</span><span class="st-txt"><b>${esc(s.title)}</b><small>Next step${advList.length > 1 ? ` · +${advList.length - 1} more` : ''}${s.xp ? ` · ${s.xp} XP` : ''}</small></span></button>${s.go ? `<button class="st-go" data-adv="0" title="${esc(s.go.label)}">Show me</button>` : ''}`;
+  if (popOpen) renderPop();
+}
+function advPopHTML() {
+  const s = advList[0]; if (!s) return '<p>Nothing urgent. Keep building.</p>';
+  let h = `<div class="st-from"><span class="st-av" style="--h:${TONE[s.tone]}">${s.tone === 'bad' ? '!' : '→'}</span><span><b>Next step</b><br>${s.tone === 'bad' ? 'Needs you now' : s.tone === 'warn' ? 'Worth doing soon' : 'A good move right now'}</span></div><h3>${esc(s.title)}</h3><p>${esc(s.how)}</p>${s.xp ? `<span class="st-rw">+${s.xp} XP when it's done</span>` : ''}
+    <div class="st-row">${s.go ? `<button class="pri" data-st="advgo" data-b="0">${esc(s.go.label)}</button>` : ''}</div>`;
+  if (advList.length > 1) h += `<div class="st-more"><small>Also worth doing</small>${advList.slice(1, 6).map((x, i) => `<button data-st="advgo" data-b="${i + 1}"><span class="st-av" style="--h:${TONE[x.tone]}">${x.tone === 'bad' ? '!' : '→'}</span><span>${esc(x.title)}</span></button>`).join('')}</div>`;
+  const a = G.S.adv; h += `<div class="st-more"><small>${a && a.done ? `${a.done} next step${a.done === 1 ? '' : 's'} done so far` : 'Each step you clear pays a little XP.'}</small><div class="st-row"><button data-st="advoff" title="You can turn tips back on from the menu">Hide tips</button></div></div>`;
+  return h;
+}
+function goAdv(i) {
+  const s = advList[i]; if (!s || !s.go) return;
+  closePop();
+  if (s.go.kind === 'gps') UI.gpsTo(s.go.id);
+  else if (s.go.kind === 'app') { UI.setMode('desk'); deskJump(s.go.id, s.go.focus || ''); }
+  else if (s.go.id === 'sleep') { if (G.S.hour < 20) UI.toast('Too early for bed. Come back after 8 PM.'); else { UI.setMode('world'); UI.confirmSleep(); } }
+}
 export function initStory() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   setInterval(() => {
     if (!G.S || $('#s-game')?.hidden) return;
     if (G.S.story) A.checkStory();
+    try { advList = A.advisorTick(); } catch (e) { advList = []; }
     renderChip(); menuLabel();
   }, 1000);
 }

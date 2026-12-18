@@ -35,6 +35,7 @@ export * from './sim/marketing';
 export * from './sim/itops';
 export * from './sim/delivery';
 export * from './sim/goals';
+export * from './sim/advisor';
 export * from './config/states';
 export * from './sim/actions';
 export * from './sim/bids';

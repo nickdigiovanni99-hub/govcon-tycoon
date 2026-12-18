@@ -23,6 +23,8 @@ import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, us
 import { initHudTips } from './hudtips';
 import { osKey } from './os';
 import { gfxLevel, setGfx, postOn, setPost } from './c3/gfx';
+import { showReveal } from './reveal';
+import { xpFly, levelBurst } from './juice';
 import { initStory, storyIntro, storyRefresh } from './story';
 import { initTutorial, offerTutorial } from './tutorial';
 import { initNewGame, openStart, showClosing } from './newgame';
@@ -216,7 +218,7 @@ function renderSpeed() {
   $('#speed').innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? 'on' : ''}" data-i="${i}" aria-label="${v ? v + 'x speed' : 'Pause'}" title="${v ? v + 'x (key ' + (i + 1) + ')' : 'Pause (P)'}">${v ? v + '×' : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join('');
 }
 function setSpeed(i) { SPEED = i; renderSpeed(); }
-function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || !$('#sandbox').hidden || $('#s-game').hidden || G.S.gameOver; }
+function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || !$('#sandbox').hidden || ($('#reveal') && !$('#reveal').hidden) || $('#s-game').hidden || G.S.gameOver; }
 function clockLoop(ts) {
   const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
   if (G.S && !paused()) {
@@ -507,7 +509,9 @@ Object.assign(UI, { gpsTo, openGym, closeMinigame, openWardrobe: () => openWardr
 let pendingRender = false, lastSoft = 0;
 A.bus.on(e => {
   if (e.type === 'toast') toast(e.text, e.kind);
-  else if (e.type === 'modal') showEvent(e.title, e.text, e.celebrate);
+  else if (e.type === 'xp') xpFly(e.n);
+  else if (e.type === 'levelup') levelBurst(e.lvl);
+  else if (e.type === 'modal') { if (e.reveal && !((globalThis as any).__qgSkipping?.())) showReveal(e.reveal, () => showEvent(e.title, e.text, e.celebrate)); else showEvent(e.title, e.text, e.celebrate); }
   else if (e.type === 'quirk') setTimeout(showQuirk, 400);
   else if (e.type === 'changed' && G.S && !pendingRender) {
     pendingRender = true;

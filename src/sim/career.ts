@@ -3,6 +3,7 @@
 import { promoBlock } from './lifecycle';
 import { mentorChoices } from './growth';
 import { G, log, toast, money, modal } from './ctx';
+import { bus } from '../core/events';
 import { sendMail } from './reports';
 import { ttm, pastPerfCount } from './derived';
 import { post } from '../core/ledger';
@@ -86,12 +87,15 @@ export function careerLevel() { return car().lvl as number; }
 export function careerXp() { const c = car(); return { lvl: c.lvl as number, xp: c.xp as number, need: xpFor(c.lvl) }; }
 export function addXp(n: number, why: string) {
   const c = car(); c.xp += Math.round(n); (c as any).tot = ((c as any).tot || 0) + Math.round(n);
+  const lvl0 = c.lvl;
+  if (!G.instant && Math.round(n) > 0) bus.emit({ type: 'xp', n: Math.round(n), why } as any);
   while (c.xp >= xpFor(c.lvl)) {
     c.xp -= xpFor(c.lvl); c.lvl++;
     const bonus = c.lvl % 5 === 0 ? { contacts: 2, energy: 5 } : c.lvl % 2 === 0 ? { contacts: 1 } : {};
     const r = grant(bonus, `Career level ${c.lvl}`);
     log(`Career level ${c.lvl}!${r ? ` ${r}.` : ''}`, 'good'); toast(`Career level ${c.lvl}${r ? `: ${r}` : ''}`, 'trophy' as any);
   }
+  if (c.lvl > lvl0 && !G.instant) bus.emit({ type: 'levelup', lvl: c.lvl } as any);
   if (why) (car().recent ||= []).unshift({ d: G.S.day, n: Math.round(n), why }), car().recent.length > 8 && (car().recent.length = 8);
 }
 /** XP for things you do: small, frequent, and a bit more for the things that move the company. */
