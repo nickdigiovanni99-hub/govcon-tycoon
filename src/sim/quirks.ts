@@ -455,6 +455,19 @@ const LIFE_Q: QuirkDef[] = [
       { label: 'Draft, for real this time', note: 'Two hours and some wings.', go: () => { lifeBump(['friend'], 10); burnBy(-6); S_().energy = Math.max(0, S_().energy - 4); return coin(0.5) ? 'You drafted a running back first. The group chat is impressed. Bond +10.' : 'You drafted a kicker again. It felt right. Bond +10.'; } },
       { label: 'Autodraft', note: 'The computer can handle it.', go: () => { lifeBump(['friend'], 1); return 'The computer drafted three injured players and a punter. The league is delighted.'; } },
     ] },
+  { id: 'holidayhome', when: () => inMonth(11)() && !!lifeFind('mom'), title: () => 'Home for the holidays?',
+    text: () => `${capQ(nm('mom'))} called. "Are you coming home for the holidays this year, or is the company more important than your mother?" There is a proposal due January 6.`,
+    choices: [
+      { label: 'Fly home for four days', note: 'About $600 from your account. Laptop stays closed. Mostly.', go: () => { payPersonal(600, 'Holiday flights home'); lifeBump(['mom', 'dad', 'sibling'], 12); S_().energy = Math.min(100, S_().energy + 15); return 'Too much food, one argument about politics, and the best sleep you have had all year. Family bonds +12, energy +15.'; } },
+      { label: 'Video call on the day', note: 'Free. Everyone waves at the camera.', go: () => { lifeBump(['mom', 'dad'], 2); return `${capQ(nm('mom'))} held the phone up to the turkey. Bond +2.`; } },
+      { label: 'Work through it', note: 'The proposal will thank you.', go: () => { lifeBump(['mom', 'dad', 'sibling'], -8); return 'You wrote the management volume on Christmas Eve. Your family noticed. Bonds -8.'; } },
+    ] },
+  { id: 'newyears', when: () => inMonth(11)() && !!lifeFind('friend'), title: () => 'New Year\'s Eve plans',
+    text: () => `${capQ(nm('friend'))} has a plan for New Year's Eve that involves a rooftop, a guy named Marcus, and "do not ask questions."`,
+    choices: [
+      { label: 'You are in', note: 'You will be tired on January 1.', go: () => { lifeBump(['friend'], 10); S_().energy = Math.max(0, S_().energy - 10); return 'You do not remember who Marcus was. Great night. Bond +10, energy -10.'; } },
+      { label: 'Asleep by 10:30', note: 'Wellness.', go: () => { lifeBump(['friend'], -3); S_().energy = Math.min(100, S_().energy + 8); return 'You woke up on January 1 feeling incredible and slightly left out. Energy +8.'; } },
+    ] },
   { id: 'siblingmove', when: () => !!lifeFind('sibling'), title: () => 'Moving day',
     text: () => `${nm('sibling')} is moving apartments on Saturday and has rented "a small truck". You have seen this movie before. It ends at 11 PM with a couch stuck in a stairwell.`,
     choices: [
