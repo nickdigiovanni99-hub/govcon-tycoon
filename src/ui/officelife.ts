@@ -155,7 +155,18 @@ const QUIPS_FN = {
   fso: ['Phones go in the lockbox.', 'Who propped the SCIF door open?!'],
   admin: ['Who keeps taking the good stapler?', 'The fridge gets cleaned Friday. Everything goes.'],
 };
-export function pickQuip(n) { const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
+const QG_NAMES = { radar: 'SAM radar', intel: 'Intel grab', room: 'Read the room', redpen: 'Red pen', steady: 'Keep it flowing', triage: 'Ticket triage', ledger: 'Balance the books', badge: 'Badge in', matrix: 'Win themes', onboard: 'Badge rush' };
+/** Office-record trash talk: staff who hold a quick-game record brag; if you hold some, people grumble. */
+function recordQuip(n) {
+  const S = (globalThis as any).__game?.G?.S, recs = S?.qgRec; if (!recs || Math.random() > 0.18) return null;
+  const first = String(n.name || '').split(' ')[0], mine = Object.entries(recs).find(([, r]: any) => r.who === first);
+  if (mine) { const [g, r]: any = mine; return pick2([`${Math.round(r.v * 100)}% on ${QG_NAMES[g] || g}. Still standing.`, `Nobody is touching my ${QG_NAMES[g] || g} record.`, `I practice ${QG_NAMES[g] || g} on lunch. No regrets.`]); }
+  const yours = Object.entries(recs).filter(([, r]: any) => r.who === 'You');
+  if (yours.length) { const [g]: any = yours[Math.floor(Math.random() * yours.length)]; return pick2([`Who keeps beating everyone on ${QG_NAMES[g] || g}? Oh. The boss.`, `I'm taking that ${QG_NAMES[g] || g} record back this week.`]); }
+  return null;
+}
+const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
+export function pickQuip(n) { const rq = recordQuip(n); if (rq) return rq; const own = QUIPS_FN[n.fn] || []; const L = own.length && Math.random() < 0.55 ? own : QUIPS_ALL; return L[Math.floor(Math.random() * L.length)]; }
 
 // Per-frame update for office staff.
 export function tickOfficeLife(sc, dt, hour, party = null, meet = null) {
