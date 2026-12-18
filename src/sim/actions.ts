@@ -20,6 +20,7 @@ import { mastery, buffActive, MINIGAMES } from './minigames';
 const quizMult = () => (1 + 0.02 * mastery('quiz')) * (buffActive('sharp') ? 1.2 : 1);
 const meetMult = () => quizMult() * dressMeetMult();
 import { BALANCE as B } from '../config/balance';
+import { CPARS } from './finance';
 import { SKILL_NAMES, type SkillId } from '../config/content';
 import { clamp } from '../core/modifiers';
 import { post } from '../core/ledger';
@@ -44,7 +45,7 @@ let pendingHours = 0;
 /** How each action uses the clock. Meetings, outings, travel and the gym skip ahead; writing and contract work
  *  keep you busy while the clock runs at normal speed (desk tasks still work meanwhile); desk tasks take no time. */
 export const INSTANT_ACTS = new Set(['rentCar', 'register', 'scan', 'research', 'qa', 'books', 'linkedin', 'compIntel', 'admin', 'chore', 'applyveh', 'cred', 'keyPerson', 'workshare', 'buyCar', 'clubJoin', 'dayPass']);
-export const REALTIME_ACTS = new Set(['writeProp', 'review', 'deliver', 'rfi', 'solution', 'vehicleProp']);
+export const REALTIME_ACTS = new Set(['writeProp', 'review', 'deliver', 'rebut', 'rfi', 'solution', 'vehicleProp']);
 let curAct = '';
 export const clockKind = (name: string) => INSTANT_ACTS.has(name) ? 'instant' : REALTIME_ACTS.has(name) ? 'realtime' : 'skip';
 export function spend(energy: number, hours: number) {
@@ -216,6 +217,18 @@ export const ACTIONS: Record<string, ActionFn> = {
     const qm = qgMult('deliver'); // ticket triage: a sharp day gets more done
     c.selfDays += B.delivery.founderDaysPerSession * (S.player.bg === 'engineer' && tech ? B.delivery.engineerPerk : 1) * qm;
     gainXP(tech ? 'tech' : 'lead', 7); log(`You put in a day of delivery on ${c.title}.`); return '';
+  },
+  /** Answer a poor interim CPARS in writing: a sharp rebuttal can move this month's rating up one step. Once per rating. */
+  rebut: (cid) => {
+    const S = G.S, c = S.contracts.find(x => x.id === cid) as any; if (!c) return 'No contract.';
+    if (c.rebutAt === c.cpars.length) return 'You already answered this rating.';
+    const last = c.cpars[c.cpars.length - 1]; if (last == null || last > 2) return 'Only marginal or unsatisfactory ratings can be rebutted.';
+    const e = spend(A.rebut.e, A.rebut.h); if (e) return e;
+    c.rebutAt = c.cpars.length;
+    const odds = Math.min(0.85, 0.35 * qgMult('rebut') + (c.kd ? 0.1 : 0) + (hasPerk('ghostwriter') ? 0.1 : 0));
+    if (G.rng.next() < odds) { c.cpars[c.cpars.length - 1] = last + 1; c.avgCpars = c.cpars.reduce((a: number, b: number) => a + b, 0) / c.cpars.length; log(`The contracting officer accepted your rebuttal on ${c.title}: the rating moves up to ${CPARS[last + 1]}.`, 'good'); }
+    else log(`The contracting officer kept the ${CPARS[last]} rating on ${c.title}, but your rebuttal is in the file.`);
+    gainXP('prop', 6); return '';
   },
   course: (skill) => {
     const S = G.S, fee = courseCost(); if (S.cash < fee) return `Courses cost $${fee}.`;

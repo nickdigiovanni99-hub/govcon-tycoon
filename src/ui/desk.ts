@@ -786,7 +786,7 @@ const VIEWS = {
           <p class="sub">Needs ${c.lcats.map(l => `${l.n} FTE of ${FUNCTIONS[l.fn].name.toLowerCase()}`).join(' and ')}.${c.selfDays ? ` You have delivered ${c.selfDays} founder day${c.selfDays === 1 ? '' : 's'} this month (20 days = 1 FTE).` : ''}</p>
           ${bdHTML(cp, `Projected CPARS this month: <b>${CPARS[Math.round(cp.clamped(1, 5))]}</b>. See why`, Math.round(cp.clamped(1, 5)) + ' of 5', 'Score (rounded, 1 to 5)')}
           <div class="chips">${staff.map(e => `<span class="chip">${esc(e.name)} · ${esc(titleOf(e))}${e.split ? ' · half-time' : ''}</span>`).join('') || '<span class="sub">No employees assigned. Assign people from Team or open a requisition in Hiring.</span>'}</div>
-          <div class="acts">${btn('Deliver work yourself ' + cost('deliver'), 'deliver', c.id, 'pri', !!S.busy)} ${A.founderSeat() === c.id ? btn('Step off your seat', 'seat', c.id, 'ghost') : btn(`Take a full-time seat (${A.SEAT.e} energy every weekday)`, 'seat', c.id)}</div>${A.founderSeat() === c.id ? `<p class="sub">You are working this contract full time: one FTE billed, ${A.SEAT.e} energy and about ${A.SEAT.h} hours of your weekday.</p>` : ''}</article>`;
+          <div class="acts">${btn('Deliver work yourself ' + cost('deliver'), 'deliver', c.id, 'pri', !!S.busy)}${(() => { const l = c.cpars[c.cpars.length - 1]; return l != null && l <= 2 && (c as any).rebutAt !== c.cpars.length ? ' ' + btn('Rebut the ' + A.CPARS[l] + ' rating ' + cost('rebut'), 'rebut', c.id, 'gold', !!S.busy) : ''; })()} ${A.founderSeat() === c.id ? btn('Step off your seat', 'seat', c.id, 'ghost') : btn(`Take a full-time seat (${A.SEAT.e} energy every weekday)`, 'seat', c.id)}</div>${A.founderSeat() === c.id ? `<p class="sub">You are working this contract full time: one FTE billed, ${A.SEAT.e} energy and about ${A.SEAT.h} hours of your weekday.</p>` : ''}</article>`;
       }).join('')}</div>${pg}` : `<p class="empty big">No contracts yet. Win a bid from the Pipeline and it shows up here with its staffing, billing and CPARS. ${btn('Open the pipeline', 'app', 'pipe', 'sm pri')}</p>`); })()}
       ${S.pastPerf.length ? `<section class="card"><h2>Past performance</h2>${S.pastPerf.map(p => `<div class="row"><div><b>${esc(p.title)}</b><small>${agency(p.agency).name}</small></div><span class="pill ${p.bad ? 'bad' : ''}">${CPARS[p.rating]}</span></div>`).join('')}</section>` : ''}`;
   },
@@ -1058,6 +1058,7 @@ export function onDeskClick(ev) {
     case 'drop': dropProp(id); break;
     case 'price': setPrice(id, b.dataset.v); break;
     case 'deliver': doAction('deliver', id); break;
+    case 'rebut': doAction('rebut', id); break;
     case 'hire': { const [cid, m] = id.split('|'); hire(cid, m); break; }
     case 'fire': fire(id); break;
     case 'chore': { const err = A.doChore(id); if (err) A.toast(err, 'bad'); break; }

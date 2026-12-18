@@ -9,7 +9,7 @@ export const BALANCE = {
     perWorkout: 0.6, streak3: 0.2, streak14: 0.2, decayAfterDays: 2, decayPerDay: 0.3 },
   actions: {
     register: { e: 20, h: 3 }, scan: { e: 10, h: 1 }, research: { e: 8, h: 1 }, writeProp: { e: 5, h: 2 }, review: { e: 12, h: 2 }, qa: { e: 6, h: 1 },
-    deliver: { e: 25, h: 4 }, course: { e: 15, h: 2, cost: 300 }, books: { e: 8, h: 1 }, linkedin: { e: 10, h: 1 },
+    deliver: { e: 25, h: 4 }, rebut: { e: 15, h: 2 }, course: { e: 15, h: 2, cost: 300 }, books: { e: 8, h: 1 }, linkedin: { e: 10, h: 1 },
     workout: { e: 15, h: 1.5 }, network: { e: 15, h: 2 }, industryDay: { e: 20, h: 3 }, talk: { e: 5, h: 0.5 }, coffee: { e: 0, h: 0.5 },
     meet: { e: 15, h: 2 }, compIntel: { e: 10, h: 2 }, teamUp: { e: 5, h: 1 }, visit: { e: 12, h: 2 }, zoom: { e: 6, h: 1 }, lunch: { e: 6, h: 1.5 }, teaming: { e: 12, h: 2 }, mixer: { e: 18, h: 3 }, eat: { e: 0, h: 1 }, rfi: { e: 15, h: 3 }, solution: { e: 20, h: 3 }, interview: { e: 8, h: 1 }, vehicleProp: { e: 25, h: 4 },
   },
