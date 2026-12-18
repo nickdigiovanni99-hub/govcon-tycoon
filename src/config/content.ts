@@ -97,13 +97,15 @@ export const WORKSTREAMS: Record<WsId, { name: string; desc: string }> = {
 
 export type ServiceDomain = 'swe' | 'cyber' | 'data' | 'pm' | 'ba' | 'itops';
 export const SERVICES: Record<ServiceDomain, string[]> = {
-  swe:   ['Application Modernization', 'Agile Software Development', 'Legacy System Sustainment', 'Digital Services Delivery'],
-  cyber: ['Zero Trust Implementation', 'Security Operations Center Support', 'RMF Assessment and Authorization', 'Cyber Threat Hunting'],
-  data:  ['Enterprise Data Analytics', 'AI and ML Pilot', 'Data Platform Engineering', 'Decision Dashboards'],
-  pm:    ['Program Management Support', 'PMO Advisory Services', 'Acquisition Support Services'],
-  ba:    ['Business Process Reengineering', 'Requirements Analysis', 'Financial Management Support'],
-  itops: ['Help Desk and End-User Support', 'Network Operations', 'Cloud Hosting Operations'],
+  swe:   ['Application Modernization', 'Agile Software Development', 'Legacy System Sustainment', 'Digital Services Delivery', 'Mobile App Development', 'DevSecOps Pipeline Support'],
+  cyber: ['Zero Trust Implementation', 'Security Operations Center Support', 'RMF Assessment and Authorization', 'Cyber Threat Hunting', 'Identity and Access Management', 'Vulnerability Management'],
+  data:  ['Enterprise Data Analytics', 'AI and ML Pilot', 'Data Platform Engineering', 'Decision Dashboards', 'Data Governance Support', 'Geospatial Analytics'],
+  pm:    ['Program Management Support', 'PMO Advisory Services', 'Acquisition Support Services', 'Strategic Planning Support', 'Change Management Support'],
+  ba:    ['Business Process Reengineering', 'Requirements Analysis', 'Financial Management Support', 'Customer Experience Research', 'Grants Process Improvement'],
+  itops: ['Help Desk and End-User Support', 'Network Operations', 'Cloud Hosting Operations', 'Service Desk Modernization', 'Data Center Consolidation'],
 };
+/** Program names buyers give their efforts; never the name of a rival or prime. */
+export const PROGRAM_NAMES = ['Atlas', 'Beacon', 'Horizon', 'Pathfinder', 'Summit', 'Compass', 'Polaris', 'Trident', 'Cardinal', 'Harbor', 'Granite', 'Lighthouse', 'Frontier', 'Keel', 'Anchor', 'Cornerstone', 'Bridgeway', 'Lodestar', 'Ironwood', 'Clearwater'];
 export const NAICS: Record<ServiceDomain, string> = { swe: '541511', cyber: '541519', data: '541512', pm: '541611', ba: '541611', itops: '541513' };
 export const MICRO_TASKS = ['Section 508 Accessibility Audit', 'Training Workshop Delivery', 'Dashboard Prototype', 'Process Assessment', 'Data Cleanup Sprint', 'Cyber Tabletop Exercise'];
 // Small and mid-size firms you bid against (the primes compete on the biggest work too).

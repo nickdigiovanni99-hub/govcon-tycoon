@@ -11,7 +11,7 @@ import { mastery, buffActive } from './minigames';
 import { BALANCE as B } from '../config/balance';
 import { prel, tierOf, mentors } from './partners';
 import { pickRival, rivalByName } from './rivals';
-import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PRIMES, RIVALS, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
+import { AGENCIES, BUYERS, MICRO_TASKS, NAICS, PROGRAM_NAMES, PRIMES, RIVALS, SERVICES, VEHICLES, type ServiceDomain } from '../config/content';
 import type { Opp, Proposal } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
 import { capacity, eligibleSetAside, pastPerfCount, wsCount, hasCert, isSmall, sizeReceipts } from './derived';
@@ -62,7 +62,9 @@ export function genOpp(opts: OppOpts | string = {}): Opp {
   if (setAside === 'WOSB' && rng.chance(0.25)) setAside = 'EDWOSB'; // some WOSB program set-asides are for economically disadvantaged owners only
   if (tier === 'to') setAside = veh!.cert || (rng.chance(0.5) ? 'SB' : 'F&O');
   if (agId === 'sled' && !['micro', 'sub'].includes(tier)) setAside = tier === 'fo' ? 'F&O' : 'SB'; // state and local: small and local business preferences, no federal certs
-  const title = tier === 'micro' ? rng.pick(MICRO_TASKS) : rng.pick(SERVICES[domain]) + (tier === 'fo' ? ' (Enterprise)' : '');
+  // buyers name their programs: most bids read as the service, some carry a program name or a next-generation tag
+  const svc = rng.pick(SERVICES[domain]), style = rng.next();
+  const title = tier === 'micro' ? rng.pick(MICRO_TASKS) : (style < 0.3 ? `${rng.pick(PROGRAM_NAMES)} ${svc}` : style < 0.42 ? `Next Generation ${svc}` : svc) + (tier === 'fo' ? ' (Enterprise)' : '');
   const annual = tier === 'micro' ? value * 12 / months : value;
   const fte = Math.max(0.3, Math.round(annual / B.delivery.billPerFte * 2) / 2);
   const lcats = [{ fn: domain, n: tier === 'micro' ? 0.3 : Math.max(0.5, Math.round(fte * (fte > 3 ? 0.8 : 1) * 2) / 2) }];
