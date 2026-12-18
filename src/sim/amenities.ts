@@ -6,7 +6,7 @@ import { checkAchievements } from './achievements';
 import { upkeepDiscount } from './roles';
 
 export interface Amenity { id: string; name: string; cost: number; upkeep: number; min: string; text: string }
-const SIZE = ['home', 'cowork', 'suite', 'floor', 'hq'];
+const SIZE = ['home', 'cowork', 'suite', 'floor', 'hq', 'penthouse'];
 export const AMENITIES: Amenity[] = [
   { id: 'coffee', name: 'Espresso bar', cost: 6000, upkeep: 350, min: 'suite', text: 'Morale +2 for people who come in. Your coffee is free and gives +4 more energy.' },
   { id: 'lounge', name: 'Break room and game lounge', cost: 18000, upkeep: 500, min: 'suite', text: 'Morale +3 for people who come in. A place to unwind.' },

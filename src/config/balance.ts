@@ -84,11 +84,12 @@ export const FN_PAY_MULT: Record<FnId, number> = {
   contracts: 1.00, fin: 1.00, hr: 0.90, recruit: 0.85, legal: 1.25, mkt: 0.90, fso: 0.90, admin: 0.75,
 };
 
-export interface OfficeDef { id: string; name: string; rent: number; seats: number; desc: string }
+export interface OfficeDef { id: string; name: string; rent: number; seats: number; desc: string; /** bought outright instead of leased: the purchase price (rent is then the building's monthly running cost) */ price?: number }
 export const OFFICES: OfficeDef[] = [
   { id: 'home',  name: 'Home office',           rent: 0,      seats: 0,   desc: 'Your kitchen table. Only remote hires.' },
   { id: 'cowork',name: 'Coworking hot desks',   rent: 2700,   seats: 6,   desc: 'Six hot desks and a bookable meeting room.' },
   { id: 'suite', name: 'Small office suite',    rent: 9000,   seats: 15,  desc: 'Your own door, private offices and a conference room.' },
   { id: 'floor', name: 'Corporate floor',       rent: 38000,  seats: 60,  desc: 'A full floor with a break room and training room.' },
   { id: 'hq',    name: 'Headquarters building', rent: 160000, seats: 250, desc: 'Your name on the building. Executive suite and SCIF.' },
+  { id: 'penthouse', name: 'Penthouse headquarters', rent: 240000, seats: 1200, price: 100000000, desc: 'The whole top floor of a downtown tower, ten times the size of headquarters: floor-to-ceiling glass on two sides, a walnut executive row, glass offices round the core, a conference suite, café and lounge. You buy it outright.' },
 ];

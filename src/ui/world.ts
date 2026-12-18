@@ -30,7 +30,7 @@ export function loadWorldData() {
   return Promise.all([fetch(SCENE_ROOT + 'scenes.json').then(r => r.json()), fetch('assets/catalog/catalog.json').then(r => r.json()), loadCity()]).then(([d, cat]) => { W.data = d; W.cat = cat; W.ready = true; return d; });
 }
 function img(name) {
-  let i = W.imgs.get(name);
+  if (!name) return new Image(); let i = W.imgs.get(name);
   if (!i) { i = new Image(); i.src = SCENE_ROOT + name + '.webp'; W.imgs.set(name, i); }
   return i;
 }
@@ -641,13 +641,13 @@ function drawWorld(ctx, cw, ch, dpr) {
     if (bare.complete && bare.naturalWidth && sh.complete && sh.naturalWidth) {
       ctx.drawImage(bare, 0, 0);
       for (const r of d.shadowRects) if (r.i < d.keep) ctx.drawImage(sh, r.a[0], r.a[1], r.a[2], r.a[3], r.px[0], r.px[1], r.a[2], r.a[3]);
-    } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0);
-  } else if (bg.complete && bg.naturalWidth) { if (d.bg) ctx.drawImage(bg, d.bg[0], d.bg[1], d.bg[2], d.bg[3], 0, 0, d.bg[2], d.bg[3]); else ctx.drawImage(bg, 0, 0); }
+    } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, d.size[0], d.size[1]);
+  } else if (bg.complete && bg.naturalWidth) { if (d.bg) ctx.drawImage(bg, d.bg[0], d.bg[1], d.bg[2], d.bg[3], 0, 0, d.bg[2], d.bg[3]); else ctx.drawImage(bg, 0, 0, d.size[0], d.size[1]); }
   // doorways: a lit threshold on the floor so exits are easy to find
   const labels = [];
   const pulse = 0.55 + 0.25 * Math.sin(W.t * 2.4);
   for (const e of d.exits) {
-    const r = e.rect, y0 = d.exterior ? r[1] : 0, y1 = d.exterior ? r[3] : 0.55;
+    const r = e.rect, y0 = d.exterior || r[1] > 0.5 ? r[1] : 0, y1 = d.exterior || r[1] > 0.5 ? r[3] : 0.55;
     const q = [P(d, r[0], y0), P(d, r[2], y0), P(d, r[2], y1), P(d, r[0], y1)];
     ctx.fillStyle = `rgba(201,162,58,${(d.exterior ? 0.28 : 0.38) * pulse})`;
     ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
@@ -747,7 +747,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   if (BUILD.on) { BUILD.draw(ctx, d, (_d, x, y, z = 0) => P3(x, y, z) || [-9999, -9999], iv); return true; } else iv.setGhost(null, false);
   // exit signs over the doorways
   for (const e of d.exits) {
-    const r = e.rect, q = P3((r[0] + r[2]) / 2, 0.3, 0.9); if (!q) continue;
+    const r = e.rect, q = P3((r[0] + r[2]) / 2, r[1] > 0.5 ? (r[1] + r[3]) / 2 : 0.3, r[1] > 0.5 ? 2.9 : 0.9); if (!q) continue;
     const t = 'EXIT  ' + e.label; ctx.font = '700 14px "Public Sans", sans-serif'; ctx.textAlign = 'center';
     const tw = ctx.measureText(t).width + 22;
     ctx.fillStyle = 'rgba(19,40,74,0.92)'; ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 2;
@@ -797,7 +797,7 @@ export function hookRoom3d() {
   cv.addEventListener('pointerdown', e => { if (!W.basis3d || BUILD.on) return; drag = { x: e.clientX, yaw: (window as any).__room3d?.yawOff || 0 }; });
   addEventListener('pointermove', e => { if (!drag) return; const iv = (window as any).__room3d; if (iv) iv.yawOff = clamp(drag.yaw - (e.clientX - drag.x) * 0.006, -0.75, 0.75); });
   addEventListener('pointerup', () => { drag = null; });
-  cv.addEventListener('wheel', e => { if (!W.basis3d || BUILD.on || (G.S && G.S.scene === 'city')) return; e.preventDefault(); const iv = (window as any).__room3d; if (iv) iv.zoom = clamp(iv.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.45, 1.6); }, { passive: false });
+  cv.addEventListener('wheel', e => { if (!W.basis3d || BUILD.on || (G.S && G.S.scene === 'city')) return; e.preventDefault(); const iv = (window as any).__room3d; if (iv) iv.zoom = clamp(iv.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.45, Math.max(1.6, (iv.w || 0) / 14)); }, { passive: false });
 }
 function cityWeather(ctx, cw, ch, dt) {
   const vx = W.wox == null ? 0 : C.ox - W.wox, vy = W.woy == null ? 0 : C.oy - W.woy; W.wox = C.ox; W.woy = C.oy;

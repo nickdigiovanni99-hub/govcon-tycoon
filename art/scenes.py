@@ -12,7 +12,7 @@ FAST = '--fast' in sys.argv
 BARE = '--bare' in sys.argv  # office backgrounds with no workstations (and no workstation shadows)
 EMPTY = '--empty' in sys.argv  # backgrounds with no furniture at all, for build mode
 os.makedirs(OUT, exist_ok=True)
-SPPM = 100  # background pixels per meter
+SPPM = int(sys.argv[sys.argv.index('--ppm') + 1]) if '--ppm' in sys.argv else 100  # background pixels per meter
 R = math.radians
 
 # ---------------- materials ----------------
@@ -402,6 +402,48 @@ def room_shell(S):
     box('capx', (S.w + t, t, 0.03), (S.w / 2 - t / 2, S.d + t / 2, H), cap, 0.0)
     box('capy', (t, S.d, 0.03), (-t / 2, S.d / 2, H), cap, 0.0)
 
+def penthouse_shell(S):
+    """The penthouse's architecture: a building core with elevators, restrooms and stairs, structural columns,
+    carpeted work neighbourhoods, a walnut executive row under the windows and a lobby with a brass inlay."""
+    H = S.wall_h
+    stone = mat('core_stone', '#3b3631', 0.45); panel = mat('core_wal', '#5a4130', 0.5); steel = mat('elev', '#b9bec4', 0.3, 0.35)
+    brass = mat('brass', '#c9a23a', 0.3, 0.9); conc = mat('column', '#d8d4cc', 0.7); dark = mat('cap_dark', '#2a2e33', 0.6)
+    glow = mat('exit_glow', '#d23b2f', 0.5, emit=('#ff4433', 2.0)); white_glow = mat('sign_glow', '#f4f1ea', 0.4, emit=('#fff4dc', 0.8))
+    x0, y0, x1, y1 = 27.0, 18.0, 41.0, 30.0
+    # core: walnut-panelled walls, stone base, dark cap
+    box('core', (x1 - x0, y1 - y0, H), ((x0 + x1) / 2, (y0 + y1) / 2, 0), panel, 0.02)
+    box('core_base', (x1 - x0 + 0.04, y1 - y0 + 0.04, 0.15), ((x0 + x1) / 2, (y0 + y1) / 2, 0), stone, 0.005)
+    box('core_cap', (x1 - x0 + 0.06, y1 - y0 + 0.06, 0.05), ((x0 + x1) / 2, (y0 + y1) / 2, H), dark, 0.0)
+    # three elevators on the lobby face, with brass frames and lit call buttons
+    for ex in (30.5, 34.0, 37.5):
+        box('elev_door', (1.3, 0.04, 2.4), (ex, y0 - 0.08, 0.15), steel, 0.004)
+        box('elev_seam', (0.02, 0.045, 2.4), (ex, y0 - 0.085, 0.15), dark, 0.0)
+        box('elev_frame', (1.6, 0.06, 2.65), (ex, y0 - 0.06, 0.12), brass, 0.004)
+        box('elev_btn', (0.08, 0.03, 0.16), (ex + 1.0, y0 - 0.07, 1.1), white_glow, 0.003)
+        box('elev_light', (0.5, 0.03, 0.08), (ex, y0 - 0.07, 2.85), white_glow, 0.003)
+    box('lobby_stone', (12.0, 0.05, H - 0.15), (34.0, y0 - 0.025, 0.15), stone, 0.0)
+    # restrooms on the north face, stairs east and west with lit exit signs
+    for rx in (31.5, 36.5):
+        box('wc_door', (1.0, 0.04, 2.2), (rx, y1 + 0.02, 0.15), mat('wc', '#d9d4ca', 0.5), 0.004)
+        box('wc_sign', (0.28, 0.03, 0.28), (rx + 0.8, y1 + 0.03, 1.5), white_glow, 0.003)
+    for sx, rz in ((x0 - 0.02, 0), (x1 + 0.02, 0)):
+        box('stair_door', (0.04, 1.1, 2.2), (sx, 24.0, 0.15), mat('stairdoor', '#6d7278', 0.5, 0.3), 0.004)
+        box('exit_sign', (0.03, 0.42, 0.16), (sx + (-0.03 if sx < 34 else 0.03), 24.0, 2.5), glow, 0.003)
+    # structural columns in the aisles
+    for cx, cy in ((15.75, 9.4), (15.75, 22.6), (52.25, 9.4), (52.25, 22.6), (22.0, 34.0), (46.0, 34.0)):
+        box('col', (0.7, 0.7, H), (cx, cy, 0), conc, 0.01)
+        S.block(cx - 0.4, cy - 0.4, cx + 0.4, cy + 0.4)
+    # carpeted work neighbourhoods and the executive row in walnut
+    cb = noisy('pent_carpet', '#4b5868', 0.07, 110, 0.95); cg = noisy('pent_carpet2', '#6b6f75', 0.07, 110, 0.95)
+    for (ax, ay, bx, by, m) in ((6.6, 2.8, 25.0, 27.0, cb), (45.6, 2.8, 61.2, 27.0, cb), (15.4, 34.6, 52.8, 38.4, cg), (0.0, 28.4, 15.0, 38.4, cg)):
+        box('carpet', (bx - ax, by - ay, 0.012), ((ax + bx) / 2, (ay + by) / 2, 0), m, 0.002)
+    box('execfloor', (68.0, 6.6, 0.012), (34.0, 42.7, 0), planks('f_wal', '#8a6446', '#7d5a3e'), 0.0)
+    # lobby: a brass ring inlaid in the stone and a lit company sign over the elevators
+    bpy.ops.mesh.primitive_torus_add(major_radius=3.0, minor_radius=0.07, major_segments=72, minor_segments=8, location=(34.0, 8.6, 0.0))
+    ring = bpy.context.active_object; ring.name = 'inlay'; ring.scale = (1, 1, 0.12); ring.data.materials.append(brass)
+    box('sign_bar', (6.0, 0.06, 0.5), (34.0, y0 - 0.06, 3.05), dark, 0.01)
+    box('sign_line', (5.6, 0.07, 0.05), (34.0, y0 - 0.08, 3.2), white_glow, 0.0)
+
 def lighting(S):
     sc = bpy.context.scene
     if S.exterior:
@@ -435,6 +477,7 @@ def build_and_render(S, extra=None):
     if extra: extra()
     elif isinstance(S, Home): home_shell(S)
     elif not S.exterior: room_shell(S)
+    if S.id == 'office_penthouse': penthouse_shell(S)
     for d in S.decor: group(PROPS[d['kind']](**d['kw']), d['x'], d['y'], d['rot'])
     prop_objs = []
     for p in S.props:
@@ -937,6 +980,17 @@ def street_extra():
     facade(14.2, 19.4, 5.0, 6.5, '#e5d7bc', 'Daily Grind Coffee', 16.8, 'store')
     facade(20.0, 28.4, 8.0, 9.5, '#ece7dc', 'Federal Center', 24.2, 'civic')
     facade(29.0, 36.0, 7.0, 19.0, '#8fb0c4', 'Ballston Tower', 32.5, 'glass')
+
+@scene
+def office_penthouse():
+    """Top floor of a downtown tower: 68 x 46 m, glass on two sides, about ten times the headquarters floor."""
+    S = Scene('office_penthouse', 'Penthouse headquarters', 68, 46, 'marble', '#e9e6df', 3.8)
+    for i in range(45): S.window('back', 0.5 + i * 1.5, 0.5 + i * 1.5 + 1.42, 0.12, 3.62)
+    for i in range(30): S.window('left', 0.5 + i * 1.5, 0.5 + i * 1.5 + 1.42, 0.12, 3.62)
+    S.block(27.0, 18.0, 41.0, 30.0)
+    S.exit(31.0, 17.1, 37.0, 17.95, 'street', 'tower_door', 'Take the elevator down')
+    S.spot('spawn', 34.0, 16.2)
+    return S
 
 STREET = None
 @scene

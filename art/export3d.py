@@ -119,6 +119,7 @@ def export_scene(fn):
     before = set(bpy.data.objects)
     if isinstance(S, SC.Home): SC.home_shell(S)
     elif not S.exterior: SC.room_shell(S)
+    if S.id == 'office_penthouse': SC.penthouse_shell(S)
     for d in S.decor: SC.group(SC.PROPS[d['kind']](**d['kw']), d['x'], d['y'], d['rot'])
     for o in set(bpy.data.objects) - before - {shell}:
         if o.parent is None: o.parent = shell

@@ -179,7 +179,7 @@ export function dailyFinance(day: number) {
 function postCosts(day: number) {
   const S = G.S, P = B.people;
   const rent = office().rent;
-  if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + ' rent' });
+  if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + (office().price ? ' running costs' : ' rent') });
   for (const b of branchList()) post(S, { d: day, a: 'facilities', pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
   amenityUpkeep(day);
   monthlyLoans(day);

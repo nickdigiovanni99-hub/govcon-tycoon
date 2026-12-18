@@ -892,8 +892,8 @@ const VIEWS = {
   office() {
     const S = G.S;
     return `<header class="ph"><div><h1>Office</h1><p>On-site and hybrid employees need a seat. Moving costs two months of rent as a deposit. Walk to your office in World mode.</p></div></header>
-      <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" class="offthumb" src="assets/scenes/${o.id === 'home' ? 'apartment' : 'office_' + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.rent ? money(o.rent) + '/month' : 'Free'}</b> · ${o.seats} seats</p>
-        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
+      <div class="offices">${OFFICES.map(o => `<article class="off ${S.office === o.id ? 'on' : ''}"><img alt="" class="offthumb" src="assets/scenes/${o.id === 'home' ? 'apartment' : 'office_' + o.id}.webp" onerror="this.remove()"><h3>${o.name}</h3><p class="sub">${o.desc}</p><p><b>${o.price ? money(o.price) + ' to buy' : o.rent ? money(o.rent) + '/month' : 'Free'}</b>${o.price ? ` · ${money(o.rent)}/month to run` : ''} · ${o.seats} seats</p>
+        ${S.office === o.id ? '<span class="pill good">Current office</span>' : btn(o.price ? `Buy (${money(o.price)})` : o.rent ? `Lease (${money(o.rent * 2)} deposit)` : 'Move back home', 'lease', o.id, 'pri')}</article>`).join('')}</div>
       ${officeHoursCard()}
       <section class="card dress"><h2>Work policy</h2><p class="sub">How often hybrid staff come in. More office days lift output from your build-out; looser policies make people happier.</p><div class="dopts">${Object.entries(A.WORK).map(([k, d]: [string, any]) => `<button class="btn ${A.workPolicy() === k ? 'gold' : ''}" data-act="workpol" data-id="${k}"><b>${d.name}</b><small>${d.text}</small></button>`).join('')}</div></section>
       ${deskStyleCard()}

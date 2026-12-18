@@ -125,7 +125,7 @@ function avatarOf(look: any): [string, string, string] {
 // ---------- the view ----------
 export interface Overlay { x: number; y: number; z: number }
 export class Interior3D {
-  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
   sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fill: THREE.PointLight;
   room = new THREE.Group(); key = ''; sig = ''; ready = false; failed = false;
   bodies = new Map<string, Body>(); w = 8; d = 6;
@@ -172,7 +172,7 @@ export class Interior3D {
       }
       // doorways glow on the floor so exits are easy to find
       for (const e of d.exits || []) {
-        const r = e.rect, y0 = 0, y1 = 0.55, m = new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.35, depthWrite: false });
+        const r = e.rect, y0 = r[1] > 0.5 ? r[1] : 0, y1 = r[1] > 0.5 ? r[3] : 0.55, m = new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.35, depthWrite: false });
         const q = new THREE.Mesh(new THREE.PlaneGeometry(r[2] - r[0], y1 - y0), m); q.rotation.x = -Math.PI / 2; q.position.set((r[0] + r[2]) / 2, 0.01, -(y0 + y1) / 2); this.room.add(q); this.doors.push(q);
       }
       this.room.traverse((o: any) => { if (o.isMesh) for (const m of [].concat(o.material) as any[]) { if (m && m.userData && m.userData.glow) this.glows.push(m); if (m && /glass/i.test(m.name) && m.transparent && !this.glass.includes(m)) { m.userData.day ||= m.color.clone(); this.glass.push(m); } } });
@@ -193,6 +193,7 @@ export class Interior3D {
         const busy = (x: number, y: number) => d.props.some((p: any) => p.walls ? p.walls.some((q: number[]) => inR(x, y, q, 0.45)) : p.foot ? inR(x, y, p.foot, 0.45) : false) || (d.blocks || []).some((r: number[]) => x >= r[0] - 0.45 && x <= r[2] + 0.45 && y >= r[1] - 0.45 && y <= r[3] + 0.45) || boxes.some(bx => x > bx.min.x && x < bx.max.x && -y > bx.min.z && -y < bx.max.z) || ex.some(([ax, ay]: number[]) => Math.hypot(ax - x, ay - y) < 1.4);
         const cand: number[][] = []; const M = 1.05; for (let y = M; y < d.d - M; y += 0.5) cand.push([M, y]); for (let x = M + 0.5; x < d.w - M; x += 0.5) cand.push([x, M]); for (let y = M; y < d.d - M; y += 0.5) cand.push([d.w - M, y]); for (let x = M + 0.5; x < d.w - M; x += 0.5) cand.push([x, d.d - M]); const c = cand.find(([x, y]) => !busy(x, y));
         if (c) this.room.add(mo === 11 ? holidayTree(c[0], -c[1], this.glows) : pumpkins(c[0], -c[1])); } }
+      this.views(key, d);
       this.ready = true;
     } catch (e) { console.warn('3D room unavailable', key, e); this.failed = true; }
   }
@@ -216,7 +217,29 @@ export class Interior3D {
     return b;
   }
   /** Draw a frame. people: everyone in the room (id, look, x, y, dir, moving, sit). */
+  // ---------- the view out of the windows (penthouse): the city captured from the top floor, day and night ----------
+  view: { back: THREE.Mesh; left: THREE.Mesh; night: boolean | null; tex: Record<string, THREE.Texture> } | null = null;
+  views(key: string, d: any) {
+    if (this.view) { this.scene.remove(this.view.back, this.view.left); this.view = null; }
+    if (key !== 'office_penthouse') return;
+    const W = d.w + 60, H = W * 853 / 2048, mk = () => new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ toneMapped: false, fog: false, depthWrite: false }));
+    const back = mk(), left = mk(), drop = H * 0.58;   // the horizon sits a little above eye level: the city is far below
+    back.position.set(d.w / 2 - 6, H / 2 - drop, -(d.d + 26)); left.position.set(-26, H / 2 - drop, -d.d / 2 + 6); left.rotation.y = Math.PI / 2;
+    back.renderOrder = left.renderOrder = -10;
+    this.scene.add(back, left); this.view = { back, left, night: null, tex: {} };
+  }
+  viewTick(hour: number) {
+    const v = this.view; if (!v) return;
+    const night = hour < 6.5 || hour >= 19; if (night === v.night) return; v.night = night;
+    const t = night ? 'night' : 'day', L = new THREE.TextureLoader();
+    for (const side of ['back', 'left'] as const) {
+      const k = t + '_' + side; let tx = v.tex[k];
+      if (!tx) { tx = v.tex[k] = L.load(`assets/views/pent_${k}.webp`); tx.colorSpace = THREE.SRGBColorSpace; }
+      const m = v[side].material as THREE.MeshBasicMaterial; m.map = tx; m.color.set(night ? '#ffffff' : '#f2f4f6'); m.needsUpdate = true;
+    }
+  }
   frame(dt: number, me: { x: number; y: number }, people: { id: string; look: any; x: number; y: number; dir: string; moving: boolean; sit?: any; act?: string; aim?: number[] | null; mood?: number }[], hour: number, cw: number, ch: number) {
+    this.viewTick(hour);
     const r = this.renderer;
     const pr = Math.min(gfx().pixelRatio, window.devicePixelRatio || 1);
     if (r.getPixelRatio() !== pr) r.setPixelRatio(pr);

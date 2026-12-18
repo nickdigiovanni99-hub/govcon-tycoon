@@ -12,12 +12,15 @@ import { checkAchievements } from './achievements';
 export function leaseOffice(id: string) {
   const S = G.S, o = OFFICES.find(x => x.id === id)!;
   if (seatsUsed() > o.seats + branchSeats()) { toast('Too many people in seats for that office.', 'bad'); return; }
-  const deposit = o.rent * 2;
-  if (S.cash < deposit) { toast(`You need ${money(deposit)} for the deposit.`, 'bad'); return; }
-  if (deposit) post(S, { d: S.day, a: 'facilities', pl: -deposit, cash: -deposit, m: 'Deposit: ' + o.name });
+  // owned space: leaving it sells it back at 90% (brokers and transfer tax take the rest)
+  const cur = OFFICES.find(x => x.id === S.office), sale = cur && cur.price ? Math.round(cur.price * 0.9) : 0;
+  const cost = o.price || o.rent * 2;
+  if (S.cash + sale < cost) { toast(o.price ? `You need ${money(cost)} to buy the ${o.name.toLowerCase()}.` : `You need ${money(cost)} for the deposit.`, 'bad'); return; }
+  if (sale) { post(S, { d: S.day, a: 'equity', pl: 0, cash: sale, m: 'Sold: ' + cur!.name }); log(`You sold the ${cur!.name.toLowerCase()} for ${money(sale)}.`); }
+  if (cost) post(S, { d: S.day, a: o.price ? 'equity' : 'facilities', pl: o.price ? 0 : -cost, cash: -cost, m: (o.price ? 'Purchase: ' : 'Deposit: ') + o.name });
   S.office = id;
   if (clearAmenities()) log('Your old build-out stays with the old lease. The new space starts bare.');
-  log(`You moved into a ${o.name.toLowerCase()} for ${money(o.rent)} a month.`, 'big'); checkAchievements();
+  log(o.price ? `You bought the ${o.name.toLowerCase()} for ${money(o.price)}. Running costs are ${money(o.rent)} a month.` : `You moved into a ${o.name.toLowerCase()} for ${money(o.rent)} a month.`, 'big'); checkAchievements();
 }
 export function genAcqTarget() {
   const S = G.S, A = B.acquisitions, rng = G.rng;

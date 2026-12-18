@@ -167,6 +167,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   for (const [l, v] of hoursMorale()) b.add(l, v);
   if (e.mode !== 'remote') { const sm = seatMorale(e.id); if (sm) b.add(sm[0], sm[1]); }
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
+  if (S.office === 'penthouse') b.add('Penthouse views', P.moraleBigOffice * 1.6);
   if (e.mode !== 'remote') { const o = officeStats(); if (o.morale) b.add('Office build-out', Math.round(o.morale * 10) / 10); if (o.desks && onsiteCount() > o.desks) b.add('Hot-desking: not enough desks', -4); }
   if (e.mode !== 'remote') { const tm = tidyMorale(); if (tm) b.add(tm[0], tm[1]); }
   if (e.mode !== 'remote') { if (hasAmenity('coffee')) b.add('Espresso bar', 2); if (hasAmenity('lounge')) b.add('Break room and lounge', 3); if (hasAmenity('gym')) b.add('Fitness center', 3); }
