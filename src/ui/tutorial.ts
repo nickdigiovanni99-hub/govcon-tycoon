@@ -37,8 +37,9 @@ function vis(el: HTMLElement): number {
   const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return 0;
   const cx = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), cy = Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2));
   const off = r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth;
-  const hit = off ? null : document.elementFromPoint(cx, cy);
-  if (hit && (el.contains(hit) || hit.contains(el) || hit.closest('#tut'))) return 1;
+  // look through the tutorial's own card, arrow and spotlight: they must never decide what counts as covered
+  const hit = off ? null : (document.elementsFromPoint(cx, cy).find(h => !h.closest('#tut')) as HTMLElement || null);
+  if (hit && (el.contains(hit) || hit.contains(el))) return 1;
   const mine = layerOf(el), theirs = hit && layerOf(hit);
   if (theirs && theirs !== mine) return 0; // another window, the launcher or the phone is on top of it
   // the same window: it is scrolled out of sight (or behind a sticky header)
@@ -55,7 +56,12 @@ const go = (el: HTMLElement | null, say: string): Route => ({ el, say });
 function toApp(app: string, name: string, tab?: string, tabName?: string): Route | null {
   if (phoneMode()) return go(null, `You are away from your desk, so only your phone is with you. Head home or to your office to use ${name} on the computer.`);
   if (mode() === 'world') return go($('#tabDesk'), 'First go back to your computer: click Desk at the top, or press the ` key.');
-  if (phoneOverlay()) return go($('.os-bar [data-os="phone"]'), 'Put your phone away first: click the phone icon or press Esc.');
+  if (phoneOverlay()) {
+    // the phone can sit on top of its own icon: only point at the icon when it can really be clicked
+    const ic = $('.os-bar [data-os="phone"]') as HTMLElement | null, r = ic?.getBoundingClientRect();
+    const hit = r && r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    return ic && hit && ic.contains(hit) ? go(ic, 'Put your phone away first: click the phone icon or press H.') : go(null, 'Put your phone away first: press H.');
+  }
   if (winShown(app)) {
     if (tab) { const t = $(`.osw[data-w="${app}"] .oside-i[data-v="${tab}"]`); if (t && !t.classList.contains('on')) return go(t, `Click ${tabName} in the ${name} sidebar.`); }
     return null;

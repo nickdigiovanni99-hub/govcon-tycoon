@@ -12,7 +12,7 @@ import { PLACES } from '../config/city';
 import { portrait as spritePortrait, drawChar, onSpritesReady, walkFrame, loadRB, RB, rbOf, rbPool } from './sprites';
 import { RB_OUTFITS, RB_KINDS } from '../config/rboutfits';
 import { renderDesk, onDeskClick, onDeskChange, openJump, closeJump, jumpOpen, deskOpen, phoneMode, dockKey, dockOrder, focusDock, focusPane } from './desk';
-import { phoneKey, phoneAway, openPhone, phoneVisible, closeOverlay, focusPhone, PHONE_KEYS, phoneUnread } from './phone';
+import { phoneKey, phoneAway, openPhone, phoneOverlay, phoneVisible, closeOverlay, focusPhone, PHONE_KEYS, phoneUnread } from './phone';
 import { spatialMove, activate } from './keynav';
 import { MG, openMinigame, closeMinigame, confetti } from './minigames';
 import { bigAlertOpen } from './bigalert';
@@ -413,7 +413,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Tab' && MODE === 'world') { e.preventDefault(); if (W.dialogOpen) closeDialog(); setMode('desk'); return; }
   if (e.key === 'Tab') return;
   if ((e.key === 'p' || e.key === 'P') && plainKey(e)) { setSpeed(SPEED ? 0 : 1); return; }
-  if ((e.key === 'h' || e.key === 'H') && plainKey(e) && $('#event').hidden && !W.dialogOpen && !(MODE === 'world' && G.S.scene === 'city' && cityMapOpen())) { e.preventDefault(); if (MODE !== 'desk') setMode('desk'); openPhone(); return; }
+  if ((e.key === 'h' || e.key === 'H') && plainKey(e) && $('#event').hidden && !W.dialogOpen && !(MODE === 'world' && G.S.scene === 'city' && cityMapOpen())) { e.preventDefault(); if (MODE === 'desk' && phoneOverlay()) { closeOverlay(); return; } if (MODE !== 'desk') setMode('desk'); openPhone(); return; }
   // speed: 1 to 4 in the world, Shift+1 to 4 anywhere. On the desk the number keys open apps.
   const dig = /^Digit([1-9])$/.exec(e.code || '');
   if (dig && e.shiftKey && +dig[1] <= 4 && plainKey(e)) { setSpeed(+dig[1] - 1); return; }
