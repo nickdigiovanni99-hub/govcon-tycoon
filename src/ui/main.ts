@@ -29,6 +29,7 @@ import { initNewGame, openStart, showClosing } from './newgame';
 import './founders'; // Co-founders, Company value and Legacy apps
 import './os-it';
 import './os-hr';
+import { openSandbox, initSandbox } from './sandbox';
 import './os-matrix';
 import './os-programs';
 // Programs dashboard groups staffing by the seat each person holds
@@ -215,7 +216,7 @@ function renderSpeed() {
   $('#speed').innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? 'on' : ''}" data-i="${i}" aria-label="${v ? v + 'x speed' : 'Pause'}" title="${v ? v + 'x (key ' + (i + 1) + ')' : 'Pause (P)'}">${v ? v + '×' : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join('');
 }
 function setSpeed(i) { SPEED = i; renderSpeed(); }
-function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || $('#s-game').hidden || G.S.gameOver; }
+function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || !$('#sandbox').hidden || $('#s-game').hidden || G.S.gameOver; }
 function clockLoop(ts) {
   const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
   if (G.S && !paused()) {
@@ -388,6 +389,7 @@ $('#mSlots').onclick = () => { $('#menu').hidden = true; showSlots(true); };
 $('#btnSlots').onclick = () => showSlots(false);
 // credits and licence notices (title screen and menu)
 const openCredits = () => { $('#crVer').textContent = `GovCon Tycoon ${VERSION}`; $('#credits').hidden = false; setTimeout(() => $('#crClose').focus(), 30); };
+initSandbox(); $('#mSandbox').onclick = () => { $('#menu').hidden = true; openSandbox(); };
 $('#btnCredits').onclick = openCredits; $('#mCredits').onclick = () => { $('#menu').hidden = true; openCredits(); };
 $('#mVer').textContent = `Version ${VERSION.replace(/^v/, '')}`;
 $('#crClose').onclick = () => { $('#credits').hidden = true; };

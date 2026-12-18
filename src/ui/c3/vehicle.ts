@@ -70,6 +70,8 @@ export interface DriveWorld {
   contact?(x: number, z: number, R: number): { nx: number; nz: number; d: number } | null;
   /** Height of the drivable surface near yHint, or null where a car can't be (a wall). */
   surface?(x: number, z: number, yHint: number): number | null;
+  /** Road grip from the weather: 1 dry, about 0.85 wet, about 0.65 on snow. */
+  grip?: number;
 }
 
 const G = 9.81, MPH60 = 26.822, RPM = 60 / (2 * Math.PI);
@@ -116,12 +118,15 @@ function launch(sp: CarSpec) {
 }
 
 const specCache = new Map<string, CarSpec>();
+/** Game rating to top speed in m/s. The dealer lists top x 5.2 mph, so this makes the car do what the sheet says
+ * (the sedan about 114 mph, the sports coupe about 146 mph). */
+export const VMAX_K = 5.2 / 2.237;
 /** Car spec from its type and the game's ratings: top (m/s, the old arcade cap) and accel (m/s^2 rating). */
 export function specFor(model: string, top = 22, acc = 8.5): CarSpec {
   const key = model + '|' + top + '|' + acc; let sp = specCache.get(key); if (sp) return sp;
   const B = BASES[TYPE_OF[model] || model] || BASES.sedan;
-  // ratings to real numbers: the old 22 m/s sedan becomes an 86 mph car that does 0-60 in about 8 s
-  const vmax = top * 1.75, t60 = Math.max(4.2, 8.0 * Math.pow(8.5 / acc, 0.9) * (B.mass > 4000 ? 2.2 : 1));
+  // ratings to real numbers: the old 22 m/s sedan becomes a 114 mph car that does 0-60 in about 8 s
+  const vmax = top * VMAX_K, t60 = Math.max(4.2, 8.0 * Math.pow(8.5 / acc, 0.9) * (B.mass > 4000 ? 2.2 : 1));
   const gears = B.gears.slice();
   // final drive: governed top speed in top gear just under the redline (the tall overdrive gears are economy gears,
   // so the car tops out in the gear that reaches it nearest the limiter)
@@ -224,7 +229,9 @@ function substep(s: VehState, sp: CarSpec, k: DriveKeys, dt: number, world: Driv
   // ---- condition ----
   const dmg = mods.dmg || { front: 0, rear: 0, left: 0, right: 0 };
   const tread = mods.tyres ?? 1, pads = mods.pads ?? 1, susp = mods.susp || 0;
-  const mu = (sp.mu + (mods.mu || 0)) * (0.8 + 0.2 * Math.min(1, tread / 0.3));
+  // wet roads take grip away, and worn tread loses much more of it in the wet (water can't clear the grooves)
+  const wg = world.grip ?? 1, wetLoss = wg < 1 ? (1 - wg) * (1 + 0.8 * (1 - Math.min(1, tread / 0.6))) : 0;
+  const mu = (sp.mu + (mods.mu || 0)) * (0.8 + 0.2 * Math.min(1, tread / 0.3)) * Math.max(0.35, 1 - wetLoss);
   const brakeG = sp.brakeG * (mods.brake || 1) * (0.5 + 0.5 * Math.min(1, pads / 0.2));
   const M = { tq: mods.tq || 1, engine: mods.engine ?? 1 };
   // ---- inputs: gear selection, throttle and brake ramps ----
@@ -251,7 +258,9 @@ function substep(s: VehState, sp: CarSpec, k: DriveKeys, dt: number, world: Driv
   // lateral load transfer: the outside tyres can't make up what the inside ones lose
   const latK = 1 - 0.07 * Math.min(1.4, Math.abs(s.ay) / G) * (1 - 0.3 * susp);
   // ---- longitudinal: drive, traction control ----
-  let Fdrive = engineForce(sp, s, s.thr, dt, M) * (rev ? -1 : 1);
+  // electronic speed governor at the listed top speed (an engine tune lifts it a little); fades the throttle out
+  const gov = sp.vmax * (1 + 0.4 * (M.tq - 1)), govThr = rev ? s.thr : s.thr * clamp((gov + 0.9 - u) / 1.5, 0, 1);
+  let Fdrive = engineForce(sp, s, govThr, dt, M) * (rev ? -1 : 1);
   const frontShare = sp.drive === 'f' ? 1 : sp.drive === 'r' ? 0 : 0.4;
   const driveLoad = sp.drive === 'f' ? Fzf : sp.drive === 'r' ? Fzr : Fz;
   const tracCap = mu * driveLoad * 1.05;

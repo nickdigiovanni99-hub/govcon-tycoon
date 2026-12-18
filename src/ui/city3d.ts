@@ -287,9 +287,18 @@ export class City3D {
     }
     return best as { nx: number; nz: number; d: number } | null;
   }
+  /** Grip from the weather: rain and standing water cut it, lying snow cuts it a lot. */
+  roadGrip() {
+    const w = this.wx3 as any; if (!w) return 1;
+    const g = 1 - 0.15 * Math.min(1, w.wet || 0) - 0.35 * Math.min(1, Math.max(w.cover || 0, w.snow || 0));
+    if (g < 0.9 && !(this as any).gripTold && this.carSys) { (this as any).gripTold = true; this.carSys.toast(g < 0.75 ? 'Snow on the road: brake early, steer gently' : 'Wet roads: braking takes longer'); }
+    if (g > 0.95) (this as any).gripTold = false;
+    return g;
+  }
   drive(dt: number, k: { up: boolean; down: boolean; left: boolean; right: boolean; brake: boolean }, top = 22, acc = 8.5) {
     const s = this.st, sp = specFor(this.playerModel, top, acc), net = (this as any).net;
     const world: DriveWorld = { contact: (x, z, R) => this.carContact(x, z, R) };
+    world.grip = this.roadGrip();
     if (net && net.surfaceAt) world.surface = (x, z, y) => { const r = net.surfaceAt(x, z, y); return r ? r.y : null; };
     if (!(dt > 0) || !isFinite(dt)) return;
     this.carSys.input(k); // [cars] manual shifts, restarting the engine

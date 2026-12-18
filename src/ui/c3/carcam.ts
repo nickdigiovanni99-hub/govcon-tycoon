@@ -60,7 +60,7 @@ export class CarCam {
     }
     if (this.ovh) { this.ovh = false; this.snap = true; }
     const snap = this.snap || c3.camPos.lengthSq() === 0; this.snap = false; dt = Math.min(dt, 0.1);
-    const fwdV = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h), sp = Math.min(1, Math.abs(fwdV) / 45);
+    const fwdV = s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h), sp = Math.min(1, Math.abs(fwdV) / 55);
     const len = (c3.car?.userData.car?.len || 4.8);
     if (this.mode === 'hood') {
       // on the bonnet just ahead of the windscreen; the body's pitch and roll move the view
@@ -117,6 +117,8 @@ export class CarCam {
     if (snap) this.look.copy(look); else this.look.lerp(look, 1 - Math.exp(-dt * 9));
     cam.position.copy(this.pos);
     if (s.bump > 0) { const b = s.bump * s.bump * 0.16; cam.position.x += (Math.random() - 0.5) * b; cam.position.y += (Math.random() - 0.5) * b; }
+    // buffeting at real speed: a faint shake above about 80 mph, so speed reads as speed
+    const fast = Math.max(0, Math.abs(fwdV) - 36) / 30; if (fast > 0) { const b = Math.min(0.05, fast * 0.035); cam.position.x += (Math.random() - 0.5) * b; cam.position.y += (Math.random() - 0.5) * b; }
     cam.up.set(0, 1, 0); cam.lookAt(this.look);
     // lean slightly with the cornering force
     const rollT = Math.max(-0.045, Math.min(0.045, -s.ay * 0.0035));
