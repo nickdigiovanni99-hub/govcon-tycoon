@@ -188,7 +188,9 @@ export class Interior3D {
         const m = new THREE.Mesh(POOL_GEO, POOL_MAT); m.position.set((i + 0.5) * d.w / nx, 0.015, -(j + 0.5) * d.d / ny); m.rotation.x = -Math.PI / 2; m.scale.setScalar(Math.max(d.w / nx, d.d / ny) * 1.5 / 3.4); m.renderOrder = 1; this.pools.add(m);
       }
       // December: a small holiday tree with twinkling lights in a front corner
-      { const g = (globalThis as any).__game, S = g?.G?.S; const mo = S && g.gameDate ? g.gameDate(S.day).getMonth() : -1; if (mo === 11 && d.w >= 4 && d.d >= 4) this.room.add(holidayTree(0.7, -0.7, this.glows)); if (mo === 9 && d.w >= 4 && d.d >= 4) this.room.add(pumpkins(0.6, -0.6)); }
+      { const g = (globalThis as any).__game, S = g?.G?.S; const mo = S && g.gameDate ? g.gameDate(S.day).getMonth() : -1; if ((mo === 11 || mo === 9) && d.w >= 4 && d.d >= 4) { const ex = (d.exits || []).map((e: any) => [(e.rect[0] + e.rect[2]) / 2, 0.3]); const busy = (x: number, y: number) => d.props.some((p: any) => p.x != null && Math.hypot(p.x - x, p.y - y) < 1.1) || ex.some(([ax, ay]: number[]) => Math.hypot(ax - x, ay - y) < 1.4);
+        const cand: number[][] = []; for (let y = 0.7; y < d.d - 0.6; y += 0.6) cand.push([0.7, y]); for (let x = 1.3; x < d.w - 0.6; x += 0.6) cand.push([x, 0.7]); const c = cand.find(([x, y]) => !busy(x, y)) || [0.7, 0.7];
+        this.room.add(mo === 11 ? holidayTree(c[0], -c[1], this.glows) : pumpkins(c[0], -c[1])); } }
       this.ready = true;
     } catch (e) { console.warn('3D room unavailable', key, e); this.failed = true; }
   }
