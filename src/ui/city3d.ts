@@ -2,6 +2,7 @@
 // bridges, parks, street lights, a drivable car with a simple tire model, AI traffic and a chase camera.
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
+import { sfx } from './audio';
 import { G, gameDate } from '../api';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -247,7 +248,8 @@ export class City3D {
     for (let k = 0; k < n; k++) {
       let m = mix[k % mix.length]; if (!ok.includes(m)) m = ok[k % ok.length];
       const o = this.makeCar(m, CARS[m].paint != null ? tint[(k * 7) % tint.length] : null); this.scene.add(o);
-      this.traffic ||= new Traffic(this.net); this.ai.push(this.traffic.add(o, this.st.x, this.st.z, k)); // ROADS
+      if (!this.traffic) { this.traffic = new Traffic(this.net); this.traffic.onHonk = c => { if (Math.hypot(c.x - this.st.x, c.z - this.st.z) < 45) sfx('horn'); }; }
+      this.ai.push(this.traffic.add(o, this.st.x, this.st.z, k)); // ROADS
     }
   }
   // ROADS: AI traffic follows the road graph (src/ui/c3/traffic.ts); signal heads and water animate with the same clock

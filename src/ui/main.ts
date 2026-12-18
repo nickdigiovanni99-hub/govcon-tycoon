@@ -218,6 +218,20 @@ function renderSpeed() {
   $('#speed').innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? 'on' : ''}" data-i="${i}" aria-label="${v ? v + 'x speed' : 'Pause'}" title="${v ? v + 'x (key ' + (i + 1) + ')' : 'Pause (P)'}">${v ? v + '×' : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join('');
 }
 function setSpeed(i) { SPEED = i; renderSpeed(); }
+// HUD cash rolls to its new value; a big jump flashes green (money in) or red (money out)
+let cashShown = null, cashFrom = 0, cashGoal = 0, cashT0 = 0, cashRaf = 0;
+const fmtCash = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function cashTo(v) {
+  const el = $('#hudCash'); el.classList.toggle('neg', v < 0);
+  if (cashShown === null || matchMedia('(prefers-reduced-motion: reduce)').matches) { cashShown = cashGoal = v; el.textContent = fmtCash(v); return; }
+  if (v === cashGoal) return;
+  const d = v - cashShown;
+  if (Math.abs(d) >= 1000) { el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(d > 0 ? 'up' : 'down'); }
+  cashFrom = cashShown; cashGoal = v; cashT0 = performance.now(); cancelAnimationFrame(cashRaf);
+  const T = Math.min(900, 250 + Math.log10(Math.abs(d) + 1) * 110);
+  const step = now => { const k = Math.min(1, (now - cashT0) / T), e = 1 - Math.pow(1 - k, 3); cashShown = k >= 1 ? cashGoal : cashFrom + (cashGoal - cashFrom) * e; el.textContent = fmtCash(Math.round(cashShown * 100) / 100); if (k < 1) cashRaf = requestAnimationFrame(step); };
+  cashRaf = requestAnimationFrame(step);
+}
 function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || !$('#sandbox').hidden || ($('#reveal') && !$('#reveal').hidden) || $('#s-game').hidden || G.S.gameOver; }
 function clockLoop(ts) {
   const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
@@ -265,7 +279,7 @@ function renderHUD() {
   $('#hudCompany').textContent = G.S.player.company;
   $('#hudDate').textContent = dateLabel(G.S.day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   $('#hudClock').textContent = clockLabel(G.S.hour);
-  $('#hudCash').textContent = (G.S.cash < 0 ? '-$' : '$') + Math.abs(G.S.cash).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#hudCash').classList.toggle('neg', G.S.cash < 0);
+  cashTo(G.S.cash);
   $('#hudRep').textContent = Math.round(G.S.rep);
   { const k = (G.S as any).qgStreak || 0, el = $('#hudStreak') as HTMLElement | null; if (el) { el.hidden = k < 2; if (k >= 2) el.textContent = `Hot streak ${k}`; } }
   { const f = $('#phoneFab'); if (f) { const show = MODE === 'world' && !W.dialogOpen; if (f.hidden === show) f.hidden = !show; const now = performance.now(); if (now - fabT > 1000) { fabT = now; fabU = show ? phoneUnread() : 0; } const u = fabU; const bb = f.querySelector('b'); const t = u ? String(u) : ''; if (bb.textContent !== t) bb.textContent = t; } }

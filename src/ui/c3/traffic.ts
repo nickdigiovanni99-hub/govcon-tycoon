@@ -6,7 +6,7 @@ import type { RoadNet, RoadEdge, RoadNode } from './roadnet';
 
 interface Path { x: number[]; y: number[]; z: number[]; cum: number[]; len: number }
 interface Lane { id: string; e: RoadEdge; dir: 1 | -1; k: number; from: RoadNode; to: RoadNode; path: Path }
-interface Conn { node: RoadNode; a: Lane; b: Lane; path: Path; vmax: number }
+interface Conn { node: RoadNode; a: Lane; b: Lane; path: Path; vmax: number; turn: number }
 export interface AICar {
   o: THREE.Object3D; x: number; y: number; z: number; dx: number; dz: number; v: number;
   lane: Lane; conn: Conn | null; next: Conn | null; s: number; stopT: number; go: string; stuck: number; v0: number;
@@ -28,6 +28,9 @@ function pathAt(p: Path, s: number) {
 export class Traffic {
   net: RoadNet; cars: AICar[] = []; lanes = new Map<string, Lane>(); conns = new Map<string, Conn>(); all: Lane[] = [];
   totalLen = 0; t = 0;
+  /** Called when a car honks at the player (once per hold-up). */
+  onHonk: ((c: AICar) => void) | null = null;
+  static blinkOn = new THREE.MeshBasicMaterial({ color: 0xffa21a });
   constructor(net: RoadNet) {
     this.net = net;
     for (const e of net.edges) for (const dir of [1, -1] as const) for (let k = 0; k < e.lanes; k++) {
@@ -68,7 +71,8 @@ export class Traffic {
       let dh = Math.abs(h1 - h0); if (dh > Math.PI) dh = 2 * Math.PI - dh; if (dh < 1e-3) continue;
       const seg = (path.cum[k + 1] - path.cum[k - 1]) / 2, R = seg / dh; vmax = Math.min(vmax, Math.sqrt(2.6 * R));
     }
-    c = { node: n, a, b, path, vmax: Math.max(3.5, vmax) }; this.conns.set(key, c); return c;
+    const turn = e0.dx * s0.dz - e0.dz * s0.dx; // >0 right, <0 left
+    c = { node: n, a, b, path, vmax: Math.max(3.5, vmax), turn: Math.abs(turn) > 0.3 && !circ ? Math.sign(turn) : 0 }; this.conns.set(key, c); return c;
   }
   /** Pick where to go from the end of lane a: straight, right or left (no U-turns unless it's a dead end). */
   choose(a: Lane, rnd = Math.random): Conn | null {
@@ -161,7 +165,12 @@ export class Traffic {
         const g = al - CL; if (g < gap) { gap = g; vl = 0; if (o === player) blockedByPlayer = true; }
       }
       cc.byPlayer = blockedByPlayer && c.v < 0.5 ? (cc.byPlayer || 0) + dt : 0;
-      if (cc.byPlayer > 4) { cc.ghost = true; cc.byPlayer = 0; }
+      if (!blockedByPlayer) cc.honked = false;
+      // held up by the player: honk once, then pull into the next lane if there is one; ghost only as a last resort
+      if (cc.byPlayer > 1.6 && !cc.honked) { cc.honked = true; this.onHonk && this.onHonk(c); }
+      if (cc.byPlayer > 2.6 && !c.conn && !cc.swerved) { cc.swerved = this.changeLane(c) ? 1 : 0; if (cc.swerved) cc.byPlayer = 0; }
+      if (cc.byPlayer > 7) { cc.ghost = true; cc.byPlayer = 0; }
+      if (!blockedByPlayer && c.v > 2) cc.swerved = 0;
       // IDM
       const v = c.v, ss = s0 + Math.max(0, v * T + v * (v - vl) / (2 * Math.sqrt(A * Bc)));
       let acc = A * (1 - Math.pow(v / Math.max(0.5, v0), 4)) - (gap < 1e8 ? A * Math.pow(ss / Math.max(0.3, gap), 2) : 0);
@@ -180,10 +189,49 @@ export class Traffic {
         }
       }
       if (guard >= 9) continue;
-      this.pose(c, pathAt(c.conn ? c.conn.path : c.lane.path, c.s));
+      { const q = pathAt(c.conn ? c.conn.path : c.lane.path, c.s); const off = cc.off;
+        if (off) { off.k = Math.max(0, off.k - dt / 1.3); const e = off.k * off.k * (3 - 2 * off.k); q.x += off.x * e; q.z += off.z * e; if (off.k <= 0) cc.off = null; }
+        this.pose(c, q); }
+      this.blink(c, t);
       // recycle cars that are far away or wedged
       if (player && (Math.hypot(c.x - player.x, c.z - player.z) > 430 || c.stuck > 45)) this.place(c, player.x, player.z, 140, 380);
     }
+  }
+  /** Move a car to the neighbouring lane on the same road and direction, if one exists and is clear. */
+  changeLane(c: AICar): boolean {
+    const L = c.lane, e = L.e; if (e.lanes < 2) return false;
+    const frac = c.s / Math.max(1, L.path.len);
+    for (const k of [L.k - 1, L.k + 1]) {
+      if (k < 0 || k >= e.lanes) continue;
+      const N = this.lanes.get(`${e.id}:${L.dir}:${k}`); if (!N) continue;
+      const s = frac * N.path.len; if (N.path.len - s < 10) continue;
+      const p = pathAt(N.path, Math.min(N.path.len, s + 3));
+      if (this.cars.some(o => o !== c && Math.hypot(o.x - p.x, o.z - p.z) < 9 && Math.abs(o.y - p.y) < 2)) continue;
+      const q = pathAt(N.path, s);
+      (c as any).off = { x: c.x - q.x, z: c.z - q.z, k: 1 };
+      c.lane = N; c.s = s; c.next = null; c.go = ''; c.stopT = 0;
+      return true;
+    }
+    return false;
+  }
+  /** Turn signals: blink the side of the next turn from ~35 m before the junction until the turn is done. */
+  blink(c: AICar, t: number) {
+    const cc = c as any;
+    const turn = c.conn ? c.conn.turn : c.next && c.lane.path.len - c.s < 35 ? c.next.turn : 0;
+    if (!turn && !cc.bl) return;
+    if (!cc.bl) {
+      // measure the car unrotated so the lamps sit on its corners
+      const r0 = c.o.rotation.clone(); c.o.rotation.set(0, 0, 0); c.o.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(c.o), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3()).sub(c.o.position);
+      c.o.rotation.copy(r0); c.o.updateMatrixWorld(true);
+      const len = sz.x, wid = sz.z, g = new THREE.BoxGeometry(0.16, 0.12, 0.2);
+      const mk = (x: number, z: number) => { const m = new THREE.Mesh(g, Traffic.blinkOn); m.position.set(ctr.x + x, Math.min(0.95, sz.y * 0.48), ctr.z + z); m.visible = false; c.o.add(m); return m; };
+      // local +x is forward, +z is the car's right
+      cc.bl = { r: [mk(len / 2 - 0.05, wid / 2 - 0.12), mk(-len / 2 + 0.05, wid / 2 - 0.12)], l: [mk(len / 2 - 0.05, -wid / 2 + 0.12), mk(-len / 2 + 0.05, -wid / 2 + 0.12)] };
+    }
+    cc.ph ??= Math.random() * 2; const on = Math.floor(t * 2.8 + cc.ph) % 2 === 0;
+    for (const m of cc.bl.r) m.visible = turn > 0 && on;
+    for (const m of cc.bl.l) m.visible = turn < 0 && on;
   }
   /** Is anyone else crossing node n right now? */
   busy(n: RoadNode, me: AICar) { return this.cars.some(o => o !== me && o.conn && o.conn.node === n); }
