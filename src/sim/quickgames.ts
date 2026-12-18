@@ -82,3 +82,16 @@ export function qgBeatRecord(gid: string, score: number): string | null {
   }
   return old;
 }
+
+/** Mastery: after 10 good runs of a game, its intro offers auto-play at the average of your last 10 runs (capped at 1.3x),
+ *  so the gate fades as you get good at it. Practice runs do not count. */
+export function qgLogRun(gid: string, m0: number, name = 'a quick game') {
+  const S = G.S as any, h = (S.qgHist ||= {}), a: number[] = (h[gid] ||= []);
+  a.push(Math.round(m0 * 100) / 100); if (a.length > 10) a.shift();
+  if (m0 >= 0.95) { const g = (S.qgGood ||= {}); g[gid] = (g[gid] || 0) + 1; if (g[gid] === 10) log(`You have mastered ${name}: from now on its intro offers auto-play at your recent average.`, 'good'); }
+}
+export function qgMastery(gid: string): number | null {
+  const S = G.S as any, g = (S.qgGood || {})[gid] || 0, a: number[] = (S.qgHist || {})[gid] || [];
+  if (g < 10 || !a.length) return null;
+  return Math.min(1.3, Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100);
+}
