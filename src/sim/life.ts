@@ -94,7 +94,8 @@ export function lifeAct(arg: string, spend: Spend): string {
   if (a.cost) payPersonal(a.cost, `${a.label} with ${first(p)}`);
   if (act === 'call') (S.plifeCalls ||= {})[pid] = S.day; else p.seen = S.day;
   if (act === 'call') p.seen = Math.max(p.seen, S.day); if (act === 'gift') (S.plifeGifts ||= {})[pid] = S.day;
-  let gain = a.bond * (bday ? 1.6 : 1) * (where === 'out' ? 1.25 : 1); // meeting them in town beats ordering in if (p.bond < 30 && act !== 'call') gain *= 1.3;
+  let gain = a.bond * (bday ? 1.6 : 1) * (where === 'out' ? 1.25 : 1); // meeting them in town beats ordering in
+  if (p.bond < 30 && act !== 'call') gain *= 1.3; // a neglected bond recovers a little faster in person
   bump(p, gain); relief(a.burn); if (act === 'trip') S.energy = S.maxEnergy;
   // a weekend away or a date can bring the partner along with the kids too
   if (act === 'trip' && p.rel === 'partner') for (const k of L.ppl.filter(x => x.rel === 'kid')) bump(k, 10);

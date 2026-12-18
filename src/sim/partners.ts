@@ -256,7 +256,8 @@ export function decide(id: string, choice: number, m = 1): string {
     if (!yes) { addPrel(d.co, -2); log(`You skipped ${d.co}'s data call.`); changed(); return ''; }
     const x = d.data, r = prel(d.co), o = genOpp({ tier: 'sub', seen: 'network' }) as any;
     o.prime = d.co; o.tracked = true; o.office = x.office; o.agency = x.agency; o.value = Math.round(x.value * G.rng.pick([0.2, 0.25, 0.3]));
-    o.capture = Math.min(90, (act === 'self' ? 40 + Math.round((m - 1) * 30) : 34) + r * 0.3); // m: your Red pen run on the answer o.due = x.due; S.opps.push(o);
+    o.capture = Math.min(90, (act === 'self' ? 40 + Math.round((m - 1) * 30) : 34) + r * 0.3); // m: your Red pen run on the answer
+    o.due = x.due; S.opps.push(o);
     addPrel(d.co, act === 'self' ? (m >= 1.35 ? 6 : 4) : 3);
     log(`${d.co} put you on their team for ${o.title} (${money(o.value)} work share).${act === 'self' && m >= 1.35 ? ' They called your answer the best they got.' : ''}`, 'good'); changed(); return '';
   }

@@ -42,13 +42,22 @@ function energyTip() {
     <p>${n ? `Next tier: ${n.energy} max energy at ${n.at} fitness points.` : 'You are at the top fitness tier.'} Gym streak: <b>${S.streak || 0} day${S.streak === 1 ? '' : 's'}</b>${last != null ? `, last workout ${last === 0 ? 'today' : last + ' day' + (last === 1 ? '' : 's') + ' ago'}` : ''}.</p>
     <p class="hint">Fitness fades after ${B.energy.decayAfterDays} days without a workout. Sleep refills energy; coffee gives +${B.energy.coffee} up to ${B.energy.coffeeMax} a day.</p>`;
 }
-const TIPS = { cash: cashTip, rep: repTip, energy: energyTip };
+function careerTip() {
+  const t = A.careerTier(), nx = A.nextCareerTier && A.nextCareerTier(), x = A.careerXp(), st = A.careerStreak();
+  const needs = nx ? A.careerNeeds(nx) : [];
+  return `<h4>${esc(t ? t.name : 'Career')} · level ${x.lvl}</h4><ul>
+    ${row('XP to next level', `${Math.round(x.xp)} of ${Math.round(x.need)}`)}
+    ${row('Weekly sweep streak', `${st.now} (best ${st.best})`)}</ul>
+    ${nx ? `<h5>Next title: ${esc(nx.name)}</h5><ul>${needs.map(n => row(n.label, esc(n.have), n.p >= 1 ? 'pos' : '')).join('')}</ul>` : '<p>You hold the top title.</p>'}
+    <p class="hint">XP comes from wins, quick games, weekly challenges and new achievements. The Founder app has the details.</p>`;
+}
+const TIPS = { cash: cashTip, rep: repTip, energy: energyTip, career: careerTip };
 
 export function initHudTips() {
   const pop = document.createElement('div'); pop.id = 'hudTip'; pop.setAttribute('role', 'tooltip'); pop.hidden = true; document.body.appendChild(pop);
   let cur = null;
   const show = el => {
-    cur = el; pop.innerHTML = TIPS[el.dataset.tip](); pop.hidden = false;
+    cur = el; const f = TIPS[el.dataset.tip]; if (!f) return; pop.innerHTML = f(); pop.hidden = false;
     const r = el.getBoundingClientRect(), w = pop.offsetWidth;
     pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; pop.style.top = (r.bottom + 8) + 'px';
   };
@@ -58,5 +67,5 @@ export function initHudTips() {
     el.addEventListener('mouseenter', () => show(el)); el.addEventListener('mouseleave', hide);
     el.addEventListener('focus', () => show(el)); el.addEventListener('blur', hide);
   }
-  setInterval(() => { if (cur && !pop.hidden) pop.innerHTML = TIPS[cur.dataset.tip](); }, 1000);
+  setInterval(() => { if (cur && !pop.hidden && TIPS[cur.dataset.tip]) pop.innerHTML = TIPS[cur.dataset.tip](); }, 1000);
 }

@@ -16,6 +16,12 @@ function host() {
   if (root) return root;
   root = document.createElement('div'); root.id = 'bigAlert'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
   document.body.appendChild(root);
+  // Esc is "Decide later"; Tab stays inside the card (report bug 37)
+  root.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (cur) act('later', ''); return; }
+    if (ev.key === 'Tab') { const bs = Array.from(root!.querySelectorAll('button')) as HTMLElement[]; if (!bs.length) return; const i = bs.indexOf(document.activeElement as HTMLElement);
+      if (ev.shiftKey && i <= 0) { ev.preventDefault(); bs[bs.length - 1].focus(); } else if (!ev.shiftKey && i === bs.length - 1) { ev.preventDefault(); bs[0].focus(); } }
+  });
   root.addEventListener('click', ev => { const b = (ev.target as HTMLElement).closest('[data-ba]') as HTMLElement | null; if (b) act(b.dataset.ba!, b.dataset.v || ''); });
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   return root;
@@ -29,7 +35,7 @@ function pump() {
   const d = cur.data.id && A.openDecisions().find((x: any) => x.id === cur!.data.id);
   if (cur.data.id && !d) { cur = null; pump(); return; } // expired or already answered
   if (d && d.kind === 'seat') terms = { n: d.data.n, pct: 0 };
-  render(); host().hidden = false; (A.G as any).pausedBy = 'alert';
+  render(); host().hidden = false; (A.G as any).pausedBy = 'alert'; setTimeout(() => (host().querySelector('.ba-go, button') as HTMLElement | null)?.focus(), 50);
   sfx(cur.level === 'seats' ? 'win' : 'good');
   if (cur.level === 'seats') setTimeout(() => confetti(host().querySelector('.ba-card'), 70), 80);
 }

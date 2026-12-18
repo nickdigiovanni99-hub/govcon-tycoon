@@ -214,7 +214,7 @@ function renderSpeed() {
   $('#speed').innerHTML = SPEEDS.map((v, i) => `<button class="${SPEED === i ? 'on' : ''}" data-i="${i}" aria-label="${v ? v + 'x speed' : 'Pause'}" title="${v ? v + 'x (key ' + (i + 1) + ')' : 'Pause (P)'}">${v ? v + '×' : '<svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>'}</button>`).join('');
 }
 function setSpeed(i) { SPEED = i; renderSpeed(); }
-function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || W.dialogOpen || $('#s-game').hidden || G.S.gameOver; }
+function paused() { return bigAlertOpen() || qgOpen() || MG.open || !$('#event').hidden || ($('#quirk') && !$('#quirk').hidden) || W.dialogOpen || $('#s-game').hidden || G.S.gameOver; }
 function clockLoop(ts) {
   const dt = Math.min(0.25, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
   if (G.S && !paused()) {
@@ -276,8 +276,8 @@ function renderHUD() {
 const TOAST_APPS: [RegExp, string, string][] = [
   [/\b(hired|accepted|declined your offer|applicant|requisition|candidate)\b/i, 'hire', 'Hiring'],
   [/\b(quit|resigned|counteroffer|promot|feud|morale|bench)/i, 'team', 'Team'],
-  [/\b(proposal|submitted|RFP|sources sought|bid)\b/i, 'props', 'Proposals'],
   [/\b(won|award|lost|debrief)\b/i, 'pipe', 'Pipeline'],
+  [/\b(proposal|submitted|RFP|sources sought|bid)\b/i, 'props', 'Proposals'],
   [/\b(CPARS|contract|stop-work|option year|cure notice|letter of concern)\b/i, 'contracts', 'Contracts'],
   [/\b(partner|teaming|prime)\b/i, 'partners', 'Partners'],
   [/\b(cash|loan|invoice|credit|payroll|factoring|paid)\b/i, 'fin', 'Finance'],
@@ -473,7 +473,7 @@ $('#world').addEventListener('wheel', e => { if (G.S && G.S.scene === 'city') { 
 $('#world').addEventListener('click', e => { if (!G.S || G.S.scene !== 'city') return; const r = $('#world').getBoundingClientRect(); cityMapClick(e.clientX - r.left, e.clientY - r.top); });
 function openGps() {
   const groups = { home: 'Home', gym: 'Gyms', club: 'Gyms', coffee: 'Food', restaurant: 'Food', office: 'Offices', tower: 'Contractor offices', agency: 'Federal agencies', fedcenter: 'Federal agencies', local: 'Local government', venue: 'Events', hotel: 'Events', golf: 'Sport', landmark: 'Sights', dealer: 'Cars' };
-  showDialog({ name: 'Where to?', role: 'GPS · press G any time', text: 'Pick a destination and follow the gold route on the minimap. Press M for the full city map, where you can click any place.', choices: CITY.places.map(p => ({ label: `${p.name} · ${groups[p.kind] || ''}`, fn: () => cityTarget(p.id) })) });
+  showDialog({ name: 'Where to?', role: 'GPS · press G any time', text: 'Pick a destination and follow the gold route on the minimap. Press M for the full city map, where you can click any place.', choices: CITY.places.map(p => ({ p, g: groups[p.kind] || 'Other places' })).sort((a, b) => a.g === b.g ? a.p.name.localeCompare(b.p.name) : a.g === 'Home' ? -1 : b.g === 'Home' ? 1 : a.g.localeCompare(b.g)).map(({ p, g }) => ({ label: `${p.name} · ${g}`, fn: () => cityTarget(p.id) })) });
 }
 $('#prompt').onclick = () => interact();
 
