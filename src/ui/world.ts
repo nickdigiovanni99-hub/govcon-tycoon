@@ -83,9 +83,13 @@ const LOGIC = {
     // your friend from tonight's drinks plan waits in the back booth
     { const dk = A.drinksToday(); if (dk && dk.st === 'yes' && (S as any).restAt === A.DRINKS_PLACE.id && h >= 18.5 && h < 22 && d.spots?.b2a) { const sd = 7771 + dk.f.length;
       npcs.push({ name: dk.f, role: 'Your friend', spot: 'b2a', sit: true, look: randomLookSeed(sd), talk: () => { const m = restaurantMenu(); return { text: `"There you are! I already ordered you something."`, choices: m.choices }; } }); } }
+    // a partner executive you know is lunching alone today and waves you over
+    if (h >= 11.5 && h < 14 && d.spots?.d1a) { const ok = A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 10 && (S as any).partners?.[x.co]?.touch !== S.day);
+      const x = ok.length ? ok[S.day % ok.length] : null;
+      if (x) npcs.push({ name: x.exec, role: x.co, spot: 'd1a', sit: true, look: randomLookSeed(9001 + x.co.length * 31), talk: () => ({ text: `"Pull up a chair. I was going to call you this week anyway."`, choices: [{ label: `Lunch with ${x.exec} ($138.60)`, fn: () => { const r = A.doAction('partner', x.co + '|lunch'); if (r) toast(r); UI.afterAction(); } }] }) }); }
     // diners: packed at lunch and dinner, a few in between
     const rush = (h >= 11.5 && h < 14) || (h >= 18 && h < 21), n = rush ? 13 : h >= 21 ? 4 : 3;
-    const seats = ['d0a', 'd0b', 'd1c', 'd1d', 'b0a', 'b0b', 'd2a', 'd2d', 'd3a', 'd3b', ...(npcs.some(n => n.spot === 'b2a') ? [] : ['b2a', 'b2b']), 'd3c', 'b1a', 'd2b', 'd0c'];
+    const seats = ['d0a', 'd0b', ...(npcs.some(n => n.spot === 'd1a') ? [] : ['d1c', 'd1d']), 'b0a', 'b0b', 'd2a', 'd2d', 'd3a', 'd3b', ...(npcs.some(n => n.spot === 'b2a') ? [] : ['b2a', 'b2b']), 'd3c', 'b1a', 'd2b', 'd0c'];
     const LINES = ['They moved the award date again. Third time.', 'If this recompete goes sideways I am moving to Montana.', 'Our CO actually answered an email in under a day. Write that down.', 'Do not order the fish on a Monday. Trust me.', 'We are teaming with them on the Navy bid. Do not tell anyone.', 'My kid thinks I sell "clearances". Close enough.'];
     seats.slice(0, n).forEach((sp, k) => { if (!d.spots[sp]) return; const sd = S.day * 13 + k * 7 + 41;
       npcs.push({ name: randomNameSeed(sd), role: k % 3 ? 'Diner' : 'Program manager', spot: sp, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
