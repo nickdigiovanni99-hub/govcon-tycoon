@@ -107,6 +107,24 @@ const LOGIC = {
       ? { text: done ? 'You are already checked in. Go find somebody you have not met.' : 'Welcome to networking night. Name tag, drink ticket, and a room full of capture managers. Tickets are $45.',
           choices: done ? [] : [{ label: 'Check in and work the room ($45)', fn: () => go('mixer') }] }
       : { text: S.ballConf === false && /Wed/.test(S.ballNights || '') ? `The ballroom is between events. Conferences run Tuesdays and Thursdays, 9 to 4, and networking nights are Wednesdays, 5 to 10 PM.` : `The room is between events. Networking nights here are ${S.ballNights || 'Wednesdays'}, 5 to 10 PM.`, choices: [] };
+    // your own holiday party: the room is full of your people
+    if (S.ballParty && A.partyTonight()) {
+      const co = S.player.company, staff = G.S.employees.filter((e: any) => !e.cof).slice(0, 18);
+      const spots = Object.keys(d.spots || {}).filter(k => /^m\d[abc]$/.test(k));
+      const TABLES: [number, number][] = [[3.0, 3.0], [6.0, 2.6], [9.0, 3.2], [4.2, 6.0], [7.4, 5.8], [10.6, 6.2], [3.0, 8.6], [11.6, 8.8]];
+      const toasted = !!S.hparty?.toast;
+      const PL = ['Is this an open bar? Like, actually open?', 'I wore the sweater. Nobody told me it was not an ugly sweater party.', 'My plus-one is asking what we do. I said "federal." They stopped asking.', 'Best party we have had. Also the only one, but still.', 'Thank you for this. Really.', 'Do not let anyone near the karaoke machine until after the toast.', 'I am taking a photo of the dessert table for my mom.'];
+      const toast_ = () => { const t = A.partyToast(); if (t) { toast(t); A.gainXP?.('lead', 10); } UI.afterAction(); };
+      const npcs: any[] = [{ name: randomNameSeed(S.day * 5 + 201), role: 'Event captain', spot: 'checkin', r: 1.8, look: { ...randomLookSeed(S.day * 5 + 201), outfit: 'Suit', outfitColor: '#22345a' },
+        talk: () => ({ text: toasted ? 'The room loved the toast. Dessert is out at nine.' : `Welcome to the ${co} holiday party. Everything is set. The microphone on stage is yours whenever you are ready.`, choices: toasted ? [] : [{ label: 'Give the toast', fn: toast_ }] }) },
+        { name: randomNameSeed(S.day * 5 + 203), role: 'Bartender', spot: 'bartender', r: 1.9, look: { ...randomLookSeed(S.day * 5 + 203), outfit: 'Polo', outfitColor: '#2b2b2b' },
+          talk: () => ({ text: pick(['Your company drinks a lot of seltzer. I respect it.', 'Someone ordered a "contract mod". I made them a mocktail.', 'The eggnog is spiked. The other eggnog is not. Good luck.']), choices: [] }) }];
+      staff.forEach((e: any, k: number) => { const sp = spots[k]; if (!sp) return; const tb = TABLES[+sp[1]];
+        npcs.push({ name: e.name, role: A.titleOf(e), spot: sp, look: e.look || randomLookSeed(k + 7), act: k % 3 === 0 ? 'coffee' : 'talk', faceTo: tb,
+          talk: () => ({ text: PL[(S.day + k) % PL.length], choices: toasted ? [] : [{ label: 'Head to the stage and give the toast', fn: toast_ }] }) }); });
+      return { acts: { checkin: { label: 'Event captain', fn: () => { const m = npcs[0].talk(); UI.showDialog({ name: npcs[0].name, role: 'Event captain', text: m.text, choices: m.choices }); } },
+        bar: { label: 'Bar', fn: () => UI.showDialog({ name: 'Bar', role: nm, text: 'Open bar tonight. Your company is paying, so maybe pace yourself.', choices: [] }) } }, npcs };
+    }
     const npcs: any[] = [
       { name: randomNameSeed(S.day * 5 + 201), role: on || conf ? 'Check-in' : 'Event staff', spot: 'checkin', r: 1.8, look: { ...randomLookSeed(S.day * 5 + 201), outfit: 'Suit', outfitColor: '#22345a' }, talk: checkin },
     ];
@@ -562,7 +580,7 @@ export function enterScene(id, sx, sy) {
   else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
   else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
   W.fade = 1;
-  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'tower_lobby' ? `${(G.S as any).towerName || d.name} lobby` : id === 'ballroom' ? (/Tues/.test((G.S as any).ballNights || '') ? (G.S as any).ballName : `${d.name}, ${(G.S as any).ballName || 'hotel'}`) : d.name;
+  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'tower_lobby' ? `${(G.S as any).towerName || d.name} lobby` : id === 'ballroom' ? ((G.S as any).ballParty ? `${G.S.player.company} holiday party` : /Tues/.test((G.S as any).ballNights || '') ? (G.S as any).ballName : `${d.name}, ${(G.S as any).ballName || 'hotel'}`) : d.name;
 }
 export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
 

@@ -318,6 +318,7 @@ const MORE: QuirkDef[] = [
   { id: 'holidayparty', need: 'staff', when: inMonth(11), title: () => 'The holiday party',
     text: () => `It is December and the team is asking about the holiday party. Someone already made a spreadsheet of venues. Someone else made a counter-spreadsheet.`,
     choices: [
+      { label: 'Book the hotel ballroom', note: '$90 a head plus $3,000 for the room. Friday night, and you give the toast.', go: () => { const S = S_(), n = G.S.employees.length; coSpend(90 * n + 3000, 'Holiday party, hotel ballroom'); let d = S.day + 2; while (gameDate(d).getDay() !== 5) d++; S.hparty = { day: d, toast: false, done: false }; return `Booked for ${gameDate(d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}, 6 to 10 PM in the hotel ballroom. Show up and give a toast.`; } },
       { label: 'Rent the rooftop bar', note: '$60 a head. A night people talk about.', go: () => { coSpend(60 * G.S.employees.length, 'Holiday party'); moraleAll(6); return 'Ugly sweaters, a photo booth and one legendary karaoke duet. Morale +6.'; } },
       { label: 'Potluck in the office', note: 'Cheap. Seven people bring hummus.', go: () => { moraleAll(2); return 'Seven tubs of hummus, one heroic lasagna. Morale +2.'; } },
       { label: 'Skip it this year', note: 'Saves money. People notice.', go: () => { moraleAll(-3); return 'The counter-spreadsheet now tracks "years without a party." Morale -3.'; } },
@@ -654,9 +655,13 @@ export function answerQuirk(i: number) {
   log(`${d.title(ctxOf(q))}: ${r}`); if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`); bus.emit({ type: 'changed' }); return r;
 }
 /** Daily: maybe start a new moment; let an unanswered one play out with its last option. */
+/** Your own holiday party in the hotel ballroom tonight (6 to 10 PM)? */
+export function partyTonight() { const P = S_().hparty; return !!P && !P.done && P.day === G.S.day && G.S.hour >= 17.5 && G.S.hour < 22; }
+export function partyToast() { const P = S_().hparty; if (!P || P.toast) return ''; P.toast = true; for (const e of G.S.employees) e.morale = Math.min(100, e.morale + 1); return 'You raise a glass to the year. Somebody starts a slow clap that becomes a real one.'; }
 export function dailyQuirks() {
   const S = S_(), rng = G.rng;
   const q = pendingQuirk(); if (q && S.day > q.day) answerQuirk(99);
+  { const P = S.hparty; if (P && !P.done && S.day > P.day) { P.done = true; const m = P.toast ? 10 : 7; moraleAll(m); log(P.toast ? `The holiday party was a hit, and your toast got a standing ovation from the open bar. Morale +${m}.` : `The holiday party went fine without you. People asked where you were. Morale +${m}.`, 'good'); } }
   { const L = myLife(); if (L.newborn && !pendingQuirk()) { if (S.day - L.newborn <= 3) { S.quirk = { id: 'newborn', day: S.day, ctx: {} }; bus.emit({ type: 'quirk' }); } L.newborn = undefined; return; } }
   if (pendingQuirk() || isWeekend(S.day) || S.day < 10 || S.day - (S.quirkLast || -99) < 5 || !rng.chance(0.2)) return;
   const E = G.S.employees, warm = BUYERS.filter(b => (S.relations[b.id] || 0) >= 5), parts = PRIMES.filter(p => (S.partners?.[p]?.rel || 0) >= 5);

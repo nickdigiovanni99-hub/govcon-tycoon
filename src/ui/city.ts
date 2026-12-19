@@ -624,7 +624,7 @@ function openPlace(p) {
     const nights = p.kind === 'venue' ? [2, 4] : [3];
     const on = nights.includes(dow) && h >= 17 && h < 22;
     // the hotel ballroom is a real room now: walk in, check in, work the crowd
-    { const X = S as any; X.ballAt = p.id; X.ballName = p.name; X.ballOn = on; X.ballNights = p.kind === 'venue' ? 'Tuesdays and Thursdays' : 'Wednesdays'; X.ballConf = p.kind === 'hotel' && (dow === 2 || dow === 4) && h >= 9 && h < 16; UI.enterScene('ballroom', 'spawn'); return; }
+    { const X = S as any; X.ballAt = p.id; X.ballName = p.name; X.ballOn = on; X.ballNights = p.kind === 'venue' ? 'Tuesdays and Thursdays' : 'Wednesdays'; X.ballConf = p.kind === 'hotel' && (dow === 2 || dow === 4) && h >= 9 && h < 16; X.ballParty = p.kind === 'hotel' && A.partyTonight(); UI.enterScene('ballroom', 'spawn'); return; }
   }
   if (p.kind === 'golf') {
     const execs = A.PRIME_PROFILES.filter(x => A.prel(x.co) >= A.PARTNER_OUTINGS.golf.min).slice(0, 4);
