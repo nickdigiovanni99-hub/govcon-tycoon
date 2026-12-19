@@ -80,9 +80,12 @@ const LOGIC = {
         talk: () => ({ text: pick(['Half the deals in this town get closed on these stools.', 'You look like you just lost a recompete. First one is on the house. Kidding.', 'A program manager left a capture plan on that stool last week. I shredded it. Professionally.']), choices: [] }) },
       { name: randomNameSeed(S.day * 3 + 107), role: 'Server', spot: 'waiter', look: { ...randomLookSeed(S.day * 3 + 107), outfit: 'Polo', outfitColor: '#1d1f24' }, talk: () => ({ text: 'The host will seat you. The crab cakes are the move today.', choices: [] }) },
     ];
+    // your friend from tonight's drinks plan waits in the back booth
+    { const dk = A.drinksToday(); if (dk && dk.st === 'yes' && (S as any).restAt === A.DRINKS_PLACE.id && h >= 18.5 && h < 22 && d.spots?.b2a) { const sd = 7771 + dk.f.length;
+      npcs.push({ name: dk.f, role: 'Your friend', spot: 'b2a', sit: true, look: randomLookSeed(sd), talk: () => { const m = restaurantMenu(); return { text: `"There you are! I already ordered you something."`, choices: m.choices }; } }); } }
     // diners: packed at lunch and dinner, a few in between
     const rush = (h >= 11.5 && h < 14) || (h >= 18 && h < 21), n = rush ? 13 : h >= 21 ? 4 : 3;
-    const seats = ['d0a', 'd0b', 'd1c', 'd1d', 'b0a', 'b0b', 'd2a', 'd2d', 'd3a', 'd3b', 'b2a', 'b2b', 'd3c', 'b1a', 'd2b', 'd0c'];
+    const seats = ['d0a', 'd0b', 'd1c', 'd1d', 'b0a', 'b0b', 'd2a', 'd2d', 'd3a', 'd3b', ...(npcs.some(n => n.spot === 'b2a') ? [] : ['b2a', 'b2b']), 'd3c', 'b1a', 'd2b', 'd0c'];
     const LINES = ['They moved the award date again. Third time.', 'If this recompete goes sideways I am moving to Montana.', 'Our CO actually answered an email in under a day. Write that down.', 'Do not order the fish on a Monday. Trust me.', 'We are teaming with them on the Navy bid. Do not tell anyone.', 'My kid thinks I sell "clearances". Close enough.'];
     seats.slice(0, n).forEach((sp, k) => { if (!d.spots[sp]) return; const sd = S.day * 13 + k * 7 + 41;
       npcs.push({ name: randomNameSeed(sd), role: k % 3 ? 'Diner' : 'Program manager', spot: sp, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
