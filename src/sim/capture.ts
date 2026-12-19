@@ -115,7 +115,13 @@ export function dailyCapture() {
       log(`${v.name} announced an on-ramp. Final RFP ${dateLabel(o.rfpDay, { month: 'short', day: 'numeric' })}.${ok ? '' : ` You need ${v.minPP} past performances and reputation ${v.minRep} to compete.`}`, ok ? 'big' : '');
       if (ok) toast(`${v.name} on-ramp announced`);
     }
-    const hold = S.vehicles[v.id];
+    const hold = S.vehicles[v.id] as any;
+    if (hold?.status === 'held') {
+      if (!hold.until) hold.until = hold.day + 3600; // older saves
+      // a year before the seat ends, the follow-on vehicle is competed; holders must win a seat again
+      if (!hold.recomp && S.day >= hold.until - 360) { hold.recomp = true; const o = genVehicleOpp(v.id, 'sources'); S.opps.push(o); log(`${v.name} is being recompeted. Your seat ends ${dateLabel(hold.until, { month: 'short', year: 'numeric' })}: win a seat on the follow-on to keep getting task orders.`, 'big'); toast(`${v.name} recompete announced`); }
+      if (S.day >= hold.until && !hold.rePend) { delete S.vehicles[v.id]; log(`Your seat on ${v.name} has ended. Task orders you already won keep running, but no new ones will come.`, 'bad'); continue; }
+    }
     if (hold?.status === 'held' && rng.chance(v.toPerMonth / 30)) {
       const warm = v.agencies === 'all' ? BUYERS.filter(b => rel(b.id) >= 15) : BUYERS.filter(b => (v.agencies as string[]).includes(b.agency) && rel(b.id) >= 15);
       const office = warm.length && rng.chance(0.6) ? rng.pick(warm).id : undefined;

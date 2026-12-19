@@ -760,7 +760,7 @@ const VIEWS = {
         const open = S.opps.find(o => o.vehicle === v.id && o.tier === 'vehicle') || S.props.find(p => p.opp.vehicle === v.id && p.opp.tier === 'vehicle');
         const next = S.onramps[v.id];
         let status;
-        if (h?.status === 'held') status = `<span class="pill good">Holder since ${dateLabel(h.day, { month: 'short', year: 'numeric' })}</span>`;
+        if (h?.status === 'held') status = `<span class="pill ${(h as any).recomp && !(h as any).rePend ? 'mid' : 'good'}">Holder since ${dateLabel(h.day, { month: 'short', year: 'numeric' })}${(h as any).until ? `, ends ${dateLabel((h as any).until, { month: 'short', year: 'numeric' })}` : ''}${(h as any).rePend ? ' · follow-on offer in review' : (h as any).recomp ? ' · recompete open' : ''}</span>`;
         else if (h?.status === 'pending') status = `<span class="pill mid">Offer under review</span>`;
         else if (open) status = `<span class="pill teal">${open.opp ? 'Proposal in progress' : 'Competition open, see Pipeline'}</span>`;
         else if (v.how === 'apply') status = btn('Start an offer', 'applyveh', v.id, ok && okR && okC ? 'gold' : '', !(okC && S.registered));

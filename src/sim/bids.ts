@@ -29,6 +29,8 @@ const feedOnly = (text: string, who?: Person | null) => teamLog(text, who, '', f
 
 // Preview is side-effect free (no randomness), so the UI can show it any time.
 // Writing is by the page now: each page you write adds one page of progress. Skill and perks make a page take less time.
+/** A vehicle seat lasts ten years (five-year base and a five-year option), then the vehicle is recompeted. */
+export const VEHICLE_TERM = 3600;
 export function proposalSessionPreview(p: Proposal) {
   const n = pageCount(p);
   const progress = new Breakdown('Progress per page').add(`One page of ${n}`, 100 / n);
@@ -88,7 +90,7 @@ function doSubmit(p: Proposal, how: string) {
   p.submitted = true;
   if (['sb', 'socio', 'fo'].includes(p.opp.tier) && p.opp.value >= 3e6) { (p as any).orals = { day: p.opp.due + 1 }; how += ` The panel wants oral presentations on ${dateLabel(p.opp.due + 1, { month: 'short', day: 'numeric' })}.`; }
   if (p.opp.tier !== 'vehicle' && p.opp.tier !== 'micro' && p.opp.value >= 2e6 && evalOf(p.opp) !== 'lpta' && G.rng.chance(0.45)) { const gap = Math.max(2, p.awardDay - p.opp.due); (p as any).en = { day: p.opp.due + Math.max(1, Math.floor(gap / 3)), by: p.opp.due + Math.max(2, Math.floor(gap * 2 / 3)) }; if ((p as any).en.by >= p.awardDay) p.awardDay = (p as any).en.by + 2; }
-  if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
+  if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; const h0 = G.S.vehicles[p.opp.vehicle!]; if (h0?.status === 'held') (h0 as any).rePend = true; else G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
   log(how, 'good'); onSubmitProp(p); checkAchievements();
 }
 /** Orals: a panel presentation between the due date and the award. The founder presents with the Orals pitch game. */
@@ -117,7 +119,10 @@ function award(p: Proposal, forced = false) {
   if (noncompliant) { S.stats.losses++; log(`${o.title} was rejected as non-compliant before evaluation: a page limit and a missing form in Volume II. A pink team review would have caught it.`, 'bad'); modal('Rejected as non-compliant', `${buyer(o.office).short} set aside your proposal for ${o.title} without scoring it: it broke a Section L instruction. On big bids, a pink team review checks the outline against the RFP before the heavy writing.`); onResultProp(p, 'rejected', 'Broke a Section L instruction: a page limit and a missing form.'); return; }
   if (o.tier === 'vehicle') {
     const v = vehicle(o.vehicle!);
-    if (win) { S.vehicles[v.id] = { status: 'held', day: S.day }; addRep(5); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
+    const prevHold = S.vehicles[v.id] as any, renewing = prevHold?.status === 'held';
+    if (win && renewing) { prevHold.until = S.day + VEHICLE_TERM; prevHold.rePend = false; prevHold.recomp = false; addRep(3); log(`You kept your seat on ${v.name} for another ten years.`, 'big'); modal(`Renewed: ${v.name}`, `You won a seat on the follow-on ${v.name} contract. Task orders keep coming.`, true, reveal); onResultProp(p, 'won', ''); return; }
+    if (!win && renewing) { prevHold.rePend = false; S.stats.losses++; log(`Not selected for the follow-on ${v.name}. Your seat ends ${dateLabel(prevHold.until, { month: 'short', day: 'numeric', year: 'numeric' })}; task orders you already won keep running.`, 'bad'); modal('Not selected', `${v.name} did not pick you for the follow-on contract. You keep your seat until ${dateLabel(prevHold.until, { month: 'short', day: 'numeric', year: 'numeric' })}.`, false, reveal); onResultProp(p, 'lost', 'Past performance, CPARS and reputation carry the most weight on vehicles'); return; }
+    if (win) { S.vehicles[v.id] = { status: 'held', day: S.day, until: S.day + VEHICLE_TERM } as any; addRep(5); log(`You won a seat on ${v.name}. Task orders will start showing up in your pipeline.`, 'big');
       modal(`Awarded: ${v.name}`, `You are now a ${v.name} contract holder. ${v.blurb}\n\nTask orders on this vehicle only go to holders, so the competition is far thinner than the open market.`, true, reveal); }
     onResultProp(p, win ? 'won' : 'lost', win ? '' : 'Past performance, CPARS and reputation carry the most weight on vehicles');
     if (win) return;

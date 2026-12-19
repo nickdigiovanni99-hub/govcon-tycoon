@@ -262,7 +262,7 @@ export function canBid(opp: Opp) {
   const fb = fclBlock(opp); if (fb) return fb; // facility clearance (sim/fcl.ts) // non-compete from selling your last company (sim/legacy.ts)
   if (opp.tier === 'vehicle') {
     const v = vehicle(opp.vehicle!);
-    if (S.vehicles[v.id]) return S.vehicles[v.id].status === 'held' ? 'You already hold this vehicle.' : 'Your offer is under review.';
+    const hv = S.vehicles[v.id] as any; if (hv) { if (hv.status === 'held') { if (hv.rePend) return 'Your follow-on offer is under review.'; if (!hv.recomp) return 'You already hold this vehicle.'; } else return 'Your offer is under review.'; }
     if (v.cert && !hasCert(v.cert)) return `Only ${v.cert} firms can hold ${v.name}.`;
     if (!S.registered) return 'Register in SAM first';
     return '';
