@@ -591,6 +591,65 @@ def coffee():
     S.spot('spawn', 8.2, 0.8); S.spot('barista', 3.2, 6.15, 'se'); S.spot('npc', 1.4, 2.25, 'se'); S.spot('seeker', 6.0, 3.2, 'se')
     return S
 
+@prop_builder
+def wine_wall(w=3.0):
+    o = [box('ww', (w, 0.35, 2.2), (0, 0, 0), mat('wwood', '#4a3020', 0.5), 0.02)]
+    for r in range(5):
+        for c in range(int(w / 0.18)):
+            if (r * 7 + c * 3) % 5 == 0: continue
+            col = ['#3b0f14', '#26361f', '#4b1a1f', '#2b2a24'][(r + c) % 4]
+            o.append(cyl('btl', 0.035, 0.3, (-w / 2 + 0.12 + c * 0.18, -0.12, 0.25 + r * 0.4), mat('btl' + col, col, 0.15), verts=10, rot=(R(90), 0, 0)))
+    return o
+@prop_builder
+def rest_pendant():
+    return [cyl('pcord', 0.006, 0.9, (0, 0, 2.0), BLACK(), verts=6), cyl('pshade', 0.2, 0.16, (0, 0, 1.86), mat('brass', '#b08a4a', 0.3, 0.7), r2=0.06, verts=16),
+            cyl('pbulb', 0.05, 0.05, (0, 0, 1.84), mat('bulb', '#ffe2a8', 0.2, emit=('#ffd28a', 3.0)), verts=10)]
+@prop_builder
+def rest_table(seats=4):
+    o = [box('dtop', (0.9 if seats <= 2 else 1.4, 0.8, 0.04), (0, 0, 0.74), mat('walnut', '#6b4a32', 0.35), 0.01), cyl('dpost', 0.04, 0.74, (0, 0, 0), BLACK(), verts=10),
+         box('dfoot', (0.5, 0.5, 0.03), (0, 0, 0), BLACK(), 0.01), box('cloth', (0.5, 0.82, 0.006), (0, 0, 0.765), WHITE(), 0.002)]
+    for sx in ((-0.22, 0.22) if seats > 2 else (0,)):
+        for sy in (-0.24, 0.24):
+            o.append(cyl('plate', 0.12, 0.012, (sx, sy, 0.77), WHITE(), verts=18)); o.append(cyl('glass', 0.03, 0.12, (sx + 0.12, sy * 0.6, 0.77), glass(), verts=10))
+    o.append(cyl('candle', 0.025, 0.08, (0, 0, 0.77), mat('bulb', '#ffe2a8', 0.2, emit=('#ffd28a', 2.0)), verts=10))
+    return o
+@prop_builder
+def rest_chair(color='#5a2b2b'):
+    f = FABRIC(color)
+    o = [box('dseat', (0.44, 0.44, 0.08), (0, 0, 0.42), f, 0.03), box('dback', (0.44, 0.06, 0.5), (0, 0.2, 0.5), f, 0.03)]
+    for sx in (-0.18, 0.18):
+        for sy in (-0.18, 0.18): o.append(box('dleg', (0.04, 0.04, 0.42), (sx, sy, 0), WOOD(), 0.005))
+    return o
+
+@scene
+def restaurant():
+    S = Scene('restaurant', 'Restaurant', 12, 9, 'walnut', '#c9b39a', 3.0)
+    S.window('left', 1.0, 4.0, 0.7, 2.5); S.window('left', 5.0, 8.0, 0.7, 2.5)
+    S.prop('wine_wall', 2.4, 8.78, 0, 'wine', w=3.6)
+    S.prop('coffee_bar', 8.4, 7.8, 0, 'bar', w=4.6)
+    S.prop('reception', 10.4, 2.2, 0, 'host', w=1.1)
+    # booths along the windows: a sofa bench and a two-seat table
+    for i, y in enumerate((1.6, 3.8, 6.0)):
+        S.prop('sofa', 0.55, y, 90, f'booth{i}', w=1.6, color='#6b2d2d')
+        S.prop('rest_table', 1.45, y, 90, f'bt{i}', seats=2)
+        S.prop('rest_chair', 2.25, y, 270, f'bc{i}')
+    # four-tops in the middle of the room
+    k = 0
+    for x, y in ((4.4, 2.2), (7.0, 2.2), (4.4, 5.2), (7.0, 5.2)):
+        S.prop('rest_table', x, y, 0, f't{k}', seats=4)
+        S.prop('rest_chair', x - 0.35, y - 0.65, 0, f'c{k}a'); S.prop('rest_chair', x + 0.35, y - 0.65, 0, f'c{k}b')
+        S.prop('rest_chair', x - 0.35, y + 0.65, 180, f'c{k}c', solid=False); S.prop('rest_chair', x + 0.35, y + 0.65, 180, f'c{k}d', solid=False)
+        k += 1
+    for i, (x, y) in enumerate(((4.4, 2.2), (7.0, 2.2), (4.4, 5.2), (7.0, 5.2), (1.45, 1.6), (1.45, 3.8), (1.45, 6.0))):
+        S.prop('rest_pendant', x, y, 0, f'pl{i}', solid=False)
+    S.prop('plant', 11.4, 8.4, 0, 'plant', size=1.2, pot='#2f2a26'); S.prop('tall_plant', 11.4, 4.2, 0, 'tplant')
+    S.exit(10.6, -0.6, 12.0, 0.25, 'street', 'restaurant_door', 'Leave the restaurant')
+    S.spot('spawn', 11.2, 0.8); S.spot('host', 10.4, 2.9, 'se'); S.spot('waiter', 6.0, 3.7, 'se'); S.spot('bartender', 8.4, 8.5, 'se')
+    for k, (x, y) in enumerate(((4.4, 2.2), (7.0, 2.2), (4.4, 5.2), (7.0, 5.2))):
+        S.spot(f'd{k}a', x - 0.35, y - 0.65, 'ne'); S.spot(f'd{k}b', x + 0.35, y - 0.65, 'ne'); S.spot(f'd{k}c', x - 0.35, y + 0.65, 'sw'); S.spot(f'd{k}d', x + 0.35, y + 0.65, 'sw')
+    for i, y in enumerate((1.6, 3.8, 6.0)): S.spot(f'b{i}a', 0.75, y, 'se'); S.spot(f'b{i}b', 2.25, y, 'nw')
+    return S
+
 @scene
 def agency():
     S = Scene('agency', 'Federal Center', 13, 10, 'marble', '#e9e4d8', 3.4)

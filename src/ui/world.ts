@@ -9,7 +9,7 @@ import { RB_DRESS } from '../config/rboutfits';
 import { sfx, audioTick, footstep } from './audio';
 import { drawWeather, weatherLabel } from './weather';
 import { walkTo, initOfficeLife, tickOfficeLife, drawActivity, dirOf, pickQuip, wantsWord } from './officelife';
-import { CITY as C, loadCity, enterCity, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d, cityKeysHint, drawCityMap, use3d } from './city';
+import { CITY as C, loadCity, enterCity, restaurantMenu, updateCity, drawCity, tickCity, cityInteract, drawCityLights, city3dOn, hide3d, cityKeysHint, drawCityMap, use3d } from './city';
 import { interior3d, showRoom3d } from './interior3d';
 const { G, gameDate, isWeekend, FIRST, LAST, PRIMES, LOOK, WORKSTREAMS, BUYERS, AGENCIES, genCandidate, titleOf, clamp, hash01 } = A;
 const doAction = (n, arg) => { const r = A.doAction(n, arg); UI.afterAction(); return r; };
@@ -70,6 +70,23 @@ const LOGIC = {
     if (G.S.day % 3 === 0) npcs.push({ name: randomNameSeed(G.S.day * 5), role: 'VP of Growth, ' + PRIMES[G.S.day % PRIMES.length], spot: 'npc', look: randomLookSeed(G.S.day),
       talk: () => ({ text: 'You run a small business? We always need small business partners for our subcontracting goals. Let us talk.', choices: [{ label: 'Pitch your company', fn: () => doAction('network') }] }) });
     return { acts: { tm0: workout, tm1: workout, tm2: workout, tm3: workout, rack: { label: 'Squat rack', fn: () => UI.showDialog({ name: 'Squat rack', role: 'Free weights', text: 'A workout is three exercises. Each one is a quick timing game, and your form decides how much fitness you earn.', choices: [{ label: 'Start with squats', fn: () => UI.openGym('gym', 'squat') }, { label: 'Start with deadlifts', fn: () => UI.openGym('gym', 'dead') }, { label: 'Pick exercises', fn: () => UI.openGym('gym') }, { label: 'Power lift challenge (30 min)', fn: () => UI.openMinigame('lift') }] }) }, bench: { label: 'Bench press', fn: () => UI.openGym('gym', 'bench') } }, npcs };
+  },
+  restaurant: (d) => {
+    const S = G.S, h = S.hour, nm = (S as any).restName || 'the restaurant';
+    const host = () => { const m = restaurantMenu(); return { text: m.text || `Welcome to ${nm}. Table for one, or are you meeting someone?`, choices: m.choices }; };
+    const npcs: any[] = [
+      { name: randomNameSeed(S.day * 3 + 101), role: 'Host', spot: 'host', r: 1.6, look: { ...randomLookSeed(S.day * 3 + 101), outfit: 'Suit', outfitColor: '#1d1f24' }, talk: host },
+      { name: randomNameSeed(S.day * 3 + 103), role: 'Bartender', spot: 'bartender', r: 1.9, look: { ...randomLookSeed(S.day * 3 + 103), outfit: 'Polo', outfitColor: '#2b2b2b' },
+        talk: () => ({ text: pick(['Half the deals in this town get closed on these stools.', 'You look like you just lost a recompete. First one is on the house. Kidding.', 'A program manager left a capture plan on that stool last week. I shredded it. Professionally.']), choices: [] }) },
+      { name: randomNameSeed(S.day * 3 + 107), role: 'Server', spot: 'waiter', look: { ...randomLookSeed(S.day * 3 + 107), outfit: 'Polo', outfitColor: '#1d1f24' }, talk: () => ({ text: 'The host will seat you. The crab cakes are the move today.', choices: [] }) },
+    ];
+    // diners: packed at lunch and dinner, a few in between
+    const rush = (h >= 11.5 && h < 14) || (h >= 18 && h < 21), n = rush ? 13 : h >= 21 ? 4 : 3;
+    const seats = ['d0a', 'd0b', 'd1c', 'd1d', 'b0a', 'b0b', 'd2a', 'd2d', 'd3a', 'd3b', 'b2a', 'b2b', 'd3c', 'b1a', 'd2b', 'd0c'];
+    const LINES = ['They moved the award date again. Third time.', 'If this recompete goes sideways I am moving to Montana.', 'Our CO actually answered an email in under a day. Write that down.', 'Do not order the fish on a Monday. Trust me.', 'We are teaming with them on the Navy bid. Do not tell anyone.', 'My kid thinks I sell "clearances". Close enough.'];
+    seats.slice(0, n).forEach((sp, k) => { if (!d.spots[sp]) return; const sd = S.day * 13 + k * 7 + 41;
+      npcs.push({ name: randomNameSeed(sd), role: k % 3 ? 'Diner' : 'Program manager', spot: sp, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
+    return { acts: { bar: { label: 'Sit at the bar', fn: () => UI.showDialog({ name: 'Bar', role: nm, text: 'The bartender slides a menu over. Eat here, or find a table with the host.', choices: [{ label: 'Eat at the bar ($18.75)', fn: () => { A.doAction('eat'); UI.afterAction(); } }] }) }, host: { label: 'Talk to the host', fn: () => { const m = host(); UI.showDialog({ name: 'Host', role: nm, text: m.text, choices: m.choices }); } } }, npcs };
   },
   coffee: (d) => {
     const npcs = [
@@ -459,7 +476,7 @@ export function enterScene(id, sx, sy) {
   else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
   else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
   W.fade = 1;
-  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : d.name;
+  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : d.name;
 }
 export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
 
