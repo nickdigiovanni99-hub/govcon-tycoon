@@ -5,6 +5,7 @@ import { offboard } from './people';
 import { G, log, toast, money } from './ctx';
 import { promoTitle } from './roles';
 import type { Person } from '../core/state';
+import { hasAmenity } from './amenities';
 import { titleOf, staffChanged } from './derived';
 import { nextLevel, titlesFor } from '../config/positions';
 
@@ -77,6 +78,8 @@ export function weeklyPolitics() {
     const ta = traitOf(a), tb = traitOf(b);
     let d = rng.range(-6, 9);
     for (const t of [ta, tb]) { if (t === 'teamPlayer' || t === 'mentor') d += 5; if (t === 'hothead') d -= 9; if (t === 'gossip') d *= 1.6; if (t === 'loner') d *= 0.4; }
+    // Coffee-break chats: two people who both come in get to know each other faster (more with a coffee bar or lounge).
+    if (S.office !== 'home' && a.mode !== 'remote' && b.mode !== 'remote' && d > -3) d += 2 + (hasAmenity('coffee') ? 1.5 : 0) + (hasAmenity('lounge') ? 1.5 : 0);
     if (ta === 'perfectionist' && b.skill < a.skill - 2) d -= 6;
     if (ta === 'ambitious' && tb === 'ambitious') d -= 5;
     let bd = bonds().find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id));
