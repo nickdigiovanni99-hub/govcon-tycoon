@@ -946,7 +946,7 @@ const VIEWS = {
         <div class="acts payrow">${[1000, 5000, 25000, 100000].map(v => btn('Pay yourself ' + moneyShort(v), 'payme', v, '', S.cash < v)).join(' ')}</div>
         ${(S.plog || []).length ? `<table class="fin"><tbody>${S.plog.slice(-6).reverse().map(t => `<tr><td>${day(t.d)}</td><td>${esc(t.m)}</td><td class="num ${t.amt < 0 ? '' : 'good'}">${usd(t.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</section>
       <div class="cols"><section class="card me"><canvas width="340" height="440" data-look="me" class="portrait"></canvas>
-        <div><h2>Skills</h2>${Object.keys(SKILL_NAMES).map(k => `<div class="skill"><span>${SKILL_NAMES[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? 'on' : ''}"></i>`).join('')}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div><div class="perks">${A.perksFor(k).map(pk => `<span class="perk ${p.skills[k] >= pk.at ? 'on' : ''}" title="${esc(pk.text)}"><b>${pk.at}</b>${esc(pk.name)}</span>`).join('')}</div>`).join('')}
+        <div><h2>Skills</h2>${Object.keys(SKILL_NAMES).map(k => `<div class="skill"><span>${SKILL_NAMES[k]}</span><div class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < p.skills[k] ? 'on' : ''}"></i>`).join('')}</div><small>${Math.round(p.xp[k])}/${p.skills[k] * 30} XP</small></div><div class="perks">${A.perksFor(k).map(pk => `<span class="perk ${A.hasPerk(pk.id) ? 'on' : ''}" title="${esc(pk.text)}${p.skills[k] < pk.at && A.careerPicked(pk.id) ? ' (unlocked early with a career pick)' : ''}"><b>${p.skills[k] < pk.at && A.careerPicked(pk.id) ? '★' : pk.at}</b>${esc(pk.name)}</span>`).join('')}</div>`).join('')}
         <p class="sub">Skills grow with practice and courses. Each one unlocks a perk at levels 3, 6 and 9: hover a perk to see what it does.</p>
         <p class="sub">Perk: ${bg.perk}.</p>
         <h2 class="mt">Fitness</h2><p class="sub">Max energy ${S.maxEnergy}. Fitness ${S.fitness.toFixed(1)}, workout streak ${S.streak || 0} day${S.streak === 1 ? '' : 's'}. ${nx ? `Reach fitness ${nx.at} for ${nx.energy} max energy.` : 'Peak conditioning.'} Streaks of 3 and 14 days count extra; two days off and fitness starts to slip.</p>
@@ -1039,6 +1039,7 @@ export function onDeskClick(ev) {
   if ((UI as any).propAct && (UI as any).propAct(a, id, b)) { afterAction(); return; } // proposal pages and crews (os-proposals.ts)
   if ((UI as any).hireAct && (UI as any).hireAct(a, id, b)) { afterAction(); return; } // hiring menu and leadership (os-hire.ts)
   switch (a) {
+    case 'cpick': { const r = A.pickCareerPerk(id); if (r) A.toast(r, 'bad'); else { const p = A.PERKS.find(x => x.id === id); A.toast(`Perk unlocked: ${p.name}`, 'trophy' as any); } renderDesk(); return; }
     case 'dashedit': DASH_EDIT = !DASH_EDIT; renderDesk(); return;
     case 'dashhide': { const h = dashHidden(), k = id; localStorage.setItem('govcon-dash-hide', JSON.stringify(h.includes(k) ? h.filter(x => x !== k) : [...h, k])); renderDesk(); return; }
     case 'app': APP = id; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; if (osOn()) { (UI as any).osOpenDesk(id); return; } paneTop(); break;
@@ -1254,6 +1255,7 @@ function careerCard() {
   return `<section class="card career" id="career"><div class="ctier"><b>${esc(t.name)}</b><span class="sub">Career level ${x.lvl} · ${x.xp} of ${x.need} XP${sk.now ? ` · ${sk.now}-week sweep streak` : ''}</span></div>
     <div class="cbar" title="${x.xp} of ${x.need} XP"><i style="width:${(x.xp / x.need * 100).toFixed(1)}%"></i></div>
     ${nx ? `<p class="sub">Next tier: <b>${esc(nx.name)}</b> (${prog}% there)</p><ul class="needs">${needs.map(n => `<li class="${n.p >= 1 ? 'ok' : ''}">${n.p >= 1 ? '✓ ' : ''}${esc(n.label)}<small>${esc(n.have)}</small></li>`).join('')}</ul>` : '<p class="sub">You are at the top. Keep the streak going.</p>'}
+    ${A.careerPicksLeft() > 0 ? `<div class="cpick"><h3>Career pick: unlock a perk early</h3><p class="sub">Reaching ${esc(t.name)} earned you ${A.careerPicksLeft() === 1 ? 'a pick' : `${A.careerPicksLeft()} picks`}. Choose any founder perk you have not unlocked yet. It is yours for good.</p><div class="cpick-l">${A.PERKS.filter(p => !A.hasPerk(p.id)).map(p => btn(`${esc(p.name)}<small>${esc(p.text)}</small>`, 'cpick', p.id, 'sm ghost')).join('')}</div></div>` : ''}
     <h3>This week's challenges</h3><div class="chal">${ch.map(c => { const p = A.challengeProgress(c); return `<div class="${c.done ? 'done' : ''}"><span>${esc(c.text)}</span><small>${c.done ? 'Done' : `${p}/${c.goal} · +${c.xp} XP`}</small><div class="cbar"><i style="width:${Math.min(100, p / c.goal * 100)}%"></i></div></div>`; }).join('') || '<p class="sub">New challenges arrive Monday.</p>'}</div>
     <p class="sub" style="margin-top:8px">Clear all three for a sweep: contacts, reputation and bonus XP, and a bigger XP multiplier each week in a row.</p></section>`;
 }

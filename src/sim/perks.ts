@@ -20,5 +20,15 @@ export const PERKS: Perk[] = [
   { id: 'magnet', skill: 'lead', at: 6, name: 'Talent magnet', text: 'Job postings attract applicants 20% faster.' },
   { id: 'delegator', skill: 'lead', at: 9, name: 'Delegator', text: 'People you send to customer meetings are as effective as you are.' },
 ];
-export const hasPerk = (id: string) => { const p = PERKS.find(x => x.id === id); return !!p && !!G.S && (G.S.player.skills[p.skill] || 0) >= p.at; };
+export const hasPerk = (id: string) => { const p = PERKS.find(x => x.id === id); return !!p && !!G.S && ((G.S.player.skills[p.skill] || 0) >= p.at || careerPicked(id)); };
+/** Perks unlocked early with a career-tier pick (sim/career.ts). */
+export const careerPicked = (id: string) => !!((G.S as any)?.career?.picks || []).includes(id);
+/** Career picks: one for every career tier from Small shop up, spent on any perk you have not unlocked yet. */
+export const careerPicksLeft = () => { const c = (G.S as any)?.career; return c ? Math.max(0, (c.tier || 0) - 2 - (c.picks || []).length) : 0; };
+export function pickCareerPerk(id: string): string {
+  const p = PERKS.find(x => x.id === id); if (!p) return 'No such perk.';
+  if (hasPerk(id)) return 'You already have that perk.';
+  if (careerPicksLeft() <= 0) return 'Reach the next career tier to earn another pick.';
+  const c = (G.S as any).career; (c.picks ||= []).push(id); return '';
+}
 export const perksFor = (k: SkillId) => PERKS.filter(p => p.skill === k);
