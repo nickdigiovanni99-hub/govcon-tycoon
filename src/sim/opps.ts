@@ -142,7 +142,7 @@ export function winBreakdown(opp: Opp, prop: Proposal | null) {
     b.add('Relationship with ' + buyer(opp.office).short, rel(opp.office) * 0.05);
     return b;
   }
-  if (opp.tier === 'to') b.add(`Task order among ${vehicle(opp.vehicle!).name} holders`, T.bonus - W.toPerLogAwardee * Math.log10(vehicle(opp.vehicle!).awardees));
+  if (opp.tier === 'to') b.add(`Task order: about ${toBidders(opp)} of ${vehicle(opp.vehicle!).awardees.toLocaleString()} ${vehicle(opp.vehicle!).name} holders bid`, T.bonus - W.toPerLogAwardee * Math.log10(vehicle(opp.vehicle!).awardees));
   else b.add(T.name + ' competition', T.bonus);
   if (opp.sole) b.add('8(a) sole-source award, no competition', W.soleSource);
   if (!isSmall() && (opp.tier === 'fo' || opp.tier === 'to')) {
@@ -254,6 +254,8 @@ export function largestReference() {
   return m;
 }
 export const winChance = (opp: Opp, prop: Proposal | null) => Math.round(winBreakdown(opp, prop).clamped(B.win.min, B.win.max));
+/** Fair opportunity: only some holders bother to bid on a given task order (stable per order, more on big ones). */
+export function toBidders(o: Opp) { let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) | 0; const n = vehicle(o.vehicle!).awardees; return Math.max(2, Math.min(n, 3 + (Math.abs(h) % 6) + Math.round(Math.log10(Math.max(1, o.value / 1e5)) * 2))); }
 export function canBid(opp: Opp) {
   const S = G.S;
   if (opp.stage !== 'rfp') return opp.stage === 'forecast' ? 'Still a forecast. Do capture work until the RFP drops.' : 'Sources sought stage. Answer the RFI; the RFP comes later.';
