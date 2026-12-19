@@ -102,7 +102,8 @@ export function addXp(n: number, why: string) {
 const ACT_XP: Record<string, number> = { meet: 14, zoom: 8, rfi: 12, solution: 16, visit: 8, lunch: 10, research: 6, scan: 4, writeProp: 10, review: 12, qa: 8, network: 8, mixer: 10, industryDay: 12,
   teaming: 10, partner: 12, host: 14, interview: 6, workout: 6, clubWorkout: 6, course: 10, deliver: 8, compIntel: 8, teamUp: 10, keyPerson: 8, soleSource: 14, talk: 4 };
 const CNT_KEY: Record<string, string> = { qgSharp: 'sharp', meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network',
-  partner: 'partner', host: 'partner', teaming: 'partner', workout: 'gym', clubWorkout: 'gym', course: 'learn', talk: 'talk', interview: 'interview' };
+  partner: 'partner', host: 'partner', teaming: 'partner', workout: 'gym', clubWorkout: 'gym', course: 'learn', talk: 'talk', interview: 'interview',
+  research: 'intel', compIntel: 'intel', scan: 'scan', deliver: 'deliver', qa: 'qa', socialize: 'social', teamUp: 'team', keyPerson: 'team' };
 export function careerAct(name: string) {
   const x = ACT_XP[name]; if (x) addXp(x, '');
   const k = CNT_KEY[name]; if (k) { const c = car(); c.cnt[k] = (c.cnt[k] || 0) + 1; }
@@ -128,6 +129,14 @@ const DEFS: Def[] = [
   { id: 'talk', key: 'c:talk', text: n => `Check in with ${n} of your people`, n: () => 2 + G.rng.int(0, 2), xp: 50, ok: () => G.S.employees.length > 1 },
   { id: 'promo', key: 'x:promos', text: n => n > 1 ? `Promote ${n} people who have outgrown their roles` : 'Promote someone who has outgrown their role', n: () => Math.min(2, G.S.employees.filter((e: any) => e.ready != null && !e.cof && !promoBlock(e)).length), xp: 100, ok: () => G.S.employees.some((e: any) => e.ready != null && !e.cof && !promoBlock(e)) },
   { id: 'mentor', key: 'x:pairsMade', text: () => 'Pair a junior or intern with a mentor (Team, skill column)', n: () => 1, xp: 80, ok: () => G.S.employees.some((e: any) => ['intern', 'junior'].includes(e.level) && !e.mentor && mentorChoices(e, 1).length) },
+  { id: 'intel', key: 'c:intel', text: n => `Research ${n} customer offices or competitors`, n: () => 2 + G.rng.int(0, 1), xp: 60 },
+  { id: 'scan', key: 'c:scan', text: n => n > 1 ? `Scan SAM for new work ${n} times` : 'Scan SAM for new work', n: () => 1 + G.rng.int(0, 2), xp: 40, ok: () => G.S.registered },
+  { id: 'deliver', key: 'c:deliver', text: n => `Put in ${n} hands-on days on your contracts`, n: () => 2 + G.rng.int(0, 1), xp: 70, ok: () => G.S.contracts.length > 0 && G.S.employees.length < 12 },
+  { id: 'qa', key: 'c:qa', text: () => 'Send the contracting officer questions on an open RFP', n: () => 1, xp: 60, ok: () => G.S.opps.some(o => o.stage === 'rfp') },
+  { id: 'interview', key: 'c:interview', text: n => `Interview ${n} candidates`, n: () => 2 + G.rng.int(0, 1), xp: 60, ok: () => G.S.reqs.some(r => r.applicants.length > 0) },
+  { id: 'social', key: 'c:social', text: () => 'Spend some time with your team', n: () => 1, xp: 50, ok: () => G.S.employees.length > 2 },
+  { id: 'team', key: 'c:team', text: () => 'Line up a teaming partner or key person for a bid', n: () => 1, xp: 70, ok: () => G.S.opps.some(o => o.stage === 'rfp') },
+  { id: 'record', key: 'x:qgRecs', text: () => 'Set a new office record in a quick game', n: () => 1, xp: 80, ok: () => { const f = (globalThis as any).__qgSkipping; return !!f && !f(); } },
   { id: 'learn', key: 'c:learn', text: () => 'Take a course', n: () => 1, xp: 60 },
   { id: 'tool', key: 's:tools', text: () => ((G.S.stats as any).tools ? 'Install another software tool from Depot' : 'Install your first software tool from Depot'), n: () => 1, xp: 70, ok: () => APPS.some(a => !appOwned(a.id) && !appBlock(a) && appUsage(a.id).adoption >= 0.5 && appMonthly(a) * 12 + (a.price || 0) < ttm() * 0.01 + 1500) },
 ];
