@@ -53,10 +53,10 @@ export function careerNeeds(t = nextCareerTier()): { label: string; have: string
   const S = G.S, n = t.need, out: { label: string; have: string; p: number }[] = [];
   const short = (v: number) => v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `$${Math.round(v / 1e3)}k`;
   if (t.id === 'vendor') { out.push({ label: 'Register in SAM', have: S.registered ? 'done' : 'not yet', p: S.registered ? 1 : 0 }); out.push({ label: 'Submit a bid', have: `${S.stats.bids}`, p: S.stats.bids > 0 ? 1 : 0 }); }
-  if (n.wins) out.push({ label: `Win ${n.wins} contract${n.wins > 1 ? 's' : ''}`, have: `${S.stats.wins}`, p: Math.min(1, S.stats.wins / n.wins) });
-  if (n.ttm) { const v = ttm(); out.push({ label: `${short(n.ttm)} revenue over 12 months`, have: short(v), p: Math.min(1, v / n.ttm) }); }
-  if (n.heads) out.push({ label: `${n.heads} employees`, have: `${S.employees.length}`, p: Math.min(1, S.employees.length / n.heads) });
-  if (n.pp) { const v = pastPerfCount(); out.push({ label: `${n.pp} past performances`, have: `${v}`, p: Math.min(1, v / n.pp) }); }
+  if (n.wins) out.push({ label: `Win ${n.wins} contract${n.wins > 1 ? 's' : ''}`, have: `${S.stats.wins} so far`, p: Math.min(1, S.stats.wins / n.wins) });
+  if (n.ttm) { const v = ttm(); out.push({ label: `${short(n.ttm)} revenue over 12 months`, have: `now ${short(v)}`, p: Math.min(1, v / n.ttm) }); }
+  if (n.heads) out.push({ label: `${n.heads} employees`, have: `${S.employees.length} now`, p: Math.min(1, S.employees.length / n.heads) });
+  if (n.pp) { const v = pastPerfCount(); out.push({ label: `${n.pp} past performances`, have: `${v} so far`, p: Math.min(1, v / n.pp) }); }
   if (n.prime) { const v = primeWins(); out.push({ label: 'Win a contract as the prime', have: v ? 'done' : 'not yet', p: v ? 1 : 0 }); }
   return out;
 }
