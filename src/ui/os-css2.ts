@@ -8,6 +8,9 @@ const W2 = {
   blueprint: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><pattern id="s" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#fff" stroke-opacity=".07"/></pattern><pattern id="b" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#fff" stroke-opacity=".16"/></pattern></defs><rect width="1600" height="1000" fill="#17458f"/><rect width="1600" height="1000" fill="url(#s)"/><rect width="1600" height="1000" fill="url(#b)"/><g fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"><path d="M900 760h520M940 760V520h440v240M940 520l220-130 220 130M1000 760V580M1070 760V580M1140 760V580M1210 760V580M1280 760V580M1350 760V580M980 580h380M1160 390v-70M1130 320h60"/><path d="M880 800h560" stroke-dasharray="8 8" stroke-opacity=".45"/><path d="M940 840h440M940 830v20M1380 830v20" stroke-opacity=".45" stroke-width="1.4"/></g><circle cx="1160" cy="470" r="26" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"/></svg>`),
 };
 export const OS_CSS2 = `
+/* the game HUD above already shows the clock, date and energy: do not repeat them in the menubar */
+.os-bar .os-clock,.os-bar .os-stat .os-bat,.os-bar .os-stat small{display:none}
+
 /* ---------- layout: the dock can sit on three edges or hide ---------- */
 .os{--dk:74px;--os-acc:#2f6fed;--os-sel:color-mix(in srgb,var(--os-acc) 15%,var(--os-wb));--os-ring:color-mix(in srgb,var(--os-acc) 55%,transparent);--os-spd:1;--os-glassa:1;--os-sh1:0 1px 2px rgba(3,10,25,.16),0 4px 14px -4px rgba(3,10,25,.28);--os-sh2:0 2px 6px rgba(3,10,25,.2),0 18px 46px -12px rgba(3,10,25,.5);--os-pop:light-dark(rgba(252,253,255,.94),rgba(24,34,54,.94));grid-template-rows:32px minmax(0,1fr)}
 .os[data-dsz=s]{--dk:62px}.os[data-dsz=l]{--dk:88px}
