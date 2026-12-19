@@ -16,6 +16,10 @@ export interface Legacy {
   carry?: { rel: Record<string, number>; prel: Record<string, number>; net: Record<string, number>; rep: number; personal: number; skills: any; xp: any; clearance: string; look: any; name: string; bg: string; proceeds: number; ownedYears: number; epoch: number };
   nonCompete?: { buyer: string; agencies: string[]; until: number; years: number };
   earn?: { buyer: string; total: number; paid: number; n: number; next: number };
+  /** Achievements earned at any company you founded: id -> the company it was first earned with. */
+  trophies?: Record<string, string>;
+  /** Personal bests that follow the founder: minigame best runs and driving par records. */
+  bests?: { mg?: any; drv?: any };
 }
 const yearOf = (day: number) => gameDate(day).getFullYear();
 export const legacy = (): Legacy | undefined => (G.S as any)?.legacy;
@@ -54,6 +58,9 @@ export function recordExit(sum: any) {
   // the people you would hire again
   const keep = (S.employees as Person[]).filter(e => !(e as any).cof && ['manager', 'director', 'vp', 'svp', 'c'].includes(e.level) && e.skill >= 6).sort((a, b) => b.skill - a.skill).slice(0, 6);
   L.alumni = [...(L.alumni || []), ...keep.map(e => ({ name: e.name, look: e.look, fn: e.fn, level: e.level, title: e.title, skill: e.skill, clearance: e.clearance, was: e.title || e.fn, company: sum.company }))].slice(-12);
+  // trophies and personal bests follow the founder from company to company
+  L.trophies ||= {}; for (const id of Object.keys(S.achievements || {})) L.trophies[id] ||= sum.company;
+  L.bests = { mg: JSON.parse(JSON.stringify(S.mg || {})), drv: JSON.parse(JSON.stringify(S.drvRec || {})) };
   L.nonCompete = { buyer: sum.buyer, agencies: sum.agencies || [], until: 0, years: sum.nonCompete || 3 };
   L.earn = sum.earnMine > 0 ? { buyer: sum.buyer, total: sum.earnMine, paid: 0, n: 0, next: 0 } : undefined;
 }
@@ -84,6 +91,8 @@ export function applyLegacy(S: GameState, L: Legacy) {
     s.plife = life;
   }
   s.legacy.alumniSeen = {};
+  if (L.bests?.mg) s.mg = { ...L.bests.mg, ...(s.mg || {}) };
+  if (L.bests?.drv) s.drvRec = { ...L.bests.drv, ...(s.drvRec || {}) };
   log(`Your new company starts with ${money(S.cash)} from your last exit, a reputation of ${S.rep}, and the people who still take your calls.`, 'big');
 }
 
@@ -115,4 +124,10 @@ export function dailyLegacy() {
 export function legacyJobs(): { title: string; org: string; from: number; to: number | null }[] {
   const L = legacy(); if (!L?.companies?.length) return [];
   return L.companies.slice().reverse().map(r => ({ title: 'Founder and CEO', org: `${r.company} (sold to ${r.buyer})`, from: r.foundedYear, to: Math.round(r.foundedYear + r.years) }));
+}
+
+/** Achievements from companies you founded before this one (not yet earned here). */
+export function pastTrophies(): { id: string; company: string }[] {
+  const T = legacy()?.trophies || {}, now = G.S.achievements || {};
+  return Object.entries(T).filter(([id]) => !now[id]).map(([id, company]) => ({ id, company }));
 }
