@@ -47,6 +47,7 @@ export * from './sim/delegate';
 export * from './sim/partners';
 export * from './sim/hosting';
 export * from './sim/travel';
+export * from './sim/reviews';
 export * from './sim/carcare';
 export * from './sim/dealer';
 export * from './sim/driving';

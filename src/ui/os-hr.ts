@@ -115,7 +115,7 @@ function overView(w) {
   h += `<div class="hr-tier">${A.TIER_NAME.map((n, i) => `<div class="${i < org.tier ? 'done' : i === org.tier ? 'cur' : ''}"><b>${esc(n)}</b><p>${['Background checks, orientation and offboarding wait for you.', 'Paperwork runs itself: checks ordered the day an offer is accepted, access revoked the day someone leaves.', 'Retention programs and attrition analytics. HR makes the probation calls you leave open.', 'Policy management: remote work, PTO and a code of conduct.'][i]}</p></div>`).join('')}</div>`;
   if (todo.length || dec.length) h += banner('warn', IC.flow, `${todo.length + dec.length} HR task${todo.length + dec.length > 1 ? 's' : ''} waiting on you`, `${todo.slice(0, 3).map(t => esc(t.what)).join('. ')}${todo.length > 3 ? `, and ${todo.length - 3} more` : ''}${dec.length ? `${todo.length ? '. ' : ''}${dec.length} decision${dec.length > 1 ? 's' : ''}` : ''}.`,
     `${todo.length ? `<button class="obtn pri" data-os="hrchore">Do the paperwork now</button>` : ''}<button class="obtn" data-os="hrtab" data-v="flow">Open workflows</button>`);
-  h += `<div class="ocols2"><section class="ocard"><div class="hr-score">${ring(E.score)}<div><h2>${esc(E.label)}</h2><p>Average morale across ${E.n} ${E.n === 1 ? 'person' : 'people'}${E.n < S.employees.length ? ' (a sample)' : ''}. Under about ${A.BALANCE.people.quitBelow}, people start to leave, and under 35 they do less on contracts, and do it less carefully.</p></div></div>
+  h += `<div class="ocols2"><section class="ocard"><div class="hr-score">${ring(E.score)}<div><h2>${esc(E.label)}</h2><p>Average morale across ${E.n} ${E.n === 1 ? 'person' : 'people'}${E.n < S.employees.length ? ' (a sample)' : ''}. Output rises and falls with morale, and below about 55 people start looking elsewhere: the lower it goes, the more of them leave.</p></div></div>
     <h2 style="margin-top:16px">What drives it</h2>${divBars(E.drivers.map(d => ({ l: d.d, v: d.v })))}</section>
     <section class="ocard"><h2>Biggest lines in the morale target</h2><p class="sub">Average across everyone. Hover the People app's morale numbers for one person's full list.</p><div class="hr-parts">${E.top.slice(0, 10).map(x => `<div><span>${esc(x.l)}${x.share < 0.95 ? ` <small style="color:var(--os-mut)">(${Math.round(x.share * 100)}% of staff)</small>` : ''}</span><b class="${x.v < 0 ? 'neg' : 'pos'}">${sgn(x.v)}</b></div>`).join('') || '<div><span>Nothing yet</span><b>0</b></div>'}</div></section></div>`;
   return h;
@@ -174,12 +174,27 @@ function dots(ppl, X) {
     const tip = a.length === 1 ? `${e.name}: ${A.money(e.salary)}, ${Math.round(c * 100)}% of market${e.clearance !== 'None' ? ' (' + e.clearance + ')' : ''}` : `${a.length} people at ${A.money(e.salary)}: ${a.slice(0, 3).map(x => x.name).join(', ')}${a.length > 3 ? ' and others' : ''}. ${Math.round(c * 100)}% of market on average.`;
     return `<i class="dot ${lo ? 'lo' : ''}" style="left:${X(e.salary)}%" data-tip="${esc(tip)}"></i>${a.length > 1 ? `<em class="dn" style="left:${X(e.salary)}%">${a.length}</em>` : ''}`; }).join('');
 }
+function reviewCard(w) {
+  const rv = A.review(), S = G.S; if (!rv) return '';
+  if (rv.done) return S.day - rv.done < 45 ? `<section class="ocard"><h2>${rv.year} reviews</h2><p class="sub">Approved ${day(rv.done)}. Next cycle opens Dec 1.</p></section>` : '';
+  const sm = A.reviewSummary(), byE = new Map(S.employees.map(e => [e.id, e]));
+  const rows = rv.rows.filter(r => byE.has(r.eid)).sort((a, b) => b.r - a.r || b.pct - a.pct), lim = w.sub.revAll ? rows.length : 24;
+  const dist = [5, 4, 3, 2, 1].map(r => `<span class="otag ${r >= 4 ? 'good' : r <= 2 ? 'bad' : ''}">${A.RATING[r]}: ${sm.dist[r]}</span>`).join(' ');
+  const sel = (r) => `<select data-os-change="hrrate" data-k="${r.eid}" aria-label="Rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${n === r.r ? 'selected' : ''}>${n} · ${A.RATING[n]}</option>`).join('')}</select>`;
+  return `<section class="ocard" style="border:1px solid var(--gold,#c9a23a)"><h2>${rv.year} annual reviews</h2>
+    <p class="sub">Ratings come from how each person did this year: morale, their contract's CPARS, growth on the job and recognition. Change any rating, set the merit budget, then approve. Ones go on a performance plan. If you don't approve by Jan 31, the reviews go out as proposed.</p>
+    <p style="margin:8px 0">${dist}</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"><b>Merit budget</b>${[0, 2, 3, 4, 5].map(b => `<button class="obtn ${rv.budget === b ? 'pri' : ''}" data-os="hrmerit" data-v="${b}">${b}%</button>`).join('')}<span class="sub">Raises cost ${usd(sm.cost)} a year</span><span style="flex:1"></span><button class="obtn pri" data-os="hrrevok">Approve ${sm.n} reviews</button></div>
+    <table class="otbl"><tbody>${rows.slice(0, lim).map(r => { const e = byE.get(r.eid); return `<tr><td><b>${esc(e.name)}</b><small style="display:block">${esc(A.titleOf(e))}${e.pip ? ' · on a performance plan' : ''}</small></td><td>${sel(r)}</td><td class="num">${r.pct ? '+' + (r.pct * 100).toFixed(1) + '%' : 'No raise'}</td><td class="num">${usd(Math.round(e.salary * (1 + r.pct)))}</td></tr>`; }).join('')}</tbody></table>
+    ${rows.length > lim ? `<button class="obtn" data-os="hrrevall">Show all ${rows.length}</button>` : ''}</section>`;
+}
 function compView(w) {
   const S = G.S, gs = groups(), C = A.comp(), L = A.hoursLen(), ot = A.otHours(), dept = w.sub.dept || 'all';
   const shown = gs.filter(g => dept === 'all' || (A.DEPARTMENTS.find(d => d.id === dept)?.fns || []).includes(g.fn));
   let h = `<div class="ohero"><div><h1>Compensation</h1><p>Pay against the market for each title, and how each position is paid. Under about 88% of market, morale drops and recruiters start calling your people; over market costs margin.</p></div>
     <select data-os-change="hrdept" aria-label="Department"><option value="all">All departments</option>${A.DEPARTMENTS.map(d => `<option value="${d.id}" ${dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
   const ppl = S.employees.filter(e => !e.cof), under = ppl.filter(e => A.compa(e) < 0.88).length, avgC = ppl.length ? ppl.reduce((a, e) => a + A.compa(e), 0) / ppl.length : 1, adj = A.adjustPlan(0.95);
+  h += reviewCard(w);
   h += `<div class="okpis"><div class="okpi"><span>Average pay vs market</span><b>${Math.round(avgC * 100)}%</b><small>of the market midpoint</small></div><div class="okpi"><span>Under 88% of market</span><b>${under}</b><small>morale and flight risk</small></div>
     <div class="okpi"><span>Office day</span><b>${L} h</b><small>${ot ? `${ot} overtime hours a week for non-exempt staff` : 'No overtime'}</small></div><div class="okpi"><span>Bring everyone to 95%</span><b>${short(adj.cost)}</b><small>a year, ${adj.list.length} ${adj.list.length === 1 ? 'person' : 'people'}</small></div></div>`;
   // benchmark chart
@@ -287,7 +302,7 @@ function hrParts(w) {
   injectCss('os-hr-css', CSS);
   const S = G.S; if (!S) return { main: '' };
   const tab = w.sub.tab || 'over', tier = A.hrTier(), E = A.engagement(), todo = A.lifeWork().length + A.life().dec.length;
-  const cnt = { flow: todo };
+  const rvo = A.review(), cnt = { flow: todo, comp: rvo && !rvo.done ? 1 : 0 };
   const side = `<p class="oside-h">HR</p>${TABS.map(([k, l, g, need]) => `<button class="oside-i ${tab === k ? 'on' : ''}" data-os="hrtab" data-v="${k}" aria-current="${tab === k}">${ic(g)}<span>${l}</span>${tier < need ? `<span class="hr-lk">${ic(IC.lock)}</span>` : cnt[k] ? `<b class="ocnt" style="background:var(--os-acc);color:#fff">${cnt[k]}</b>` : ''}</button>`).join('')}
     <div class="oside-meter"><small>Engagement</small><div style="display:flex;align-items:center;gap:8px"><b style="font:700 20px var(--serif)">${E.score}</b><small>${esc(E.label)}</small></div><span class="obar ${E.score < 50 ? 'bad' : ''}"><i style="width:${E.score}%"></i></span><small>Fringe <b style="color:var(--ink)">${pct1(A.fringeRate())}</b></small></div>`;
   const V = { over: overView, ben: benView, perks: perksView, comp: compView, flow: flowView, ret: retView, ana: anaView, pol: polView }[tab] || overView;
@@ -298,6 +313,10 @@ function hrParts(w) {
 function hrCmd(w, c, v, el) {
   switch (c) {
     case 'hrtab': w.sub.tab = v; w.scrollTop = true; return true;
+    case 'hrmerit': return run(A.setMeritBudget(+v));
+    case 'hrrate': return run(A.setRating(el.dataset.k, +v));
+    case 'hrrevok': return run(A.adminTask('Approving annual reviews', 10, 1) || A.approveReviews());
+    case 'hrrevall': w.sub.revAll = 1; return true;
     case 'hrhealth': return run(A.setPlan('health', v));
     case 'hrvest': return run(A.setPlan('vest', v));
     case 'hrplan': return run(A.setPlan(el.dataset.k, +v));

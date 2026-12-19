@@ -20,6 +20,7 @@ import { dailyCapture, dailyFiscal } from './capture';
 import { updateMaxEnergy } from './actions';
 import { dailyAcq } from './office';
 import { monthClose, dailyFinance } from './finance';
+import { dailyReviews } from './reviews';
 import { monthlyGrowth } from './growth';
 import { checkAchievements } from './achievements';
 import { closeWellbeingDay } from './wellbeing';
@@ -73,7 +74,7 @@ export function sleep(passedOut = false) {
   S.energy = Math.max(10, Math.min(S.maxEnergy, n.energy - burnHit + (home ? Math.round(comfortEnergy() * 0.5) : 0)));
   if (!passedOut) logNight(n.night, n.notes);
   if (!bed && !passedOut) log('No bed at home: you slept on the floor. Buy one in build mode.', 'bad');
-  dailySeat();
+  dailySeat(); dailyReviews();
   if (passedOut) log('You fell asleep at your desk at 2 AM. You wake up wrecked.', 'bad');
   if ((S.day - 1) % T.monthDays === 0) { monthClose(); monthlyGrowth(); }
   checkAchievements(); syncSeed(); changed();

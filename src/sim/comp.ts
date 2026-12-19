@@ -79,14 +79,14 @@ export function typeMorale(e: Person): [string, number] | null {
 export function typeAccept(r: { fn: Person['fn']; level: string; title?: string }) { const t = payType(r as any); return t.h && !['intern', 'junior', 'mid'].includes(r.level) ? -0.15 : 0; }
 
 // ---------- raises ----------
-export function giveRaise(eid: string, pct: number, why = 'Raise'): string {
+export function giveRaise(eid: string, pct: number, why = 'Raise', quiet = false): string {
   const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return 'Gone.';
   if ((e as any).cof) return 'Co-founder pay is set in the Co-founders app.';
   const to = pct > 0 ? Math.round(e.salary * (1 + pct) / 1000) * 1000 : Math.max(e.salary, Math.round(marketMid(e.fn, e.level, e.clearance) / 1000) * 1000);
   if (to <= e.salary) return `${e.name} is already at or above market.`;
   recordRaise(e, to, why);
   e.morale = Math.min(100, e.morale + Math.min(10, 2 + (to / e.salary - 1) * 80));
-  log(`${why}: ${e.name} now earns ${money(to)}.`, 'good');
+  if (!quiet) log(`${why}: ${e.name} now earns ${money(to)}.`, 'good');
   return '';
 }
 function recordRaise(e: Person, to: number, why: string) { const C = comp(); (C.raises ||= []).unshift({ d: G.S.day, eid: e.id, name: e.name, from: e.salary, to, why }); if (C.raises.length > 40) C.raises.length = 40; e.salary = to; }
