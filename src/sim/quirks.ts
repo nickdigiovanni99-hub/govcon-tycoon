@@ -383,6 +383,18 @@ const MORE: QuirkDef[] = [
       { label: 'Cake in the break room', note: '$40.', go: c => { coSpend(40, 'Certification cake'); moraleOf(c.e, 4); return `"CONGRATS ON YOUR CERTIFICTION" (sic). ${first(c.e)} loved it anyway. Morale +4.`; } },
       { label: 'A nice Slack message', note: 'Free.', go: c => { moraleOf(c.e, 1); return `Forty-one emoji reactions. ${first(c.e)} hoped for a little more.`; } },
     ] },
+  { id: 'confask', need: 'emp', title: c => `${first(c.e)} wants to go to a conference`,
+    text: c => `${c.e!.name} found a two-day industry conference at the Mayflower Grand. Passes are $395. They promise to come back with business cards and at least one useful idea.`,
+    choices: [
+      { label: 'Send them', note: '$395. Contacts and a happier employee.', go: c => { coSpend(395, 'Conference pass for staff'); moraleOf(c.e, 6); (G.S as any).contacts = ((G.S as any).contacts || 0) + 3; return `${first(c.e)} came back with 31 business cards, a tote bag and three real contacts. Morale +6.`; } },
+      { label: 'Not this quarter', note: 'Budget is tight.', go: c => { moraleOf(c.e, -3); return `${first(c.e)} watched the livestream at their desk. Morale -3.`; } },
+    ] },
+  { id: 'lunchlearn', need: 'staff', title: () => 'Someone wants to run a lunch-and-learn',
+    text: () => 'A senior engineer offered to teach a lunchtime session on "Cloud migrations that did not end in tears." They need pizza and a conference room.',
+    choices: [
+      { label: 'Buy the pizza', note: '$160 of pizza. People learn things.', go: () => { coSpend(160, 'Lunch-and-learn pizza'); moraleAll(2); return 'Twenty-two people showed up, nineteen stayed awake, and two asked good questions. Morale +2.'; } },
+      { label: 'Bring your own lunch', note: 'Free. Attendance will be lighter.', go: () => { moraleAll(1); return 'Six people came with sad desk salads. It was still pretty good. Morale +1.'; } },
+    ] },
   { id: 'staffwed', need: 'emp', title: c => `${first(c.e)} is getting married`,
     text: c => `${c.e!.name} is getting married next month and just asked for two weeks off for the honeymoon. Half the office already knows the seating chart.`,
     choices: [
