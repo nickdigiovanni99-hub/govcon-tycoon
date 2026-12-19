@@ -134,7 +134,8 @@ function standFor(act: string, id: string) {
     case 'coffee': case 'cake': return 'Drink';
     case 'think': case 'idea': return (h & 1) ? 'Look' : 'Idle';
     case 'cheer': return 'Talk2';
-    default: return 'Idle';
+    // Anyone just standing around gets a personal idle so a room never moves in lockstep; a few glance at their phone.
+    default: return ['Idle', 'Idle2', 'Wait', 'Idle', 'Text', 'Idle2'][(h >>> 3) % 6];
   }
 }
 export class Interior3D {
