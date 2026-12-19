@@ -9,7 +9,7 @@ import { branchSeats, seatsUsed, ttm, addRep, staffChanged } from './derived';
 import { genCandidate, salaryFor } from './people';
 import { checkAchievements } from './achievements';
 import { itJoin } from './itops';
-import { buyer } from './opps';
+import { buyer, genOpp } from './opps';
 
 export function leaseOffice(id: string) {
   const S = G.S, o = OFFICES.find(x => x.id === id)!;
@@ -68,7 +68,7 @@ function payNotes() {
 export function dailyAcq() {
   const S = G.S, A = B.acquisitions;
   if (ttm() >= A.unlockTtm && S.acqTargets.length < A.maxTargets && G.rng.chance(A.spawnChance)) S.acqTargets.push(genAcqTarget());
-  payNotes();
+  payNotes(); dailyInteg();
 }
 /** Buy a firm. With a seller note you pay 70% at close and the rest over 12 months. */
 export function acquire(tid: string, note = false) {
@@ -90,6 +90,7 @@ export function acquire(tid: string, note = false) {
   }
   staffChanged();
   S.pastPerf.push({ title: t.name + ' legacy work', agency: t.agency, rating: 4 });
+  ((S as any).integ ||= []).push({ co: t.name, day: S.day, cul: r.cul || 0, done: [] as string[] });
   if (!t.dd && r.kp) ((S as any).acqEvents ||= []).push({ k: 'kp', co: t.name, day: S.day + 45 });
   if (!t.dd && r.nov) ((S as any).acqEvents ||= []).push({ k: 'nov', co: t.name, c: c.id, day: S.day + 30 });
   S.acqTargets = S.acqTargets.filter(x => x.id !== tid); S.stats.acquisitions++;
@@ -97,3 +98,30 @@ export function acquire(tid: string, note = false) {
   log(`You acquired ${t.name}: ${t.size} people and ${money(t.rev)} in revenue${note ? `, with ${money(t.price - Math.round(t.price * 0.7))} owed to the sellers over 12 months` : ''}.${!t.dd ? ' You skipped diligence, so anything the deck left out is now yours.' : ''}`, 'big'); checkAchievements();
 }
 void LEVELS;
+
+// ---------- integration: six months to make an acquired firm part of yours ----------
+export const INTEG_TASKS: { id: string; name: string; text: string; cost: number; morale: number }[] = [
+  { id: 'payroll', name: 'Move them to your payroll and benefits', text: 'One paycheck, one benefits plan. Nobody likes surprises in their first paystub.', cost: 12000, morale: 4 },
+  { id: 'it', name: 'Migrate laptops, email and accounts', text: 'Their old domain goes dark. Your help desk does the heavy lifting.', cost: 20000, morale: 2 },
+  { id: 'meet', name: 'Hold an all-hands with their team', text: 'You explain what changes and what does not. Mostly what does not.', cost: 5000, morale: 5 },
+  { id: 'pipeline', name: 'Merge their pipeline into your CRM', text: 'Their capture manager brings two warm leads with them.', cost: 4000, morale: 1 },
+];
+export const integrations = (): { co: string; day: number; cul: number; done: string[]; over?: boolean }[] => (G.S as any).integ ||= [];
+export function integrate(co: string, task: string): string {
+  const S = G.S, I = integrations().find(x => x.co === co && !x.over), T = INTEG_TASKS.find(x => x.id === task);
+  if (!I || !T) return 'Nothing to integrate.'; if (I.done.includes(task)) return 'Already done.';
+  if (S.cash < T.cost) return `That costs ${money(T.cost)}.`;
+  post(S, { d: S.day, a: 'fees', pl: -T.cost, cash: -T.cost, m: `Integration, ${co}: ${T.name.toLowerCase()}` });
+  I.done.push(task); const lift = Math.round(T.morale * (1 + I.cul));
+  for (const e of S.employees as any[]) if (e.acqOf === co) e.morale = Math.min(100, e.morale + lift);
+  if (task === 'pipeline') for (let i = 0; i < 2; i++) { const o = genOpp({ stage: 'sources', seen: 'forecast' } as any); o.capture = 15; o.tracked = true; S.opps.push(o); }
+  if (I.done.length === INTEG_TASKS.length) { I.over = true; addRep(2); log(`${co} is fully part of the company now. Their people stopped saying "we" about the old firm.`, 'good'); }
+  else log(`Integration, ${co}: ${T.name.toLowerCase()}. Their people's morale +${lift}.`);
+  staffChanged(); return '';
+}
+/** Daily: an integration left half done after six months costs morale and ends. */
+export function dailyInteg() {
+  const S = G.S;
+  for (const I of integrations()) if (!I.over && S.day - I.day >= 180) { I.over = true; const left = INTEG_TASKS.length - I.done.length;
+    if (left) { for (const e of S.employees as any[]) if (e.acqOf === I.co) e.morale = Math.max(0, e.morale - left * 3); log(`Six months after buying ${I.co}, ${left} integration step${left > 1 ? 's were' : ' was'} never done. Their people still feel like guests.`, 'bad'); } }
+}
