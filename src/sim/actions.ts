@@ -319,6 +319,18 @@ export const ACTIONS: Record<string, ActionFn> = {
     else log('Lots of small talk, nothing concrete. That is networking.');
     gainXP('bd', 5); return '';
   },
+  conference: () => {
+    const S = G.S as any, cost = 395; if (S.confDay === S.day) return 'You already did the conference today. Your badge lanyard needs a rest.';
+    if (S.cash < cost) return 'Conference passes are $395.';
+    const e = spend(A.conference.e, A.conference.h); if (e) return e;
+    charge(cost, 'Industry conference pass'); S.confDay = S.day;
+    const offs = BUYERS.filter(b => b.agency !== 'sled'), seen = new Set<string>(); let intel = '';
+    for (let i = 0; i < 3; i++) { const b = G.rng.pick(offs); if (seen.has(b.id)) continue; seen.add(b.id); addRel(b.id, 2 + S.player.skills.bd * 0.3); if (!intel) { const t = learnIntel(b.id); if (t) intel = ` At the ${b.short} panel:${t}`; } }
+    let lead = '';
+    if (G.rng.chance(0.5 + S.player.skills.bd * 0.03)) { const b = G.rng.pick(offs), o = genOpp({ office: b.id, stage: 'sources', seen: 'forecast' }); o.capture = 10; o.tracked = true; S.opps.push(o); lead = ` A ${b.short} speaker previewed ${o.title}, so it is in your pipeline.`; }
+    S.contacts += 6; gainXP('bd', 12);
+    log(`Industry conference: six new contacts and warmer relationships with ${seen.size} buyer offices.${lead}${intel}`, 'good'); return '';
+  },
   industryDay: (arg) => {
     const S = G.S, C = B.capture, e = spend(A.industryDay.e, A.industryDay.h); if (e) return e;
     const b = BUYERS.find(x => x.id === arg) || G.rng.pick(officesOf(arg!));
@@ -436,7 +448,7 @@ const ACTION_LABELS: Record<string, string> = {
   register: 'Registering in SAM', scan: 'Scanning SAM', research: 'Researching an office', writeProp: 'Writing a proposal', review: 'Running a color team review', qa: 'Writing questions for the CO', deliver: 'Delivering contract work',
   cook: 'Cooking', moveHome: 'Moving house', friendDinner: 'Dinner with friends', life: 'With family and friends', lifeStep: 'Personal life', unwind: 'Unwinding', nap: 'Napping', course: 'Taking a course', books: 'Doing the books', linkedin: 'On LinkedIn', workout: 'Working out', coffee: 'Coffee break', network: 'Networking', partner: 'With a partner executive', drinks: 'Drinks with a friend', fly: 'Traveling', clubWorkout: 'Working out',
   industryDay: 'At an industry day', compIntel: 'Researching the competition', teamUp: 'Negotiating a teaming agreement', talk: 'One-on-one', meet: 'Customer meeting', rfi: 'Writing an RFI response', solution: 'Solutioning', soleSource: 'Pitching a sole source',
-  interview: 'Interviewing', host: 'Hosting a partner at the office', socialize: 'Spending time with your team', teamSocial: 'At the team social', stretch: 'Stretching', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', vehicleProp: 'Writing a vehicle proposal',
+  interview: 'Interviewing', host: 'Hosting a partner at the office', socialize: 'Spending time with your team', teamSocial: 'At the team social', stretch: 'Stretching', minigame: 'Taking a break', visit: 'Visiting an agency', zoom: 'On a video call', lunch: 'At lunch', eat: 'Eating', teaming: 'Teaming meeting', mixer: 'At a networking night', conference: 'At an industry conference', vehicleProp: 'Writing a vehicle proposal',
 };
 export function doAction(name: string, arg?: string) {
   const S = G.S;

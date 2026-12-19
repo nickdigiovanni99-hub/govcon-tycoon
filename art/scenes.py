@@ -671,7 +671,7 @@ def stage(w=5.0, dd=2.2):
     return [box('stg', (w, dd, 0.4), (0, 0, 0), mat('stgwood', '#2b2420', 0.4), 0.02), box('stgskirt', (w + 0.02, 0.02, 0.38), (0, -dd / 2 - 0.005, 0.01), mat('navys', '#22345a', 0.6), 0.0),
             box('step', (1.0, 0.4, 0.2), (w / 2 - 0.8, -dd / 2 - 0.2, 0), mat('stgwood', '#2b2420', 0.4), 0.02)]
 @prop_builder
-def event_banner(title='NETWORKING NIGHT', w=5.0):
+def event_banner(title='GOVCON DC', w=5.0):
     o = [box('bnr', (w, 0.04, 1.1), (0, 0, 1.9), mat('navys', '#22345a', 0.6), 0.0), box('bnrline', (w, 0.045, 0.05), (0, 0, 2.05), mat('gold', '#c9a23a', 0.3, 0.6), 0.0)]
     o.append(text('bnrt', title, 0.3, (0, -0.03, 2.45), WHITE(), rot=(R(90), 0, 0)))
     o.append(text('bnrs', 'FEDERAL INDUSTRY ASSOCIATION', 0.12, (0, -0.03, 2.15), mat('gold', '#c9a23a', 0.3, 0.6), rot=(R(90), 0, 0)))

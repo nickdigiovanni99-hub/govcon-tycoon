@@ -92,24 +92,28 @@ const LOGIC = {
     const S = G.S as any, h = S.hour, nm = S.ballName || 'the hotel', on = !!S.ballOn && h >= 17 && h < 22, done = S.mixDay === S.day;
     const go = (a: string, arg?: string) => { const r = A.doAction(a, arg); if (r) toast(r); UI.afterAction(); };
     const execs = A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 30).slice(0, 2);
-    const checkin = () => on
+    const conf = !!S.ballConf && h >= 9 && h < 16, confDone = S.confDay === S.day;
+    const checkin = () => conf
+      ? { text: confDone ? 'You have your badge. The next panel starts on the hour.' : 'Welcome to the Federal IT Summit. Panels all day on stage, buyers in the room. Passes are $395.',
+          choices: confDone ? [] : [{ label: 'Buy a pass and attend the panels ($395)', fn: () => go('conference') }] }
+      : on
       ? { text: done ? 'You are already checked in. Go find somebody you have not met.' : 'Welcome to networking night. Name tag, drink ticket, and a room full of capture managers. Tickets are $45.',
           choices: done ? [] : [{ label: 'Check in and work the room ($45)', fn: () => go('mixer') }] }
-      : { text: `The room is between events. Networking nights here are ${S.ballNights || 'Wednesdays'}, 5 to 10 PM.`, choices: [] };
+      : { text: S.ballConf === false && /Wed/.test(S.ballNights || '') ? `The ballroom is between events. Conferences run Tuesdays and Thursdays, 9 to 4, and networking nights are Wednesdays, 5 to 10 PM.` : `The room is between events. Networking nights here are ${S.ballNights || 'Wednesdays'}, 5 to 10 PM.`, choices: [] };
     const npcs: any[] = [
-      { name: randomNameSeed(S.day * 5 + 201), role: on ? 'Check-in' : 'Event staff', spot: 'checkin', r: 1.8, look: { ...randomLookSeed(S.day * 5 + 201), outfit: 'Suit', outfitColor: '#22345a' }, talk: checkin },
+      { name: randomNameSeed(S.day * 5 + 201), role: on || conf ? 'Check-in' : 'Event staff', spot: 'checkin', r: 1.8, look: { ...randomLookSeed(S.day * 5 + 201), outfit: 'Suit', outfitColor: '#22345a' }, talk: checkin },
     ];
-    if (on) {
+    if (on || conf) {
       npcs.push({ name: randomNameSeed(S.day * 5 + 203), role: 'Bartender', spot: 'bartender', r: 1.9, look: { ...randomLookSeed(S.day * 5 + 203), outfit: 'Polo', outfitColor: '#2b2b2b' },
         talk: () => ({ text: pick(['Drink tickets only. The shrimp went in eleven minutes, a new record.', 'Everyone here says they are "pursuing" something. Nobody says what.', 'Club soda with lime is the networking drink. Trust me.']), choices: [] }) });
-      if (h < 19) npcs.push({ name: randomNameSeed(S.day * 5 + 207), role: 'Speaker', spot: 'speaker', look: { ...randomLookSeed(S.day * 5 + 207), outfit: 'Suit', outfitColor: '#1d1f24' },
+      if (conf || h < 19) npcs.push({ name: randomNameSeed(S.day * 5 + 207), role: conf ? 'Panelist' : 'Speaker', spot: 'speaker', look: { ...randomLookSeed(S.day * 5 + 207), outfit: 'Suit', outfitColor: '#1d1f24' },
         talk: () => ({ text: 'Thanks for coming out. The fiscal year is young and the forecasts are optimistic. As always.', choices: [] }) });
       const PRIMES = A.PRIME_PROFILES.map(x => x.co), ROLES = ['Capture manager', 'BD director', 'Program manager', 'Recruiter', 'Small business liaison', 'Proposal manager', 'Solutions architect'];
       const LINES = ['We are looking for a small business with real past performance. Not slides. Real.', 'Who are you with? Oh, I have heard good things. Or I have heard things.', 'Our teaming agreements take nine weeks. Legal is a lifestyle.', 'The Army keeps saying the RFP drops next month. It has been next month since June.', 'I collect name tags. This is my forty-first event this year.', 'If you have cleared people, I want to talk to you. Everyone wants to talk to you.', 'We just lost a recompete by four dollars an hour. Four.'];
       const spots = Object.keys(d.spots || {}).filter(k => /^m\d[abc]$/.test(k));
       spots.slice(0, 18).forEach((sp, k) => { if ((k * 7 + S.day) % 4 === 3) return; const sd = S.day * 17 + k * 5 + 61, co = PRIMES[(sd >> 2) % PRIMES.length];
         npcs.push({ name: randomNameSeed(sd), role: `${ROLES[k % ROLES.length]}, ${co}`, spot: sp, look: randomLookSeed(sd),
-          talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: done ? [] : [{ label: 'Check in to work the room ($45)', fn: () => go('mixer') }] }) }); });
+          talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: conf ? (confDone ? [] : [{ label: 'Get a pass for the panels ($395)', fn: () => go('conference') }]) : done ? [] : [{ label: 'Check in to work the room ($45)', fn: () => go('mixer') }] }) }); });
     } else {
       // between events: a crew setting up tables
       [['m2a', 'Setting up tables.'], ['m6b', 'Somebody booked this room for a "synergy summit". Pray for us.']].forEach(([sp, t], k) => { const sd = S.day * 23 + k * 3 + 9;
