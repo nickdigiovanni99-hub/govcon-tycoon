@@ -254,7 +254,7 @@ export function weekReport(W: Week, id: string): WeekReport | null {
     if (r.ch) did.push(`The team ${[...new Set(String(r.ch).split(''))].map(c => CH_NAME[c]).filter(Boolean).join(', ')}.`);
     if (n('issues')) did.push(`Handled ${plural(n('issues'), 'customer issue')} without you.`);
     if (did.length) { L.push(...did); short = did[0].replace(/[.,].*$/, '').replace(/^./, c => c.toLowerCase()); }
-    else { const role = e ? roleOf(e) : null, why = ({ noprop: ' No proposal was in writing, so there was nothing for me to write.', crew: ' I was not on the crew of any proposal in writing. Add me to one in Quill.', nolead: ' I do not lead a pursuit, so none of the capture work was mine. Make me capture lead on one.', nopipe: ' No pursuits are tracked. Qualify some leads in Beacon and I can work them.' } as any)[r.y] || ''; L.push(`Worked ${days(n('wk'))} in ${ws || 'my role'}${role ? ` as ${role.name.toLowerCase()}` : ''}. Nothing this week that I can put a number on.${why || (role ? ' The job: ' + role.does : '')}`); short = `${days(n('wk'))} in ${ws || 'my role'}`; }
+    else { const role = e ? roleOf(e) : null, why = ({ noprop: ' No proposal was in writing, so there was nothing for me to write.', crew: ' I was not on the crew of any proposal in writing. Add me to one in Documents.', nolead: ' I do not lead a pursuit, so none of the capture work was mine. Make me capture lead on one.', nopipe: ' No pursuits are tracked. Qualify some leads in CRM and I can work them.' } as any)[r.y] || ''; L.push(`Worked ${days(n('wk'))} in ${ws || 'my role'}${role ? ` as ${role.name.toLowerCase()}` : ''}. Nothing this week that I can put a number on.${why || (role ? ' The job: ' + role.does : '')}`); short = `${days(n('wk'))} in ${ws || 'my role'}`; }
     const T = W.t[a === 'bd' ? 'bd' : a === 'prop' ? 'prop' : a === 'recruit' ? 'recruit' : ''];
     if (isLead && T) { const tl = [T.found ? plural(T.found, 'lead') + ' found' : '', T.tracked ? T.tracked + ' qualified' : '', T.cap ? Math.round(T.cap) + ' capture points' : '', T.pts ? Math.round(T.pts) + ' points of proposal progress' : '', T.reviews ? plural(T.reviews, 'review') : '', T.submitted ? T.submitted + ' submitted' : '', T.apps ? plural(T.apps, 'applicant') : '', T.hires ? plural(T.hires, 'hire') : ''].filter(Boolean); if (tl.length) L.push(`The whole team: ${tl.join(', ')}.`); }
   }
@@ -383,18 +383,18 @@ function execVoice(e: Person): { open: string; ask: string } | null {
 }
 const DOC_KIND: Record<string, string> = { pipe: 'pipeline deck', hr: 'HR stats pack', ctr: 'contracts status sheet', fin: 'monthly close', prog: 'program status', port: 'delivery portfolio status', rec: 'hiring funnel' };
 mailRenderer('wr', m => {
-  const W = weekByDay(m.w), id = m.f.slice(2), r = W && weekReport(W, id); if (!W || !r) return { subj: `Weekly report, week ending ${wkEnd(m.w)}`, body: 'This report has been archived. Older weeks keep only the company summary in Bindery.', cat: 'reports' };
+  const W = weekByDay(m.w), id = m.f.slice(2), r = W && weekReport(W, id); if (!W || !r) return { subj: `Weekly report, week ending ${wkEnd(m.w)}`, body: 'This report has been archived. Older weeks keep only the company summary in Files.', cat: 'reports' };
   const roll = teamRoll(W, id);
   const ex = G.S.employees.find(x => x.id === id), xv = ex && execVoice(ex);
   let body = `${xv ? xv.open + '\n\n' : ''}What I did, week ending ${wkEnd(W.d)}\n${r.lines.join(' ')}`;
-  if (roll) body += `\n\nMy team, ${plural(roll.n, 'person')}${roll.teams.length > 1 ? ` across ${roll.teams.length} teams` : ''}\n${roll.lines.join(' ')}` + (roll.idle.length ? `\n\nDid nothing useful\n${roll.idle.slice(0, 12).map(x => `${x.name} (${x.why})`).join(', ')}${roll.idle.length > 12 ? ` and ${roll.idle.length - 12} more` : ''}.` : '') + `\n\nTheir individual reports are filed in Bindery under Weekly reports.`;
+  if (roll) body += `\n\nMy team, ${plural(roll.n, 'person')}${roll.teams.length > 1 ? ` across ${roll.teams.length} teams` : ''}\n${roll.lines.join(' ')}` + (roll.idle.length ? `\n\nDid nothing useful\n${roll.idle.slice(0, 12).map(x => `${x.name} (${x.why})`).join(', ')}${roll.idle.length > 12 ? ` and ${roll.idle.length - 12} more` : ''}.` : '') + `\n\nTheir individual reports are filed under Files under Weekly reports.`;
   if (xv && xv.ask) body += `\n\nWhat I need from you\n${xv.ask}`;
   return { subj: `Weekly report: ${r.short}${roll ? `, plus my team of ${roll.n}` : ''}`, body, cat: 'reports' };
 });
 mailRenderer('del', m => {
   const d = docById(m.doc), b = d?.body || {}, kind = DOC_KIND[b.t] || 'deliverable';
-  if (!d) return { subj: `The ${DOC_KIND[m.k] || 'deliverable'}`, body: 'This file has been replaced by a newer one. Open Bindery, Deliverables for the current version.', cat: 'deliverables' };
-  return { subj: d.name.replace(/\.\w+$/, ''), body: `Attached is the ${kind}. ${delSummary(b)}\n\nIt is filed in ${folderPath(d.folder).replace(/^/, 'Bindery > ')}.`, cat: 'deliverables' };
+  if (!d) return { subj: `The ${DOC_KIND[m.k] || 'deliverable'}`, body: 'This file has been replaced by a newer one. Open Files, Deliverables for the current version.', cat: 'deliverables' };
+  return { subj: d.name.replace(/\.\w+$/, ''), body: `Attached is the ${kind}. ${delSummary(b)}\n\nIt is filed in ${folderPath(d.folder).replace(/^/, 'Files > ')}.`, cat: 'deliverables' };
 });
 const ATT_TEXT: Record<string, (m: SimMail) => [string, string]> = {
   kudos: m => [`Thank you: ${m.ct}`, `I wanted to put in writing how well your team has performed on ${m.ct}. The letter is attached. Please share it with them.`],
@@ -405,7 +405,7 @@ const ATT_TEXT: Record<string, (m: SimMail) => [string, string]> = {
 mailRenderer('att', m => {
   const [subj, text] = (ATT_TEXT[m.k] || (() => [m.s || 'Attachment', m.b || '']))(m);
   const d = m.doc ? docById(m.doc) : null, by = m.by ? personName(m.by).name : '';
-  return { subj, body: text + (d ? `\n\nFiled in Bindery > ${folderPath(d.folder)}${by ? ` by ${by}` : ''}.` : m.att ? `\n\nAttachment: ${m.att.n}. Not filed yet.` : ''), cat: 'outside' };
+  return { subj, body: text + (d ? `\n\nFiled under Files > ${folderPath(d.folder)}${by ? ` by ${by}` : ''}.` : m.att ? `\n\nAttachment: ${m.att.n}. Not filed yet.` : ''), cat: 'outside' };
 });
 mailRenderer('note', m => ({ subj: m.s, body: m.b, cat: m.f.startsWith('e:') ? 'team' : 'outside' }));
 

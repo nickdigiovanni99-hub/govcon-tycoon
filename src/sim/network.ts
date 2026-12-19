@@ -441,7 +441,7 @@ export function profilePosts(p: NetProfile): string[] { const h = hstr(p.id, 41)
 
 // ---------- messaging ----------
 export type MsgKind = 'chat' | 'intro' | 'meet' | 'recruit';
-export const MSG_KINDS: { k: MsgKind; name: string; hint: string }[] = [{ k: 'chat', name: 'Just say hello', hint: 'Keeps a relationship warm.' }, { k: 'intro', name: 'Ask for an introduction', hint: 'They introduce you to someone senior where they work.' }, { k: 'meet', name: 'Ask for a meeting', hint: 'Customer and partner contacts can agree to sit down.' }, { k: 'recruit', name: 'Recruit them', hint: 'If they are interested they join your candidates in Roster.' }];
+export const MSG_KINDS: { k: MsgKind; name: string; hint: string }[] = [{ k: 'chat', name: 'Just say hello', hint: 'Keeps a relationship warm.' }, { k: 'intro', name: 'Ask for an introduction', hint: 'They introduce you to someone senior where they work.' }, { k: 'meet', name: 'Ask for a meeting', hint: 'Customer and partner contacts can agree to sit down.' }, { k: 'recruit', name: 'Recruit them', hint: 'If they are interested they join your candidates in People.' }];
 const worldOf = (p: NetProfile) => p.kind === 'world' ? +p.id : -1;
 /** Which kinds of message make sense for this person. */
 export function msgKinds(p: NetProfile): MsgKind[] {
@@ -524,7 +524,7 @@ function resolve(x: Pend) {
     const w = worldOf(p); if (w < 0 || movedTo(w)) return;
     const c = toCandidate(w); S.candidates.push(c); n.pull[w] = c.id;
     say(x.p, 0, `I have been thinking about a move. Send me the details. I would want about $${Math.round(c.salary / 1000)}k.`);
-    note(`${p.name} is interested. They are in your candidates in Roster.`, x.p, 'p/' + x.p);
+    note(`${p.name} is interested. They are in your candidates in People.`, x.p, 'p/' + x.p);
     log(`${p.name}, ${p.title} at ${p.org}, answered your message on Rolodeck and is open to an offer. They are under "People you have met" in hiring.`, 'good'); return;
   }
   note(`${p.name} replied to your message.`, x.p, 'msg/' + x.p);

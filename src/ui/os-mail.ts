@@ -58,7 +58,7 @@ const inBox = (it: Item, box: string, st) => {
 };
 /** For the phone and the dock badge: staff mail as plain items, text built only when read. */
 export function simMailItems() {
-  return items().filter(it => it.sim).map(it => ({ id: it.id, from: it.from, d: it.d, tag: '', get subj() { return text(it).subj; }, get body() { const t = text(it).body; return it.sim.att || (it.sim.t === 'inv' && A.meetingById(it.sim.inv)?.st === 'inv') ? t + '\n\nAnswer this from Dispatch on your computer.' : t; } }));
+  return items().filter(it => it.sim).map(it => ({ id: it.id, from: it.from, d: it.d, tag: '', get subj() { return text(it).subj; }, get body() { const t = text(it).body; return it.sim.att || (it.sim.t === 'inv' && A.meetingById(it.sim.inv)?.st === 'inv') ? t + '\n\nAnswer this from Mail on your computer.' : t; } }));
 }
 UI.simMailItems = simMailItems;
 
@@ -77,12 +77,12 @@ function attachCard(it: Item, open: boolean) {
       ${open ? `<article class="pdfp ml-peek">${pageHTML({ id: '', folder: a.f, name: a.n, kind: a.k, day: m.d, from: m.f, body: a.b })}</article>` : ''}`;
   }
   if (m.doc) {
-    const d = A.docById(m.doc); if (!d) return `<div class="ml-att gone"><span class="bn-ic">${ic(I.doc)}</span><span class="ml-att-n"><b>Attachment replaced</b><small>A newer version took its place in Bindery.</small></span></div>`;
+    const d = A.docById(m.doc); if (!d) return `<div class="ml-att gone"><span class="bn-ic">${ic(I.doc)}</span><span class="ml-att-n"><b>Attachment replaced</b><small>A newer version took its place in Files.</small></span></div>`;
     const app = KIND_APP[d.kind], by = m.by ? A.personName(m.by).name : '';
-    return `<div class="ml-att"><span class="bn-ic k-${d.kind}">${ic(KIND_IC[d.kind])}</span><span class="ml-att-n"><b>${esc(d.name)}</b><small>Filed in Bindery &gt; ${esc(A.folderPath(d.folder))}${by ? ` by ${esc(by)}` : ''}</small></span>
-      <button class="btn pri sm" data-os="opendoc" data-v="${esc(d.id)}">${app ? `Open in ${app[1]}` : 'Open'}</button><button class="btn sm" data-os="reveal" data-v="${esc(d.id)}">Show in Bindery</button></div>`;
+    return `<div class="ml-att"><span class="bn-ic k-${d.kind}">${ic(KIND_IC[d.kind])}</span><span class="ml-att-n"><b>${esc(d.name)}</b><small>Filed under Files &gt; ${esc(A.folderPath(d.folder))}${by ? ` by ${esc(by)}` : ''}</small></span>
+      <button class="btn pri sm" data-os="opendoc" data-v="${esc(d.id)}">${app ? `Open in ${app[1]}` : 'Open'}</button><button class="btn sm" data-os="reveal" data-v="${esc(d.id)}">Show in Files</button></div>`;
   }
-  if (m.t === 'wr') { const id = `wr:${m.w}:${m.f.slice(2)}`; return A.docById(id) ? `<div class="ml-att"><span class="bn-ic k-doc">${ic(KIND_IC.doc)}</span><span class="ml-att-n"><b>${esc(it.from)}, weekly report</b><small>Filed in Bindery &gt; ${esc(A.folderPath('wr/' + m.w))}</small></span><button class="btn pri sm" data-os="opendoc" data-v="${id}">Open in Quill</button>${G.S.employees.some(e => e.id === it.eid) ? `<button class="btn sm" data-os="person" data-v="${it.eid}">Open in Roster</button>` : ''}</div>` : ''; }
+  if (m.t === 'wr') { const id = `wr:${m.w}:${m.f.slice(2)}`; return A.docById(id) ? `<div class="ml-att"><span class="bn-ic k-doc">${ic(KIND_IC.doc)}</span><span class="ml-att-n"><b>${esc(it.from)}, weekly report</b><small>Filed under Files &gt; ${esc(A.folderPath('wr/' + m.w))}</small></span><button class="btn pri sm" data-os="opendoc" data-v="${id}">Open in Documents</button>${G.S.employees.some(e => e.id === it.eid) ? `<button class="btn sm" data-os="person" data-v="${it.eid}">Open in People</button>` : ''}</div>` : ''; }
   return '';
 }
 function oneMail(it: Item, w, head = true) {
@@ -129,8 +129,8 @@ export function mailParts(w) {
       for (const x of its) if (x.id === open) st.read[x.id] = 1;
       const W = A.weekByDay(top.sim.w), co = W && A.companyWeek(top.sim.w);
       read = `<article class="ml-doc">${acts}<h1>Weekly reports, week ending ${dateLabel(top.sim.w, { month: 'long', day: 'numeric' })}</h1>
-        <p class="sub">${its.length} people report to you directly. Everyone else's report is filed in Bindery and summed up by their manager below. Every line comes from what the company systems recorded.</p>
-        ${co ? `<div class="ml-att"><span class="bn-ic k-doc">${ic(KIND_IC.doc)}</span><span class="ml-att-n"><b>Company summary</b><small>${esc(co.lines.slice(0, 2).join(' '))}</small></span><button class="btn sm" data-os="opendoc" data-v="wrc:${top.sim.w}">Open in Quill</button><button class="btn sm" data-os="openfolder" data-v="wr/${top.sim.w}">All reports</button></div>` : ''}
+        <p class="sub">${its.length} people report to you directly. Everyone else's report is filed under Files and summed up by their manager below. Every line comes from what the company systems recorded.</p>
+        ${co ? `<div class="ml-att"><span class="bn-ic k-doc">${ic(KIND_IC.doc)}</span><span class="ml-att-n"><b>Company summary</b><small>${esc(co.lines.slice(0, 2).join(' '))}</small></span><button class="btn sm" data-os="opendoc" data-v="wrc:${top.sim.w}">Open in Documents</button><button class="btn sm" data-os="openfolder" data-v="wr/${top.sim.w}">All reports</button></div>` : ''}
         <div class="ml-thr">${its.slice().sort((a, b) => a.from.localeCompare(b.from)).map(x => { const t = text(x), on = x.id === open, r = W && A.weekReport(W, x.eid);
           return `<section class="ml-msg ${on ? 'open' : ''} ${st.read[x.id] ? '' : 'unread'} ${r?.idle ? 'idle' : ''}"><button class="ml-msg-h" data-os="one" data-v="${x.id}" aria-expanded="${on}">${face(x)}<span><b>${esc(x.from)}</b><small>${esc(x.title)}</small></span><em>${esc(t.subj.replace(/^Weekly report: /, ''))}</em>${ic(on ? I.down : I.right)}</button>${on ? `<div class="ml-msg-b">${oneMail(x, w, false)}</div>` : ''}</section>`; }).join('')}</div></article>`;
     } else {
@@ -171,8 +171,8 @@ export function mailCmd(w, c, v) {
   if (c === 'arch') { const l = ids(v), on = l.every(id => st.arch[id]); for (const id of l) { if (on) delete st.arch[id]; else { st.arch[id] = G.S.day; st.read[id] = 1; } } if (!on) UI.osNotify?.('Archived', '', null, true); w.sub.mail = ''; return true; }
   if (c === 'unread') { for (const id of ids(v)) delete st.read[id]; w.sub.mail = ''; w.sub.one = ''; return true; }
   if (c === 'allread') { const box = w.sub.box || 'inbox'; for (const it of items()) if (inBox(it, box, st)) st.read[it.id] = 1; return true; }
-  if (c === 'filemail') { const m = A.mailById(v), f = m?.att?.f; if (A.fileAttachment(v)) { A.toast(`Filed in Bindery > ${A.folderPath(f)}`); UI.afterAction?.(); } return true; }
-  if (c === 'fileall') { let n = 0; for (const m of A.unfiled()) if (A.fileAttachment(m.id)) n++; if (n) { A.toast(`${n} attachment${n === 1 ? '' : 's'} filed in Bindery`); UI.afterAction?.(); } return true; }
+  if (c === 'filemail') { const m = A.mailById(v), f = m?.att?.f; if (A.fileAttachment(v)) { A.toast(`Filed under Files > ${A.folderPath(f)}`); UI.afterAction?.(); } return true; }
+  if (c === 'fileall') { let n = 0; for (const m of A.unfiled()) if (A.fileAttachment(m.id)) n++; if (n) { A.toast(`${n} attachment${n === 1 ? '' : 's'} filed under Files`); UI.afterAction?.(); } return true; }
   if (c === 'archone') { st.arch[v] = G.S.day; st.read[v] = 1; if (w.sub.one === v) w.sub.one = ''; else w.sub.mail = ''; UI.osNotify?.('Archived', '', null, true); return true; }
   if (c === 'mreply') {
     const [id, oid] = v.split('|'), m = A.mailById(id), o = m && A.mailReplies(m).find(x => x.id === oid); if (!o) return true;

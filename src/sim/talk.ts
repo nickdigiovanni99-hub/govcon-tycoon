@@ -46,7 +46,7 @@ export function statusLine(e: Person): string {
   if (a === 'bench') return `On the bench${n('bn') ? `, ${pl(n('bn'), 'day')} this week` : ''}. No contract seat and no corporate assignment. Put me somewhere.`;
   const did = [n('pts') ? `${n('pts')}% of a proposal written` : '', n('reviews') ? pl(n('reviews'), 'color review') : '', n('found') ? pl(n('found'), 'lead') + ' found' : '', n('qualified') ? pl(n('qualified'), 'pursuit') + ' qualified' : '', n('meets') ? pl(n('meets'), 'customer meeting') : '', n('cap') ? `${n('cap')} capture points` : '', n('opened') ? pl(n('opened'), 'requisition') + ' opened' : '', n('hires') ? pl(n('hires'), 'hire') + ' closed' : '', n('issues') ? pl(n('issues'), 'customer issue') + ' handled' : ''].filter(Boolean);
   const ws = (WORKSTREAMS as any)[a]?.name || 'my team';
-  if (n('nd') && !did.length) return `Nothing assigned for ${pl(n('nd'), 'day')} this week. I only work on what I am handed. Give me a proposal or pursuit to lead, or turn on self-direction for me in Roster.`;
+  if (n('nd') && !did.length) return `Nothing assigned for ${pl(n('nd'), 'day')} this week. I only work on what I am handed. Give me a proposal or pursuit to lead, or turn on self-direction for me in People.`;
   if (did.length) return `This week so far in ${ws}: ${did.join(', ')}.${n('mh') ? ` ${n('mh')} hours of it went to meetings.` : ''}`;
   return `${n('wk') ? pl(n('wk'), 'day') : 'Working'} in ${ws} as ${roleOf(e).name.toLowerCase()} this week. Nothing I can put a number on yet.`;
 }

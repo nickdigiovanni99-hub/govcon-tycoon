@@ -235,7 +235,7 @@ function execCard(e) {
 function treeHTML() {
   const S = G.S, O = A.org(), direct = S.employees.filter(e => !O.mgr.get(e.id)).sort((a, b) => lvi(b.level) - lvi(a.level) || b.skill - a.skill);
   const n = id => A.execOrg(id).length || (O.lead && [...O.lead.values()].includes(S.employees.find(x => x.id === id)) ? (O.groups.get(S.employees.find(x => x.id === id).assign) || []).length - 1 : 0);
-  return `<section class="card"><h2>Who reports to you</h2><p class="sub">${direct.length} direct report${direct.length === 1 ? '' : 's'}. Their weekly reports reach your inbox and cover everyone under them; the rest are filed in Files. Hire executives and this list gets shorter.</p>
+  return `<section class="card"><h2>Who reports to you</h2><p class="sub">${direct.length} direct report${direct.length === 1 ? '' : 's'}. Their weekly reports reach your inbox and cover everyone under them; the rest are filed under Files. Hire executives and this list gets shorter.</p>
     <div class="hx-tree">${direct.slice(0, 40).map(e => `<div class="hx-node"><b>${esc(e.name)}</b><small>${esc(A.titleOf(e))}</small><span>${n(e.id) ? `${n(e.id)} under them` : 'no team'}</span></div>`).join('')}${direct.length > 40 ? `<p class="sub">and ${direct.length - 40} more</p>` : ''}</div></section>`;
 }
 export function leadView() {

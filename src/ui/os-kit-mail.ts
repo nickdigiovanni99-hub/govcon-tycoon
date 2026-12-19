@@ -27,7 +27,7 @@ export const I = {
   quill: 'M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 15.5h7M9 19h4', down: 'M6 9l6 6 6-6',
 };
 export const KIND_IC = { doc: I.quill, sheet: I.sheet, slides: I.deck, pdf: I.doc, folder: I.folder };
-export const KIND_APP = { doc: ['quill', 'Quill'], sheet: ['grid', 'Tabula'], slides: ['podium', 'Podium'] };
+export const KIND_APP = { doc: ['quill', 'Documents'], sheet: ['grid', 'Sheets'], slides: ['podium', 'Slides'] };
 export const sideItem = (cmd: string, v: string, label: string, glyph: string, on: boolean, extra = '') => `<button class="oside-i ${on ? 'on' : ''}" data-os="${cmd}" data-v="${esc(v)}" aria-current="${on}">${glyph ? ic(glyph) : ''}<span>${label}</span>${extra}</button>`;
 export const cnt = (n: number, hot = false) => n ? `<b class="ocnt ${hot ? 'hot' : ''}">${n > 99 ? '99+' : n}</b>` : '';
 export const empty = (t: string, glyph = I.doc) => `<div class="oempty">${ic(glyph)}<p>${t}</p></div>`;

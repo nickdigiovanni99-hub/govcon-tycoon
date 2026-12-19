@@ -736,7 +736,7 @@ function pageResult(p, note) {
     <div class="ring" style="--p:${g.q}"><strong>${g.q}</strong><span>page quality</span></div>
     <div class="mgtext">
       <h3>${g.k === 'quick' ? 'Drafted quickly.' : g.acc >= 98 ? 'Clean page.' : g.acc >= 94 ? 'Solid page.' : g.acc >= 88 ? 'A few typos made it in.' : 'Rough page.'}</h3>
-      <ul class="mglines">${g.k === 'quick' ? '<li>No typing, no proofreading. Typing the page yourself can score up to 13 points higher.</li>' : `<li>${g.acc}% accuracy${g.wpm ? ` at ${g.wpm} words a minute` : ''}.</li>`}${note ? `<li>${esc(note)}</li>` : ''}<li>The proposal is at quality ${p.quality} with ${pg.length} of ${n} pages written.</li><li>${left ? `${left} page${left === 1 ? '' : 's'} to go.` : 'Every page is written. Submit it from Quill.'}${S.busy ? ` You are writing until ${esc(A.clockLabel(S.busy.until))}.` : ''}</li></ul>
+      <ul class="mglines">${g.k === 'quick' ? '<li>No typing, no proofreading. Typing the page yourself can score up to 13 points higher.</li>' : `<li>${g.acc}% accuracy${g.wpm ? ` at ${g.wpm} words a minute` : ''}.</li>`}${note ? `<li>${esc(note)}</li>` : ''}<li>The proposal is at quality ${p.quality} with ${pg.length} of ${n} pages written.</li><li>${left ? `${left} page${left === 1 ? '' : 's'} to go.` : 'Every page is written. Submit it from Documents.'}${S.busy ? ` You are writing until ${esc(A.clockLabel(S.busy.until))}.` : ''}</li></ul>
       <p class="sub">An editor on the proposal's crew cleans up pages you wrote, one a day.</p>
       <div class="row"><button class="btn gold" id="mgDone">Done</button></div>
     </div></div>`;

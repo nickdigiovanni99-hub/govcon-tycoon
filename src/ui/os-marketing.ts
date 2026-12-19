@@ -111,7 +111,7 @@ function pageView(w) {
 }
 function teamView(w) {
   const T = A.mktTeam(), pb = A.mktPropBoost();
-  let x = `<div class="ohero"><div><h1>Team and proposals</h1><p>Each marketing role unlocks campaigns and adds something to every proposal. Hire them on the marketing team in Roster.</p></div><button class="obtn" data-os="mkhire">Open hiring</button></div>`;
+  let x = `<div class="ohero"><div><h1>Team and proposals</h1><p>Each marketing role unlocks campaigns and adds something to every proposal. Hire them on the marketing team in People.</p></div><button class="obtn" data-os="mkhire">Open hiring</button></div>`;
   x += `<div class="mkt-role">${['coord', 'writer', 'designer', 'lead', 'cmo'].map(r => { const ppl = T.people[r]; return `<div class="mkt-r ${ppl.length ? 'on' : ''}"><header><b>${esc(A.MROLE_NAME[r])}</b>${ppl.length ? `<i class="otag good">${ppl.length}</i>` : '<i class="otag">None</i>'}</header><p>${esc(A.MROLE_DOES[r])}</p>${ppl.length ? `<div class="mkt-ppl">${ppl.map(e => `<span>${av(e.name)}${esc(e.name.split(' ')[0])}</span>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
   x += `<section class="ocard" style="margin-top:14px"><h2>Support to proposals: +${pb.total.toFixed(1)} quality on every proposal</h2>${pb.parts.length ? `<div class="mkt-parts">${pb.parts.map(([l, n]) => `<div><span>${esc(l)}</span><b class="pos">+${n}</b></div>`).join('')}</div>` : '<p style="margin:0;font-size:13px;color:var(--os-mut)">Nothing yet. A designer, a content writer and a proposal marketing lead each add to proposal quality, up to +4.</p>'}
     <p style="margin:10px 0 0;font-size:12.5px;color:var(--os-mut)">Win themes count on best-value and technical evaluations, not on lowest price technically acceptable buys.</p></section>`;
