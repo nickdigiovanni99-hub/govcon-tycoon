@@ -91,7 +91,16 @@ export function isCOO(e: Person) { return e.level === 'c' && (e.fn === 'pm' || /
 export function inOfficeMult(e: Person) {
   if (e.mode === 'remote') return 1 + appBoost('del.remote');
   const o = officeStats(), k = e.mode === 'onsite' ? 1 : hybridShare();
-  return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1));
+  return (1 + k * (o.collabPct + o.focusPct) / 100) * (1 + k * (tidyOutput() - 1)) * (1 + k * teamTogether(e));
+}
+/** Teammates who share an area and come in together work faster: +2% per in-office teammate, up to +10%. */
+let ttKey = '', ttMap = new Map<string, number>();
+export function teamTogether(e: Person) {
+  const S = G.S; if (S.office === 'home' || e.mode === 'remote') return 0;
+  const k = `${S.day}|${S.employees.length}|${staffVer}|${S.office}`;
+  if (k !== ttKey) { ttKey = k; ttMap = new Map(); for (const x of S.employees) if (x.mode !== 'remote' && x.assign !== 'bench') ttMap.set(x.assign, (ttMap.get(x.assign) || 0) + (x.mode === 'onsite' ? 1 : hybridShare())); }
+  const n = (ttMap.get(e.assign) || 0) - (e.mode === 'onsite' ? 1 : hybridShare());
+  return Math.min(0.10, 0.02 * Math.max(0, n));
 }
 export function wsShare(e: Person, ws: WsId) {
   if ((e as any).pre) return 0; // hired, not started (src/sim/lifecycle.ts)
