@@ -1,4 +1,5 @@
 import { hybridShare, workMorale, workPolicy, WORK } from './culture';
+import { aspirationMorale } from './bio';
 import { tzMorale, tzOf } from './presence';
 import { politicsMorale, traitOf } from './politics';
 import { hrMorale, moraleWork } from './engagement';
@@ -173,6 +174,7 @@ export function moraleTarget(e: Person, ctx?: { hr: number; ops: number }) {
   { const rm = rapportMorale(e); if (rm) b.add(rm[0], rm[1]); }
   { const xm = execMorale(e); if (xm) b.add(xm[0], xm[1]); } // the executives above them (src/sim/execs.ts)
   if (traitOf(e) === 'mentor') b.add('Mentor: enjoys helping others', 2);
+  { const am = aspirationMorale(e); if (am) b.add(am[0], am[1]); }
   for (const [l, v] of hoursMorale()) b.add(l, v);
   if (e.mode !== 'remote') { const sm = seatMorale(e.id); if (sm) b.add(sm[0], sm[1]); }
   if (S.office === 'floor' || S.office === 'hq') b.add('Nice office', P.moraleBigOffice);
