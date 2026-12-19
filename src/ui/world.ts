@@ -95,7 +95,7 @@ const LOGIC = {
     const checkin = () => on
       ? { text: done ? 'You are already checked in. Go find somebody you have not met.' : 'Welcome to networking night. Name tag, drink ticket, and a room full of capture managers. Tickets are $45.',
           choices: done ? [] : [{ label: 'Check in and work the room ($45)', fn: () => go('mixer') }] }
-      : { text: `The ballroom is between events. Networking nights here are Wednesdays, 5 to 10 PM.`, choices: [] };
+      : { text: `The room is between events. Networking nights here are ${S.ballNights || 'Wednesdays'}, 5 to 10 PM.`, choices: [] };
     const npcs: any[] = [
       { name: randomNameSeed(S.day * 5 + 201), role: on ? 'Check-in' : 'Event staff', spot: 'checkin', r: 1.8, look: { ...randomLookSeed(S.day * 5 + 201), outfit: 'Suit', outfitColor: '#22345a' }, talk: checkin },
     ];
@@ -110,13 +110,16 @@ const LOGIC = {
       spots.slice(0, 18).forEach((sp, k) => { if ((k * 7 + S.day) % 4 === 3) return; const sd = S.day * 17 + k * 5 + 61, co = PRIMES[(sd >> 2) % PRIMES.length];
         npcs.push({ name: randomNameSeed(sd), role: `${ROLES[k % ROLES.length]}, ${co}`, spot: sp, look: randomLookSeed(sd),
           talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: done ? [] : [{ label: 'Check in to work the room ($45)', fn: () => go('mixer') }] }) }); });
-      execs.forEach((x, k) => { const sp = ['m1c', 'm5c'][k]; if (!d.spots?.[sp]) return; const sd = S.day * 19 + k * 11 + 3;
-        npcs.push({ name: x.exec, role: x.co, spot: sp, look: randomLookSeed(sd),
-          talk: () => ({ text: `Good to see a familiar face. Let us get out of here and talk properly sometime.`, choices: [{ label: `Dinner with ${x.exec} ($312.40)`, fn: () => go('partner', x.co + '|dinner') }] }) }); });
     } else {
       // between events: a crew setting up tables
       [['m2a', 'Setting up tables.'], ['m6b', 'Somebody booked this room for a "synergy summit". Pray for us.']].forEach(([sp, t], k) => { const sd = S.day * 23 + k * 3 + 9;
         npcs.push({ name: randomNameSeed(sd), role: 'Banquet staff', spot: sp, look: { ...randomLookSeed(sd), outfit: 'Polo', outfitColor: '#1d1f24' }, talk: () => ({ text: t, choices: [] }) }); });
+    }
+    // partners you know well turn up on networking nights, and at the Wharf for dinner most evenings
+    if (on || (h >= 17 && h < 22 && /Tues/.test(S.ballNights || ''))) {
+      execs.forEach((x, k) => { const sp = ['m1c', 'm5c'][k]; if (!d.spots?.[sp]) return; const sd = S.day * 19 + k * 11 + 3;
+        npcs.push({ name: x.exec, role: x.co, spot: sp, look: randomLookSeed(sd),
+          talk: () => ({ text: `Good to see a familiar face. Let us get out of here and talk properly sometime.`, choices: [{ label: `Dinner with ${x.exec} ($312.40)`, fn: () => go('partner', x.co + '|dinner') }] }) }); });
     }
     return { acts: { checkin: { label: 'Check-in desk', fn: () => { const m = checkin(); UI.showDialog({ name: 'Check-in', role: nm, text: m.text, choices: m.choices }); } },
       bar: { label: 'Bar', fn: () => UI.showDialog({ name: 'Bar', role: nm, text: on ? 'Drink tickets only tonight.' : 'The bar is closed until the next event.', choices: [] }) } }, npcs };
@@ -509,7 +512,7 @@ export function enterScene(id, sx, sy) {
   else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
   else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
   W.fade = 1;
-  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'ballroom' ? `${d.name}, ${(G.S as any).ballName || 'hotel'}` : d.name;
+  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'ballroom' ? (/Tues/.test((G.S as any).ballNights || '') ? (G.S as any).ballName : `${d.name}, ${(G.S as any).ballName || 'hotel'}`) : d.name;
 }
 export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
 

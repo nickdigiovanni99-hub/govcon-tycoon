@@ -622,9 +622,7 @@ function openPlace(p) {
     const nights = p.kind === 'venue' ? [2, 4] : [3];
     const on = nights.includes(dow) && h >= 17 && h < 22;
     // the hotel ballroom is a real room now: walk in, check in, work the crowd
-    if (p.kind === 'hotel') { const X = S as any; X.ballAt = p.id; X.ballName = p.name; X.ballOn = on; UI.enterScene('ballroom', 'spawn'); return; }
-    return dlg(on ? `${p.blurb}\n\nThe networking night is on. Primes, program managers and recruiters, all with name tags.` : `${p.blurb}\n\nNothing on right now.`, [...(on ? [{ label: 'Join the networking night ($45)', fn: () => doA('mixer') }] : []),
-       ...(p.kind === 'venue' && h >= 17 ? A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 30).slice(0, 3).map(x => ({ label: `Dinner with ${x.exec}, ${x.co} ($312.40)`, fn: () => doA('partner', x.co + '|dinner') })) : [])]);
+    { const X = S as any; X.ballAt = p.id; X.ballName = p.name; X.ballOn = on; X.ballNights = p.kind === 'venue' ? 'Tuesdays and Thursdays' : 'Wednesdays'; UI.enterScene('ballroom', 'spawn'); return; }
   }
   if (p.kind === 'golf') {
     const execs = A.PRIME_PROFILES.filter(x => A.prel(x.co) >= A.PARTNER_OUTINGS.golf.min).slice(0, 4);
