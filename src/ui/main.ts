@@ -48,7 +48,7 @@ let MODE = 'desk';
 const setup = { bg: null, look: A.makeLook(Math.random, { business: true }), name: '', company: '', wosb: false };
 
 // ---------- title screen art: the Blender street render, slowly panning ----------
-let titleRun = true;
+let titleRun = true, gameOn = false;
 const titleImg = new Image(); titleImg.src = 'assets/scenes/title.webp';
 function titleLoop(ts) {
   if (!titleRun) return;
@@ -248,7 +248,7 @@ function clockLoop(ts) {
 $('#speed').onclick = e => { const b = e.target.closest('[data-i]'); if (b) setSpeed(+b.dataset.i); };
 
 function startGame() {
-  titleRun = false; showScreen('s-game'); storyRefresh();
+  gameOn = true; titleRun = false; showScreen('s-game'); storyRefresh();
   if (G.S.sold) { setTimeout(showClosing, 50); }
   W.scene = null; enterScene(G.S.scene || 'apartment', G.S.px, G.S.py);
   renderHUD.av = 0; setMode("desk"); afterAction(); renderSpeed();
@@ -500,7 +500,13 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (keyMap[e.key]) W.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('blur', () => { for (const k in W.keys) W.keys[k] = false; });
 addEventListener('focus', () => { if (MODE === 'world' && !W.dialogOpen) $('#world').focus(); });
-document.addEventListener('visibilitychange', () => { for (const k in W.keys) W.keys[k] = false; });
+document.addEventListener('visibilitychange', () => { for (const k in W.keys) W.keys[k] = false; if (document.hidden) autoSave(); });
+// Autosave: every 2 real minutes while playing and whenever the tab or window goes away, so closing the game mid-day
+// no longer loses everything since you last slept.
+
+function autoSave() { if (gameOn && G.S && !MG.open) A.save(); }
+setInterval(autoSave, 120000);
+addEventListener('pagehide', autoSave);
 document.querySelector('.worldwrap')?.addEventListener('pointerdown', e => { if (!e.target.closest('button,input,select,textarea,#dialog')) $('#world').focus(); });
 // touch pad
 document.querySelectorAll('#pad [data-k]').forEach(b => {
