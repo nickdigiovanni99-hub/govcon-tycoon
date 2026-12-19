@@ -138,6 +138,13 @@ export function saveSlot(n: number) {
     localStorage.setItem(slotKey(n), JSON.stringify({ meta, state: S })); localStorage.setItem(slotKey(n) + '-meta', JSON.stringify(meta)); return true;
   } catch { return false; }
 }
+/** A save as a file: the same JSON a slot holds, so it can be moved between browsers and the desktop app. */
+export function exportSave() { syncSeed(); const S = G.S; return JSON.stringify({ meta: { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() }, state: S }); }
+export function importSave(text: string) {
+  try { const d = JSON.parse(renamePrimes(text)); const st = d && d.state ? d.state : d; if (!st || typeof st.day !== 'number' || !st.player) return false;
+    setState(migrate(st)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); save(); return true;
+  } catch { return false; }
+}
 export function loadSlot(n: number) {
   try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(renamePrimes(t)).state)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); save(); return true; } catch { return false; }
 }

@@ -400,8 +400,21 @@ $('#mQuit').onclick = () => { A.save(); location.reload(); };
 function showSlots(canSave) {
   const fmt = i => i ? `<b>${i.company}</b><small>${A.dateLabel(i.day, { month: 'short', day: 'numeric', year: 'numeric' })} · ${A.money(i.cash)} · saved ${new Date(i.at).toLocaleString()}</small>` : '<b>Empty</b><small>Nothing saved here yet</small>';
   $('#slotList').innerHTML = [1, 2, 3].map(n => { const i = A.slotInfo(n); return `<div class="slot"><div>Slot ${n}: ${fmt(i)}</div><div class="acts">${canSave ? `<button class="btn sm" data-slot-save="${n}">Save here</button>` : ''}${i ? `<button class="btn sm gold" data-slot-load="${n}">Load</button><button class="btn sm ghost" data-slot-del="${n}" title="Delete this save">Delete</button>` : ''}</div></div>`; }).join('');
+  $('#slotExport').hidden = !canSave;
   $('#slots').hidden = false;
 }
+$('#slotExport').onclick = () => {
+  const blob = new Blob([A.exportSave()], { type: 'application/json' }), a = document.createElement('a');
+  const nm = String(G.S.player.company || 'govcon').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  a.href = URL.createObjectURL(blob); a.download = `${nm}-day${G.S.day}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Save exported to your downloads');
+};
+$('#slotImport').onclick = () => $('#slotFile').click();
+$('#slotFile').onchange = async () => {
+  const f = $('#slotFile').files[0]; $('#slotFile').value = ''; if (!f) return;
+  const ok = A.importSave(await f.text());
+  if (ok) { $('#slots').hidden = true; startGame(); toast(`Loaded ${G.S.player.company}`); } else toast('That file is not a GovCon Tycoon save', 'bad');
+};
 $('#mSlots').onclick = () => { $('#menu').hidden = true; showSlots(true); };
 $('#btnSlots').onclick = () => showSlots(false);
 // credits and licence notices (title screen and menu)
