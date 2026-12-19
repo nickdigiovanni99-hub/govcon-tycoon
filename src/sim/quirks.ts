@@ -4,7 +4,7 @@
 import { G, log, toast, money, isWeekend, gameDate } from './ctx';
 import { bus } from '../core/events';
 import { post } from '../core/ledger';
-import { titleOf } from './derived';
+import { titleOf, staffChanged } from './derived';
 import { addRel } from './opps';
 import { addPrel, profileOf } from './partners';
 import { BUYERS, PRIMES } from '../config/content';
@@ -382,6 +382,25 @@ const MORE: QuirkDef[] = [
       { label: 'Spot bonus, $500', note: 'Rewards the grind.', go: c => { coSpend(500, `Certification bonus: ${c.e!.name}`); moraleOf(c.e, 8); moraleAll(1); return `${first(c.e)} framed the printout. Their morale +8, and three people asked about the study guide.`; } },
       { label: 'Cake in the break room', note: '$40.', go: c => { coSpend(40, 'Certification cake'); moraleOf(c.e, 4); return `"CONGRATS ON YOUR CERTIFICTION" (sic). ${first(c.e)} loved it anyway. Morale +4.`; } },
       { label: 'A nice Slack message', note: 'Free.', go: c => { moraleOf(c.e, 1); return `Forty-one emoji reactions. ${first(c.e)} hoped for a little more.`; } },
+    ] },
+  { id: 'staffwed', need: 'emp', title: c => `${first(c.e)} is getting married`,
+    text: c => `${c.e!.name} is getting married next month and just asked for two weeks off for the honeymoon. Half the office already knows the seating chart.`,
+    choices: [
+      { label: 'Two weeks off and a gift from the company', note: '$300 gift. They will remember this.', go: c => { coSpend(300, 'Wedding gift'); moraleOf(c.e, 10); return `${first(c.e)} teared up a little. Morale +10. The card got signed by everyone, including two people who spelled their name wrong.`; } },
+      { label: 'Approve the time off', note: 'Standard. Nobody complains.', go: c => { moraleOf(c.e, 4); return `Approved. ${first(c.e)} sends photos from Maui. Morale +4.`; } },
+      { label: 'Ask them to take one week, not two', note: 'The contract is busy.', go: c => { moraleOf(c.e, -8); return `${first(c.e)} said "sure" in the way that means "I am updating my resume." Morale -8.`; } },
+    ] },
+  { id: 'staffmove', need: 'emp', title: c => `${first(c.e)} has to move`,
+    text: c => c.e!.mode === 'remote' ? `${c.e!.name}'s spouse got a job in Denver. They already work remotely, but they asked whether moving two time zones away is still okay.` : `${c.e!.name}'s spouse got a job in Denver. They love working here and asked, nervously, whether they could keep their job and work remotely.`,
+    choices: [
+      { label: 'Of course. Go remote.', note: 'They keep the job, you keep them.', go: c => { const e: any = c.e; e.mode = 'remote'; e.wantsMode = 'remote'; staffChanged(); moraleOf(c.e, 8); return `${first(c.e)} is now a remote employee in Denver. Morale +8. They promised to visit for the holiday party.`; } },
+      { label: 'Wish them luck', note: 'You need them in the office.', go: c => { moraleOf(c.e, -15); return `${first(c.e)} is quietly interviewing in Denver now. Morale -15.`; } },
+    ] },
+  { id: 'staffflu', need: 'emp', title: c => `${first(c.e)} is out sick`,
+    text: c => `${c.e!.name} came in coughing, was sent home by three different coworkers, and is now out for the week with the flu.`,
+    choices: [
+      { label: 'Send soup and tell them to rest', note: '$45 of soup. Nobody logs in from bed.', go: c => { coSpend(45, 'Get-well soup delivery'); moraleOf(c.e, 5); return `The soup arrived with a card that says "Do NOT check email." Morale +5.`; } },
+      { label: 'Ask them to check email when they can', note: 'Just the urgent ones.', go: c => { moraleOf(c.e, -4); return `${first(c.e)} answered 40 emails with a fever. Some of them make sense. Morale -4.`; } },
     ] },
   { id: 'marathon', need: 'emp', title: c => `${first(c.e)} is running a marathon`,
     text: c => `${c.e!.name} is running the Marine Corps Marathon for charity and asked if the company would sponsor them.`,
