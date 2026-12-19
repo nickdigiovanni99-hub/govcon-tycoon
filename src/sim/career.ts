@@ -99,9 +99,9 @@ export function addXp(n: number, why: string) {
   if (why) (car().recent ||= []).unshift({ d: G.S.day, n: Math.round(n), why }), car().recent.length > 8 && (car().recent.length = 8);
 }
 /** XP for things you do: small, frequent, and a bit more for the things that move the company. */
-const ACT_XP: Record<string, number> = { meet: 14, zoom: 8, rfi: 12, solution: 16, visit: 8, lunch: 10, research: 6, scan: 4, writeProp: 10, review: 12, qa: 8, network: 8, mixer: 10, industryDay: 12,
+const ACT_XP: Record<string, number> = { meet: 14, zoom: 8, rfi: 12, solution: 16, visit: 8, lunch: 10, research: 6, scan: 4, writeProp: 10, review: 12, qa: 8, network: 8, mixer: 10, industryDay: 12, conference: 14,
   teaming: 10, partner: 12, host: 14, interview: 6, workout: 6, clubWorkout: 6, course: 10, deliver: 8, compIntel: 8, teamUp: 10, keyPerson: 8, soleSource: 14, talk: 4 };
-const CNT_KEY: Record<string, string> = { qgSharp: 'sharp', meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network',
+const CNT_KEY: Record<string, string> = { qgSharp: 'sharp', meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network', conference: 'conf',
   partner: 'partner', host: 'partner', teaming: 'partner', workout: 'gym', clubWorkout: 'gym', course: 'learn', talk: 'talk', interview: 'interview',
   research: 'intel', compIntel: 'intel', scan: 'scan', deliver: 'deliver', qa: 'qa', socialize: 'social', teamUp: 'team', keyPerson: 'team' };
 export function careerAct(name: string) {
@@ -134,6 +134,7 @@ const DEFS: Def[] = [
   { id: 'deliver', key: 'c:deliver', text: n => `Put in ${n} hands-on days on your contracts`, n: () => 2 + G.rng.int(0, 1), xp: 70, ok: () => G.S.contracts.length > 0 && G.S.employees.length < 12 },
   { id: 'qa', key: 'c:qa', text: () => 'Send the contracting officer questions on an open RFP', n: () => 1, xp: 60, ok: () => G.S.opps.some(o => o.stage === 'rfp') },
   { id: 'interview', key: 'c:interview', text: n => `Interview ${n} candidates`, n: () => 2 + G.rng.int(0, 1), xp: 60, ok: () => G.S.reqs.some(r => r.applicants.length > 0) },
+  { id: 'conf', key: 'c:conf', text: () => 'Attend an industry conference at the Mayflower Grand', n: () => 1, xp: 70, ok: () => G.S.day > 14 },
   { id: 'social', key: 'c:social', text: () => 'Spend some time with your team', n: () => 1, xp: 50, ok: () => G.S.employees.length > 2 },
   { id: 'team', key: 'c:team', text: () => 'Line up a teaming partner or key person for a bid', n: () => 1, xp: 70, ok: () => G.S.opps.some(o => o.stage === 'rfp') },
   { id: 'record', key: 'x:qgRecs', text: () => 'Set a new office record in a quick game', n: () => 1, xp: 80, ok: () => { const f = (globalThis as any).__qgSkipping; return !!f && !f(); } },
