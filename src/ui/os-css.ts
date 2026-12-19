@@ -237,6 +237,7 @@ export const OS_CSS = `
 .q-page .odl{font:14px "Public Sans",sans-serif}
 .q-title.cap h1{font-size:32px}
 .q-notes{width:250px;flex:none;display:flex;flex-direction:column;gap:10px;position:sticky;top:0}
+.q-prot{display:flex;flex-direction:column;gap:4px;padding:8px 10px;margin:4px 8px;border-left:3px solid #c0392b;background:var(--os-wb);border-radius:6px}.q-prot b{font-size:12.5px}.q-prot small{color:var(--os-mut);font-size:11.5px;line-height:1.35}.q-prot .btn{align-self:flex-start}
 .q-note{background:var(--os-wb);border:1px solid var(--os-bd);border-left:4px solid #6b7280;border-radius:8px;padding:9px 12px;font-size:13px}.q-note b{font-size:12.5px}.q-note p{margin:2px 0 6px;color:var(--os-mut)}
 .q-note.pink{border-left-color:#d77fa1}.q-note.red{border-left-color:var(--red)}.q-note.gold{border-left-color:var(--gold)}.q-note.qa{border-left-color:var(--os-acc)}
 .q-ins{background:var(--os-wb);border:1px solid var(--os-bd);border-radius:10px;padding:10px 12px;font-size:13px}.q-ins h4{margin:10px 0 4px;font-size:12px;color:var(--os-mut)}.q-ins h4:first-child{margin-top:0}.q-ins .leadsel label{display:flex;flex-direction:column}.q-ins .leadsel span{display:none}.q-ins select{max-width:100%;width:100%}

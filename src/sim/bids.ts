@@ -14,6 +14,7 @@ import { Breakdown, clamp } from '../core/modifiers';
 import { agency, buyer, vehicle, addRel, canBid, winChance, evalOf, field, winBreakdown } from './opps';
 import { personOutput, bureaucracy, wsCount, wsPeople, wsShare, addRep, ttm, titleOf } from './derived';
 import { tally } from './backoffice';
+import { post } from '../core/ledger';
 import { checkAchievements } from './achievements';
 import { assignLeads, leadPerson, leadLoads, leadOutput, supportOutput, nextLead, totalSlots, personTally, teamLog, first, leadsChanged, selfPool, talent } from './leads';
 import type { Person } from '../core/state';
@@ -86,6 +87,7 @@ function doSubmit(p: Proposal, how: string) {
   requality(p);
   p.submitted = true;
   if (['sb', 'socio', 'fo'].includes(p.opp.tier) && p.opp.value >= 3e6) { (p as any).orals = { day: p.opp.due + 1 }; how += ` The panel wants oral presentations on ${dateLabel(p.opp.due + 1, { month: 'short', day: 'numeric' })}.`; }
+  if (p.opp.tier !== 'vehicle' && p.opp.tier !== 'micro' && p.opp.value >= 2e6 && evalOf(p.opp) !== 'lpta' && G.rng.chance(0.45)) { const gap = Math.max(2, p.awardDay - p.opp.due); (p as any).en = { day: p.opp.due + Math.max(1, Math.floor(gap / 3)), by: p.opp.due + Math.max(2, Math.floor(gap * 2 / 3)) }; if ((p as any).en.by >= p.awardDay) p.awardDay = (p as any).en.by + 2; }
   if (p.opp.tier === 'vehicle') { p.awardDay = G.S.day + vehicle(p.opp.vehicle!).reviewDays; G.S.vehicles[p.opp.vehicle!] = { status: 'pending', day: G.S.day }; } p.chance = winChance(p.opp, p); G.S.stats.bids++;
   log(how, 'good'); onSubmitProp(p); checkAchievements();
 }
@@ -105,11 +107,12 @@ export function submitProp(pid: string) {
 export function dropProp(pid: string) { G.S.props = G.S.props.filter(x => x.id !== pid); }
 export function setPrice(pid: string, v: Proposal['price']) { const p = G.S.props.find(x => x.id === pid); if (p) { p.price = v; clearPriceSheet(p); } }
 
-function award(p: Proposal) {
-  const S = G.S, o = p.opp;
+function award(p: Proposal, forced = false) {
+  const S = G.S, o = p.opp; const en = (p as any).en;
+  if (en && !en.done && !forced) { p.chance = Math.max(1, (p.chance || 0) - 8); log(`Nobody answered the evaluation notice on ${o.title}. The panel scored the weakness as written.`, 'bad'); }
   // no pink team on a big bid: sometimes the contracting officer finds it non-compliant and never scores it
   const noncompliant = complianceRisk(p) > 0 && G.rng.chance(complianceRisk(p));
-  const win = !noncompliant && G.rng.next() * 100 < (p.chance || 0);
+  const win = forced || (!noncompliant && G.rng.next() * 100 < (p.chance || 0));
   const reveal = { chance: p.chance || 0, win, title: o.title, agency: buyer(o.office).short };
   if (noncompliant) { S.stats.losses++; log(`${o.title} was rejected as non-compliant before evaluation: a page limit and a missing form in Volume II. A pink team review would have caught it.`, 'bad'); modal('Rejected as non-compliant', `${buyer(o.office).short} set aside your proposal for ${o.title} without scoring it: it broke a Section L instruction. On big bids, a pink team review checks the outline against the RFP before the heavy writing.`); onResultProp(p, 'rejected', 'Broke a Section L instruction: a page limit and a missing form.'); return; }
   if (o.tier === 'vehicle') {
@@ -129,6 +132,7 @@ function award(p: Proposal) {
     const worst = winBreakdown(o, p).parts.filter(i => i.kind === 'add' && i.value < 0).sort((a, b) => a.value - b.value)[0];
     const why = worst ? `the evaluators marked you down most for: ${worst.label.toLowerCase()}` : `your ${G.rng.pick(['price was a little high', 'technical approach was generic', 'management plan was thin'])}`;
     log(`Lost: ${o.title} went to ${rv.name}. In the debrief, ${why}.`, 'bad'); onResultProp(p, 'lost', why, rv.name);
+    if (o.value >= 1e6 && o.tier !== 'sub') (S as any).protestable = [{ p, rival: rv.name, until: S.day + 10, chance: p.chance || 0 }, ...((S as any).protestable || []).filter((x: any) => x.until >= S.day)].slice(0, 4);
     modal('Not this time', `${buyer(o.office).short} awarded ${o.title} to ${rv.name}${rv.beatYou > 1 ? `, the ${rv.beatYou}${rv.beatYou === 2 ? 'nd' : rv.beatYou === 3 ? 'rd' : 'th'} time they have beaten you` : ''}.\n\nDebrief: ${why}.\n\nIt still counts: ${buyer(o.office).short} knows you better (+4 relationship), the debrief gives you +2 win chance on future ${agency(o.agency).name} bids, and the sections you wrote stay in your proposal library for the next bid.`, false, reveal);
     return;
   }
@@ -149,7 +153,41 @@ function award(p: Proposal) {
   if (o.tier !== 'micro' && S.hour >= 8.5 && S.hour < 17.5 && !((S as any).party && (S as any).party.day === S.day)) (S as any).party = { day: S.day, eid: null, from: S.hour + 0.15, until: S.hour + 0.75, win: true };
   modal(firstWin ? 'Your first contract!' : 'You won!', `${firstWin ? `Every firm inside the Beltway started with one award, and this is yours. Frame the award letter. Call your mother. Then staff it.\n\n` : ''}${buyer(o.office).short} awarded you ${o.title}: ${c.months < 12 ? valueLabel(c.annual, c.months) + ' over ' + c.months + ' month' + (c.months > 1 ? 's' : '') : money(c.annual) + ' a year for ' + c.months + ' months'}. It needs ${c.lcats.map(l => l.n + ' FTE ' + FUNCTIONS[l.fn].name).join(' and ')}. You bill monthly for the work you staff, and the agency pays a month later. Staff it from the Team app, or deliver it yourself from Contracts.`, true, reveal);
 }
+// ---------- after submission: evaluation notices and protests ----------
+/** Proposals with an evaluation notice you can answer today. */
+export function openENs() { const S = G.S; return S.props.filter((p: any) => p.submitted && p.en && !p.en.done && S.day >= p.en.day && S.day <= p.en.by); }
+/** Answer an evaluation notice (discussions): a clear answer lifts the score, more with proposal staff behind you. m = quick game multiplier. */
+export function answerEN(pid: string, m = 1, team = false) {
+  const S = G.S, p: any = S.props.find(x => x.id === pid); if (!p || !p.en || p.en.done) return 'No open evaluation notice.';
+  if (S.day < p.en.day) return 'The notice has not arrived yet.'; if (S.day > p.en.by) return 'The response window closed.';
+  const lift = Math.round((3 + Math.min(3, wsCount('prop')) * 0.7) * m * 10) / 10;
+  p.en.done = S.day; p.chance = Math.min(95, (p.chance || 0) + lift);
+  log(`${team ? 'Your proposal team' : 'You'} answered the evaluation notice on ${p.opp.title}. The panel upgraded a weakness: win chance now ${Math.round(p.chance)}%.`, 'good'); return '';
+}
+/** Recent losses you can still protest (10 days from the award). */
+export function protestable() { const S = G.S as any; return (S.protestable || []).filter((x: any) => x.until >= S.day && !x.filed); }
+export const PROTEST_COST = 25000;
+/** File a GAO protest on a loss: costs legal fees and a little goodwill with the office; about 1 in 6 is sustained, and corrective action re-awards it to you. */
+export function fileProtest(pid: string) {
+  const S = G.S as any, x = (S.protestable || []).find((y: any) => y.p.id === pid && !y.filed); if (!x) return 'That award can no longer be protested.';
+  if (S.cash < PROTEST_COST) return `Outside counsel wants ${money(PROTEST_COST)} up front.`;
+  post(S, { d: S.day, a: 'bp', pl: -PROTEST_COST, cash: -PROTEST_COST, m: `GAO protest: ${x.p.opp.title}` });
+  x.filed = S.day; x.decide = S.day + G.rng.int(25, 40); addRel(x.p.opp.office, -4);
+  log(`You protested the award of ${x.p.opp.title} to ${x.rival} at GAO. A decision is due in about a month. ${buyer(x.p.opp.office).short} is not thrilled.`, 'big'); return '';
+}
+function dailyProtests() {
+  const S = G.S as any; if (!S.protestable) return;
+  for (const x of S.protestable) if (x.filed && !x.done && S.day >= x.decide) {
+    x.done = true; const odds = 0.12 + Math.min(0.12, (x.chance || 0) / 400);
+    if (G.rng.chance(odds)) { log(`GAO sustained your protest on ${x.p.opp.title}. After corrective action, the agency re-awarded it to you.`, 'big'); award(x.p, true); }
+    else log(`GAO denied your protest on ${x.p.opp.title}. The award to ${x.rival} stands.`, 'bad');
+  }
+  S.protestable = S.protestable.filter((x: any) => !x.done && (x.filed || x.until >= S.day));
+}
 export function dailyBids() {
+  dailyProtests();
+  if (wsCount('prop') >= 1) for (const p of G.S.props as any[]) if (p.en && !p.en.done && G.S.day >= p.en.by - 1 && G.S.day <= p.en.by) answerEN(p.id, 0.8, true);
+  for (const p of G.S.props as any[]) if (p.en && !p.en.told && G.S.day >= p.en.day) { p.en.told = true; log(`Evaluation notice on ${p.opp.title}: the panel wants clarification on a weakness by ${dateLabel(p.en.by, { month: 'short', day: 'numeric' })}. Answer it in Proposals.`, 'big'); toast('Evaluation notice: ' + p.opp.title); }
   const S = G.S;
   for (const p of S.props.filter(p => !p.submitted && S.day > p.opp.due)) {
     if (p.progress >= 100) doSubmit(p, `${p.opp.title} auto-submitted on the due date.`);

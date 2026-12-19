@@ -706,10 +706,11 @@ const VIEWS = {
     const S = G.S;
     return `<header class="ph"><div><h1>Proposals</h1><p>Write every page before the due date, then submit. Each one has a lead: your proposal staff write, review and submit on their own; you can step in on any of them.</p></div></header>
       ${leadStrip('prop')}
+      ${A.protestable().map(x => `<section class="card protest"><h2>Protest the award of ${esc(x.p.opp.title)}?</h2><p class="sub">It went to ${esc(x.rival)}. You have until ${day(x.until)} to file at GAO. Outside counsel costs ${usd(A.PROTEST_COST)}, the buying office will not love it, and about one protest in six is sustained. If it is, the agency re-awards the work to you.</p>${btn('File a protest <small>6 energy · 1h</small>', 'protest', x.p.id, 'sm')}</section>`).join('')}
       ${S.props.length ? `<div class="list">${S.props.slice().sort((a, b) => (+a.submitted - +b.submitted) || (a.submitted ? a.awardDay - b.awardDay : a.opp.due - b.opp.due)).map(p => {
         const o = p.opp, ch = winChance(o, p);
         return `<article class="prop ${p.submitted ? 'done' : ''}">${oppTags(o)}<h3>${esc(o.title)}</h3><p class="sub">${esc(buyer(o.office).name)} · ${valOf(o)} · due ${day(o.due)}</p>
-          ${p.submitted ? `<p class="stamp">Submitted</p><p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${p.chance}%.${(() => { const w = A.leadOf(p, 'prop').who; return w ? ` Led by ${w === 'you' ? 'you' : esc(w.name)}.` : ''; })()}</p>${(p as any).orals ? ((p as any).orals.done ? `<p class="sub">Orals presented: ${(p as any).orals.delta >= 0 ? '+' : ''}${(p as any).orals.delta} win chance.</p>` : A.oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn('Present orals', 'mg', 'pitch', 'gold sm')}</p>` : `<p class="sub">Oral presentation on ${day((p as any).orals.day)}.</p>`) : ''}` : `
+          ${p.submitted ? `<p class="stamp">Submitted</p>${(() => { const en = (p as any).en; if (!en || S.day < en.day) return ''; return en.done ? `<p class="sub">Evaluation notice answered ${day(en.done)}.</p>` : S.day <= en.by ? `<div class="enbox"><b>Evaluation notice</b><p class="sub">The panel wants a clarification on a weakness by ${day(en.by)}. A good answer lifts your score; no answer and they score it as written.</p>${btn('Answer it <small>8 energy · 1h</small>', 'en', p.id, 'pri sm', !!S.busy)}</div>` : ''; })()}<p class="sub">Decision around ${day(p.awardDay)}. Evaluated win chance ${Math.round(p.chance)}%.${(() => { const w = A.leadOf(p, 'prop').who; return w ? ` Led by ${w === 'you' ? 'you' : esc(w.name)}.` : ''; })()}</p>${(p as any).orals ? ((p as any).orals.done ? `<p class="sub">Orals presented: ${(p as any).orals.delta >= 0 ? '+' : ''}${(p as any).orals.delta} win chance.</p>` : A.oralsOpen(p) ? `<p class="orals"><b>Orals are open.</b> Present before ${day(p.awardDay - 1)}. ${btn('Present orals', 'mg', 'pitch', 'gold sm')}</p>` : `<p class="sub">Oral presentation on ${day((p as any).orals.day)}.</p>`) : ''}` : `
           ${leadSel('prop', p)}${(() => { const c = A.leadPerson(o, 'cap'); return c ? `<p class="sub">Capture lead: ${esc(c.name)}</p>` : ''; })()}
           ${(UI as any).deskPagesHTML ? (UI as any).deskPagesHTML(p) : ''}
           <label class="lbl">Quality ${p.quality}/100</label><div class="meter big q"><i style="width:${p.quality}%"></i></div>
@@ -1015,7 +1016,7 @@ const ADMIN = {
   payme: [2, 0.25, 'Moving money'], rebalance: [6, 1, 'Reshuffling staff'], lease: [8, 1.5, 'Signing a lease'], stReg: [6, 1, 'State registration paperwork'],
   stCert: [8, 1.5, 'Certification paperwork'], acquire: [10, 2, 'Acquisition talks'], cred: [8, 1.5, 'Certification paperwork'], amen: [4, 0.5, 'Office build-out'],
   loan: [6, 1, 'Loan paperwork'], payoff: [2, 0.25, 'Paying off a loan'], issue: [6, 1, 'Sorting out a people issue'], factor: [3, 0.5, 'Invoice financing'],
-  ctake: [5, 0.5, 'Agreeing terms with a candidate'], applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
+  ctake: [5, 0.5, 'Agreeing terms with a candidate'], en: [8, 1, 'Answering an evaluation notice'], protest: [6, 1, 'Briefing outside counsel'], applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
 };
 let CLICK_ROOT: HTMLElement = null;
 /** Scroll the app that was clicked back to the top (the dock pane, or an OS window). */
@@ -1121,6 +1122,8 @@ export function onDeskClick(ev) {
     case 'reqauto': { const r = S.reqs.find(x => x.id === id); if (r) A.setReqAuto(id, r.auto === false); break; }
     case 'interview': doAction('interview', id); break;
     case 'offer': { const [rid, aid] = id.split(':'); offer(rid, aid); break; }
+    case 'en': { const m = A.answerEN(id); if (m) A.toast(m, 'bad'); break; }
+    case 'protest': { const m = A.fileProtest(id); if (m) A.toast(m, 'bad'); break; }
     case 'ctake': { const [rid, aid] = id.split(':'); const m = A.takeCounter(rid, aid); if (m) A.toast(m, 'bad'); break; }
     case 'cpass': { const [rid, aid] = id.split(':'); A.passCounter(rid, aid); break; }
   }
