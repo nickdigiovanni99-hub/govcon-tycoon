@@ -55,7 +55,7 @@ export let APP = 'dash';
 // Away from your desk you only have your phone: a few apps, and nothing that needs the laptop.
 export const PHONE_APPS = new Set(['dash', 'pipe', 'props', 'partners', 'offices', 'rivals', 'contracts', 'team', 'hire', 'fin', 'me', 'homes', 'ach', 'guide', 'log']);
 const LAPTOP_ACTS = new Set(['do', 'research', 'industry', 'rfi', 'solution', 'sole', 'write', 'review', 'submit', 'price', 'chore', 'sellprop', 'lease', 'stReg', 'stCert',
-  'acquire', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'workpol', 'deskstyle', 'tzflex', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
+  'acquire', 'acqnote', 'acqdd', 'course', 'cred', 'amen', 'cap', 'loan', 'factor', 'applyveh', 'reqopen', 'hiredept', 'dress', 'workpol', 'deskstyle', 'tzflex', 'rebalance', 'bonusall', 'hire', 'fire', 'mg', 'cevent', 'ohours']);
 export function phoneMode() { const sc = G.S && G.S.scene; return !!sc && sc !== 'apartment' && sc !== 'office'; }
 const PHONE_NO = 'That needs your laptop. Head to your desk at home or at the office.';
 let PIPE_ALL = false, PIPE_ST = '', TEAM_F = 'all', TEAM_P = 0, CTR_F = 'all', CTR_P = 0, LOG_F = 'all', LOG_P = 0, PIPE_STG = '';
@@ -934,9 +934,11 @@ const VIEWS = {
   acq() {
     const S = G.S;
     if (ttm() < BALANCE.acquisitions.unlockTtm) return `<header class="ph"><div><h1>Acquisitions</h1><p>Locked until your trailing 12-month revenue reaches $2M. You are at ${moneyShort(ttm())}.</p></div></header>`;
-    return `<header class="ph"><div><h1>Acquisitions</h1><p>Buying a firm brings its people, a contract and past performance at once.</p></div></header>
+    return `<header class="ph"><div><h1>Acquisitions</h1><p>Buying a firm brings its people, a contract and past performance at once. Diligence finds overstated revenue, contracts that need the agency's approval, and key people about to walk, and the price comes down to match. A seller note pays 70% at close and the rest over 12 months.</p></div></header>
+      ${A.sellerNotes().length ? `<section class="card"><h2>Seller notes</h2><ul class="gaps">${A.sellerNotes().map(n => `<li><b>${esc(n.co)}</b>: ${money(n.left)} left, ${money(n.mo)} a month</li>`).join('')}</ul></section>` : ''}
       ${S.acqTargets.length ? `<div class="list">${S.acqTargets.map(t => `<article class="opp acqt"><div><h3>${esc(t.name)}</h3><p class="sub">${t.size} employees · ${FUNCTIONS[t.domain].name} · mostly ${agency(t.agency).name}</p><p>${t.cert ? tag(t.cert, 'good') : ''}</p></div>
-        <div class="opp-side"><strong>${moneyShort(t.price)}<small> asking</small></strong><span class="sub">${moneyShort(t.rev)} revenue · ${(t.price / t.rev).toFixed(2)}x</span><span>${btn(S.cash < t.price ? `Need ${moneyShort(t.price - S.cash)} more` : 'Acquire', 'acquire', t.id, 'gold', S.cash < t.price)}</span></div></article>`).join('')}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
+        <div class="opp-side"><strong>${moneyShort(t.price)}<small> asking</small></strong><span class="sub">${moneyShort(t.rev)} revenue · ${(t.price / t.rev).toFixed(2)}x</span><span class="acq-acts">${(t as any).dd ? '' : btn(`Run diligence (${moneyShort(A.ddQuote(t.id))})`, 'acqdd', t.id, 'sm ghost', S.cash < A.ddQuote(t.id))}${btn(S.cash < t.price ? `Need ${moneyShort(t.price - S.cash)} more` : 'Buy with cash', 'acquire', t.id, 'gold sm', S.cash < t.price)}${btn(`Seller note: ${moneyShort(Math.round(t.price * 0.7))} now`, 'acqnote', t.id, 'sm', S.cash < Math.round(t.price * 0.7))}</span></div>
+        ${(t as any).dd ? `<ul class="acq-dd">${(t as any).dd.f.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="sub acq-dd">No diligence yet. The deck looks great. Decks always do.</p>`}</article>`).join('')}</div>` : '<p class="empty big">No firms for sale right now. Brokers call every couple of weeks.</p>'}`;
   },
   homes() { return homesView(); },
   me() {
@@ -1030,7 +1032,7 @@ const ADMIN = {
   decide: [5, 0.5, 'Partner call'], hire: [6, 1, 'Onboarding a new hire'], fire: [8, 1, 'Letting someone go'], offer: [5, 0.5, 'Making an offer'],
   reqopen: [4, 0.5, 'Writing a job posting'], hiredept: [4, 0.5, 'Writing a job posting'], bonus: [2, 0.25, 'Bonus paperwork'], bonusall: [3, 0.5, 'Bonus paperwork'],
   payme: [2, 0.25, 'Moving money'], rebalance: [6, 1, 'Reshuffling staff'], lease: [8, 1.5, 'Signing a lease'], stReg: [6, 1, 'State registration paperwork'],
-  stCert: [8, 1.5, 'Certification paperwork'], acquire: [10, 2, 'Acquisition talks'], cred: [8, 1.5, 'Certification paperwork'], amen: [4, 0.5, 'Office build-out'],
+  stCert: [8, 1.5, 'Certification paperwork'], acquire: [10, 2, 'Acquisition talks'], acqnote: [10, 2, 'Acquisition talks'], acqdd: [6, 1, 'Diligence calls'], cred: [8, 1.5, 'Certification paperwork'], amen: [4, 0.5, 'Office build-out'],
   loan: [6, 1, 'Loan paperwork'], payoff: [2, 0.25, 'Paying off a loan'], issue: [6, 1, 'Sorting out a people issue'], factor: [3, 0.5, 'Invoice financing'],
   ctake: [5, 0.5, 'Agreeing terms with a candidate'], en: [8, 1, 'Answering an evaluation notice'], protest: [6, 1, 'Briefing outside counsel'], applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
 };
@@ -1097,6 +1099,8 @@ export function onDeskClick(ev) {
     case 'stReg': { const r = A.registerState(id); if (r) A.toast(r, 'bad'); break; }
     case 'stCert': { const r = A.applyStateCert(id); if (r) A.toast(r, 'bad'); break; }
     case 'acquire': acquire(id); break;
+    case 'acqnote': acquire(id, true); break;
+    case 'acqdd': { const r = A.runDiligence(id); if (r) A.toast(r, 'bad'); break; }
     case 'course': doAction('course', id); break;
     case 'fin': FIN = id; break;
     case 'cevent': { const [i, c] = id.split('|'); const r = A.resolveCEvent(i, +c); if (r) A.toast(r, 'bad'); break; }
