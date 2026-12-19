@@ -88,6 +88,39 @@ const LOGIC = {
       npcs.push({ name: randomNameSeed(sd), role: k % 3 ? 'Diner' : 'Program manager', spot: sp, sit: true, look: randomLookSeed(sd), talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
     return { acts: { bar: { label: 'Sit at the bar', fn: () => UI.showDialog({ name: 'Bar', role: nm, text: 'The bartender slides a menu over. Eat here, or find a table with the host.', choices: [{ label: 'Eat at the bar ($18.75)', fn: () => { A.doAction('eat'); UI.afterAction(); } }] }) }, host: { label: 'Talk to the host', fn: () => { const m = host(); UI.showDialog({ name: 'Host', role: nm, text: m.text, choices: m.choices }); } } }, npcs };
   },
+  ballroom: (d) => {
+    const S = G.S as any, h = S.hour, nm = S.ballName || 'the hotel', on = !!S.ballOn && h >= 17 && h < 22, done = S.mixDay === S.day;
+    const go = (a: string, arg?: string) => { const r = A.doAction(a, arg); if (r) toast(r); UI.afterAction(); };
+    const execs = A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 30).slice(0, 2);
+    const checkin = () => on
+      ? { text: done ? 'You are already checked in. Go find somebody you have not met.' : 'Welcome to networking night. Name tag, drink ticket, and a room full of capture managers. Tickets are $45.',
+          choices: done ? [] : [{ label: 'Check in and work the room ($45)', fn: () => go('mixer') }] }
+      : { text: `The ballroom is between events. Networking nights here are Wednesdays, 5 to 10 PM.`, choices: [] };
+    const npcs: any[] = [
+      { name: randomNameSeed(S.day * 5 + 201), role: on ? 'Check-in' : 'Event staff', spot: 'checkin', r: 1.8, look: { ...randomLookSeed(S.day * 5 + 201), outfit: 'Suit', outfitColor: '#22345a' }, talk: checkin },
+    ];
+    if (on) {
+      npcs.push({ name: randomNameSeed(S.day * 5 + 203), role: 'Bartender', spot: 'bartender', r: 1.9, look: { ...randomLookSeed(S.day * 5 + 203), outfit: 'Polo', outfitColor: '#2b2b2b' },
+        talk: () => ({ text: pick(['Drink tickets only. The shrimp went in eleven minutes, a new record.', 'Everyone here says they are "pursuing" something. Nobody says what.', 'Club soda with lime is the networking drink. Trust me.']), choices: [] }) });
+      if (h < 19) npcs.push({ name: randomNameSeed(S.day * 5 + 207), role: 'Speaker', spot: 'speaker', look: { ...randomLookSeed(S.day * 5 + 207), outfit: 'Suit', outfitColor: '#1d1f24' },
+        talk: () => ({ text: 'Thanks for coming out. The fiscal year is young and the forecasts are optimistic. As always.', choices: [] }) });
+      const PRIMES = A.PRIME_PROFILES.map(x => x.co), ROLES = ['Capture manager', 'BD director', 'Program manager', 'Recruiter', 'Small business liaison', 'Proposal manager', 'Solutions architect'];
+      const LINES = ['We are looking for a small business with real past performance. Not slides. Real.', 'Who are you with? Oh, I have heard good things. Or I have heard things.', 'Our teaming agreements take nine weeks. Legal is a lifestyle.', 'The Army keeps saying the RFP drops next month. It has been next month since June.', 'I collect name tags. This is my forty-first event this year.', 'If you have cleared people, I want to talk to you. Everyone wants to talk to you.', 'We just lost a recompete by four dollars an hour. Four.'];
+      const spots = Object.keys(d.spots || {}).filter(k => /^m\d[abc]$/.test(k));
+      spots.slice(0, 18).forEach((sp, k) => { if ((k * 7 + S.day) % 4 === 3) return; const sd = S.day * 17 + k * 5 + 61, co = PRIMES[(sd >> 2) % PRIMES.length];
+        npcs.push({ name: randomNameSeed(sd), role: `${ROLES[k % ROLES.length]}, ${co}`, spot: sp, look: randomLookSeed(sd),
+          talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: done ? [] : [{ label: 'Check in to work the room ($45)', fn: () => go('mixer') }] }) }); });
+      execs.forEach((x, k) => { const sp = ['m1c', 'm5c'][k]; if (!d.spots?.[sp]) return; const sd = S.day * 19 + k * 11 + 3;
+        npcs.push({ name: x.exec, role: x.co, spot: sp, look: randomLookSeed(sd),
+          talk: () => ({ text: `Good to see a familiar face. Let us get out of here and talk properly sometime.`, choices: [{ label: `Dinner with ${x.exec} ($312.40)`, fn: () => go('partner', x.co + '|dinner') }] }) }); });
+    } else {
+      // between events: a crew setting up tables
+      [['m2a', 'Setting up tables.'], ['m6b', 'Somebody booked this room for a "synergy summit". Pray for us.']].forEach(([sp, t], k) => { const sd = S.day * 23 + k * 3 + 9;
+        npcs.push({ name: randomNameSeed(sd), role: 'Banquet staff', spot: sp, look: { ...randomLookSeed(sd), outfit: 'Polo', outfitColor: '#1d1f24' }, talk: () => ({ text: t, choices: [] }) }); });
+    }
+    return { acts: { checkin: { label: 'Check-in desk', fn: () => { const m = checkin(); UI.showDialog({ name: 'Check-in', role: nm, text: m.text, choices: m.choices }); } },
+      bar: { label: 'Bar', fn: () => UI.showDialog({ name: 'Bar', role: nm, text: on ? 'Drink tickets only tonight.' : 'The bar is closed until the next event.', choices: [] }) } }, npcs };
+  },
   coffee: (d) => {
     const npcs = [
       { name: 'Mo', role: 'Barista', spot: 'barista', r: 1.9, look: { skin: '#d39b72', hair: 'Bun', hairColor: '#4a2f1d', outfit: 'Polo', outfitColor: '#2f5d50' },
@@ -476,7 +509,7 @@ export function enterScene(id, sx, sy) {
   else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
   else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
   W.fade = 1;
-  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : d.name;
+  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'ballroom' ? `${d.name}, ${(G.S as any).ballName || 'hotel'}` : d.name;
 }
 export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
 

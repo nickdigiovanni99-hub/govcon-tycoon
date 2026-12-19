@@ -363,6 +363,7 @@ def floor_mat(kind):
         'carpet': lambda: noisy('f_carpet', '#6b7480', 0.08, 120, 0.95), 'carpet_blue': lambda: noisy('f_carpetb', '#4f5f74', 0.08, 120, 0.95),
         'rubber': lambda: noisy('f_rubber', '#2e3136', 0.15, 200, 0.9), 'tile': lambda: tiles('f_tile', '#e9e3d6', '#ddd6c6', 0.5),
         'marble': lambda: tiles('f_marble', '#e8e4dc', '#d9d3c7', 1.0, 0.004, 0.2), 'concrete': lambda: noisy('f_conc', '#b4b0a8', 0.06, 30, 0.8),
+        'carpet_ball': lambda: noisy('f_carpball', '#5a2630', 0.1, 160, 0.95),
     }[kind]()
 
 def room_shell(S):
@@ -648,6 +649,59 @@ def restaurant():
     for k, (x, y) in enumerate(((4.4, 2.2), (7.0, 2.2), (4.4, 5.2), (7.0, 5.2))):
         S.spot(f'd{k}a', x - 0.35, y - 0.65, 'ne'); S.spot(f'd{k}b', x + 0.35, y - 0.65, 'ne'); S.spot(f'd{k}c', x - 0.35, y + 0.65, 'sw'); S.spot(f'd{k}d', x + 0.35, y + 0.65, 'sw')
     for i, y in enumerate((1.6, 3.8, 6.0)): S.spot(f'b{i}a', 0.75, y, 'se'); S.spot(f'b{i}b', 2.25, y, 'nw')
+    return S
+
+@prop_builder
+def cocktail_table():
+    lin = mat('linen', '#f2efe8', 0.7)
+    return [cyl('ctcloth', 0.36, 1.02, (0, 0, 0), lin, verts=24, r2=0.33), cyl('cttop', 0.38, 0.03, (0, 0, 1.02), lin, verts=24),
+            cyl('ctglass', 0.03, 0.14, (0.12, 0.05, 1.05), glass(), verts=10), cyl('ctglass2', 0.03, 0.14, (-0.1, -0.1, 1.05), glass(), verts=10),
+            cyl('ctcandle', 0.035, 0.07, (0, 0.08, 1.05), mat('bulb', '#ffe2a8', 0.2, emit=('#ffd28a', 2.0)), verts=10)]
+@prop_builder
+def chandelier():
+    g = mat('brass', '#b08a4a', 0.3, 0.7)
+    o = [cyl('chcord', 0.008, 0.6, (0, 0, 3.2), BLACK(), verts=6), cyl('chring', 0.5, 0.04, (0, 0, 3.05), g, verts=32), cyl('chhub', 0.12, 0.3, (0, 0, 3.0), g, verts=16)]
+    for i in range(10):
+        a = i * 0.628
+        o.append(cyl('chbulb', 0.045, 0.1, (0.5 * math.cos(a), 0.5 * math.sin(a), 3.09), mat('bulb', '#ffe2a8', 0.2, emit=('#ffd28a', 4.0)), verts=8))
+        o.append(cyl('chdrop', 0.012, 0.25, (0.38 * math.cos(a + 0.3), 0.38 * math.sin(a + 0.3), 2.8), glass(), verts=6))
+    return o
+@prop_builder
+def stage(w=5.0, dd=2.2):
+    return [box('stg', (w, dd, 0.4), (0, 0, 0), mat('stgwood', '#2b2420', 0.4), 0.02), box('stgskirt', (w + 0.02, 0.02, 0.38), (0, -dd / 2 - 0.005, 0.01), mat('navys', '#22345a', 0.6), 0.0),
+            box('step', (1.0, 0.4, 0.2), (w / 2 - 0.8, -dd / 2 - 0.2, 0), mat('stgwood', '#2b2420', 0.4), 0.02)]
+@prop_builder
+def event_banner(title='NETWORKING NIGHT', w=5.0):
+    o = [box('bnr', (w, 0.04, 1.1), (0, 0, 1.9), mat('navys', '#22345a', 0.6), 0.0), box('bnrline', (w, 0.045, 0.05), (0, 0, 2.05), mat('gold', '#c9a23a', 0.3, 0.6), 0.0)]
+    o.append(text('bnrt', title, 0.3, (0, -0.03, 2.45), WHITE(), rot=(R(90), 0, 0)))
+    o.append(text('bnrs', 'FEDERAL INDUSTRY ASSOCIATION', 0.12, (0, -0.03, 2.15), mat('gold', '#c9a23a', 0.3, 0.6), rot=(R(90), 0, 0)))
+    return o
+@prop_builder
+def check_in(w=2.2):
+    lin = mat('linen2', '#22345a', 0.7)
+    o = [box('cki', (w, 0.7, 0.74), (0, 0, 0), lin, 0.01)]
+    for i in range(6): o.append(box('tag', (0.09, 0.07, 0.005), (-w / 2 + 0.3 + i * 0.3, -0.1, 0.745), WHITE(), 0.0))
+    return o
+
+@scene
+def ballroom():
+    S = Scene('ballroom', 'Grand Ballroom', 16, 12, 'carpet_ball', '#d9cdb8', 3.6)
+    S.window('left', 1.5, 5.0, 0.6, 3.0); S.window('left', 7.0, 10.5, 0.6, 3.0)
+    S.prop('stage', 8.0, 10.6, 0, 'stage', w=5.0, dd=2.2)
+    S.deco('event_banner', 8.0, 11.95, 0)
+    S.prop('podium', 6.4, 10.8, 0, 'podium')
+    S.prop('flag', 10.6, 11.4, 0, 'flag1', color='#b22234'); S.prop('flag', 11.2, 11.4, 0, 'flag2', color='#2b3a67')
+    S.prop('coffee_bar', 14.4, 7.0, 90, 'bar', w=4.0)
+    S.prop('check_in', 12.6, 1.4, 0, 'checkin', w=2.2)
+    for i, (x, y) in enumerate(((3.0, 3.0), (6.0, 2.6), (9.0, 3.2), (4.2, 6.0), (7.4, 5.8), (10.6, 6.2), (3.0, 8.6), (11.6, 8.8))):
+        S.prop('cocktail_table', x, y, 0, f'ct{i}')
+    for i, (x, y) in enumerate(((4.5, 4.5), (8.5, 4.5), (4.5, 8.0), (8.5, 8.0), (12.0, 4.5))):
+        S.prop('chandelier', x, y, 0, f'ch{i}', solid=False)
+    S.prop('tall_plant', 0.6, 11.3, 0, 'p1'); S.prop('tall_plant', 15.4, 11.3, 0, 'p2'); S.prop('tall_plant', 15.4, 2.6, 0, 'p3')
+    S.exit(14.2, -0.6, 16.0, 0.25, 'street', 'ballroom_door', 'Leave the ballroom')
+    S.spot('spawn', 15.0, 0.8); S.spot('checkin', 12.6, 2.1, 'se'); S.spot('bartender', 15.2, 7.0, 'sw'); S.spot('speaker', 6.4, 10.2, 'se')
+    for i, (x, y) in enumerate(((3.0, 3.0), (6.0, 2.6), (9.0, 3.2), (4.2, 6.0), (7.4, 5.8), (10.6, 6.2), (3.0, 8.6), (11.6, 8.8))):
+        S.spot(f'm{i}a', x - 0.6, y - 0.1, 'ne'); S.spot(f'm{i}b', x + 0.55, y + 0.2, 'sw'); S.spot(f'm{i}c', x + 0.1, y - 0.65, 'nw')
     return S
 
 @scene

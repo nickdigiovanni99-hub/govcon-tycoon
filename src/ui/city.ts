@@ -484,6 +484,7 @@ export function enterCity(spot) {
   S.car ||= { model: 'sedan', color: '#2f4a6b' }; S.garage ||= [{ ...S.car }];
   const city = useCity(S.city); toggleBigMap(false);
   if (spot === 'restaurant_door') spot = (S as any).restAt || spot;
+  if (spot === 'ballroom_door') spot = (S as any).ballAt || spot;
   const p = (C.places || []).find(q => q.spot === spot || q.id === spot);
   if (p) { S.cx = p.ex; S.cy = p.ey; S.ca = p.side === 'S' ? Math.PI / 2 * -1 + Math.PI : p.side === 'E' ? 0 : Math.PI; }
   if (S.cx == null) { const h = C.places.find(q => q.id === 'home') || C.places.find(q => q.kind === 'airport'); S.cx = h.ex; S.cy = h.ey; S.ca = 0; }
@@ -620,6 +621,8 @@ function openPlace(p) {
     if (p.kind === 'hotel' && A.away()) return dlg(A.ownsIn(A.curCity()) ? 'You own a condo in town, so you sleep there instead.' : `${p.blurb}\n\nTonight costs ${A.money(A.cityOf(A.curCity()).hotel)}, charged when you sleep.`, [{ label: 'Go to your room and sleep', fn: () => UI.confirmSleep() }]);
     const nights = p.kind === 'venue' ? [2, 4] : [3];
     const on = nights.includes(dow) && h >= 17 && h < 22;
+    // the hotel ballroom is a real room now: walk in, check in, work the crowd
+    if (p.kind === 'hotel') { const X = S as any; X.ballAt = p.id; X.ballName = p.name; X.ballOn = on; UI.enterScene('ballroom', 'spawn'); return; }
     return dlg(on ? `${p.blurb}\n\nThe networking night is on. Primes, program managers and recruiters, all with name tags.` : `${p.blurb}\n\nNothing on right now.`, [...(on ? [{ label: 'Join the networking night ($45)', fn: () => doA('mixer') }] : []),
        ...(p.kind === 'venue' && h >= 17 ? A.PRIME_PROFILES.filter(x => A.prel(x.co) >= 30).slice(0, 3).map(x => ({ label: `Dinner with ${x.exec}, ${x.co} ($312.40)`, fn: () => doA('partner', x.co + '|dinner') })) : [])]);
   }

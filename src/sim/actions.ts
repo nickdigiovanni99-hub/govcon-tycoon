@@ -145,9 +145,10 @@ export const ACTIONS: Record<string, ActionFn> = {
     log(`Teaming meeting at ${co}. They want you on ${o.title} as a subcontractor, with a strong head start.`, 'good'); return '';
   },
   mixer: () => {
-    const S = G.S as any, cost = 45; if (S.cash < cost) return 'Tickets are $45.';
+    const S = G.S as any, cost = 45; if (S.mixDay === S.day) return 'You already worked the room tonight. Same faces, same shrimp.';
+    if (S.cash < cost) return 'Tickets are $45.';
     const e = spend(A.mixer.e, A.mixer.h); if (e) return e;
-    charge(cost, 'Networking night ticket');
+    charge(cost, 'Networking night ticket'); S.mixDay = S.day;
     let met = 0;
     const qm = qgMult('mixer');
     for (let i = 0; i < 2; i++) { if (G.rng.next() < (0.35 + S.player.skills.bd * 0.04) * qm) { const o = genOpp({ tier: 'sub', seen: 'network' }); o.capture = 15; o.tracked = true; o.due = S.day + G.rng.int(12, 20); S.opps.push(o); invite(o.prime as string, 21); addPrel(o.prime as string, 4); met++; } }
