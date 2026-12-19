@@ -11,6 +11,7 @@ import type { Person } from '../core/state';
 import { LEVELS } from '../config/balance';
 import { org, sendMail } from './reports';
 import { traitOf } from './politics';
+import { ASPIRATIONS, aspirationOf } from './bio';
 
 const RANK: Record<string, number> = { intern: 0, junior: 1, mid: 2, senior: 3, manager: 4, director: 5, vp: 6, svp: 7, c: 8 };
 const rank = (e: Person) => RANK[e.level] ?? 2;
@@ -140,6 +141,9 @@ function talentReport(ups: string[], ready: string[]) {
   if (hot.length || me >= 0) b.push(`${hot.length ? `Hotheaded team leads: ${list(hot, 4)}.${me >= 0 ? ' I am told I am one of them.' : ''}` : 'I am told I am a hotheaded team lead.'} Their teams feel it. A few one-on-ones, a week apart, usually cool them down.`);
   if (gone.length) b.push(`Left in the last 30 days: ${gone.length}. Most common reason in exit interviews: ${top[0].toLowerCase()}${top[1] > 1 ? ` (${top[1]})` : ''}.`);
   { const bn = ppl.filter(e => e.assign === 'bench' && S.day - (e.hiredDay ?? 0) > 30); if (bn.length >= 2) b.push(`On the bench and not billing: ${bn.length} people, about ${moneyShort(bn.reduce((a, e) => a + e.salary, 0) / 12)} a month in salary. ${list(bn.sort((a, b) => b.skill - a.skill).map(e => e.name), 4)}. Staff them from Hiring (each open seat lists them) or the Team app.`); }
+  { const unmet = ppl.filter(e => S.day - (e.hiredDay ?? S.day) >= 360 && !ASPIRATIONS[aspirationOf(e)].met(e)), by = new Map<string, string[]>();
+    for (const e of unmet) { const k = aspirationOf(e); by.set(k, [...(by.get(k) || []), e.name]); }
+    if (unmet.length) b.push(`Waiting a year or more on what they came here for: ${[...by.entries()].sort((a, c) => c[1].length - a[1].length).slice(0, 3).map(([k, n]) => `${n.length} want${n.length === 1 ? 's' : ''} to ${ASPIRATIONS[k].name} (${list(n, 3)})`).join('; ')}. Each costs a little morale until it happens.`); }
   if (lone.length) b.push(`${lone.length} junior${lone.length > 1 ? 's' : ''} or intern${lone.length > 1 ? 's' : ''} could have a mentor and don't: ${list(lone.map(e => e.name), 4)}. A mentor roughly doubles how fast they grow (Team, skill column).`);
   sendMail({ t: 'note', f: 'e:' + h.lead.id, s: `Talent report: ${passed.length ? `${passed.length} passed over` : ready.length ? `${ready.length} ready to move up` : ups.length ? `${ups.length} grew this month` : 'all steady'}`, h: 9.2, b: b.join('\n\n') + `\n\n${h.lead.name}` });
 }
