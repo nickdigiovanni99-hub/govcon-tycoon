@@ -5,7 +5,7 @@ import type { GameState } from '../core/state';
 import { clamp } from '../core/modifiers';
 import { ttm } from './derived';
 
-export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: GameState) => boolean; prog?: (s: GameState) => [number, number] }[] = [
+export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: GameState) => boolean; prog?: (s: GameState) => [number, number]; fmt?: (n: number) => string }[] = [
   { id: 'sam',      name: 'Open for business', how: 'Register your company in SAM', test: s => s.registered },
   { id: 'firstbid', name: 'First bid',         how: 'Submit your first proposal', test: s => s.stats.bids >= 1 },
   { id: 'firstwin', name: 'Ink on paper',      how: 'Win your first contract', test: s => s.stats.wins >= 1 },
@@ -18,6 +18,17 @@ export const ACHIEVEMENTS: { id: string; name: string; how: string; test: (s: Ga
   { id: 'seven',    name: 'Seven figures',     how: 'Reach $1M trailing revenue', test: () => ttm() >= 1000000 },
   { id: 'deal',     name: 'Deal maker',        how: 'Acquire a company', test: s => s.stats.acquisitions >= 1 },
   { id: 'hundred',  name: 'Hundred club',      how: 'Reach 100 employees', test: s => s.employees.length >= 100 },
+  { id: 'eight',    name: 'Eight figures',     how: 'Reach $10M trailing revenue', test: () => ttm() >= 1e7, prog: () => [Math.round(ttm() / 1e5) / 10, 10], fmt: n => `$${n}M` },
+  { id: 'nine',     name: 'Nine figures',      how: 'Reach $100M trailing revenue', test: () => ttm() >= 1e8, prog: () => [Math.round(ttm() / 1e6), 100], fmt: n => `$${n}M` },
+  { id: 'billion',  name: 'Billion-dollar shop', how: 'Reach $1B trailing revenue', test: () => ttm() >= 1e9, prog: () => [Math.round(ttm() / 1e6), 1000], fmt: n => n >= 1000 ? `$${n / 1000}B` : `$${n}M` },
+  { id: 'quarter',  name: 'Quarter century',   how: 'Reach 25 employees', test: s => s.employees.length >= 25, prog: s => [s.employees.length, 25] },
+  { id: 'fivehundred', name: 'Mid-tier',       how: 'Reach 500 employees', test: s => s.employees.length >= 500, prog: s => [s.employees.length, 500] },
+  { id: 'thousand', name: 'Thousand strong',   how: 'Reach 1,000 employees', test: s => s.employees.length >= 1000, prog: s => [s.employees.length, 1000] },
+  { id: 'wins10',   name: 'On a roll',         how: 'Win 10 contracts', test: s => s.stats.wins >= 10, prog: s => [s.stats.wins, 10] },
+  { id: 'wins50',   name: 'Capture machine',   how: 'Win 50 contracts', test: s => s.stats.wins >= 50, prog: s => [s.stats.wins, 50] },
+  { id: 'wins100',  name: 'Centurion',         how: 'Win 100 contracts', test: s => s.stats.wins >= 100, prog: s => [s.stats.wins, 100] },
+  { id: 'bids100',  name: 'Proposal factory',  how: 'Submit 100 proposals', test: s => s.stats.bids >= 100, prog: s => [s.stats.bids, 100] },
+  { id: 'exc5',     name: 'Gold standard',     how: 'Earn five Exceptional CPARS', test: s => s.stats.exceptional >= 5, prog: s => [s.stats.exceptional, 5] },
   { id: 'grown',    name: 'Homegrown',         how: 'Have someone grow three skill steps on the job', test: s => s.employees.some(e => ((e as any).grew || 0) >= 3) },
   { id: 'mentors',  name: 'Teaching hospital', how: 'Run five mentoring pairs at once', test: s => s.employees.filter(e => (e as any).mentor).length >= 5 },
   { id: 'promos',   name: 'Talent factory',    how: 'Promote 10 people', test: s => ((s as any).promos || 0) >= 10 },

@@ -951,7 +951,7 @@ const VIEWS = {
   ach() {
     const S = G.S, n = Object.keys(S.achievements).length;
     return `<header class="ph"><div><h1>Achievements</h1><p>${n} of ${ACHIEVEMENTS.length} unlocked. Each one adds a point of reputation.</p></div></header>
-      <div class="achs">${ACHIEVEMENTS.map(a => `<article class="ach ${S.achievements[a.id] ? 'on' : ''}"><div class="medal">${svgIc(APPS.find(x => x.id === 'ach').ic)}</div><div><h3>${a.name}</h3><p class="sub">${a.how}${S.achievements[a.id] ? ` · unlocked ${dateLabel(S.achievements[a.id], { month: 'short', day: 'numeric', year: 'numeric' })}` : a.prog ? (([n, g]) => ` · ${Math.min(n, g)} of ${g}`)(a.prog(S)) : ''}</p></div></article>`).join('')}</div>${(() => { const L = A.quirkLog(); return `<section class="card" style="margin-top:16px"><h2>Office moments <small class="sub">${L.seen.length} of ${L.total} seen · +1 reputation at ${(Math.floor(L.seen.length / 10) + 1) * 10}</small></h2><p class="sub">${L.seen.length ? L.seen.map(esc).join(' · ') : 'None yet. They pop up as you run the company.'}</p></section>`; })()}`;
+      <div class="achs">${ACHIEVEMENTS.map(a => `<article class="ach ${S.achievements[a.id] ? 'on' : ''}"><div class="medal">${svgIc(APPS.find(x => x.id === 'ach').ic)}</div><div><h3>${a.name}</h3><p class="sub">${a.how}${S.achievements[a.id] ? ` · unlocked ${dateLabel(S.achievements[a.id], { month: 'short', day: 'numeric', year: 'numeric' })}` : a.prog ? (([n, g]) => { const f = (a as any).fmt || (x => x.toLocaleString()); return ` · ${f(Math.min(n, g))} of ${f(g)}`; })(a.prog(S)) : ''}</p></div></article>`).join('')}</div>${(() => { const L = A.quirkLog(); return `<section class="card" style="margin-top:16px"><h2>Office moments <small class="sub">${L.seen.length} of ${L.total} seen · +1 reputation at ${(Math.floor(L.seen.length / 10) + 1) * 10}</small></h2><p class="sub">${L.seen.length ? L.seen.map(esc).join(' · ') : 'None yet. They pop up as you run the company.'}</p></section>`; })()}`;
   },
   partners() {
     const S = G.S, O = A.PARTNER_OUTINGS;
@@ -1013,7 +1013,7 @@ const ADMIN = {
   payme: [2, 0.25, 'Moving money'], rebalance: [6, 1, 'Reshuffling staff'], lease: [8, 1.5, 'Signing a lease'], stReg: [6, 1, 'State registration paperwork'],
   stCert: [8, 1.5, 'Certification paperwork'], acquire: [10, 2, 'Acquisition talks'], cred: [8, 1.5, 'Certification paperwork'], amen: [4, 0.5, 'Office build-out'],
   loan: [6, 1, 'Loan paperwork'], payoff: [2, 0.25, 'Paying off a loan'], issue: [6, 1, 'Sorting out a people issue'], factor: [3, 0.5, 'Invoice financing'],
-  applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
+  ctake: [5, 0.5, 'Agreeing terms with a candidate'], applyveh: [10, 2, 'Vehicle application'], cap: [6, 1, 'Planning a new capability'], dress: [3, 0.5, 'Writing a dress code memo'], xtrain: [4, 0.5, 'Setting up training'],
 };
 let CLICK_ROOT: HTMLElement = null;
 /** Scroll the app that was clicked back to the top (the dock pane, or an OS window). */
