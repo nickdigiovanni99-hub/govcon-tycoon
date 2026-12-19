@@ -103,10 +103,13 @@ const ACT_XP: Record<string, number> = { meet: 14, zoom: 8, rfi: 12, solution: 1
   teaming: 10, partner: 12, host: 14, interview: 6, workout: 6, clubWorkout: 6, course: 10, deliver: 8, compIntel: 8, teamUp: 10, keyPerson: 8, soleSource: 14, talk: 4 };
 const CNT_KEY: Record<string, string> = { qgSharp: 'sharp', meet: 'meet', zoom: 'meet', visit: 'meet', lunch: 'meet', solution: 'meet', rfi: 'rfi', writeProp: 'write', review: 'review', network: 'network', mixer: 'network', industryDay: 'network', conference: 'conf',
   partner: 'partner', host: 'partner', teaming: 'partner', workout: 'gym', clubWorkout: 'gym', course: 'learn', talk: 'talk', interview: 'interview',
-  research: 'intel', compIntel: 'intel', scan: 'scan', deliver: 'deliver', qa: 'qa', socialize: 'social', teamUp: 'team', keyPerson: 'team' };
+  research: 'intel', compIntel: 'intel', scan: 'scan', deliver: 'deliver', qa: 'qa', socialize: 'social', teamSocial: 'social', teamUp: 'team', keyPerson: 'team',
+  linkedin: 'post', coffee: 'coffee', books: 'books', life: 'family', friendDinner: 'family', drinks: 'family', unwind: 'rest', nap: 'rest', stretch: 'rest', cook: 'cook', workshare: 'workshare' };
+/** Second counters for actions that also feed a broader one above. */
+const CNT_KEY2: Record<string, string> = { visit: 'visit', industryDay: 'iday', solution: 'solution', lunch: 'lunchc' };
 export function careerAct(name: string) {
   const x = ACT_XP[name]; if (x) addXp(x, '');
-  const k = CNT_KEY[name]; if (k) { const c = car(); c.cnt[k] = (c.cnt[k] || 0) + 1; }
+  for (const k of [CNT_KEY[name], CNT_KEY2[name]]) if (k) { const c = car(); c.cnt[k] = (c.cnt[k] || 0) + 1; }
   checkChallenges();
 }
 
@@ -140,6 +143,21 @@ const DEFS: Def[] = [
   { id: 'record', key: 'x:qgRecs', text: () => 'Set a new office record in a quick game', n: () => 1, xp: 80, ok: () => { const f = (globalThis as any).__qgSkipping; return !!f && !f(); } },
   { id: 'learn', key: 'c:learn', text: () => 'Take a course', n: () => 1, xp: 60 },
   { id: 'tool', key: 's:tools', text: () => ((G.S.stats as any).tools ? 'Install another software tool from Depot' : 'Install your first software tool from Depot'), n: () => 1, xp: 70, ok: () => APPS.some(a => !appOwned(a.id) && !appBlock(a) && appUsage(a.id).adoption >= 0.5 && appMonthly(a) * 12 + (a.price || 0) < ttm() * 0.01 + 1500) },
+  { id: 'post', key: 'c:post', text: n => n > 1 ? `Post on LinkedIn ${n} times` : 'Post on LinkedIn', n: () => 1 + G.rng.int(0, 1), xp: 40 },
+  { id: 'coffee', key: 'c:coffee', text: n => n > 1 ? `Network over coffee ${n} times` : 'Network over coffee', n: () => 1 + G.rng.int(0, 1), xp: 50 },
+  { id: 'books', key: 'c:books', text: () => 'Sit down and do the books yourself', n: () => 1, xp: 50, ok: () => G.S.employees.length < 20 },
+  { id: 'family', key: 'c:family', text: n => `Make time for family or friends ${n} times`, n: () => 1 + G.rng.int(0, 1), xp: 60 },
+  { id: 'rest', key: 'c:rest', text: n => n > 1 ? `Take ${n} real breaks: unwind, nap or stretch` : 'Take a real break: unwind, nap or stretch', n: () => 1 + G.rng.int(0, 2), xp: 40 },
+  { id: 'cook', key: 'c:cook', text: n => n > 1 ? `Cook dinner at home ${n} times` : 'Cook dinner at home', n: () => 1 + G.rng.int(0, 1), xp: 40 },
+  { id: 'workshare', key: 'c:workshare', text: () => 'Negotiate workshare with a teaming partner', n: () => 1, xp: 70, ok: () => G.S.opps.some(o => o.stage === 'rfp') },
+  { id: 'visit', key: 'c:visit', text: n => n > 1 ? `Visit ${n} buying offices in person` : 'Visit a buying office in person', n: () => 1 + G.rng.int(0, 1), xp: 70 },
+  { id: 'iday', key: 'c:iday', text: () => 'Go to an industry day at the Federal Center', n: () => 1, xp: 60, ok: () => G.S.day > 7 },
+  { id: 'solution', key: 'c:solution', text: () => 'Run a solution workshop for a pursuit', n: () => 1, xp: 70, ok: () => G.S.opps.some(o => o.tracked) },
+  { id: 'lunchc', key: 'c:lunchc', text: () => 'Take a customer to lunch', n: () => 1, xp: 60 },
+  { id: 'wins2', key: 's:wins', text: () => 'Win two contracts this week', n: () => 2, xp: 320, ok: () => G.S.props.filter(p => p.submitted).length >= 3 },
+  { id: 'bids3', key: 's:bids', text: () => 'Submit three proposals this week', n: () => 3, xp: 220, ok: () => G.S.employees.length >= 25 },
+  { id: 'hires5', key: 's:hires', text: () => 'Hire five people this week', n: () => 5, xp: 180, ok: () => G.S.employees.length >= 40 && G.S.reqs.length >= 3 },
+  { id: 'cpars', key: 's:exceptional', text: () => 'Earn an Exceptional CPARS rating', n: () => 1, xp: 160, ok: () => G.S.contracts.length >= 3 },
 ];
 function value(key: string) { const [t, k] = key.split(':'); return t === 's' ? ((G.S.stats as any)[k] || 0) : t === 'x' ? ((G.S as any)[k] || 0) : (car().cnt[k] || 0); }
 export function challenges(): Challenge[] { return car().wk?.list || []; }

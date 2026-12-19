@@ -308,6 +308,13 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['At home', 'Your partner and kids are home in the evenings and on weekends. Walk up to them in your apartment to catch up or plan a date.'],
     ['Work policy', 'In Facilities, pick how often hybrid staff come in. More office days lift output from your build-out, and teammates who share an area work 2% faster for each teammate in the office with them (up to +10%). Looser policies lift morale and help candidates say yes.'],
   ] },
+  career: { name: 'Career and challenges', intro: 'Your career level and tier show on the Dashboard career card and the bar under your name. They measure how far the company has come, not how hard you work.', steps: [
+    ['Career tiers', 'Eleven tiers, from Kitchen-table startup to Beltway giant, unlock on revenue, wins, headcount and past performance. Each one pays out reputation, contacts, a cash award or permanent max energy.'],
+    ['Career picks', 'From Small shop up, every tier you reach earns a pick: unlock any founder perk early, without waiting for the skill level. Picks show on the career card, and picked perks get a star in the Founder app.'],
+    ['Weekly challenges', 'Every Monday brings three challenges drawn from forty kinds, matched to where you are: customer meetings and proposals, gym and family time, hiring sprees once you are big. Each pays XP.'],
+    ['Sweeps and streaks', 'Clear all three in a week for a sweep: contacts, reputation and bonus XP. Sweeps in a row build a streak that multiplies challenge XP by up to 1.5x.'],
+    ['Across exits', 'Sell the company and your achievements, minigame bests and driving records follow you to the next one. Achievements from earlier companies show as dashed cards with the company name.'],
+  ] },
   games: { name: 'Quick games', intro: 'Everyday work you do yourself runs through a 15-second skill game. Your score turns into a result from 0.7x to 1.5x for that one action. Skipping (Esc) always gives 0.9x, and you can turn the games off in the Founder app.', steps: [
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
     ['Intel grab', 'Researching an office. Grab the useful documents as they flash up and leave the red folders alone. A sharp run builds more relationship and intel.'],
