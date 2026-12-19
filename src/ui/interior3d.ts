@@ -322,6 +322,24 @@ export class Interior3D {
     return null;
   }
   /** The piece being placed, as a see-through green (fits) or red (does not) model. */
+  // ---------- holiday decor: a lit tree in the corner (ballroom in December and at your party) ----------
+  private decor = new THREE.Group(); private decorSig = ''; private decorBulbs: THREE.InstancedMesh | null = null; private decorT = 0;
+  setDecor(at: [number, number] | null) {
+    const sig = at ? this.key + ':' + at.join(',') : ''; if (sig === this.decorSig) return; this.decorSig = sig;
+    this.decor.clear(); this.decorBulbs = null; if (!this.decor.parent) this.scene.add(this.decor); if (!at) return;
+    const g = this.decor; g.position.set(at[0], 0, -at[1]);
+    const needle = new THREE.MeshStandardMaterial({ color: 0x1f4a2c, roughness: 0.9 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.35, 8), new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 })); trunk.position.y = 0.17; g.add(trunk);
+    const H = 2.3; for (let i = 0; i < 4; i++) { const f = i / 4, r = 0.85 * (1 - f * 0.75), h = H / 4 * 1.7; const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), needle); c.position.y = 0.3 + i * (H / 4) + h / 2 - 0.08; c.castShadow = true; g.add(c); }
+    const N = 70, bm = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), b = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 6, 4), bm, N), m = new THREE.Matrix4(), col = new THREE.Color(), pal = [0xffd27a, 0xff4a3a, 0x4ad06a, 0x5aa0ff, 0xfff2d0];
+    for (let i = 0; i < N; i++) { const f = i / N, y = 0.36 + f * (H - 0.15), r = 0.85 * (1 - ((y - 0.3) / H) * 0.75) * 0.9 + 0.02, a = f * Math.PI * 2 * 7; m.makeTranslation(Math.cos(a) * r, y, Math.sin(a) * r); b.setMatrixAt(i, m); b.setColorAt(i, col.setHex(pal[i % pal.length]).multiplyScalar(1.6)); }
+    g.add(b); this.decorBulbs = b;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: 0xffd86a, emissive: 0xffc23a, emissiveIntensity: 0.8 })); star.position.y = 0.3 + H + 0.08; g.add(star);
+    const box = new THREE.BoxGeometry(1, 1, 1), wraps = [0xb3262e, 0x2f6fc0, 0xd9a441, 0x2e9e6a];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.4, s = 0.18 + (i % 3) * 0.06, bx = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: wraps[i % 4], roughness: 0.6 })); bx.scale.set(s, s * 0.8, s); bx.position.set(Math.cos(a) * 0.75, s * 0.4, Math.sin(a) * 0.75); bx.rotation.y = a; bx.castShadow = true; g.add(bx); }
+  }
+  /** Twinkle the decor lights (called from the draw loop). */
+  decorTick(dt: number) { if (!this.decorBulbs) return; this.decorT += dt; (this.decorBulbs.material as THREE.MeshBasicMaterial).color.setScalar(0.75 + 0.25 * Math.sin(this.decorT * 2.2)); }
   // ---------- office mess (tidiness under 75) ----------
   private mess = new THREE.Group(); private messSig = '';
   setClutter(items: { x: number; y: number; k: number; r: number }[]) {

@@ -863,6 +863,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   const people = sc.npcs.map(n => n.treadmill && n.tm ? { id: npcId(n), look: n.look, x: n.tm.x, y: n.tm.y, dir: n.dir, aim: [n.tm.x, n.tm.y + 5], moving: true, sit: false, act: '' } : ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.state === 'meet' || n.state === 'party' ? n.laim : n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : n.faceTo || null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : ''), mood: n.emp ? (G.S.employees.find(e => e.id === n.emp) as any)?.morale : undefined }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
   iv.setClutter && iv.setClutter(sc.id === 'office' && G.S.office !== 'home' ? clutterItems(d) : []);
+  iv.setDecor && iv.setDecor(sc.id === 'ballroom' && (A.gameDate(G.S.day).getMonth() === 11 || (G.S as any).ballParty) ? [1.7, 10.3] : null); iv.decorTick && iv.decorTick(1 / 60);
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
   W.basis3d = iv.basis(); W.cw = cw; W.ch = ch;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
