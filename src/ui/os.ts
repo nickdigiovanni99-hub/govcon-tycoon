@@ -4,6 +4,7 @@
 // can drag, resize, minimize, maximize and stack. Apps come from os-apps.ts; desk actions still run through
 // onDeskClick in desk.ts. Away from a desk the phone takes over and this stays hidden.
 import * as A from '../api';
+import { toast } from '../sim/ctx';
 import { UI } from './hooks';
 import { onDeskClick, onDeskChange, paintView, applyJumpFocus, jumpItems, setApp, phoneMode } from './desk';
 import { openPhone, phoneUnread, phoneOverlay, closeOverlay, phoneStore, ingest, mails, mailUnread } from './phone';
@@ -40,7 +41,7 @@ function savePrefs() {
 const subSave = s => { const o = {}; for (const k of ['box', 'folder', 'doc', 'sheet', 'deck', 'slide', 'sec']) if (s[k] != null) o[k] = s[k]; return o; };
 function applyTheme() { applyPrefs(); }
 export function osPrefs() { return OS.prefs; }
-const BOOLS = new Set(['icons', 'dnd', 'labels', 'dockHide', 'dockMag', 'trail', 'dndSched', 'lockSaver', 'boot']), NUMS = new Set(['glass', 'vol', 'dndFrom', 'dndTo', 'saverMin']);
+const BOOLS = new Set(['icons', 'dnd', 'labels', 'dockHide', 'dockMag', 'trail', 'dndSched', 'lockSaver', 'boot', 'cb']), NUMS = new Set(['glass', 'vol', 'dndFrom', 'dndTo', 'saverMin', 'autosave']);
 function setPref(k: string, v: any) {
   if (BOOLS.has(k) && typeof v === 'string') v = v === '1' || v === 'true'; if (NUMS.has(k)) v = +v;
   OS.prefs[k] = v; applyTheme(); savePrefs(); X.lastDesk = ''; OS.lastShelf = '';
@@ -376,6 +377,8 @@ function onClick(ev: MouseEvent) {
     case 'phone': if (phoneOverlay()) closeOverlay(); else openPhone(); bar(); return;
     case 'panel': openPanel(v); return;
     case 'pref': { const [k, x] = v.split('|'); setPref(k, x); return; }
+    case 'fullscreen': { const d = document as any; if (d.fullscreenElement) d.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => toast('This browser would not go full screen.')); setTimeout(() => paintApp('settings'), 300); return; }
+    case 'savenow': { A.save(); toast('Game saved.'); paintApp('settings'); return; }
     case 'lock': closePanel(); lock(); return;
     case 'clearnotes': OS.notes = []; drawPanel(); return;
     case 'note': { const n = OS.notes[+v]; closePanel(); if (n?.app) osOpenDesk(n.app); else if (n?.aid) osOpen(n.aid, { sub: n.sub }); return; }

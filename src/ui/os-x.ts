@@ -22,7 +22,7 @@ export const WALLS2: [string, string, string][] = [
   ['aurora', 'Aurora', 'Animated'], ['petals', 'Cherry blossoms', 'Animated'], ['stars', 'Night sky', 'Animated'], ['radar', 'Ops radar', 'Animated'], ['contour', 'Contour map', ''], ['blueprint', 'Blueprint', ''], ['accent', 'Accent color', 'Follows your accent color'],
 ];
 export const X_PREFS = {
-  accent: 'blue', labels: true, isize: 'm', grid: 'm', dockPos: 'bottom', dockHide: false, dockMag: true, font: 'm', glass: 0, trail: false, cb: false,
+  accent: 'blue', labels: true, isize: 'm', grid: 'm', dockPos: 'bottom', dockHide: false, dockMag: true, font: 'm', glass: 0, trail: false, cb: false, autosave: 2,
   dndSched: false, dndFrom: 22, dndTo: 7, noteOff: {} as Record<string, boolean>, pack: 'soft', vol: 60, keys: {} as Record<string, string>,
   saver: 'stars', saverMin: 3, lockSaver: false, boot: true, startMode: 'last', startup: ['overview'] as string[], pinned: null as string[] | null,
   desk: { items: null as any[] | null, pos: {} as Record<string, [number, number]>, hide: {} as Record<string, boolean>, notes: [] as any[] },
@@ -676,7 +676,7 @@ export function applyPrefs() {
   const p = P(), r = K.OS.root as HTMLElement, doc = document.documentElement;
   let th = p.theme; if (th === 'time' && G.S) { const h = G.S.hour % 24; th = h >= 19 || h < 6.5 ? 'dark' : 'light'; }
   if (th === 'light' || th === 'dark') { if (doc.dataset.theme !== th) doc.dataset.theme = th; } else if (doc.dataset.theme) delete doc.dataset.theme;
-  doc.classList.toggle('cb', !!p.cb); (globalThis as any).__cb = !!p.cb;
+  doc.classList.toggle('cb', !!p.cb); (globalThis as any).__cb = !!p.cb; (globalThis as any).__autosaveMin = p.autosave ?? 2;
   if (!r) return;
   const acc = (ACCENTS.find(a => a[0] === p.accent) || ACCENTS[0])[2];
   r.style.setProperty('--os-acc', acc);

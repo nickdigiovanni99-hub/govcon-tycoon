@@ -505,7 +505,8 @@ document.addEventListener('visibilitychange', () => { for (const k in W.keys) W.
 // no longer loses everything since you last slept.
 
 function autoSave() { if (gameOn && G.S && !MG.open) A.save(); }
-setInterval(autoSave, 120000);
+let lastAuto = Date.now();
+setInterval(() => { const m = (globalThis as any).__autosaveMin ?? 2; if (m > 0 && Date.now() - lastAuto >= m * 60000) { lastAuto = Date.now(); autoSave(); } }, 15000);
 addEventListener('pagehide', autoSave);
 document.querySelector('.worldwrap')?.addEventListener('pointerdown', e => { if (!e.target.closest('button,input,select,textarea,#dialog')) $('#world').focus(); });
 // touch pad
