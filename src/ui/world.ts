@@ -128,6 +128,29 @@ const LOGIC = {
     return { acts: { checkin: { label: 'Check-in desk', fn: () => { const m = checkin(); UI.showDialog({ name: 'Check-in', role: nm, text: m.text, choices: m.choices }); } },
       bar: { label: 'Bar', fn: () => UI.showDialog({ name: 'Bar', role: nm, text: on ? 'Drink tickets only tonight.' : 'The bar is closed until the next event.', choices: [] }) } }, npcs };
   },
+  tower_lobby: (d) => {
+    const S = G.S as any, nm = S.towerName || 'the tower', ten: string[] = S.towerTenants || [];
+    const go = (a: string, arg?: string) => { const r = A.doAction(a, arg); if (r) toast(r); UI.afterAction(); };
+    const dir = () => UI.showDialog({ name: 'Lobby directory', role: nm, text: 'Tenants, by floor. The front desk only sends you up if someone expects you.',
+      choices: ten.map((t, i) => ({ label: `Floor ${4 + i * 3}: ${t}${A.hasInvite(t) ? '  ·  you are invited' : ''}`, fn: () => up(t) })) });
+    const up = (t: string) => A.hasInvite(t)
+      ? UI.showDialog({ name: 'Front desk', role: nm, text: `${t}? Yes, you are on the list. Here is your elevator pass. Take bank B up.`, choices: [{ label: `Go up and talk teaming with ${t}`, fn: () => go('teaming', t) }] })
+      : UI.showDialog({ name: 'Front desk', role: nm, text: `I don't have you on the list for ${t}. If you meet their people at a networking night or the coffee shop, they can invite you up.`, choices: [] });
+    const invited = ten.filter(t => A.hasInvite(t));
+    const npcs: any[] = [
+      { name: randomNameSeed(S.day * 7 + 301), role: 'Front desk', spot: 'frontdesk', r: 1.9, look: { ...randomLookSeed(S.day * 7 + 301), outfit: 'Suit', outfitColor: '#2a2f38' },
+        talk: () => ({ text: invited.length ? `Welcome to ${nm}. I have you on the list for ${invited.join(' and ')}.` : `Welcome to ${nm}. Who are you here to see?`,
+          choices: [...invited.map(t => ({ label: `Go up to ${t}`, fn: () => up(t) })), { label: 'Check the directory', fn: dir }] }) },
+      { name: randomNameSeed(S.day * 7 + 303), role: 'Building security', spot: 'guard', look: { ...randomLookSeed(S.day * 7 + 303), outfit: 'Suit', outfitColor: '#1d1f24' },
+        talk: () => ({ text: pick(['Badge on the reader, please. Visitors check in at the front desk.', 'If the gate beeps twice, that is the gate, not you.', 'Fourth floor ordered forty pizzas for a proposal push. Again.']), choices: [] }) },
+    ];
+    const h = S.hour, busy = (h >= 8 && h < 10) || (h >= 12 && h < 13.5) || (h >= 16.5 && h < 18);
+    const LINES = ['Waiting on my escort. Twenty minutes so far.', 'Our orals are on nine. Wish me luck.', 'I am here for a teaming meeting. Or a interview. Possibly both.', 'They changed the parking validation again.', 'Courier. Signature required. Nobody ever signs.'];
+    ['w1', 'w2', 'w3', 'w4', 'w5'].slice(0, busy ? 5 : 2).forEach((sp, k) => { if (!d.spots?.[sp]) return; const sd = S.day * 11 + k * 7 + 17;
+      npcs.push({ name: randomNameSeed(sd), role: k < 2 ? 'Visitor' : 'Tenant', spot: sp, look: randomLookSeed(sd), talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
+    return { acts: { directory: { label: 'Lobby directory', fn: dir }, desk: { label: 'Front desk', fn: () => npcs[0].talk && UI.showDialog({ name: 'Front desk', role: nm, ...npcs[0].talk() }) },
+      elev: { label: 'Elevators', fn: () => invited.length ? up(invited[0]) : UI.showDialog({ name: 'Elevators', role: nm, text: 'The elevators need a pass from the front desk.', choices: [{ label: 'Check the directory', fn: dir }] }) } }, npcs };
+  },
   coffee: (d) => {
     const npcs = [
       { name: 'Mo', role: 'Barista', spot: 'barista', r: 1.9, look: { skin: '#d39b72', hair: 'Bun', hairColor: '#4a2f1d', outfit: 'Polo', outfitColor: '#2f5d50' },
@@ -522,7 +545,7 @@ export function enterScene(id, sx, sy) {
   else if (typeof sx === 'number' && canStand(sx, sy)) { G.S.px = sx; G.S.py = sy; }
   else { const s = d.spots.spawn || d.spots[Object.keys(d.spots)[0]]; G.S.px = s.x; G.S.py = s.y; W.dir = s.face || 'se'; }
   W.fade = 1;
-  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'ballroom' ? (/Tues/.test((G.S as any).ballNights || '') ? (G.S as any).ballName : `${d.name}, ${(G.S as any).ballName || 'hotel'}`) : d.name;
+  const pn = document.getElementById('placeName'); if (pn) delete pn.dataset.base; if (pn) pn.textContent = id === 'office' ? `${G.S.player.company}, ${d.name}` : id === 'restaurant' ? ((G.S as any).restName || d.name) : id === 'tower_lobby' ? `${(G.S as any).towerName || d.name} lobby` : id === 'ballroom' ? (/Tues/.test((G.S as any).ballNights || '') ? (G.S as any).ballName : `${d.name}, ${(G.S as any).ballName || 'hotel'}`) : d.name;
 }
 export function refreshScene() { if (W.scene && W.data) { const id = W.scene.id; const keep = [G.S.px, G.S.py]; W.scene = buildScene(id); G.S.px = keep[0]; G.S.py = keep[1]; } }
 

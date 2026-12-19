@@ -704,6 +704,46 @@ def ballroom():
         S.spot(f'm{i}a', x - 0.6, y - 0.1, 'ne'); S.spot(f'm{i}b', x + 0.55, y + 0.2, 'sw'); S.spot(f'm{i}c', x + 0.1, y - 0.65, 'nw')
     return S
 
+@prop_builder
+def elevator_bank(n=3):
+    st = mat('brushed', '#a9adb3', 0.25, 0.9)
+    o = [box('ebwall', (n * 1.5 + 0.4, 0.1, 3.4), (0, 0, 0), mat('stonew', '#3a3d42', 0.5), 0.0)]
+    for i in range(n):
+        x = (i - (n - 1) / 2) * 1.5
+        o += [box('edoor', (1.1, 0.04, 2.2), (x, -0.06, 0), st, 0.0), box('eseam', (0.012, 0.045, 2.2), (x, -0.07, 0), BLACK(), 0.0),
+              box('eind', (0.3, 0.02, 0.08), (x, -0.07, 2.4), mat('bulb', '#ffe2a8', 0.2, emit=('#ffb84a', 2.0)), 0.0),
+              cyl('ebtn', 0.03, 0.01, (x + 0.7, -0.07, 1.15), mat('bulb', '#ffe2a8', 0.2, emit=('#ffffff', 1.5)), rot=(R(90), 0, 0), verts=10)]
+    return o
+@prop_builder
+def directory_board():
+    o = [box('dbp', (0.08, 0.5, 0.9), (0, 0, 0), DARKSTEEL(), 0.01), box('db', (0.9, 0.06, 1.2), (0, 0, 0.9), mat('navys', '#1d2433', 0.4), 0.01)]
+    for r in range(7): o.append(box('dbl', (0.6, 0.065, 0.035), (0, 0, 1.0 + r * 0.15), mat('gold', '#c9a23a', 0.3, 0.6), 0.0))
+    return o
+@prop_builder
+def turnstiles(n=4):
+    o = []
+    for i in range(n + 1):
+        x = (i - n / 2) * 0.75
+        o += [box('tsb', (0.2, 1.1, 1.0), (x, 0, 0), mat('brushed', '#a9adb3', 0.25, 0.9), 0.02), box('tsg', (0.22, 1.12, 0.03), (x, 0, 1.0), BLACK(), 0.005)]
+        if i < n: o.append(box('tsflap', (0.5, 0.02, 0.4), (x + 0.37, 0, 0.6), glass(), 0.005))
+    return o
+
+@scene
+def tower_lobby():
+    S = Scene('tower_lobby', 'Tower lobby', 14, 10, 'marble', '#d8d4cc', 4.2)
+    S.window('left', 1.0, 9.0, 0.2, 4.0)
+    S.prop('elevator_bank', 8.6, 9.9, 0, 'elev', n=3)
+    S.prop('turnstiles', 8.6, 6.4, 0, 'gates', n=4)
+    S.prop('reception', 11.6, 4.0, 90, 'desk', w=2.4)
+    S.prop('directory_board', 6.2, 4.6, 0, 'directory')
+    S.prop('sofa', 1.0, 3.0, 90, 'sofa1', w=2.2, color='#3d4450'); S.prop('sofa', 1.0, 6.4, 90, 'sofa2', w=2.2, color='#3d4450')
+    S.prop('coffee_table', 2.2, 3.0, 0, 'ct1'); S.prop('coffee_table', 2.2, 6.4, 0, 'ct2')
+    S.prop('tall_plant', 0.6, 9.3, 0, 'p1'); S.prop('tall_plant', 13.4, 9.3, 0, 'p2'); S.prop('tall_plant', 13.4, 1.2, 0, 'p3')
+    S.exit(4.2, -0.6, 6.4, 0.25, 'street', 'tower_door', 'Leave the building')
+    S.spot('spawn', 5.3, 0.9); S.spot('frontdesk', 12.5, 4.0, 'sw'); S.spot('guard', 10.4, 6.0, 'sw'); S.spot('elevator', 8.6, 8.6, 'se')
+    S.spot('w1', 1.5, 2.6, 'se'); S.spot('w2', 1.5, 6.8, 'se'); S.spot('w3', 7.0, 7.6, 'ne'); S.spot('w4', 4.6, 5.4, 'se'); S.spot('w5', 9.6, 7.8, 'ne')
+    return S
+
 @scene
 def agency():
     S = Scene('agency', 'Federal Center', 13, 10, 'marble', '#e9e4d8', 3.4)

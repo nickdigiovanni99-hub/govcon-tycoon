@@ -485,6 +485,7 @@ export function enterCity(spot) {
   const city = useCity(S.city); toggleBigMap(false);
   if (spot === 'restaurant_door') spot = (S as any).restAt || spot;
   if (spot === 'ballroom_door') spot = (S as any).ballAt || spot;
+  if (spot === 'tower_door') spot = (S as any).towerAt || spot;
   const p = (C.places || []).find(q => q.spot === spot || q.id === spot);
   if (p) { S.cx = p.ex; S.cy = p.ey; S.ca = p.side === 'S' ? Math.PI / 2 * -1 + Math.PI : p.side === 'E' ? 0 : Math.PI; }
   if (S.cx == null) { const h = C.places.find(q => q.id === 'home') || C.places.find(q => q.kind === 'airport'); S.cx = h.ex; S.cy = h.ey; S.ca = 0; }
@@ -609,8 +610,9 @@ function openPlace(p) {
     return dlg(`${p.blurb}\n\n${ok.why} Who are you here to see?`, offices.map(b => ({ label: `${b.short} (relationship ${Math.round(A.rel(b.id))})`, fn: () => doA('visit', b.id) })), 'Security checkpoint');
   }
   if (p.kind === 'tower') {
-    return dlg(`${p.blurb}\n\nThe lobby directory lists every tenant. The front desk only sends you up if someone expects you.`,
-      p.tenants.map(t => ({ label: t + (A.hasInvite(t) ? '  ·  you are invited' : ''), fn: () => { if (A.hasInvite(t)) doA('teaming', t); else UI.showDialog({ name: 'Front desk', role: p.name, text: `I don't have you on the list for ${t}. If you meet their people at a networking night or the coffee shop, they can invite you up.` }); } })), 'Lobby directory');
+    if (dow === 0 || dow === 6 || h < 7 || h >= 19) return dlg(`${p.blurb}\n\nThe lobby doors are locked. Business hours are 7 AM to 7 PM on weekdays.`);
+    // walk into the lobby: front desk, directory and the elevators
+    { const X = S as any; X.towerAt = p.id; X.towerName = p.name; X.towerTenants = p.tenants; UI.enterScene('tower_lobby', 'spawn'); return; }
   }
   if (p.kind === 'restaurant') {
     if (h < 11 || h > 22) return dlg('Closed. Lunch starts at 11.');
