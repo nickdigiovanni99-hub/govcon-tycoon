@@ -207,6 +207,8 @@ function launchNew(fn) {
   const first = !NEXT_CO; fn(); NEXT_CO = false; $('#fname').disabled = false;
   A.startStory(); if (first) offerTutorial(); // the tutorial's first card offers to show you around (src/ui/tutorial.ts)
   A.save(); startGame(); if (first) storyIntro(() => { storyRefresh(); }); else storyRefresh();
+  // a new company starts with the clock stopped, so nothing slips while you look around
+  setSpeed(0); setTimeout(() => toast('The clock is paused. Press 1 or click 1× when you are ready to start the day.'), 1200);
 }
 initNewGame({ showScreen, launchNew, openNextCompany, toast: (t, k) => toast(t, k), back: () => showScreen('s-look'), title: () => { titleRun = true; showScreen('s-title'); requestAnimationFrame(titleLoop); $('#btnContinue').hidden = !A.hasSave(); } });
 
