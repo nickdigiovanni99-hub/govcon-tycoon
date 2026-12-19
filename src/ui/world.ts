@@ -151,12 +151,17 @@ const LOGIC = {
     return { acts: {}, npcs };
   },
   agency: (d) => {
-    const b = todaysOffice(), closed = weekend();
+    const b = todaysOffice(), closed = weekend(), S = G.S as any;
+    const badged = () => S.badgeDay === S.day;
+    const getBadge = () => { if (badged()) return; S.badgeDay = S.day; toast(`Visitor badge issued: ${G.S.player.name}, ${b.short}. Escort not required.`); UI.afterAction(); };
+    const needBadge = (fn: () => void) => () => { if (!badged()) { UI.showDialog({ name: 'Officer Hale', role: 'Federal Protective Service', text: 'Hold up. Nobody goes past the desk without a visitor badge. ID, please.', choices: [{ label: 'Show your ID and get a badge', fn: () => { getBadge(); fn(); } }] }); return; } fn(); };
     const npcs = [{ name: 'Officer Hale', role: 'Federal Protective Service', spot: 'guard', look: { skin: '#b07650', hair: 'Buzz', hairColor: '#1c1a19', outfit: 'Suit', outfitColor: '#20242c' },
-      talk: () => ({ text: closed ? 'Building is closed on weekends. Come back Monday.' : `Visitor badge? ${b.short} is hosting today's industry day. Main hall, straight ahead.` }) }];
+      talk: () => closed ? { text: 'Building is closed on weekends. Come back Monday.' }
+        : badged() ? { text: `You are all set. ${b.short} is hosting today's industry day. Main hall, straight ahead. Badge stays visible, please.` }
+        : { text: `Morning. Visitors check in here. ${b.short} is hosting today's industry day.`, choices: [{ label: 'Show your ID and get a visitor badge', fn: getBadge }] } }];
     if (!closed) npcs.push({ name: randomNameSeed(G.S.day * 3), role: `Contracting Officer, ${b.short}`, spot: 'co', look: randomLookSeed(G.S.day * 3),
       talk: () => ({ text: `I can't talk about active solicitations. What I can tell you is what ${b.name} at ${agencyName(b)} cares about. Read our forecast and come to industry days. Our relationship today: ${Math.round(A.rel(b.id))}/100.`,
-        choices: [{ label: 'Ask about their priorities', fn: () => doAction('research', b.id) }] }) });
+        choices: [{ label: 'Ask about their priorities', fn: needBadge(() => doAction('research', b.id)) }] }) });
     // industry day in session: a speaker at the podium and contractors in the chairs
     if (!closed && G.S.hour >= 9 && G.S.hour < 15 && d) {
       const pod = d.spots.podium; if (pod) npcs.push({ name: randomNameSeed(G.S.day * 9 + 1), role: `Program Manager, ${b.short}`, at: { x: pod.x, y: pod.y - 0.5 }, face: 'sw', look: randomLookSeed(G.S.day * 9 + 1),
@@ -169,7 +174,8 @@ const LOGIC = {
       }
     }
     return {
-      acts: closed ? {} : { podium: { label: `Attend ${b.short} industry day (3h)`, fn: () => { if (G.S.hour < 9 || G.S.hour > 15) { toast('Industry days run 9 AM to 3 PM.', 'bad'); return; } doAction('industryDay', b.id); } } },
+      acts: closed ? {} : { podium: { label: `Attend ${b.short} industry day (3h)`, fn: () => { if (G.S.hour < 9 || G.S.hour > 15) { toast('Industry days run 9 AM to 3 PM.', 'bad'); return; } needBadge(() => doAction('industryDay', b.id))(); } },
+        security: { label: badged() ? 'Security desk' : 'Check in at security', fn: () => badged() ? toast('You already have today\'s visitor badge.') : getBadge() } },
       npcs,
     };
   },
