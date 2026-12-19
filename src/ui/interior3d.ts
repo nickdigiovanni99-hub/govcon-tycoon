@@ -280,7 +280,7 @@ export class Interior3D {
       // mood ring: staff near you show how they feel (green good, amber so-so, red unhappy)
       const showRing = p.mood != null && dist < 2.6 && !p.moving;
       if (showRing && !b.ring) { b.ring = new THREE.Mesh(RING_GEO, RING_MAT[0]); b.ring.rotation.x = -Math.PI / 2; b.ring.renderOrder = 2; this.scene.add(b.ring); }
-      if (b.ring) { b.ring.visible = showRing; if (showRing) { b.ring.material = RING_MAT[p.mood! > 50 ? 0 : p.mood! > 30 ? 1 : 2]; { const ox = b.o.position.x, oz = b.o.position.z; b.ring.position.set((ox + p.x) / 2, 0.02, (oz - p.y) / 2); } } }
+      if (b.ring) { b.ring.visible = showRing; if (showRing) { b.ring.material = ((globalThis as any).__cb ? RING_CB : RING_MAT)[p.mood! > 50 ? 0 : p.mood! > 30 ? 1 : 2]; { const ox = b.o.position.x, oz = b.o.position.z; b.ring.position.set((ox + p.x) / 2, 0.02, (oz - p.y) / 2); } } }
     }
     for (const [id, b] of this.bodies) if (!live.has(id)) { if (b.o) b.o.visible = false; if (b.ring) b.ring.visible = false; if (now - b.seen > 60000) { if (b.o) b.o.removeFromParent(); if (b.ring) b.ring.removeFromParent(); this.bodies.delete(id); } }
     for (const o of this.room.children) if (o.userData.u) o.visible = o.userData.u !== this.hideU;
@@ -370,6 +370,7 @@ export class Interior3D {
 
 const SIT_BACK = 0.2;
 const RING_GEO = new THREE.RingGeometry(0.28, 0.36, 40);
+const RING_CB = ['#3b8bf0', '#f2c94c', '#e07a1f'].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false }));
 const RING_MAT = ['#4fd18b', '#e8b64a', '#e0574a'].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false }));
 const GHOST_OK = new THREE.MeshStandardMaterial({ color: '#46be78', transparent: true, opacity: 0.55, depthWrite: false, emissive: '#1d5a35', emissiveIntensity: 0.4 });
 function poolTex() {

@@ -46,7 +46,8 @@ function settingsParts(w) {
       row('Accent color', 'Buttons, selections and highlights.', `<div class="st-acc">${ACCENTS.map(([k, n, c]) => `<button class="${pr.accent === k ? 'on' : ''}" style="--c:${c}" data-os="pref" data-v="accent|${k}" aria-label="${n}" aria-pressed="${pr.accent === k}" data-tip="${n}"></button>`).join('')}</div>`) +
       row('Text size', 'Text inside app windows.', seg('font', pr.font, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])) +
       row('Window transparency', 'Lets the wallpaper show through title bars, sidebars and windows in the background.', range('glass', 0, 40, 5, 'Window transparency', '%')) +
-      row('Cursor trail', 'A short trail in your accent color follows the pointer.', psw('trail', 'Cursor trail')))}
+      row('Cursor trail', 'A short trail in your accent color follows the pointer.', psw('trail', 'Cursor trail')) +
+      row('Colour-blind friendly', 'Status dots and mood rings use blue, amber and orange instead of green and red.', psw('cb', 'Colour-blind friendly')))}
       ${card(`<div class="st-r col"><span><b>Wallpaper</b><small>${WALLS2.length} to pick from. D.C. live follows the game clock and today's weather.</small></span><div class="st-walls">${WALLS2.map(([k, n, d]) => `<button class="st-wall ${pr.wall === k ? 'on' : ''}" data-os="pref" data-v="wall|${k}" aria-pressed="${pr.wall === k}"><i class="os-wall w-${k}"></i><span>${n}${d === 'Animated' ? ' <em>animated</em>' : k === 'dc' ? ' <em>live</em>' : ''}</span></button>`).join('')}</div></div>`)}`;
   } else if (sec === 'desk') {
     const items = deskItems(), pins = pinnedList();
