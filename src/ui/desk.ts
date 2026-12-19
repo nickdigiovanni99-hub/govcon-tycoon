@@ -387,6 +387,11 @@ function sendSel(kind, target, dis) {
   return `<select class="send" data-act="send" data-id="${kind}|${target}" ${dis ? 'disabled' : ''} title="Send someone in your place. Costs them the day and ${money(A.TRIP_COST[kind] ?? A.PARTNER_OUTINGS[kind.slice(2)]?.cost ?? 0)}, not your energy."><option value="">${SEND_LABEL[kind] || 'Send someone…'}</option>${SEND_OPTS}</select>`;
 }
 const GOAL_GO = { sam: ['Register now', 'do', 'register'], office: ['Open Customers', 'app', 'offices'], track: ['Open the pipeline', 'app', 'pipe'], bid: ['Open the pipeline', 'app', 'pipe'], win: ['See proposals', 'app', 'props'], hire: ['Open Hiring', 'app', 'hire'] };
+/** Dashboard cards the player chose to hide (Customize on the Dashboard header). */
+const DASH_CARDS: [string, string][] = [['career', 'Career and challenges'], ['well', 'Wellbeing'], ['plate', 'On your plate'], ['team', 'Team'], ['report', 'Weekly report'], ['soon', 'Coming up'], ['pipe', 'Pipeline band'], ['news', 'The Beltway Ledger'], ['qbr', 'Quarterly review'], ['figs', 'Key figures'], ['cols', 'Contracts and activity']];
+const dashHidden = (): string[] => { try { return JSON.parse(localStorage.getItem('govcon-dash-hide') || '[]'); } catch { return []; } };
+let DASH_EDIT = false;
+const dc = (id: string, html: string) => dashHidden().includes(id) ? '' : html;
 const btn = (label, act, id, cls, dis, extra = '') => `<button class="btn ${cls || ''}" data-act="${act}" ${id !== undefined ? `data-id="${id}"` : ''} ${dis ? 'disabled' : ''} ${extra}>${label}</button>`;
 /** The work in a sentence, who runs it, and the customer's pain points once you have met them twice. */
 function briefHTML(o) {
@@ -626,36 +631,37 @@ const VIEWS = {
     const held = Object.entries(S.vehicles).filter(([, v]) => v.status === 'held').map(([k]) => vehicle(k).name);
     return `
       <header class="ph"><div><h1>${esc(S.player.company)}</h1><p>${dateLabel(S.day)} · ${office().name} · ${A.isSmall() ? S.player.certs.filter(c => hasCert(c)).join(', ') : 'Other than small business'}${held.length ? ' · holds ' + held.join(', ') : ' · open market only'}</p></div>
-        <div class="ph-act">${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
+        <div class="ph-act">${btn(DASH_EDIT ? 'Done' : 'Customize', 'dashedit', undefined, 'ghost')} ${btn('Scan SAM ' + cost('scan'), 'do', 'scan')} ${btn('Open the pipeline', 'app', 'pipe', 'pri')}</div></header>
+      ${DASH_EDIT ? `<section class="card dashcust"><h2>Show on the Dashboard</h2><p class="sub">Hidden cards stay one click away in their apps.</p><div class="dashcust-l">${DASH_CARDS.map(([k, l]) => btn(`${dashHidden().includes(k) ? '○' : '●'} ${l}`, 'dashhide', k, dashHidden().includes(k) ? 'ghost sm' : 'sm')).join('')}</div></section>` : ''}
       ${todayStrip()}
-      ${careerCard()}
+      ${dc('career', careerCard())}
       ${(() => { const q = A.quirkView(); return q ? `<section class="card quirkc"><div><h2>${esc(q.title)}</h2><p class="sub">Something came up at the office. Decide by tomorrow or it sorts itself out.</p></div>${btn('See what happened', 'quirk', '', 'sm pri')}</section>` : ''; })()}
-      ${wellCard()}
+      ${dc('well', wellCard())}
       ${(UI as any).hrCard?.('dash') || ''}
-      ${plateCard()}
-      ${teamCard()}
-      ${reportCard(false)}
+      ${dc('plate', plateCard())}
+      ${dc('team', teamCard())}
+      ${dc('report', reportCard(false))}
       ${(() => { const a = A.attention(); return a.length ? `<section class="card attn"><h2>Needs your attention</h2><ul>${a.slice(0, 5).map(x => `<li class="${x.kind}"><span>${esc(x.text)}</span>${btn('Open', 'app', x.app, 'sm ghost')}</li>`).join('')}</ul></section>` : ''; })()}
       ${(() => { const left = A.goalsLeft(); if (!left.length || S.day > 400 || (S as any).story) return ''; const g = left[0];
         return `<section class="card goals"><div><h2>Getting started: ${A.goalsDone()} of ${A.GOALS.length}</h2><p><b>Next: ${esc(g.name)}.</b> ${esc(g.how)}</p>${GOAL_GO[g.id] ? `<p>${btn(GOAL_GO[g.id][0], GOAL_GO[g.id][1], GOAL_GO[g.id][2], 'sm pri')}</p>` : ''}</div><ol>${A.GOALS.map(x => `<li class="${left.includes(x) ? '' : 'ok'}${x === g ? ' now' : ''}">${esc(x.name)}</li>`).join('')}</ol></section>`; })()}
-      ${comingUp()}
-      ${pipelineBand()}
-      ${newsCard()}
-      ${quarterCard()}
-      <section class="figs">
+      ${dc('soon', comingUp())}
+      ${dc('pipe', pipelineBand())}
+      ${dc('news', newsCard())}
+      ${dc('qbr', quarterCard())}
+      ${dashHidden().includes('figs') ? '' : `<section class="figs">
         ${fig('Cash', moneyShort(S.cash), S.cash < 0 ? `Credit line ${moneyShort(-S.cash)} of ${moneyShort(creditLimit())}` : runway === null ? 'Cash positive' : `${runway.toFixed(1)} months runway`, S.cash < 0 ? 'neg' : '')}
         ${fig('Backlog', moneyShort(backlog), `${S.contracts.length} active contract${S.contracts.length === 1 ? '' : 's'}`)}
         ${fig('Revenue, 12 months', moneyShort(ttm()), A.isSmall() ? `${moneyShort(monthlyRev())} now, ${Math.round(A.sizeReceipts() / A.BALANCE.size.standard * 100)}% of SB cap` : `${moneyShort(monthlyRev())} now, other than small`)}
         ${fig('Win rate', wr === null ? '–' : wr + '%', `${S.stats.wins} won, ${S.stats.losses} lost`)}
         ${fig('Reputation', Math.round(S.rep), `${pastPerfCount()} past performance`)}
         ${fig('People', S.employees.length + 1, `${moneyShort(burn())} monthly burn`)}
-      </section>
-      <div class="cols">
+      </section>`}
+      ${dashHidden().includes('cols') ? '' : `<div class="cols">
         <section class="card"><header class="soonh"><h2>Contracts</h2>${S.contracts.length ? `<p class="sub">${S.contracts.length} active · ${moneyShort(S.contracts.reduce((a, c) => a + c.annual, 0))}/yr</p>` : ''}</header>${S.contracts.length ? (() => { const DASH_CTR = 8, cs = S.contracts.map(c => ({ c, k: contractCoverage(c) })).sort((a, b) => a.k.cov - b.k.cov || (a.c.months - a.c.monthsDone) - (b.c.months - b.c.monthsDone)).slice(0, DASH_CTR);
           return `<div class="soonw"><table class="fin soont dctr"><thead><tr><th>Contract / buyer</th><th class="num">Annual</th><th class="num">Left</th><th class="num">Staffed</th></tr></thead><tbody>${cs.map(({ c, k }) => `<tr data-act="app" data-id="contracts" class="${k.cov < 0.5 ? 'hot' : ''}"><td class="sopp"><span>${esc(c.title)}</span><small>${esc(buyer(c.office || c.agency).short)}</small></td><td class="num">${moneyShort(c.annual)}</td><td class="num">${c.months - c.monthsDone} mo</td><td class="num"><span class="pill ${k.cov >= 0.9 ? 'good' : k.cov >= 0.5 ? 'mid' : 'bad'}">${Math.round(k.cov * 100)}%</span></td></tr>`).join('')}</tbody></table></div>${S.contracts.length > DASH_CTR ? `<p class="sub">Least staffed first. ${btn(`See all ${S.contracts.length} contracts`, 'app', 'contracts', 'sm ghost')}</p>` : ''}`; })() : `<p class="empty">No contracts yet. Cold bids almost never win: pick a buying office in Customers, research its forecast, and work capture before the RFP drops.</p>`}
           <h2 class="mt">Revenue and costs</h2>${chart}</section>
         <section class="card"><h2>Recent activity</h2>${S.log.length ? S.log.slice(0, 9).map(logRow).join('') : '<p class="empty">Nothing yet. Wins, hires and payments show up here.</p>'}${S.log.length > 9 ? `<p class="sub">${btn('Open the activity log', 'app', 'log', 'sm ghost')}</p>` : ''}</section>
-      </div>`;
+      </div>`}`;
   },
   pipe() {
     const S = G.S;
@@ -1033,6 +1039,8 @@ export function onDeskClick(ev) {
   if ((UI as any).propAct && (UI as any).propAct(a, id, b)) { afterAction(); return; } // proposal pages and crews (os-proposals.ts)
   if ((UI as any).hireAct && (UI as any).hireAct(a, id, b)) { afterAction(); return; } // hiring menu and leadership (os-hire.ts)
   switch (a) {
+    case 'dashedit': DASH_EDIT = !DASH_EDIT; renderDesk(); return;
+    case 'dashhide': { const h = dashHidden(), k = id; localStorage.setItem('govcon-dash-hide', JSON.stringify(h.includes(k) ? h.filter(x => x !== k) : [...h, k])); renderDesk(); return; }
     case 'app': APP = id; if (id === 'team' && TEAM_F.startsWith('one:')) TEAM_F = 'all'; if (osOn()) { (UI as any).osOpenDesk(id); return; } paneTop(); break;
     case 'jump': openJump(); return;
     case 'phone': if (phoneOverlay()) closeOverlay(); else openPhone(); return;
