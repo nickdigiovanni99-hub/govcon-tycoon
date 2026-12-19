@@ -111,8 +111,10 @@ const LOGIC = {
       const PRIMES = A.PRIME_PROFILES.map(x => x.co), ROLES = ['Capture manager', 'BD director', 'Program manager', 'Recruiter', 'Small business liaison', 'Proposal manager', 'Solutions architect'];
       const LINES = ['We are looking for a small business with real past performance. Not slides. Real.', 'Who are you with? Oh, I have heard good things. Or I have heard things.', 'Our teaming agreements take nine weeks. Legal is a lifestyle.', 'The Army keeps saying the RFP drops next month. It has been next month since June.', 'I collect name tags. This is my forty-first event this year.', 'If you have cleared people, I want to talk to you. Everyone wants to talk to you.', 'We just lost a recompete by four dollars an hour. Four.'];
       const spots = Object.keys(d.spots || {}).filter(k => /^m\d[abc]$/.test(k));
+      const TABLES: [number, number][] = [[3.0, 3.0], [6.0, 2.6], [9.0, 3.2], [4.2, 6.0], [7.4, 5.8], [10.6, 6.2], [3.0, 8.6], [11.6, 8.8]];
       spots.slice(0, 18).forEach((sp, k) => { if ((k * 7 + S.day) % 4 === 3) return; const sd = S.day * 17 + k * 5 + 61, co = PRIMES[(sd >> 2) % PRIMES.length];
-        npcs.push({ name: randomNameSeed(sd), role: `${ROLES[k % ROLES.length]}, ${co}`, spot: sp, look: randomLookSeed(sd),
+        const ti = +sp[1], tb = TABLES[ti];
+        npcs.push({ name: randomNameSeed(sd), role: `${ROLES[k % ROLES.length]}, ${co}`, spot: sp, look: randomLookSeed(sd), act: (sd >> 1) % 3 === 0 ? 'coffee' : 'talk', faceTo: tb,
           talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: conf ? (confDone ? [] : [{ label: 'Get a pass for the panels ($395)', fn: () => go('conference') }]) : done ? [] : [{ label: 'Check in to work the room ($45)', fn: () => go('mixer') }] }) }); });
     } else {
       // between events: a crew setting up tables
@@ -122,7 +124,7 @@ const LOGIC = {
     // partners you know well turn up on networking nights, and at the Wharf for dinner most evenings
     if (on || (h >= 17 && h < 22 && /Tues/.test(S.ballNights || ''))) {
       execs.forEach((x, k) => { const sp = ['m1c', 'm5c'][k]; if (!d.spots?.[sp]) return; const sd = S.day * 19 + k * 11 + 3;
-        npcs.push({ name: x.exec, role: x.co, spot: sp, look: randomLookSeed(sd),
+        npcs.push({ name: x.exec, role: x.co, spot: sp, look: randomLookSeed(sd), act: 'talk',
           talk: () => ({ text: `Good to see a familiar face. Let us get out of here and talk properly sometime.`, choices: [{ label: `Dinner with ${x.exec} ($312.40)`, fn: () => go('partner', x.co + '|dinner') }] }) }); });
     }
     return { acts: { checkin: { label: 'Check-in desk', fn: () => { const m = checkin(); UI.showDialog({ name: 'Check-in', role: nm, text: m.text, choices: m.choices }); } },
@@ -147,7 +149,7 @@ const LOGIC = {
     const h = S.hour, busy = (h >= 8 && h < 10) || (h >= 12 && h < 13.5) || (h >= 16.5 && h < 18);
     const LINES = ['Waiting on my escort. Twenty minutes so far.', 'Our orals are on nine. Wish me luck.', 'I am here for a teaming meeting. Or a interview. Possibly both.', 'They changed the parking validation again.', 'Courier. Signature required. Nobody ever signs.'];
     ['w1', 'w2', 'w3', 'w4', 'w5'].slice(0, busy ? 5 : 2).forEach((sp, k) => { if (!d.spots?.[sp]) return; const sd = S.day * 11 + k * 7 + 17;
-      npcs.push({ name: randomNameSeed(sd), role: k < 2 ? 'Visitor' : 'Tenant', spot: sp, look: randomLookSeed(sd), talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
+      npcs.push({ name: randomNameSeed(sd), role: k < 2 ? 'Visitor' : 'Tenant', spot: sp, look: randomLookSeed(sd), act: k === 1 || k === 3 ? 'phone' : '', talk: () => ({ text: LINES[(S.day + k) % LINES.length], choices: [] }) }); });
     return { acts: { directory: { label: 'Lobby directory', fn: dir }, desk: { label: 'Front desk', fn: () => npcs[0].talk && UI.showDialog({ name: 'Front desk', role: nm, ...npcs[0].talk() }) },
       elev: { label: 'Elevators', fn: () => invited.length ? up(invited[0]) : UI.showDialog({ name: 'Elevators', role: nm, text: 'The elevators need a pass from the front desk.', choices: [{ label: 'Check the directory', fn: dir }] }) } }, npcs };
   },
@@ -825,7 +827,7 @@ function drawWorld3d(ctx, cw, ch, dpr, dt) {
   if (iv.failed) { W.room3dFail = true; return false; }
   if (!iv.ready) return false; // the 2D room shows while the 3D one loads
   showRoom3d(true);
-  const people = sc.npcs.map(n => n.treadmill && n.tm ? { id: npcId(n), look: n.look, x: n.tm.x, y: n.tm.y, dir: n.dir, aim: [n.tm.x, n.tm.y + 5], moving: true, sit: false, act: '' } : ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.state === 'meet' || n.state === 'party' ? n.laim : n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : ''), mood: n.emp ? (G.S.employees.find(e => e.id === n.emp) as any)?.morale : undefined }));
+  const people = sc.npcs.map(n => n.treadmill && n.tm ? { id: npcId(n), look: n.look, x: n.tm.x, y: n.tm.y, dir: n.dir, aim: [n.tm.x, n.tm.y + 5], moving: true, sit: false, act: '' } : ({ id: npcId(n), look: n.look, x: n.x, y: n.y, dir: n.dir, aim: n.state === 'meet' || n.state === 'party' ? n.laim : n.sit ? (n.seat && n.seat.aim) || n.aim : n.state === 'lounge' ? talkAim(sc, n) : n.faceTo || null, moving: !!n.moving && !n.treadmill, sit: n.sit, act: n.act || (n.office && n.sit ? 'typing' : ''), mood: n.emp ? (G.S.employees.find(e => e.id === n.emp) as any)?.morale : undefined }));
   people.push({ id: 'me', look: G.S.player.look, x: G.S.px, y: G.S.py, dir: W.dir, moving: W.moving, sit: false, act: '' });
   iv.setClutter && iv.setClutter(sc.id === 'office' && G.S.office !== 'home' ? clutterItems(d) : []);
   iv.frame(dt, { x: G.S.px, y: G.S.py }, people, G.S.hour, cw, ch);
