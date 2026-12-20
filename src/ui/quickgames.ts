@@ -455,6 +455,8 @@ function gate(name: string, arg: any): boolean {
   const S = A.G.S as any, cost = (A.BALANCE.actions as any)[name]?.e || 0;
   if (S.busy || S.energy < cost) return false; // let the action explain why it can't run
   if (name === 'partner' || name === 'lunch') { const k = name === 'lunch' ? 'lunch' : String(arg).split('|')[1]; if (A.mealBlock(k)) return false; }
+  // the first week is not a minigame marathon: each game plays once a day, then the task just runs at par
+  if (S.day <= 7) { const E = S.qgEarly && S.qgEarly.day === S.day ? S.qgEarly : (S.qgEarly = { day: S.day, seen: [] as string[] }); if (E.seen.includes(gid)) return false; E.seen.push(gid); }
   open(gid, ACT_NAME[name] || GAMES[gid].verb, m => { A.setQG(name, m); const err = A.doAction(name, arg); UI.afterAction && UI.afterAction(); if (!err && m !== 1) A.toast(`${ACT_NAME[name] || 'Done'}: ${A.qgBonusText(m)} (×${m.toFixed(2)})`, ''); });
   return true;
 }

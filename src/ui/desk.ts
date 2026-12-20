@@ -316,7 +316,7 @@ const GUIDE: Record<string, { name: string, steps: [string, string][] , intro: s
     ['Sweeps and streaks', 'Clear all three in a week for a sweep: contacts, reputation and bonus XP. Sweeps in a row build a streak that multiplies challenge XP by up to 1.5x.'],
     ['Across exits', 'Sell the company and your achievements, minigame bests and driving records follow you to the next one. Achievements from earlier companies show as dashed cards with the company name.'],
   ] },
-  games: { name: 'Quick games', intro: 'Everyday work you do yourself runs through a 15-second skill game. Your score turns into a result from 0.7x to 1.5x for that one action. Skipping (Esc) always gives 0.9x, and you can turn the games off in the Founder app.', steps: [
+  games: { name: 'Quick games', intro: 'Everyday work you do yourself runs through a 15-second skill game. Your score turns into a result from 0.7x to 1.5x for that one action. Skipping (Esc) always gives 0.9x, and you can turn the games off in the Founder app. In your first week each game plays once a day; after that, the same task runs at par so you can learn the ropes.', steps: [
     ['SAM radar', 'Scanning SAM. Grab the gold listings as the sweep passes them. A sharp run finds more leads.'],
     ['Intel grab', 'Researching an office. Grab the useful documents as they flash up and leave the red folders alone. A sharp run builds more relationship and intel.'],
     ['Cram session', 'Online courses. Flip two cards at a time and match the pairs before time runs out. A sharp run means the course sticks: more skill XP.'],
