@@ -323,6 +323,12 @@ const MORE: QuirkDef[] = [
       { label: 'Potluck in the office', note: 'Cheap. Seven people bring hummus.', go: () => { moraleAll(2); return 'Seven tubs of hummus, one heroic lasagna. Morale +2.'; } },
       { label: 'Skip it this year', note: 'Saves money. People notice.', go: () => { moraleAll(-3); return 'The counter-spreadsheet now tracks "years without a party." Morale -3.'; } },
     ] },
+  { id: 'secretsanta', need: 'two', when: inMonth(11), title: c => `${first(c.e)} drew your name for Secret Santa`,
+    text: c => `${c.e!.name} drew you in Secret Santa and is clearly panicking. They asked ${first(c.e2)} what you like. ${first(c.e2)} said "federal acquisition regulations."`,
+    choices: [
+      { label: 'Drop a hint: good coffee', note: 'Kind. They will be relieved.', go: c => { moraleOf(c.e, 4); return `${first(c.e)} got you a pound of very good coffee and a card that says "for the RFP nights." Morale +4 for them.`; } },
+      { label: 'Let them figure it out', note: 'Tradition.', go: c => { moraleOf(c.e, -1); markFun('c:secretsanta:1'); return 'You received a framed copy of FAR Part 15. It is going on the wall.'; } },
+    ] },
   { id: 'whiteelephant', need: 'two', when: inMonth(11), title: c => `${first(c.e)} stole the good gift`,
     text: c => `White elephant got intense. ${c.e!.name} stole the espresso machine from ${c.e2!.name} on the final turn. The room went quiet.`,
     choices: [
@@ -389,12 +395,6 @@ const MORE: QuirkDef[] = [
     choices: [
       { label: 'Send them', note: '$395. Contacts and a happier employee.', go: c => { coSpend(395, 'Conference pass for staff'); moraleOf(c.e, 6); (G.S as any).contacts = ((G.S as any).contacts || 0) + 3; return `${first(c.e)} came back with 31 business cards, a tote bag and three real contacts. Morale +6.`; } },
       { label: 'Not this quarter', note: 'Budget is tight.', go: c => { moraleOf(c.e, -3); return `${first(c.e)} watched the livestream at their desk. Morale -3.`; } },
-    ] },
-  { id: 'lunchlearn', need: 'staff', title: () => 'Someone wants to run a lunch-and-learn',
-    text: () => 'A senior engineer offered to teach a lunchtime session on "Cloud migrations that did not end in tears." They need pizza and a conference room.',
-    choices: [
-      { label: 'Buy the pizza', note: '$160 of pizza. People learn things.', go: () => { coSpend(160, 'Lunch-and-learn pizza'); moraleAll(2); return 'Twenty-two people showed up, nineteen stayed awake, and two asked good questions. Morale +2.'; } },
-      { label: 'Bring your own lunch', note: 'Free. Attendance will be lighter.', go: () => { moraleAll(1); return 'Six people came with sad desk salads. It was still pretty good. Morale +1.'; } },
     ] },
   { id: 'staffwed', need: 'emp', title: c => `${first(c.e)} is getting married`,
     text: c => `${c.e!.name} is getting married next month and just asked for two weeks off for the honeymoon. Half the office already knows the seating chart.`,
@@ -655,6 +655,8 @@ export function answerQuirk(i: number) {
   log(`${d.title(ctxOf(q))}: ${r}`); if (i === 99) toast(`${d.title(ctxOf(q))}: sorted itself out`); bus.emit({ type: 'changed' }); return r;
 }
 /** Daily: maybe start a new moment; let an unanswered one play out with its last option. */
+// every moment needs its own id, or the second one with that id can never appear
+{ const seen = new Set<string>(); for (const q of QUIRKS) { if (seen.has(q.id)) console.error('Duplicate office moment id: ' + q.id); seen.add(q.id); } }
 /** Your own holiday party in the hotel ballroom tonight (6 to 10 PM)? */
 export function partyTonight() { const P = S_().hparty; return !!P && !P.done && P.day === G.S.day && G.S.hour >= 17.5 && G.S.hour < 22; }
 export function partyToast() { const P = S_().hparty; if (!P || P.toast) return ''; P.toast = true; for (const e of G.S.employees) e.morale = Math.min(100, e.morale + 1); return 'You raise a glass to the year. Somebody starts a slow clap that becomes a real one.'; }
