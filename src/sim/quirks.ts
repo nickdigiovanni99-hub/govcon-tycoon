@@ -323,6 +323,30 @@ const MORE: QuirkDef[] = [
       { label: 'Potluck in the office', note: 'Cheap. Seven people bring hummus.', go: () => { moraleAll(2); return 'Seven tubs of hummus, one heroic lasagna. Morale +2.'; } },
       { label: 'Skip it this year', note: 'Saves money. People notice.', go: () => { moraleAll(-3); return 'The counter-spreadsheet now tracks "years without a party." Morale -3.'; } },
     ] },
+  { id: 'popcorn', need: 'office', title: () => 'Someone burned the popcorn',
+    text: () => 'Burnt microwave popcorn set off the smoke alarm. The whole floor is standing in the parking lot. The fire department is on the way, and so is a contracting officer for a 2 PM meeting.',
+    choices: [
+      { label: 'Walk the CO to the coffee shop', note: 'Turn it into a coffee meeting.', go: c => { if (c.office) addRel(c.office, 2); moraleAll(1); return 'The CO said it was the most memorable meeting of their quarter. Relationship +2.'; } },
+      { label: 'Ban microwave popcorn', note: 'Order restored. Joy reduced.', go: () => { moraleAll(-2); return 'A laminated sign now hangs over the microwave. Someone added a frowning face. Morale -2.'; } },
+    ] },
+  { id: 'internpitch', need: 'emp', title: c => `${first(c.e)} has a big idea`,
+    text: c => `${c.e!.name} built a tool over the weekend that drafts compliance matrices from an RFP. It mostly works. They want five minutes at the next all-hands.`,
+    choices: [
+      { label: 'Give them the floor', note: 'Recognition costs nothing.', go: c => { moraleOf(c.e, 8); moraleAll(1); return `${first(c.e)} demoed it to the whole company. The proposal team asked for it by Friday. Morale +8 for them.`; } },
+      { label: 'Ask security to review it first', note: 'Careful. A little deflating.', go: c => { moraleOf(c.e, -2); return 'Security found it sends nothing anywhere. It is approved, three weeks later.'; } },
+    ] },
+  { id: 'zoombg', need: 'staff', title: () => 'An unfortunate video background',
+    text: () => 'Someone joined a customer call with a virtual background of a tropical beach. During a discussion about a contract overrun.',
+    choices: [
+      { label: 'Laugh it off on the call', note: 'Humor helps. Usually.', go: () => coin(0.6) ? (moraleAll(1), 'The customer laughed too and switched to a beach background of their own. Morale +1.') : 'The customer did not laugh. The overrun discussion went long.' },
+      { label: 'Send round official backgrounds', note: '$80 for a designer.', go: () => { coSpend(80, 'Official video backgrounds'); return 'Everyone now has a tasteful backdrop with the company logo. One person kept the beach for internal calls.'; } },
+    ] },
+  { id: 'officeplant', need: 'office', title: () => 'The office plant is dying',
+    text: () => 'The fern by the window has been named Gerald, has its own Slack channel, and is visibly dying. Three people are blaming each other.',
+    choices: [
+      { label: 'Hire a plant service', note: '$60 a month for professional ferns.', go: () => { coSpend(60, 'Plant service'); moraleAll(2); return 'Gerald was nursed back to health. The plant service also brought Gerald a friend. Morale +2.'; } },
+      { label: 'Let nature take its course', note: 'Free.', go: () => { moraleAll(-1); return 'Gerald passed on a Tuesday. There was a small memorial in the Slack channel. Morale -1.'; } },
+    ] },
   { id: 'secretsanta', need: 'two', when: inMonth(11), title: c => `${first(c.e)} drew your name for Secret Santa`,
     text: c => `${c.e!.name} drew you in Secret Santa and is clearly panicking. They asked ${first(c.e2)} what you like. ${first(c.e2)} said "federal acquisition regulations."`,
     choices: [
