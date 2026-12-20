@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { show3dLook, look3dFailed } from './look3d';
 // GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
 import { openGym } from './gym';
 import * as A from '../api';
@@ -145,6 +146,8 @@ function pickLookOpt(k, v, i) {
 const DIRS4 = ['se', 'sw', 'nw', 'ne'];
 function previewLoop() {
   if ($('#s-look').hidden) return;
+  { const c3 = $('#preview3d'), on = !!c3 && !look3dFailed() && show3dLook(c3, setup.look);
+    if (c3) { c3.hidden = !on; $('#p3dHint').hidden = !on; c3.parentElement.classList.toggle('is3d', on); } }
   spritePortrait($('#preview'), setup.look, { full: true });
   const cv = $('#turn'); if (!cv) return;
   cancelAnimationFrame(spinRaf);
