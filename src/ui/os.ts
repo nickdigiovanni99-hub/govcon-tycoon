@@ -82,6 +82,9 @@ function build() {
   { const hot = el.querySelector('.os-hot') as HTMLElement, sh = el.querySelector('.os-shelf') as HTMLElement; let t = 0; const peek = (on: boolean) => { clearTimeout(t); if (on) el.classList.add('dock-peek'); else t = window.setTimeout(() => el.classList.remove('dock-peek'), 500); };
     hot.addEventListener('pointerenter', () => peek(true)); sh.addEventListener('pointerenter', () => peek(true)); sh.addEventListener('pointerleave', () => peek(false)); hot.addEventListener('pointerleave', () => peek(false)); sh.addEventListener('focusin', () => peek(true)); sh.addEventListener('focusout', () => peek(false)); }
   el.addEventListener('click', onClick);
+  // One top bar at the desk: the GovOS tray (phone, notifications, quick settings) moves into the game HUD.
+  { const tray = el.querySelector('.os-tray') as HTMLElement, hud = document.getElementById('btnSleep');
+    if (tray && hud && hud.parentElement) { tray.classList.add('hud-tray'); hud.parentElement.insertBefore(tray, hud); tray.addEventListener('click', onClick); el.classList.add('nobar'); } }
   el.addEventListener('dblclick', onDbl);
   el.addEventListener('change', ev => { const t = ev.target as HTMLElement; if (t.dataset.osChange) { const w = winOf(t); if (w && appCmd(w, t.dataset.osChange, (t as any).value, t)) paint(w, true); return; } onDeskChange(ev); });
   el.addEventListener('input', onInput);
@@ -255,12 +258,12 @@ function boot() {
 
 // ---------- top bar, shelf, desktop icons ----------
 function bar() {
-  const S = G.S, b = OS.root.querySelector('.os-bar') as HTMLElement;
+  const S = G.S, b = (document.querySelector('.hud-tray') || OS.root.querySelector('.os-bar')) as HTMLElement;
   const f = OS.wins.get(OS.focus), name = f ? APP_BY[f.id].name : 'Desktop';
   const pct = Math.max(0, Math.min(100, Math.round(S.energy / S.maxEnergy * 100))), pu = phoneUnread();
   const key = `${name}|${S.hour.toFixed(2)}|${S.day}|${pct}|${pu}|${OS.unseen}`;
   if (key === OS.lastBar) return; OS.lastBar = key;
-  (b.querySelector('.os-cur') as HTMLElement).textContent = name;
+  { const cur = OS.root.querySelector('.os-cur') as HTMLElement; if (cur) cur.textContent = name; }
   const ck = b.querySelector('.os-clock'); ck.querySelector('b').textContent = clockLabel(S.hour); ck.querySelector('small').textContent = dateLabel(S.day, { weekday: 'short', month: 'short', day: 'numeric' });
   const stat = b.querySelector('.os-stat'); (stat.querySelector('.os-bat i') as HTMLElement).style.width = pct + '%'; stat.querySelector('small').textContent = pct + '%'; stat.classList.toggle('low', pct < 20); (stat as HTMLElement).dataset.tip = `Quick settings. Agency VPN connected, energy ${Math.round(S.energy)} of ${S.maxEnergy}${quietHours() ? ', do not disturb is on' : ''}`; stat.classList.toggle('dnd', quietHours());
   const [ph, bell] = b.querySelectorAll('.os-tb') as any; ph.hidden = !pu; ph.textContent = pu > 9 ? '9+' : pu; bell.hidden = !OS.unseen; bell.textContent = OS.unseen > 9 ? '9+' : OS.unseen;

@@ -122,7 +122,7 @@ function showTip(el: HTMLElement) {
   const tip = q('.os-tip'), rr = K.OS.root.getBoundingClientRect(), r = el.getBoundingClientRect();
   tip.textContent = text; tip.hidden = false; tip.classList.remove('in'); void tip.offsetWidth;
   const w = tip.offsetWidth, h = tip.offsetHeight;
-  const pos = el.dataset.tipPos || (el.closest('.os-shelf') ? (P().dockPos === 'left' ? 'right' : P().dockPos === 'right' ? 'left' : 'top') : el.closest('.os-bar') ? 'bottom' : 'auto');
+  const pos = el.dataset.tipPos || (el.closest('.os-shelf') ? (P().dockPos === 'left' ? 'right' : P().dockPos === 'right' ? 'left' : 'top') : el.closest('.os-bar,.hud-tray') ? 'bottom' : 'auto');
   let x = r.left + r.width / 2 - w / 2 - rr.left, y = r.bottom + 8 - rr.top;
   if (pos === 'top' || (pos === 'auto' && r.bottom + h + 12 > rr.bottom)) y = r.top - h - 8 - rr.top;
   if (pos === 'right') { x = r.right + 10 - rr.left; y = r.top + r.height / 2 - h / 2 - rr.top; }
@@ -439,7 +439,7 @@ function menuFor(t: HTMLElement, x: number, y: number, ev: any): any[] {
   if ((e = t.closest('.osw-tb'))) return winMenu(K.winOf(e).id);
   if ((e = t.closest('.bn-row'))) return fileMenu(e);
   if ((e = t.closest('.osw'))) return textMenu(t);
-  if ((e = t.closest('.os-bar,.os-panel'))) { const pr = P(); return [{ label: 'About this computer', icon: PC_IC, run: () => K.osOpen('settings', { sub: { sec: 'about' } }) }, { label: 'Settings', icon: I.gear, hint: keyLabel('settings'), run: () => K.osOpen('settings') }, { sep: true }, { label: 'Do not disturb', icon: I.bell, checked: !!pr.dnd, run: () => K.setPref('dnd', !pr.dnd) }, { label: 'Show desktop', icon: I.desk, hint: keyLabel('desk'), run: () => K.showDesktop() }, { label: 'Start screen saver', icon: I.eye, disabled: pr.saver === 'none', run: () => startSaver() }, { label: 'Lock screen', icon: I.lock, hint: keyLabel('lock'), run: () => lock() }]; }
+  if ((e = t.closest('.os-bar,.hud-tray,.os-panel'))) { const pr = P(); return [{ label: 'About this computer', icon: PC_IC, run: () => K.osOpen('settings', { sub: { sec: 'about' } }) }, { label: 'Settings', icon: I.gear, hint: keyLabel('settings'), run: () => K.osOpen('settings') }, { sep: true }, { label: 'Do not disturb', icon: I.bell, checked: !!pr.dnd, run: () => K.setPref('dnd', !pr.dnd) }, { label: 'Show desktop', icon: I.desk, hint: keyLabel('desk'), run: () => K.showDesktop() }, { label: 'Start screen saver', icon: I.eye, disabled: pr.saver === 'none', run: () => startSaver() }, { label: 'Lock screen', icon: I.lock, hint: keyLabel('lock'), run: () => lock() }]; }
   return deskMenu(x, y);
 }
 function delNote(id: string) { P().desk.notes = P().desk.notes.filter(n => n.id !== id); K.save(); drawWidgets(true); }

@@ -58,7 +58,7 @@ function toApp(app: string, name: string, tab?: string, tabName?: string): Route
   if (mode() === 'world') return go($('#tabDesk'), 'First go back to your computer: click Desk at the top, or press the ` key.');
   if (phoneOverlay()) {
     // the phone can sit on top of its own icon: only point at the icon when it can really be clicked
-    const ic = $('.os-bar [data-os="phone"]') as HTMLElement | null, r = ic?.getBoundingClientRect();
+    const ic = $('.hud-tray [data-os="phone"]') as HTMLElement | null, r = ic?.getBoundingClientRect();
     const hit = r && r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
     return ic && hit && ic.contains(hit) ? go(ic, 'Put your phone away first: click the phone icon or press H.') : go(null, 'Put your phone away first: press H.');
   }
@@ -174,7 +174,7 @@ export const STEPS: Step[] = [
   { id: 'desk', title: 'Back to the desk', text: 'Press ` or click Desk to come back. At home or at your office the desk is your computer. Anywhere else it is your phone.',
     target: () => $('#tabDesk'), done: () => mode() === 'desk' },
   { id: 'phone', title: 'Your phone', text: 'Your phone has texts, mail, calls and the company apps, even away from the desk. Click the phone icon or press H to take it out.',
-    target: () => mode() === 'world' ? $('#phoneFab') : $('.os-bar [data-os="phone"]') || $('#tabDesk'),
+    target: () => mode() === 'world' ? $('#phoneFab') : $('.hud-tray [data-os="phone"]') || $('#tabDesk'),
     done: () => phoneOverlay() || (phoneMode() && phoneVisible() && mode() === 'desk') },
   { id: 'help', title: 'Help is always here', text: 'Open Help for how each part of the game works. Press ? for every keyboard shortcut. You can restart this tutorial from the menu (☰) or from Help.',
     target: () => { if (winShown('guide')) return winEl('guide').querySelector('.osw-tb');

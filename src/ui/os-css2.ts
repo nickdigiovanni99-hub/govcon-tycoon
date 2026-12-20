@@ -9,7 +9,10 @@ const W2 = {
 };
 export const OS_CSS2 = `
 /* the game HUD above already shows the clock, date and energy: do not repeat them in the menubar */
-.os-bar .os-clock,.os-bar .os-stat .os-bat,.os-bar .os-stat small{display:none}
+.os-bar .os-clock,.os-bar .os-stat .os-bat,.os-bar .os-stat small,.hud-tray .os-clock,.hud-tray .os-stat .os-bat,.hud-tray .os-stat small{display:none}
+.os.nobar{grid-template-rows:minmax(0,1fr)}.os.nobar>.os-bar{display:none}
+.hud-tray{display:flex;align-items:center;gap:2px;color:#eef2f8}#s-game:not([data-mode=desk]) .hud-tray{display:none}
+.hud-tray .os-ti{position:relative;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:none;color:inherit;cursor:pointer}.hud-tray .os-ti:hover,.hud-tray .os-ti.on{background:rgba(255,255,255,.12)}.hud-tray .os-ti svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- layout: the dock can sit on three edges or hide ---------- */
 .os{--dk:74px;--os-acc:#2f6fed;--os-sel:color-mix(in srgb,var(--os-acc) 15%,var(--os-wb));--os-ring:color-mix(in srgb,var(--os-acc) 55%,transparent);--os-spd:1;--os-glassa:1;--os-sh1:0 1px 2px rgba(3,10,25,.16),0 4px 14px -4px rgba(3,10,25,.28);--os-sh2:0 2px 6px rgba(3,10,25,.2),0 18px 46px -12px rgba(3,10,25,.5);--os-pop:light-dark(rgba(252,253,255,.94),rgba(24,34,54,.94));grid-template-rows:32px minmax(0,1fr)}
