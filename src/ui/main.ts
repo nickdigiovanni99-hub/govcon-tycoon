@@ -1,4 +1,5 @@
 // @ts-nocheck
+import './keymap';
 import { show3dLook, look3dFailed } from './look3d';
 // GovCon Tycoon: shell, setup, HUD, input. Talks to the sim only through the api and the event bus.
 import { openGym } from './gym';

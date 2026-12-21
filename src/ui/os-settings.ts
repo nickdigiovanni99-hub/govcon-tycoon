@@ -1,6 +1,7 @@
 // @ts-nocheck
 // GovOS system apps: Settings (every pane), Terminal and the Red Tape game. Registered onto the app registry at boot.
 import * as A from '../api';
+import { CONTROLS, keyFor, keyLabel, isRebound, recordingKey, startRecord, resetKeys } from './keymap';
 import { UI } from './hooks';
 import { OSAPPS, APP_BY, GROUPS, tileHTML, ic, esc, GL, SEAL } from './os-apps';
 import { scheduleCard, officeHoursCard } from './desk';
@@ -93,7 +94,9 @@ function settingsParts(w) {
     main = `<h1 class="st-h">Game</h1>${card(row('Autosave', 'How often the game saves on its own, in real minutes. It also saves when you sleep and when you switch away from the window.', seg('autosave', pr.autosave ?? 2, [[1, '1 min'], [2, '2 min'], [5, '5 min'], [0, 'Off']])) +
       row('Save now', 'Writes your game to this browser right away.', '<button class="obtn pri" data-os="savenow">Save now</button>') +
       row('Full screen', 'Hides the browser bars. Press Esc to leave.', `<button class="obtn" data-os="fullscreen">${fs ? 'Leave full screen' : 'Go full screen'}</button>`) +
-      row('Colour-blind friendly', 'Status dots and mood rings use blue, amber and orange instead of green and red.', psw('cb', 'Colour-blind friendly')))}`;
+      row('Colour-blind friendly', 'Status dots and mood rings use blue, amber and orange instead of green and red.', psw('cb', 'Colour-blind friendly')))}
+      ${card(`<p class="st-p">Choose Change, then press the key you want. Esc cancels. Arrow keys always steer too.</p>` + CONTROLS.map(([a, l, d]) => `<div class="st-r"><span><b>${l}</b>${isRebound(a) ? `<small>Default is ${keyLabel(d)}</small>` : ''}</span><span class="st-btns">${recordingKey() === a ? '<kbd class="st-kbd rec">Press a key</kbd>' : `<kbd class="st-kbd">${esc(keyLabel(keyFor(a)))}</kbd><button class="obtn" data-os="krec" data-v="${a}">Change</button>`}</span></div>`).join('') +
+        `<div class="st-r"><span><b>Back to the defaults</b></span><button class="obtn" data-os="kreset">Reset controls</button></div>`, 'Game controls')}`;
   } else if (sec === 'time') main = `<h1 class="st-h">Schedule</h1>${scheduleCard()}${S.employees.length ? officeHoursCard() : ''}`;
   else if (sec === 'storage') {
     const u = storageUse(), pct = u.used / u.total * 100;
@@ -128,6 +131,8 @@ function settingsCmd(w, c, v, el) {
     case 'trysound': if (!uiSound(v)) K.notify(soundOn() ? 'This sound pack is silent, or the volume is at zero.' : 'Game sound is off.', '', true); return true;
     case 'testnote': UI.osNotify('This is what a banner looks like. Click it to open the app.', '', { id: 'dash', name: 'Dashboard' }); return true;
     case 'rec': X.rec = X.rec === v ? '' : v; return true;
+    case 'krec': startRecord(v, () => K.paintApp('settings'), t => K.notify(t, 'bad', true)); return true;
+    case 'kreset': resetKeys(); K.notify('Game controls are back to the defaults.', '', true); return true;
     case 'keyreset': delete pr.keys[v]; K.save(); return true;
     case 'lock': lock(); return true;
     case 'saverprev': setTimeout(() => startSaver(), 350); return true;
