@@ -37,10 +37,13 @@ export const lampMats = { head: [] as THREE.MeshStandardMaterial[], tail: [] as 
 const envMats: THREE.MeshStandardMaterial[] = [];
 let env: THREE.Texture | null = null;
 function std(o: THREE.MeshStandardMaterialParameters, name: string) { const m = new THREE.MeshStandardMaterial({ envMap: env, ...o }); m.name = name; envMats.push(m); return m; }
+const PLATE_STATES: Record<string, string> = { nyc: 'NEW YORK', la: 'CALIFORNIA', sd: 'CALIFORNIA', mia: 'FLORIDA', hsv: 'ALABAMA', ric: 'VIRGINIA', las: 'NEVADA', sea: 'WASHINGTON', cle: 'OHIO' };
+/** Cars carry the plates of the city you are in. */
+function plateState() { const id = (globalThis as any).__game?.G?.S?.city || 'dc'; return PLATE_STATES[id] || 'DISTRICT OF COLUMBIA'; }
 function plateTex() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!;
   g.fillStyle = '#f4f5f2'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#2b3d6b'; g.lineWidth = 3; g.strokeRect(3, 3, 250, 58);
-  g.fillStyle = '#c0282c'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('DISTRICT OF COLUMBIA', 128, 17);
+  g.fillStyle = '#c0282c'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText(plateState(), 128, 17);
   g.fillStyle = '#1d2a55'; g.font = 'bold 34px sans-serif'; g.fillText('GC 4821', 128, 53);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;   // glTF UVs are top-down
 }
@@ -53,7 +56,7 @@ export function paintMat(color: string) {
 export function carMat(src: THREE.Material): THREE.Material {
   const name = src.name || 'trim', col = '#' + ((src as THREE.MeshStandardMaterial).color?.getHexString() || '808080');
   if (name === 'paint') return paintMat(col);
-  const key = ['cargo', 'stripe', 'livery', 'caliper'].includes(name) ? name + col : name;
+  const key = ['cargo', 'stripe', 'livery', 'caliper'].includes(name) ? name + col : name === 'plate' ? 'plate' + plateState() : name;
   let m = lib.get(key); if (m) return m;
   switch (name) {
     case 'trim': m = std({ color: '#0c0d0f', roughness: 0.32, metalness: 0.2 }, name); break;

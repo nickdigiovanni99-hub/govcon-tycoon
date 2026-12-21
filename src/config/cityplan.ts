@@ -53,7 +53,7 @@ export function airportLayout(a: { col: number }, P = 90, R = 18) {
   };
 }
 
-interface MapLike { grid: { cols: number; rows: number }; river?: { x0: number; x1: number; bridges: number[] } | null; megas: { id: string }[] }
+interface MapLike { id?: string; grid: { cols: number; rows: number }; river?: { x0: number; x1: number; bridges: number[] } | null; megas: { id: string }[] }
 
 const DC_COLS = ['Glebe Rd', 'George Mason Dr', 'Quincy St', 'Fort Myer Dr', 'Riverside Dr', 'Rock Creek Pkwy', '23rd St',
   'Connecticut Ave', '15th St', '9th St', '7th St', 'New Jersey Ave', '3rd St', '1st St'];
@@ -79,17 +79,31 @@ export const DC_PLAN: CityPlan = {
   rowName: (j, x) => (x < 378 ? DC_ROWS_W[j] : DC_ROWS_E[j]) || `Row ${j}`,
 };
 
+/** Real-sounding street names per city: rows run north to south, columns west to east. */
+const CITY_STREETS: Record<string, { rows: string[]; cols: string[] }> = {
+  nyc: { rows: ['Houston St', 'Bleecker St', 'Canal St', 'Grand St', 'Chambers St', 'Worth St', 'Duane St', 'Fulton St', 'Wall St', 'Water St'], cols: ['West St', 'Greenwich St', 'Hudson St', 'Church St', 'Broadway', 'Lafayette St', 'Centre St', 'Bowery', 'Allen St', 'Essex St'] },
+  la: { rows: ['Imperial Hwy', 'El Segundo Blvd', 'Mariposa Ave', 'Grand Ave', 'Rosecrans Ave', 'Marine Ave', 'Manhattan Beach Blvd', 'Artesia Blvd'], cols: ['The Strand', 'Highland Ave', 'Sepulveda Blvd', 'Nash St', 'Douglas St', 'Aviation Blvd', 'Inglewood Ave', 'Hawthorne Blvd', 'Prairie Ave', 'Crenshaw Blvd'] },
+  sd: { rows: ['Laurel St', 'Hawthorn St', 'Ash St', 'Broadway', 'Market St', 'Harbor Dr', 'Seaport Way'], cols: ['Harbor Island Dr', 'Shelter Island Dr', 'Pacific Hwy', 'Kettner Blvd', 'India St', 'Front St', '1st Ave', '4th Ave', '6th Ave', '8th Ave'] },
+  mia: { rows: ['NE 8th St', 'NE 5th St', 'Flagler St', 'SE 2nd St', 'Brickell Ave', 'SE 15th Rd'], cols: ['NW 7th Ave', 'NW 3rd Ave', 'Miami Ave', 'NE 1st Ave', 'Biscayne Blvd', 'Port Blvd', 'Bayfront Dr', 'Ocean Dr', 'Collins Ave', 'Lincoln Rd'] },
+  hsv: { rows: ['Holmes Ave', 'Clinton Ave', 'Governors Dr', 'Bob Wallace Ave', 'Drake Ave', 'Airport Rd'], cols: ['Jordan Ln', 'Sparkman Dr', 'Washington St', 'Memorial Pkwy', 'Whitesburg Dr', 'Rideout Rd', 'Redstone Rd', 'Martin Rd', 'Patton Rd', 'Wall Triana Hwy'] },
+  ric: { rows: ['Broad St', 'Grace St', 'Franklin St', 'Main St', 'Cary St', 'Canal St'], cols: ['Belvidere St', 'Adams St', 'Jefferson St', '5th St', '9th St', '14th St', '17th St', 'Dock St', '21st St'] },
+  las: { rows: ['Sahara Ave', 'Desert Inn Rd', 'Spring Mountain Rd', 'Flamingo Rd', 'Tropicana Ave', 'Russell Rd'], cols: ['Valley View Blvd', 'Industrial Rd', 'Frank Sinatra Dr', 'Las Vegas Blvd', 'Koval Ln', 'Paradise Rd', 'Swenson St', 'Maryland Pkwy', 'Eastern Ave', 'Spencer St'] },
+  sea: { rows: ['Denny Way', 'Stewart St', 'Pike St', 'Union St', 'Madison St', 'Spring St'], cols: ['Alaskan Way', 'Western Ave', '1st Ave', '3rd Ave', '5th Ave', '7th Ave', 'Boren Ave', 'Broadway', 'Harvard Ave'] },
+  cle: { rows: ['Superior Ave', 'St Clair Ave', 'Lakeside Ave', 'Euclid Ave', 'Prospect Ave', 'Carnegie Ave', 'Chester Ave'], cols: ['W 9th St', 'W 6th St', 'W 3rd St', 'Ontario St', 'E 9th St', 'E 12th St', 'E 18th St', 'E 22nd St', 'E 30th St', 'E 40th St'] },
+};
+
 /** Other cities: a plain grid with a couple of signalised avenues, bridges where the city map has them. */
 function genericPlan(map: MapLike): CityPlan {
   const { cols, rows } = map.grid;
   const ord = (n: number) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
-  const rowN = ['Front St', 'Market St', 'Main St', 'Center St', 'Union St', 'Park Ave', 'Grand Ave', 'Elm St', 'Oak St', 'Pine St', 'Cedar St', 'Hill St'];
+  const names = CITY_STREETS[map.id || ''];
+  const rowN = names ? names.rows : ['Front St', 'Market St', 'Main St', 'Center St', 'Union St', 'Park Ave', 'Grand Ave', 'Elm St', 'Oak St', 'Pine St', 'Cedar St', 'Hill St'];
   return {
     avenueRows: [Math.round(rows / 2)], avenueCols: [Math.round(cols / 3), Math.round(cols * 2 / 3)], parkwayCols: [],
     freeway: null, ramps: [], mall: null, tunnel: null, circles: [],
     bridges: (map.river?.bridges || []).map(row => ({ row, name: rowN[row % rowN.length] + ' Bridge' })),
     riverwalk: null, removed: [],
-    colName: i => ord(i + 1) + ' St', rowName: j => rowN[j % rowN.length],
+    colName: i => (names && names.cols[i]) || ord(i + 1) + ' St', rowName: j => rowN[j % rowN.length],
   };
 }
 

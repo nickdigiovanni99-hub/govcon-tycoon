@@ -412,7 +412,7 @@ function get3d() {
   cv.style.display = 'block';
   try {
     if (C3) C3.dispose();
-    C3 = new City3D(cv, { grid: GRID, river: RIVER, blocks: BLOCKS, megas: MEGAS, dims: C.meta.buildings, places: C.places.map(p => ({ id: p.id, name: p.name, x: p.ex, y: p.ey })) },
+    C3 = new City3D(cv, { id: G.S.city || 'dc', grid: GRID, river: RIVER, blocks: BLOCKS, megas: MEGAS, dims: C.meta.buildings, places: C.places.map(p => ({ id: p.id, name: p.name, x: p.ex, y: p.ey })) },
       { base: 'assets/car3d/', car: C.car.model, color: C.car.color, traffic: 46 });
     C3city = id; C3.carKey = C.car.model + C.car.color; (window as any).__c3 = C3;
     C3.foot = new OnFoot(C3); C3.events = new StreetEvents(C3, C3.foot); C.foot = false; hookDrag();
