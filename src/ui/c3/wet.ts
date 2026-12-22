@@ -3,6 +3,8 @@
 // stops. Feeds the shared uniforms in weathering.ts (darker asphalt, roughness ~0.15, puddles that mirror the
 // sky and the nearest street lights), and puffs steam from manholes on cold (winter) days.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { steamMaterial, pointQuads } from '../gpu/effects';
 import { G, gameDate } from '../../api';
 import { weatherFor } from '../weather';
 import { SURF, MAX_LAMPS, type SurfHost } from './weathering';
@@ -12,7 +14,7 @@ const isWet = (k: string) => k === 'rain' || k === 'storm';
 export class Wet {
   wet = 0; puddle = 0; lastT = -1;
   lamps: THREE.Vector3[] = []; lampT = 0;
-  steam: THREE.Points | null = null; steamMat: THREE.ShaderMaterial | null = null;
+  steam: THREE.Object3D | null = null; steamMat: THREE.ShaderMaterial | null = null;
   constructor(public host: SurfHost, manholes: { x: number; y: number; z: number }[]) {
     // street lights: the light pools under them (roads.ts) tell where the heads are; big pools = tall cobra heads
     const pools: THREE.InstancedMesh[] = [];
@@ -68,7 +70,7 @@ export class Wet {
     const pos = new Float32Array(vents.length * P * 3), ph = new Float32Array(vents.length * P);
     vents.forEach((v, i) => { for (let k = 0; k < P; k++) { const j = i * P + k; pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; ph[j] = (k + (i * 0.37) % 1) / P; } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
-    const mat = this.steamMat = new THREE.ShaderMaterial({
+    let mat = this.steamMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { uT: { value: 0 }, uScale: { value: 600 }, uLight: { value: 1 } },
       vertexShader: /* glsl */`
@@ -85,7 +87,8 @@ export class Wet {
         void main(){ vec2 c = gl_PointCoord - 0.5; float r = dot(c, c) * 4.0; float a = (1.0 - r); if (a <= 0.0) discard;
           gl_FragColor = vec4(vec3(0.86, 0.88, 0.9) * uLight, a * a * vA * 0.22); }`,
     });
-    const pts = this.steam = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = 3; pts.name = 'surf:steam'; pts.visible = false;
+    if (GPU.on) mat = this.steamMat = steamMaterial(mat);
+    const pts = this.steam = GPU.on ? new THREE.Mesh(pointQuads(g), mat) : new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = 3; pts.name = 'surf:steam'; pts.visible = false;
     this.host.scene.add(pts);
   }
 }

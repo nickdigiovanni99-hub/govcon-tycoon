@@ -2,6 +2,8 @@
 // October and November, bare in winter (most of the crown drops out, what is left reads as twigs), and leaf-out
 // in April. One shared uniform pair drives every crown material; sky.ts sets it from the game date.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { seasonStage } from '../gpu/stages';
 
 export const SEASON = { uFall: { value: 0 }, uBare: { value: 0 }, uLights: { value: 0 }, uTime: { value: 0 } };
 
@@ -9,6 +11,7 @@ export const SEASON = { uFall: { value: 0 }, uBare: { value: 0 }, uLights: { val
 export function seasonalFoliage(m: THREE.Material, branches = false) {
   const sm = m as THREE.MeshStandardMaterial;
   if (!sm || sm.userData.season) return; sm.userData.season = 1;
+  if (GPU.on) { seasonStage(sm, branches); return; }
   const prev = sm.onBeforeCompile, k0 = sm.customProgramCacheKey();
   sm.onBeforeCompile = function (this: any, sh: any, r: any) {
     prev.call(this, sh, r);

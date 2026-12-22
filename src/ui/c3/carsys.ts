@@ -8,6 +8,8 @@
 // - the camera rig (carcam.ts), the engine sound (enginesound.ts) and the dashboard (carhud.ts);
 // - keys: C camera, T automatic/manual, Q/E shift down/up in manual.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { smokeMaterial, pointQuads } from '../gpu/effects';
 import * as A from '../../api';
 import { UI } from '../hooks';
 import type { City3D } from '../city3d';
@@ -20,7 +22,7 @@ const TINT = [null, { color: '#060a0f', opacity: 0.86 }, { color: '#040608', opa
 
 // ---------- smoke: one Points mesh with per-particle size, alpha and shade ----------
 class Smoke {
-  pts: THREE.Points; n = 160; k = 0; p: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; shade: number; a: number }[] = [];
+  pts: THREE.Points | THREE.Mesh; n = 160; k = 0; p: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; shade: number; a: number }[] = [];
   pos: Float32Array; aSize: Float32Array; aAlpha: Float32Array; aShade: Float32Array;
   constructor(scene: THREE.Scene) {
     const g = new THREE.BufferGeometry(); this.pos = new Float32Array(this.n * 3); this.aSize = new Float32Array(this.n); this.aAlpha = new Float32Array(this.n); this.aShade = new Float32Array(this.n);
@@ -34,7 +36,7 @@ class Smoke {
       fragmentShader: 'uniform sampler2D map; uniform float light; varying float vA; varying float vS;\n void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(vS) * light, t.a * vA); }',
       transparent: true, depthWrite: false,
     });
-    this.pts = new THREE.Points(g, mat); this.pts.frustumCulled = false; this.pts.renderOrder = 3; scene.add(this.pts);
+    this.pts = GPU.on ? new THREE.Mesh(pointQuads(g), smokeMaterial(mat)) : new THREE.Points(g, mat); this.pts.frustumCulled = false; this.pts.renderOrder = 3; scene.add(this.pts);
   }
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, shade: number, a: number) {
     const q = { x, y, z, vx, vy, vz, age: 0, life, size, shade, a };
@@ -50,8 +52,9 @@ class Smoke {
       this.pos[i * 3] = q.x; this.pos[i * 3 + 1] = q.y; this.pos[i * 3 + 2] = q.z;
       this.aSize[i] = q.size * (0.5 + f * 1.8); this.aAlpha[i] = f < 1 ? q.a * Math.min(1, q.age * 6) * (1 - f) : 0; this.aShade[i] = q.shade; i++;
     }
-    const g = this.pts.geometry; g.setDrawRange(0, i);
-    for (const k of ['position', 'size', 'alpha', 'shade']) (g.attributes[k] as THREE.BufferAttribute).needsUpdate = true;
+    const g = this.pts.geometry as THREE.InstancedBufferGeometry; if (GPU.on) g.instanceCount = i; else g.setDrawRange(0, i);
+    this.pts.visible = i > 0;
+    for (const k of [GPU.on ? 'pAt' : 'position', 'size', 'alpha', 'shade']) (g.attributes[k] as THREE.BufferAttribute).needsUpdate = true;
   }
 }
 

@@ -2,6 +2,7 @@
 // bridges, parks, street lights, a drivable car with a simple tire model, AI traffic and a chase camera.
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
+import { cityRenderer, releaseRenderer, pmremFor } from './gpu/renderer';
 import { sfx } from './audio';
 import { G, gameDate, speedTicket } from '../api';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -85,12 +86,12 @@ export class City3D {
   focus(): { x: number; z: number } { return this.foot && this.foot.active ? this.foot : this.st; }
   constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
     this.map = map; this.water = map.river || null;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const r = this.renderer = cityRenderer(canvas);
     r.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.5, 2200);
     this.scene.fog = new THREE.Fog('#c9d6e2', 260, 900);
-    try { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (this.scene as any).environmentIntensity = 0.35; pm.dispose(); } catch { /* optional */ }
+    try { const pm = pmremFor(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (this.scene as any).environmentIntensity = 0.35; pm.dispose(); } catch { /* optional */ }
     this.hemi = new THREE.HemisphereLight('#dbe8ff', '#6d6a60', 0.9); this.scene.add(this.hemi);
     const s = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
@@ -555,6 +556,6 @@ export class City3D {
     stepCrowd(this.peds, dt, this.focus(), this.cam.position, dens, this.pedBlocks, this.map.grid);
     if (this.patrons && this.clutter) { const d = this.air ? this.air.doy() : 170, warm = d < 60 || d > 330 ? 0.3 : d < 90 || d > 300 ? 0.65 : 1; this.patrons.step(dt, this.clutter.cafes, this.focus(), this.cam.position, h, Math.max((this.wx3 as any)?.rain || 0, (this.wx3 as any)?.snow || 0), warm); }
   }
-  dispose() { this.amb?.dispose(); if (this.unGfx) this.unGfx(); this.renderer.dispose(); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
+  dispose() { this.amb?.dispose(); if (this.unGfx) this.unGfx(); releaseRenderer(this.renderer); this.scene.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); }
   nearPlace(r = 9) { let best = null, bd = r; for (const p of this.places) { const d = Math.hypot(p.x - this.st.x, p.z - this.st.z); if (d < bd) { bd = d; best = p; } } return best; }
 }

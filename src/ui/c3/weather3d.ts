@@ -4,6 +4,8 @@
 // (a shader term on up-facing normals, see sky.ts), and dawn mist over the river.
 // Everything is one or two instanced draws; particles live in a box that wraps around the camera on the GPU.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { dropMaterial, splashMaterial } from '../gpu/effects';
 import { currentWeather, weatherFor } from '../weather';
 import { G } from '../../api';
 import type { City3D } from '../city3d';
@@ -81,6 +83,7 @@ export class Weather3D {
         uCol: { value: new THREE.Color('#c4cfdc') }, uAlpha: { value: 0.35 } },
       vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     });
+    if (GPU.on) this.dropMat = dropMaterial(this.dropMat);
     this.drops = new THREE.Mesh(g, this.dropMat); this.drops.frustumCulled = false; this.drops.renderOrder = 5; this.drops.visible = false;
     const S = 420, ss = new Float32Array(S * 4); for (let i = 0; i < S * 4; i++) ss[i] = Math.random();
     const sg = new THREE.InstancedBufferGeometry(), sq = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -89,6 +92,7 @@ export class Weather3D {
       uniforms: { uTime: { value: 0 }, uAmt: { value: 0 }, uR: { value: 16 }, uGround: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color('#cfd8e4') }, uAlpha: { value: 0.32 } },
       vertexShader: SPLASH_V, fragmentShader: SPLASH_F, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
+    if (GPU.on) this.splashMat = splashMaterial(this.splashMat);
     this.splash = new THREE.Mesh(sg, this.splashMat); this.splash.frustumCulled = false; this.splash.renderOrder = 4; this.splash.visible = false;
     for (const o of [this.drops, this.splash]) { o.userData.noAtm = true; c3.scene.add(o); }
     this.buildMist();

@@ -6,6 +6,8 @@
 // leg swing, tail wag driven by per-instance attributes). Animals only exist and animate within ~65 m of the
 // player, and each keeps to its time of day.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { rigStage } from '../gpu/stages';
 import { Kit, M4, Districts, streetCtx, rng, hash2, blobTexture, shade, type StreetHost, type Side, type V3 } from './streetkit';
 import { wireAt, type Utilities, type WireSpan } from './utilities';
 import type { Clutter } from './clutter';
@@ -17,6 +19,7 @@ const uTime = { value: 0 };
 interface RigOpts { rate: number; stride: number; peck: number; headRate: number; nod: number; wag: number; rough?: number }
 function rigMaterial(o: RigOpts, colorInst: boolean) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: 0 });
+  if (GPU.on) { rigStage(m, uTime, o); return m; }
   const U = { uTime, uRate: { value: o.rate }, uStride: { value: o.stride }, uPeck: { value: o.peck }, uHeadRate: { value: o.headRate }, uNod: { value: o.nod }, uWag: { value: o.wag } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);

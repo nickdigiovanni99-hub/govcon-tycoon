@@ -2,6 +2,8 @@
 // (art/trees.mjs, with ez-tree) and stored in assets/pbr/trees.json; oaks and ashes, two shapes each. Near trees
 // draw in full, far ones and shadows use a light crown. Seasons (seasons.ts) recolour and thin the leaves.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { leafStage } from '../gpu/stages';
 import { addInstances, type InstanceSet, type InstOpts } from './instancer';
 import { registerTrees } from './treehide';
 import { seasonalFoliage } from './seasons';
@@ -38,6 +40,7 @@ export const LEAF_NIGHT = { value: 0 };
 const wind = { value: 0 };
 /** Leaves and thin limbs sway a little; leaves also let some light through from behind. */
 function foliage(m: THREE.MeshStandardMaterial) {
+  if (GPU.on) { leafStage(m, wind, LEAF_NIGHT); return; }
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = wind; sh.uniforms.uLeafNight = LEAF_NIGHT;
     sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
