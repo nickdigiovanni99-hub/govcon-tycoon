@@ -71,7 +71,7 @@ export class Post {
     let c = sp.getTextureNode('output'); const depth = sp.getTextureNode('depth');
     if (o.ao && o.taa) {
       const nt = sp.getTextureNode('normal'), a = ao(depth, T.sample((p: any) => T.unpackRGBToNormal(nt.sample(p))), cam) as any; a.resolutionScale = o.ao === 'half' ? 0.5 : 1;
-      a.radius.value = 1.2; a.distanceExponent.value = 1.4; a.thickness.value = 1; a.scale.value = 1.15; a.samples.value = o.ao === 'half' ? 8 : 16; a.useTemporalFiltering = true;
+      a.radius.value = 1.2; a.distanceExponent.value = 1.4; a.thickness.value = 1; a.scale.value = 1; a.samples.value = o.ao === 'half' ? 8 : 16; a.useTemporalFiltering = true;
       c = vec4(c.rgb.mul(a.getTextureNode().r), c.a);
     }
     if (o.taa) c = traa(c, depth, sp.getTextureNode('velocity'), cam);
