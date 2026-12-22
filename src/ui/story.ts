@@ -46,6 +46,9 @@ const CSS = `
 #storyPop .st-more button:hover{background:#eef2f7}
 #storyPop .st-bar,.st-app .st-bar{height:6px;border-radius:3px;background:#e3e8ef;overflow:hidden;margin:8px 0 2px}
 #storyPop .st-bar i,.st-app .st-bar i{display:block;height:100%;background:#2f9e6b;border-radius:3px;transition:width .4s}
+.st-ck{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;font-size:13px}.st-ck li{display:flex;align-items:center;gap:7px;padding:2px 0;color:#2a3442}.st-ck i{font-style:normal;width:14px;text-align:center;flex:none}
+.st-ck li.done{color:#58708a}.st-ck li.done i{color:#2f9e63;font-weight:800}.st-ck li.skip{color:#9aa6b4;text-decoration:line-through}.st-ck li.later{color:#9aa6b4}.st-ck li small{margin-left:auto;font-size:11px}
+.st-ck li.open button{all:unset;cursor:pointer;display:flex;gap:7px;align-items:center;font-weight:700;color:#14406e}.st-ck li.open i{color:#d39b1f}.st-ck li.open button:hover,.st-ck li.open button:focus-visible{text-decoration:underline}
 .st-log{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
 .st-log li{display:flex;gap:9px;align-items:flex-start}
 .st-log li>div{min-width:0}
@@ -145,6 +148,14 @@ function logHTML(n = 40) {
   if (!L.length) return '<p>Nothing yet. Somebody will be in touch soon.</p>';
   return `<ul class="st-log">${L.map(l => `<li class="${l.k}">${av(l.who, l.k === 'done')}<div><span class="st-when"><b>${esc(A.CAST[l.who].name)}</b> · ${when(l.d, l.h)}</span><p>${esc(l.text)}</p></div></li>`).join('')}</ul>`;
 }
+/** The whole opening as one checklist: done, open now (click to see it), still ahead. */
+function checklistHTML() {
+  const S = G.S; if (!S || !S.story) return '';
+  const cnt = A.storyCounts(), all = A.storyChecklist(); if (!all.length || cnt.done >= cnt.total) return '';
+  const CK = { done: '✓', skip: '–', open: '●', later: '○' } as Record<string, string>;
+  const ck = all.map(x => x.state === 'open' ? `<li class="open"><button data-st="pick" data-b="${x.id}"><i>${CK.open}</i>${esc(x.title)}</button></li>` : `<li class="${x.state}"><i>${CK[x.state]}</i>${esc(x.title)}${x.state === 'later' && x.day > S.day ? `<small>day ${x.day}</small>` : ''}</li>`).join('');
+  return `<div class="st-more"><small>Your first steps · ${cnt.done} of ${cnt.total} done</small><div class="st-bar"><i style="width:${cnt.done / cnt.total * 100}%"></i></div><ol class="st-ck">${ck}</ol></div>`;
+}
 function popHTML() {
   const list = A.activeBeats(), b = list.find(x => x.id === popBeat) || list[0], cnt = A.storyCounts();
   let h = '';
@@ -155,7 +166,8 @@ function popHTML() {
     const more = list.filter(x => x.id !== b.id);
     if (more.length) h += `<div class="st-more"><small>Also open</small>${more.map(x => `<button data-st="pick" data-b="${x.id}">${av(x.who)}<span>${esc(x.title)}</span></button>`).join('')}</div>`;
   }
-  h += `<div class="st-more"><small>Story so far · ${cnt.done} of ${cnt.total} done</small><div class="st-bar"><i style="width:${cnt.done / cnt.total * 100}%"></i></div>${logHTML(12)}<div class="st-row"><button data-st="free" title="Turn the guide off. You can turn it back on from the menu.">Switch to free play</button></div></div>`;
+  h += checklistHTML();
+  h += `<div class="st-more"><small>Story so far</small>${logHTML(12)}<div class="st-row"><button data-st="free" title="Turn the guide off. You can turn it back on from the menu.">Switch to free play</button></div></div>`;
   return h;
 }
 function rewardText(r) { const bits = []; if (r.cash) bits.push(A.money(r.cash)); if (r.rep) bits.push(`+${r.rep} reputation`); if (r.contacts) bits.push(`+${r.contacts} contact${r.contacts > 1 ? 's' : ''}`); if (r.energy) bits.push(`+${r.energy} energy`); if (r.xp) bits.push(`+${r.xp} XP`); return bits.join(', '); }
@@ -276,6 +288,7 @@ function advPopHTML() {
   let h = `<div class="st-from"><span class="st-av" style="--h:${TONE[s.tone]}">${s.tone === 'bad' ? '!' : '→'}</span><span><b>Next step</b><br>${s.tone === 'bad' ? 'Needs you now' : s.tone === 'warn' ? 'Worth doing soon' : 'A good move right now'}</span></div><h3>${esc(s.title)}</h3><p>${esc(s.how)}</p>${s.xp ? `<span class="st-rw">+${s.xp} XP when it's done</span>` : ''}
     <div class="st-row">${s.go ? `<button class="pri" data-st="advgo" data-b="0">${esc(s.go.label)}</button>` : ''}</div>`;
   if (advList.length > 1) h += `<div class="st-more"><small>Also worth doing</small>${advList.slice(1, 6).map((x, i) => `<button data-st="advgo" data-b="${i + 1}"><span class="st-av" style="--h:${TONE[x.tone]}">${x.tone === 'bad' ? '!' : '→'}</span><span>${esc(x.title)}</span></button>`).join('')}</div>`;
+  h += checklistHTML();
   const a = G.S.adv; h += `<div class="st-more"><small>${a && a.done ? `${a.done} next step${a.done === 1 ? '' : 's'} done so far` : 'Each step you clear pays a little XP.'}</small><div class="st-row"><button data-st="advoff" title="You can turn tips back on from the menu">Hide tips</button></div></div>`;
   return h;
 }

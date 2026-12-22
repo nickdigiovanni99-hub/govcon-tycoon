@@ -103,6 +103,11 @@ export function activeBeats(): StoryBeat[] { const s = st(); if (!s || !s.on) re
 export const currentBeat = (): StoryBeat | null => activeBeats()[0] || null;
 export function beatProgress(b: StoryBeat): [number, number] | null { const s = st(); return b.prog && s ? b.prog(G.S, s) : null; }
 export function storyLog(): { d: number; h: number; who: string; text: string; k: string; beat: string }[] { return st()?.log || []; }
+/** Every step of the opening, in order, with where you are on it: done, skipped, open now, or still ahead. */
+export function storyChecklist(): { id: string; title: string; state: 'done' | 'skip' | 'open' | 'later'; day: number }[] {
+  const s = st(); if (!s) return [];
+  return SEQ.map(b => { const x = s.beats[b.id]; return { id: b.id, title: b.title, day: b.minDay, state: x ? (x.skip ? 'skip' : x.d ? 'done' : 'open') : 'later' }; });
+}
 export function storyCounts() { const s = st(); return { done: s ? SEQ.filter(b => s.beats[b.id]?.d && !s.beats[b.id].skip).length : 0, total: SEQ.length }; }
 /** Recorded from doAction so beats can tell what you actually did. */
 export function storyAct(name: string) { const s = st(); if (s) s.act[name] = (s.act[name] || 0) + 1; }
