@@ -75,7 +75,7 @@ export async function streetTrees(root: THREE.Object3D, spots: TreeSpot[]): Prom
   const leaves = {} as Record<Variant['leaf'], THREE.MeshStandardMaterial>;
   await Promise.all((['oak', 'ash'] as const).map(async name => {
     const map = await pbrTexture('leaf_' + name, true);
-    const m = leaves[name] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.62, alphaTest: 0.42, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+    const m = leaves[name] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.95, alphaTest: 0.42, side: THREE.DoubleSide, envMapIntensity: 0.5 });
     foliage(m); seasonalFoliage(m, true);
   }));
   const shade: InstOpts = { castShadow: true, shadowDist: () => gfx().treeShadow, parent: root };

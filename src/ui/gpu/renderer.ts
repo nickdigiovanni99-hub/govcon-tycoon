@@ -5,6 +5,7 @@ import { WebGPURenderer, PMREMGenerator, RenderPipeline } from 'three/webgpu';
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
+import { sharpen } from 'three/examples/jsm/tsl/display/SharpenNode.js';
 import { CSMShadowNode } from 'three/examples/jsm/csm/CSMShadowNode.js';
 import { T, u, GPU, CityMaterial } from './core';
 
@@ -78,6 +79,7 @@ export class Post {
     this.bloom = bloom(c, 0.3, 0.45, 1.0);
     const lit = renderOutput(vec4(c.rgb.add(this.bloom.rgb), 1), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace);
     let x = lit.rgb.mul(u(this.tint)); x = mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, u(this.sat)).sub(0.5).mul(u(this.con)).add(0.5);
+    if (o.taa) x = (sharpen(vec4(clamp(x, 0, 1), 1) as any, 0.6) as any).rgb; // the temporal pass softens leaves, signs and brick; this brings the edges back
     const d = screenUV.sub(0.5); x = x.mul(smoothstep(0.25, 0.85, dot(d, d).mul(2.2)).mul(u(this.vig)).oneMinus());
     this.pipe = new RenderPipeline(r, vec4(clamp(x, 0, 1), 1)); this.pipe.outputColorTransform = false;
   }

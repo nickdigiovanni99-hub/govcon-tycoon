@@ -17,7 +17,7 @@ import { BALANCE as B } from '../config/balance';
 import { FUNCTIONS, NAICS } from '../config/content';
 import type { Contract } from '../core/state';
 import { Breakdown, clamp } from '../core/modifiers';
-import { post, summarize, compact, monthIndex, cents, closeDay } from '../core/ledger';
+import { post, summarize, compact, monthIndex, cents, closeDay, depreciate } from '../core/ledger';
 import { branchList, coverage, creditLimit, office, overheadSavings, wsCount, staffByContract, staffChanged, bureaucracy, isSmall, sizeReceipts, addRep } from './derived';
 import { cityOf } from '../config/cities';
 import { netDaysFor, txFeeFor } from './sled';
@@ -198,6 +198,7 @@ function postCosts(day: number) {
   if (rent) post(S, { d: day, a: 'facilities', pl: -rent, cash: -rent, m: office().name + (office().price ? ' running costs' : ' rent') });
   for (const b of branchList()) post(S, { d: day, a: 'facilities', pl: -b.rent, cash: -b.rent, m: `${cityOf(b.city).name} branch rent` });
   amenityUpkeep(day);
+  depreciate(S, day);
   monthlyLoans(day);
   monthlyApps(day);
   const oh = Math.round(B.finance.baseMonthlyOverhead + (S.registered ? B.finance.samUpkeep : 0) + S.employees.length * P.otherOverheadPerHead * bureaucracy() * (1 - overheadSavings()));

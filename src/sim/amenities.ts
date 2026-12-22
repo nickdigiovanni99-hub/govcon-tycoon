@@ -1,7 +1,7 @@
 // Office upgrades: buy them for your current office. They raise morale, speed proposals or open doors,
 // and they stay behind when you move (a new office starts bare).
 import { G, log, money, toast } from './ctx';
-import { post } from '../core/ledger';
+import { post, capex } from '../core/ledger';
 import { checkAchievements } from './achievements';
 import { upkeepDiscount } from './roles';
 
@@ -30,7 +30,7 @@ export function amenityBlock(a: Amenity) {
 }
 export function buyAmenity(id: string) {
   const S = G.S, a = amenity(id), why = amenityBlock(a); if (why) { toast(why, 'bad'); return why; }
-  post(S, { d: S.day, a: 'facilities', pl: -a.cost, cash: -a.cost, m: 'Office build-out: ' + a.name });
+  capex(S, S.day, a.cost, 60, 'Office build-out: ' + a.name);
   list().push(id); log(`Contractors finished the ${a.name.toLowerCase()}. ${a.text}`, 'good'); checkAchievements(); return '';
 }
 /** Called on the first of the month with the other fixed bills. */

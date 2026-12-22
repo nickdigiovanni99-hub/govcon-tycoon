@@ -4,8 +4,9 @@ import type { GameState } from './state';
 
 export type Account =
   | 'revenue' | 'directLabor' | 'fringe' | 'overhead' | 'bench' | 'facilities' | 'ga' | 'bp' | 'bd'
-  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan' | 'software' | 'subs';
+  | 'recruiting' | 'training' | 'severance' | 'interest' | 'collections' | 'acquisition' | 'personal' | 'owner' | 'bonus' | 'equity' | 'fees' | 'loan' | 'software' | 'subs' | 'capex' | 'depreciation';
 export const ACCOUNT_NAMES: Record<Account, string> = {
+  capex: 'Furniture and build-out (capitalized)', depreciation: 'Depreciation',
   revenue: 'Contract revenue', directLabor: 'Direct labor', fringe: 'Fringe benefits', overhead: 'Overhead (IT, insurance, support)',
   bench: 'Unbilled bench labor', facilities: 'Rent and facilities', ga: 'G&A labor', bp: 'Bid and proposal', bd: 'Business development',
   recruiting: 'Recruiting and placement fees', training: 'Training', severance: 'Severance', interest: 'Interest',
@@ -25,6 +26,21 @@ export function post(S: GameState, t: Txn) {
   S.cash = cents(S.cash + t.cash);
   const f = (S as any).fin; if (f) { f.fl = cents((f.fl || 0) + t.pl); if (t.a === 'owner') f.fo = cents((f.fo || 0) + t.cash); else if (t.a === 'equity') f.fe = cents((f.fe || 0) + t.cash); else if (t.a === 'acquisition') f.fa = cents((f.fa || 0) - t.cash); } // running totals for the balance sheet
 }
+/** Buy something that lasts: cash goes out now, the cost reaches the income statement as monthly depreciation. */
+export function capex(S: GameState, d: number, cost: number, months: number, m: string) {
+  cost = cents(cost); if (cost <= 0) return;
+  post(S, { d, a: 'capex', pl: 0, cash: -cost, m });
+  ((S as any).ppe ||= []).push({ c: cost, left: cost, per: cents(cost / Math.max(1, months)), m });
+}
+/** Straight-line depreciation for the month, posted on its first day. */
+export function depreciate(S: GameState, d: number) {
+  let dep = 0;
+  for (const a of ((S as any).ppe || []) as { left: number; per: number }[]) { const x = Math.min(a.left, a.per); a.left = cents(a.left - x); dep += x; }
+  (S as any).ppe = ((S as any).ppe || []).filter((a: any) => a.left > 0.005);
+  if (dep) post(S, { d, a: 'depreciation', pl: -dep, cash: 0, m: 'Depreciation: furniture, IT and build-out' });
+}
+/** Net book value of furniture, IT and build-out. */
+export const ppeNet = (S: GameState) => cents((((S as any).ppe || []) as { left: number }[]).reduce((a, x) => a + x.left, 0));
 // One row per closed day: what came in, what went out, where the bank balance ended.
 export interface DayCash { d: number; in: number; out: number; end: number; r?: number }
 export function closeDay(S: GameState, d: number) {

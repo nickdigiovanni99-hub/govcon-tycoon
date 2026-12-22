@@ -3,7 +3,7 @@
 // wheels that spin for all AI cars, soft contact shadows, and the player car's lamps (brake lights, headlights).
 // Models come from art/cars3d.py: front faces +x, node 'body' plus 'wheel_fl/fr/rl/rr', material names below.
 import * as THREE from 'three';
-import { GPU } from '../gpu/core';
+import { GPU, moves } from '../gpu/core';
 import { lampStage } from '../gpu/stages';
 import { pmremFor } from '../gpu/renderer';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -194,7 +194,7 @@ export class CarFx {
   track(o: THREE.Object3D) { const info = o.userData.car as CarInfo; if (info) this.cars.push({ o, info, spin: 0, px: NaN, pz: NaN }); }
   set(info: CarInfo) {
     let s = this.wheelSets.get(info.file); if (s || !info.wheelGeo) return s;
-    const mk = (g: THREE.BufferGeometry, mat: THREE.Material) => { const m = new THREE.InstancedMesh(g, mat, 4 * 96); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; this.scene.add(m); return m; };
+    const mk = (g: THREE.BufferGeometry, mat: THREE.Material) => { if (GPU.on) moves(mat); const m = new THREE.InstancedMesh(g, mat, 4 * 96); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; this.scene.add(m); return m; };
     s = { dark: mk(info.wheelGeo.dark, carMat(Object.assign(new THREE.MeshStandardMaterial(), { name: 'tyre' }))), bright: mk(info.wheelGeo.bright, carMat(Object.assign(new THREE.MeshStandardMaterial(), { name: 'alloy' }))), n: 0 };
     this.wheelSets.set(info.file, s); return s;
   }

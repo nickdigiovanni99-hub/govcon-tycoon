@@ -3,7 +3,7 @@
 import { G, log, toast, money, changed } from './ctx';
 import { FURN_BY_ID, type Furn } from '../config/furniture';
 import { DEFAULT_ROOMS } from '../config/rooms_default';
-import { post } from '../core/ledger';
+import { post, capex } from '../core/ledger';
 import { payPersonal, personal } from './money';
 import { homeKey, isHomeKey, homeDef, myHome, homePrestige, DINING_RE } from './homes';
 
@@ -25,7 +25,7 @@ export function buyFurniture(key: string, fid: string, x: number, y: number, r: 
   const S = G.S as any, f = FURN_BY_ID[fid]; if (!f) return 'Unknown item.';
   if (!canPlaceHere(f, key)) return isHome(key) ? `${f.name} is office furniture.` : `${f.name} belongs at home.`;
   if (isHome(key)) { if (personal() + S.cash < f.price || !payPersonal(f.price, `Bought: ${f.name}`)) return `${f.name} costs ${money(f.price)}.`; }
-  else { if (S.cash < f.price) return `The company needs ${money(f.price)} for the ${f.name.toLowerCase()}.`; post(S, { d: S.day, a: 'facilities', pl: -f.price, cash: -f.price, m: `Office build-out: ${f.name}` }); }
+  else { if (S.cash < f.price) return `The company needs ${money(f.price)} for the ${f.name.toLowerCase()}.`; capex(S, S.day, f.price, 60, `Office build-out: ${f.name}`); }
   const items = roomItems(key); items.push({ u: G.rng.id(), f: fid, x, y, r });
   log(`You bought a ${f.name.toLowerCase()} for ${money(f.price)}.`); changed(); return '';
 }
@@ -205,7 +205,7 @@ export function setDeskStyle(style: string, key = roomKey('office')): string {
   const gone = new Set(P.B.items.map(i => i.u)), A = asg();
   for (const k of Object.keys(A)) if (gone.has(k.split('#')[0])) delete A[k];
   rooms()[key].items = roomItems(key).filter(i => !gone.has(i.u)).concat(P.at.map(p => ({ u: G.rng.id(), f: style, x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, r: P.r })));
-  post(S, { d: S.day, a: 'facilities', pl: -q.cost, cash: -q.cost, m: `Office refit: ${DESK_STYLES[style].name.toLowerCase()}` });
+  capex(S, S.day, q.cost, 60, `Office refit: ${DESK_STYLES[style].name.toLowerCase()}`);
   log(`The office was refitted with ${DESK_STYLES[style].name.toLowerCase()}: ${q.after} seats (was ${q.before}) for ${money(q.cost)}.`);
   toast(`Refitted with ${DESK_STYLES[style].name.toLowerCase()}`);
   changed(); return '';

@@ -1,11 +1,12 @@
 {
   "name": "govcon-tycoon",
-  "version": "0.19.292",
+  "version": "0.19.294",
   "description": "Federal contracting business sim",
   "scripts": {
-    "build": "esbuild src/ui/main.ts --bundle --format=iife --target=es2020 --outfile=game.js",
+    "build": "esbuild src/ui/main.ts --bundle --format=iife --target=es2020 --minify --outfile=game.js",
     "check": "tsc -p .",
-    "balance": "esbuild harness/balance.ts --bundle --platform=node --outfile=.harness.cjs && node .harness.cjs"
+    "balance": "esbuild harness/balance.ts --bundle --platform=node --outfile=.harness.cjs && node .harness.cjs",
+    "test": "esbuild tests/unit.test.ts --bundle --platform=node --log-level=warning --outfile=.tests.cjs && node --test .tests.cjs"
   },
   "devDependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",

@@ -13,7 +13,7 @@ import * as TSL from 'three/tsl';
 
 /** TSL without the types: the node graph is dynamic and its typings fight every line. */
 export const T = TSL as any;
-const { uniform, uniformArray, float, vec3, diffuseColor, positionWorld, normalWorldGeometry, materialReference, vertexColor } = T;
+const { uniform, uniformArray, float, vec3, diffuseColor, positionWorld, normalWorldGeometry, materialReference, vertexColor, positionLocal, positionPrevious } = T;
 
 function pref(): string {
   try { const q = new URLSearchParams(location.search).get('gpu'); return q ?? localStorage.getItem('govcon-gpu') ?? ''; } catch { return ''; }
@@ -60,15 +60,24 @@ export function stage(m: THREE.Material, s: Stage) {
   list.push(s); m.customProgramCacheKey = () => 'city:' + list.map(k => k.key).join('|'); m.needsUpdate = true;
 }
 
+/** Instances of this material travel (wheels, birds), so the temporal pass follows each one from frame to frame. */
+export function moves(m: THREE.Material) { stage(m, { key: 'moves' }); }
+
 export class CityMaterial extends MeshStandardNodeMaterial {
   static get type() { return 'CityMaterial'; }
   ctx!: Ctx;
   get stages(): Stage[] { return (this.userData as any).stages || []; }
   run(k: 'color' | 'rough' | 'emis' | 'late' | 'normal' | 'out') { for (const s of this.stages) s[k]?.(this.ctx); }
   setupPosition(b: any) {
-    for (const s of this.stages) s.local?.();
+    const motion = b.needsPreviousData(), st = this.stages, bends = st.some(s => s.local || s.placed || s.world);
+    // last frame's position for the temporal pass. Props are packed again as the camera moves, so an instance slot can hold a
+    // different tree each frame: instances count as standing still unless their material is marked with moves()
+    const still = b.object.isInstancedMesh && !st.some(s => s.key === 'moves');
+    const bend = (f: () => void) => { if (!motion || still || !bends) { f(); return; } const at = positionLocal.toVar(); f(); positionPrevious.addAssign(positionLocal.sub(at)); };
+    bend(() => { for (const s of st) s.local?.(); });
     const p = super.setupPosition(b);
-    for (const s of this.stages) s.placed?.(); for (const s of this.stages) s.world?.();
+    bend(() => { for (const s of st) s.placed?.(); for (const s of st) s.world?.(); });
+    if (motion && still) positionPrevious.assign(positionLocal);
     return p;
   }
   setupDiffuseColor(b: any) {
