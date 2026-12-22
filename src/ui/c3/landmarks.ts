@@ -303,6 +303,57 @@ export class Landmarks {
       for (let a = 0; a < 4; a++) { const g = new THREE.CylinderGeometry(1.4, 1.4, 30, 12); B.geom('p:stone', g, M(cx + Math.cos(a * Math.PI / 2) * 4.6, 16, cz + Math.sin(a * Math.PI / 2) * 4.6), col('#f2f2ee')); g.dispose(); }
       const band = new THREE.CylinderGeometry(3.05, 3.05, 6, 20); B.geom('p:dark', band, M(cx, 60, cz), col('#1d1f23')); band.dispose();
       this.block(cx - 7, cz - 7, cx + 7, cz + 7);
+    } else if (id === 'liberty') {
+      // a harbour statue on a stepped granite pedestal, torch held high
+      B.solid('p:stone', cx - 11, 0.3, cz - 11, cx + 11, 6, cz + 11, col('#b9b3a6'));
+      B.solid('p:stone', cx - 6.5, 6, cz - 6.5, cx + 6.5, 26, cz + 6.5, col('#cfc8b8'));
+      B.solid('p:stone', cx - 7.5, 26, cz - 7.5, cx + 7.5, 28, cz + 7.5, col('#bdb6a7'));
+      const cu = col('#6fa58f');
+      const robe = new THREE.CylinderGeometry(2.6, 4.2, 24, 14); B.geom('p:metal', robe, M(cx, 40, cz), cu); robe.dispose();
+      const head = new THREE.SphereGeometry(2.1, 14, 10); B.geom('p:metal', head, M(cx, 54, cz), cu); head.dispose();
+      for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.42, sp = new THREE.ConeGeometry(0.35, 3, 5); const m = M(cx + Math.cos(a) * 2, 56.2, cz + Math.sin(a) * 2); B.geom('p:metal', sp, m, cu); sp.dispose(); }
+      const arm = new THREE.CylinderGeometry(0.9, 1.1, 13, 8); B.geom('p:metal', arm, M(cx + 2.6, 58, cz), cu); arm.dispose();
+      const torch = new THREE.ConeGeometry(1.6, 3.2, 12); B.geom('p:metal', torch, M(cx + 2.6, 65.5, cz), col('#e0b13a')); torch.dispose();
+      const tab = new THREE.BoxGeometry(1.2, 6, 4); B.geom('p:stone', tab, M(cx - 3.6, 44, cz), cu); tab.dispose();
+      this.block(cx - 11, cz - 11, cx + 11, cz + 11);
+    } else if (id === 'lighthouse') {
+      for (let k = 0; k < 6; k++) { const g = new THREE.CylinderGeometry(3.6 - (k + 1) * 0.3, 3.6 - k * 0.3, 7, 20); B.geom('p:stone', g, M(cx, 3.8 + k * 7, cz), col(k % 2 ? '#c0392b' : '#f4f2ec')); g.dispose(); }
+      const lamp = new THREE.CylinderGeometry(2.2, 2.2, 3, 16); B.geom('p:glass', lamp, M(cx, 46, cz), col('#ffe9a8')); lamp.dispose();
+      const cap = new THREE.ConeGeometry(2.8, 3, 16); B.geom('p:metal', cap, M(cx, 49, cz), col('#2b2d31')); cap.dispose();
+      B.solid('p:stone', cx - 6, 0.3, cz - 4, cx - 3.4, 4.5, cz + 4, col('#f4f2ec'));
+      this.block(cx - 6, cz - 4.5, cx + 4.5, cz + 4.5);
+    } else if (id === 'vegas_sign') {
+      // the diamond welcome sign on two posts, with coloured bulbs: built at 2.4x so it reads across the park
+      const k = 2.4, X = (v: number) => cx + v * k, Y = (v: number) => v * k;
+      B.solid('p:stone', cx - 14, 0.3, cz - 6, cx + 14, 0.6, cz + 6, col('#c9bfa8'));
+      B.solid('p:metal', X(-3.4), 0.3, cz - 0.8, X(-2.6), Y(7), cz + 0.8, col('#d8d8d8')); B.solid('p:metal', X(2.6), 0.3, cz - 0.8, X(3.4), Y(7), cz + 0.8, col('#d8d8d8'));
+      const d = new THREE.BoxGeometry(7.5 * k, 7.5 * k, 1.2); d.rotateZ(Math.PI / 4); d.scale(1.25, 0.62, 1); B.geom('p:stone', d, M(cx, Y(10), cz), col('#f6f3ea')); d.dispose();
+      const st = new THREE.OctahedronGeometry(1.1 * k); B.geom('p:metal', st, M(cx, Y(15.5), cz), col('#e23b3b')); st.dispose();
+      for (let n = 0; n < 4; n++) B.solid('p:stone', X(-4 + n * 2.4), Y(9.4), cz - 0.8, X(-2.4 + n * 2.4), Y(10.6), cz - 0.6, col(['#e23b3b', '#2d7fd1', '#f2b632', '#2fa36b'][n]));
+      this.block(cx - 15, cz - 6, cx + 15, cz + 6);
+    } else if (id === 'bell_tower') {
+      // a Spanish Colonial bell tower with a tiled dome
+      B.solid('p:stone', cx - 7, 0.3, cz - 7, cx + 7, 22, cz + 7, col('#efe3cc'));
+      B.solid('p:stone', cx - 5.5, 22, cz - 5.5, cx + 5.5, 38, cz + 5.5, col('#f3e8d2'));
+      B.solid('p:stone', cx - 4.2, 38, cz - 4.2, cx + 4.2, 48, cz + 4.2, col('#eadcc0'));
+      const oct = new THREE.CylinderGeometry(3.2, 3.6, 6, 8); B.geom('p:stone', oct, M(cx, 51, cz), col('#f0e4cc')); oct.dispose();
+      const dome = new THREE.SphereGeometry(3.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); B.geom('p:stone', dome, M(cx, 54, cz), col('#2f7f9d')); dome.dispose();
+      const lan = new THREE.ConeGeometry(0.8, 5, 8); B.geom('p:metal', lan, M(cx, 59.5, cz), col('#d9a441')); lan.dispose();
+      for (const [ox, oz] of [[0, -5.6], [0, 5.6], [-5.6, 0], [5.6, 0]]) B.solid('p:dark', cx + ox - (ox ? 0.1 : 1.4), 28, cz + oz - (oz ? 0.1 : 1.4), cx + ox + (ox ? 0.1 : 1.4), 34, cz + oz + (oz ? 0.1 : 1.4), col('#2a2622'));
+      this.block(cx - 7, cz - 7, cx + 7, cz + 7);
+    } else if (id === 'observatory') {
+      // a hilltop observatory: long white hall, a big central dome and two small ones
+      B.solid('p:stone', cx - 30, 0.3, cz - 14, cx + 30, 3, cz + 14, col('#c9bfa8'));
+      B.solid('p:stone', cx - 24, 3, cz - 6, cx + 24, 14, cz + 6, col('#f2efe6'));
+      const big = new THREE.SphereGeometry(10, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); B.geom('p:metal', big, M(cx, 14, cz), col('#3c4652')); big.dispose();
+      for (const ox of [-21, 21]) { const sm = new THREE.SphereGeometry(4.6, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2); B.geom('p:metal', sm, M(cx + ox, 14, cz), col('#3c4652')); sm.dispose(); B.solid('p:stone', cx + ox - 5, 3, cz - 5, cx + ox + 5, 14, cz + 5, col('#f2efe6')); }
+      this.block(cx - 26, cz - 8, cx + 26, cz + 8);
+    } else if (id === 'glass_pyramid') {
+      // a lakefront music hall: glass pyramid against a white tower
+      const py = new THREE.ConeGeometry(26, 34, 4); py.rotateY(Math.PI / 4); B.geom('p:glass', py, M(cx - 6, 17.3, cz), col('#9fbfd6')); py.dispose();
+      B.solid('p:stone', cx + 10, 0.3, cz - 8, cx + 22, 48, cz + 8, col('#f3f2ee'));
+      B.solid('p:stone', cx + 2, 30, cz - 5, cx + 16, 38, cz + 5, col('#e6e4de'));
+      this.block(cx - 24, cz - 19, cx + 22, cz + 19);
     } else if (id === 'pier' || id === 'marina') {
       const pier = id === 'pier';
       B.solid('p:stone', cx - (pier ? 4 : 25), 0.3, cz - (pier ? 30 : 5), cx + (pier ? 4 : 25), 1, cz + (pier ? 30 : 5), col('#8b6b4a'));
