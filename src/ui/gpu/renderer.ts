@@ -45,9 +45,10 @@ export function hookShadowPass(r: any, scene: () => THREE.Object3D, before: () =
  */
 export class SunCascades extends (CSMShadowNode as any as new (l: THREE.Light, o: any) => any) {
   key = '';
-  constructor(light: THREE.DirectionalLight, cascades: number) {
+  constructor(light: THREE.DirectionalLight, cascades: number, size: number) {
+    light.shadow.mapSize.set(size, size); // right from the first frame: a map resized while it is in use costs a dropped frame
     super(light, { cascades, maxFar: 200, mode: 'custom', lightMargin: 220, customSplitsCallback: (n: number, _near: number, _far: number, out: number[]) => { out.push(...(n === 3 ? [0.075, 0.28, 1] : n === 2 ? [0.2, 1] : [1])); } });
-    this.fade = n1(cascades); (light.shadow as any).shadowNode = this;
+    this.fade = cascades > 1; (light.shadow as any).shadowNode = this;
   }
   /** Offsets in proportion to each slice's texel, or near shadows would come away from the things that cast them. */
   _updateShadowBounds() {
@@ -59,8 +60,6 @@ export class SunCascades extends (CSMShadowNode as any as new (l: THREE.Light, o
     this.maxFar = far; for (const l of this.lights) l.shadow.mapSize.set(size, size); this.updateFrustums();
   }
 }
-const n1 = (n: number) => n > 1;
-
 export interface PostOpts { ao: 'full' | 'half' | null; taa: boolean }
 /** Scene, contact shading, bloom, tone mapping, then the colour grade in display space. */
 export class Post {

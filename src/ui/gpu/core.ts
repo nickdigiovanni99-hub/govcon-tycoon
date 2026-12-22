@@ -22,6 +22,10 @@ function pref(): string {
 const P = pref();
 export const GPU = { on: P === '1' || P === 'gl', forceWebGL: P === 'gl' };
 
+/** What the player picked in the menu (GPU.on also depends on whether the device started). */
+export const gpuChosen = () => P === '1' || P === 'gl';
+export function chooseGPU(on: boolean) { try { localStorage.setItem('govcon-gpu', on ? '1' : '0'); } catch { /* private mode */ } }
+
 // ---------- uniforms shared with the GLSL side ----------
 const uCache = new WeakMap<object, any>();
 /** A node that follows a `{ value }` uniform object (number, vector, colour or an array of vectors). */
