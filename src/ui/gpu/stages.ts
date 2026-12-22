@@ -68,6 +68,7 @@ const sway = (t: any, base: number, amt: number, fine: boolean) => () => {
 export const SUN = { dir: { value: new THREE.Vector3(0, 1, 0) }, col: { value: new THREE.Color(0, 0, 0) } };
 /** scanned street-tree leaves (c3/trees3d.ts) */
 export function leafStage(m: THREE.Material, wind: { value: number }, night: { value: number }) {
+  (m as any).mrtNode = T.mrt({ normal: T.vec4(T.packNormalToRGB(T.normalView), 0.25) }); // crowns carry their own baked shading
   stage(m, { key: 'leaf', oneSided: true, world: sway(u(wind), 2.6, 0.012, true),
     color: c => { c.col.rgb.assign(mix(c.col.rgb, vec3(lum3(c.col.rgb)).mul(vec3(1.08, 1.02, 0.8)), 0.32)); }, // the leaf photos are greener than leaves on a street
     emis: c => { c.emis.addAssign(c.col.rgb.mul(vec3(1, 0.86, 0.62)).mul(u(night)).mul(0.1)); },

@@ -1,4 +1,5 @@
 import { workAccept } from './culture';
+import { pd, pdNeeds, pdAdd, pdRunner, pdReqSeats, pdPrune } from './peopledesk';
 import { hasPerk } from './perks';
 import { hasCap } from './capabilities';
 import { hasAmenity } from './amenities';
@@ -102,13 +103,28 @@ export function hire(cid: string, mode: Person['mode']) {
 export function joinHooks(c: Person) { bringContacts(c); itJoin(c); lifeJoin(c); }
 /** Off-boarding for anyone who leaves outside fire()/quits: IT access revoked, exit case opened (report bug 6). */
 export function offboard(e: Person, why = '') { itLeave(e); lifeLeave(e, 'resign', why); }
-export function fire(eid: string) {
-  const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return;
+/** How you handle letting someone go. Kind is the default; generous costs more and stings less; cold is cheap and stings more. */
+export const FIRE_STYLES = {
+  kind: { label: 'Tell them straight, with respect', weeks: 0, hit: 3 },
+  generous: { label: 'Be generous: four extra weeks and a reference', weeks: 4, hit: 1 },
+  cold: { label: 'Keep it short: badge, laptop, door', weeks: -1, hit: 6 },
+} as const;
+export function fireOutcome(eid: string, style: keyof typeof FIRE_STYLES = 'kind') {
+  const e = G.S.employees.find(x => x.id === eid); if (!e) return null;
+  const st = FIRE_STYLES[style] || FIRE_STYLES.kind, weeks = Math.max(1, B.people.severanceWeeks + st.weeks);
+  return { weeks, sev: Math.round(e.salary / 52 * weeks), hit: st.hit };
+}
+export function fire(eid: string, style: keyof typeof FIRE_STYLES = 'kind') {
+  const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return '';
+  const o = fireOutcome(eid, style)!;
   S.employees = S.employees.filter(x => x.id !== eid); itLeave(e); lifeLeave(e, 'fire');
-  const sev = Math.round(e.salary / 52 * B.people.severanceWeeks);
-  post(S, { d: S.day, a: 'severance', pl: -sev, cash: -sev, m: 'Severance: ' + e.name });
-  S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
-  log(`You let ${e.name} go with ${B.people.severanceWeeks} weeks severance.`, 'bad');
+  post(S, { d: S.day, a: 'severance', pl: -o.sev, cash: -o.sev, m: 'Severance: ' + e.name });
+  S.employees.forEach(x => x.morale = clamp(x.morale - o.hit, 0, 100));
+  let tail = '';
+  if (style === 'generous') { S.contacts += 1; tail = ` ${e.name.split(' ')[0]} thanked you and promised to send people your way.`; }
+  if (style === 'cold' && G.rng.next() < 0.25) { S.rep = Math.max(0, S.rep - 1); tail = ` ${e.name.split(' ')[0]} posted about it online. Reputation -1.`; }
+  const msg = `You let ${e.name} go with ${o.weeks} weeks severance (${money(o.sev)}).${style === 'cold' ? ' The office went quiet for the rest of the day.' : ''}${tail}`;
+  log(msg, 'bad'); return msg;
 }
 export function setAssign(eid: string, a: string) { staffChanged(); const e = G.S.employees.find(x => x.id === eid); if (e) { e.assign = a; if ((e as any).split === a.slice(2) || !a.startsWith('c:')) delete (e as any).split; } }
 /** Put someone half-time on a second contract (or '' to undo). Only for people already on a contract. */
@@ -316,10 +332,14 @@ export function dailyReqs() {
       const min = (r as any).minSkill || 5;
       const best = r.applicants.filter(a => a.known && a.skill >= min && !(a as any).counter).sort((a, b) => b.skill - a.skill)[0];
       if (best && r.mode !== 'remote' && seatsUsed() >= totalSeats() && (r as any).forC) r.mode = 'remote'; // no desk free: the recruiter offers remote rather than stall
+      if (best && pdNeeds('offer')) { pdAdd('offer', 'offer:' + r.id, dc.e.name, `Offer ${best.name} the ${(r as any).title || FUNCTIONS[r.fn].noun} job`, `Best of ${r.applicants.length} applicants: skill ${best.skill}, asking ${money((best as any).ask || r.salary)}.`, { rid: r.id, aid: best.id }); continue; }
       if (best) { const rc = dc.e; const n0 = S.employees.length; offer(r.id, best.id); if (S.employees.length > n0) { tally('recruit', 'hires', 1); if (rc) personTally(rc.id, 'hires'); teamLog(`${rc ? rc.name : 'Your recruiter'} hired ${best.name} as ${titleOf(best)}${(r as any).forC ? ` for ${S.contracts.find(c => c.id === (r as any).forC)?.title || 'a contract'}` : ''}.`, rc, 'good', false); } }
     }
   }
 }
+pdRunner('offer', d => { const S = G.S, r = S.reqs.find(x => x.id === d.rid); if (!r) return 'The requisition is closed.'; const n0 = S.employees.length; const m = offer(d.rid, d.aid) as any; return S.employees.length > n0 ? '' : (typeof m === 'string' && m) || 'They turned it down.'; });
+pdRunner('req', d => { const S: any = G.S; if (S.reqs.length >= reqCapacity()) return 'Your recruiters are at capacity.'; S.reqs.push({ ...d, opened: S.day, applicants: [], acc: 0 }); tally('recruit', 'opened', 1); return ''; });
+pdRunner('move', d => { const e = G.S.employees.find(x => x.id === d.eid); if (!e || e.assign !== 'bench') return 'They are no longer on the bench.'; e.assign = 'c:' + d.cid; staffChanged(); tally('recruit', 'bench', 1); return ''; });
 export function setReqAuto(rid: string, on: boolean) { const r: any = G.S.reqs.find(x => x.id === rid); if (r) r.auto = on; }
 
 // ---------- Staffing plan: recruiters keep your contracts staffed ----------
@@ -365,6 +385,7 @@ export function dailyBench() { const S = G.S; for (const e of S.employees as any
 /** Things the player should act on now: cure notices, understaffed contracts, idle bench, thin runway. */
 export function attention() {
   const S = G.S, out: { kind: 'bad' | 'warn'; text: string; app: string }[] = [];
+  { const q = pd().q.length; if (q) out.push({ kind: 'warn', text: `${q} people move${q > 1 ? 's' : ''} waiting on your sign-off in the People desk (HR).`, app: 'hr' }); }
   for (const c of S.contracts) {
     if (c.terminated) continue;
     const k = coverage(c);
@@ -488,6 +509,7 @@ export const reqCapacity = () => Math.floor(wsCount('recruit') * B.people.reqsPe
  */
 export function weeklyStaffing() {
   const S: any = G.S;
+  pdPrune();
   if (wsCount('recruit') < 1) return;
   // the first full-time recruiter switches the staffing plan on (once; after that it is the player's call)
   // (an explicit choice the player made before then, or since, is respected: see setAutoStaff)
@@ -504,20 +526,23 @@ export function weeklyStaffing() {
     }
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
+      if (e.assign === 'bench' && e.fn === g.fn && pdNeeds('move')) { if (pdAdd('move', 'move:' + e.id, rn, `Move ${e.name} onto ${g.c.title}`, `${g.c.title} is short ${short} ${FUNCTIONS[g.fn].noun.toLowerCase()}${short > 1 ? 's' : ''}; ${e.name} is on the bench.`, { eid: e.id, cid: g.c.id })) {} short--; continue; }
       if (e.assign === 'bench' && e.fn === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; tally('recruit', 'bench', 1); log(`Staffing: ${rn} moved ${e.name} from the bench onto ${g.c.title}.`); }
     }
     for (const e of S.employees as Person[]) {
       if (short <= 0) break;
+      if (e.assign === 'bench' && altOf(e) === g.fn && pdNeeds('move')) { pdAdd('move', 'move:' + e.id, rn, `Move ${e.name} onto ${g.c.title} (second skill)`, `${g.c.title} is short a ${FUNCTIONS[g.fn].noun.toLowerCase()}; ${e.name} can cover it with their second skill.`, { eid: e.id, cid: g.c.id }); short--; continue; }
       if (e.assign === 'bench' && altOf(e) === g.fn) { e.assign = 'c:' + g.c.id; staffChanged(); short--; log(`Staffing: ${e.name} moved from the bench onto ${g.c.title}, using their second skill.`); }
     }
     if (short <= 0) continue;
     const open = S.reqs.filter((r: any) => r.forC === g.c.id && r.fn === g.fn).reduce((a: number, r: Req) => a + r.seats, 0);
-    const need = short - open; if (need <= 0) continue;
+    const need = short - open - pdReqSeats(g.c.id, g.fn); if (need <= 0) continue;
     if (S.reqs.length >= reqCapacity()) { if (!S._capWarned || S.day - S._capWarned > 30) { S._capWarned = S.day; log('Your recruiters are at capacity. Hire another recruiter to open more requisitions.', 'bad'); } return; }
     const clearance = reqClrFor(g.c);
     const level = 'mid', salary = Math.round(marketPay(g.fn, level, clearance) * 1.03 / 1000) * 1000;
     const L = levelOf(level); if (S.rep < L.rep) continue;
     const r: any = { id: G.rng.id(), fn: g.fn, level, clearance, mode: seatsUsed() < totalSeats() ? 'hybrid' : 'remote', salary, seats: need, posting: 'boards', opened: S.day, applicants: [], acc: 0, forC: g.c.id, auto: true };
+    if (pdNeeds('req')) { pdAdd('req', `req:${g.c.id}:${g.fn}:${S.day}`, rn, `Open a requisition: ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? 's' : ''} for ${g.c.title}`, `${g.c.title} is short ${short}. Posting at ${money(salary)} a year (market plus 3%).`, r); continue; }
     S.reqs.push(r);
     tally('recruit', 'opened', 1); if (rc) personTally(rc.id, 'opened'); teamLog(`${rn} opened a requisition for ${need} ${FUNCTIONS[g.fn].noun.toLowerCase()}${need > 1 ? 's' : ''} on ${g.c.title}.`, rc);
   }

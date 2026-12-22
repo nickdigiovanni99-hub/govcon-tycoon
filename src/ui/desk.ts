@@ -1031,7 +1031,7 @@ function logRow(l) { return `<div class="log ${l.kind}"><time>${day(l.day)}</tim
 // Management work you do yourself from the desk: [energy, hours, what you are doing]
 const ADMIN = {
   track: [2, 0.25, 'Reading the opportunity'], pursue: [4, 0.5, 'Bid/no-bid decision'], submit: [5, 0.5, 'Submitting the proposal'],
-  decide: [5, 0.5, 'Partner call'], hire: [6, 1, 'Onboarding a new hire'], fire: [8, 1, 'Letting someone go'], offer: [5, 0.5, 'Making an offer'],
+  decide: [5, 0.5, 'Partner call'], hire: [6, 1, 'Onboarding a new hire'], offer: [5, 0.5, 'Making an offer'],
   reqopen: [4, 0.5, 'Writing a job posting'], hiredept: [4, 0.5, 'Writing a job posting'], bonus: [2, 0.25, 'Bonus paperwork'], bonusall: [3, 0.5, 'Bonus paperwork'],
   payme: [2, 0.25, 'Moving money'], rebalance: [6, 1, 'Reshuffling staff'], lease: [8, 1.5, 'Signing a lease'], stReg: [6, 1, 'State registration paperwork'],
   stCert: [8, 1.5, 'Certification paperwork'], acquire: [10, 2, 'Acquisition talks'], acqnote: [10, 2, 'Acquisition talks'], acqdd: [6, 1, 'Diligence calls'], integ: [8, 1.5, 'Integration work'], cred: [8, 1.5, 'Certification paperwork'], amen: [4, 0.5, 'Office build-out'],
@@ -1086,7 +1086,7 @@ export function onDeskClick(ev) {
     case 'deliver': doAction('deliver', id); break;
     case 'rebut': doAction('rebut', id); break;
     case 'hire': { const [cid, m] = id.split('|'); hire(cid, m); break; }
-    case 'fire': fire(id); break;
+    case 'fire': (globalThis as any).__showFire ? (globalThis as any).__showFire(id) : fire(id); break;
     case 'chore': { const err = A.doChore(id); if (err) A.toast(err, 'bad'); break; }
     case 'vendor': A.setVendor(id, !A.vendorOn(id)); break;
     case 'rep': REPORT_I = +id; break;

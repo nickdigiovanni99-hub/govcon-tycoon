@@ -67,12 +67,12 @@ export class Post {
   constructor(r: any, scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: PostOpts) {
     const { pass, mrt, output, velocity, vec3, vec4, mix, dot, smoothstep, screenUV, renderOutput, clamp } = T;
     const sp = pass(scene, cam, { samples: o.taa ? 0 : 4 });
-    if (o.taa) sp.setMRT(mrt({ output, velocity, normal: T.packNormalToRGB(T.normalView) }));
+    if (o.taa) sp.setMRT(mrt({ output, velocity, normal: vec4(T.packNormalToRGB(T.normalView), 1) }));
     let c = sp.getTextureNode('output'); const depth = sp.getTextureNode('depth');
     if (o.ao && o.taa) {
       const nt = sp.getTextureNode('normal'), a = ao(depth, T.sample((p: any) => T.unpackRGBToNormal(nt.sample(p))), cam) as any; a.resolutionScale = o.ao === 'half' ? 0.5 : 1;
       a.radius.value = 1.2; a.distanceExponent.value = 1.4; a.thickness.value = 1; a.scale.value = 1; a.samples.value = o.ao === 'half' ? 8 : 16; a.useTemporalFiltering = true;
-      c = vec4(c.rgb.mul(a.getTextureNode().r), c.a);
+      c = vec4(c.rgb.mul(mix(1, a.getTextureNode().r, nt.a)), c.a); // alpha: how much contact shading a surface takes
     }
     if (o.taa) c = traa(c, depth, sp.getTextureNode('velocity'), cam);
     this.bloom = bloom(c, 0.3, 0.45, 1.0);
