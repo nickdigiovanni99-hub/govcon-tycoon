@@ -150,7 +150,7 @@ export class Interior3D {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1));
-    r.shadowMap.enabled = gfx().shadowMap > 0; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = gfx().shadowMap > 0; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
     try { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (this.scene as any).environmentIntensity = 0.45; pm.dispose(); } catch { /* no env */ }
     this.scene.background = new THREE.Color('#141b24');

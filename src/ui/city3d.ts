@@ -86,7 +86,7 @@ export class City3D {
   constructor(canvas: HTMLCanvasElement, map: CityMap, opts: { base?: string; car?: string; color?: string; traffic?: number; peds?: number } = {}) {
     this.map = map; this.water = map.river || null;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.5, 2200);
     this.scene.fog = new THREE.Fog('#c9d6e2', 260, 900);
@@ -459,7 +459,7 @@ export class City3D {
   setQuality(level: GfxLevel) { setGfx(level); }
   quality(): GfxLevel { return gfx().level; }
   applyGfx(p: GfxPreset) {
-    const r = this.renderer, s = this.sun, soft = p.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap, on = p.shadowMap > 0;
+    const r = this.renderer, s = this.sun, soft = p.softShadows ? THREE.PCFShadowMap : THREE.BasicShadowMap, on = p.shadowMap > 0;
     const recompile = r.shadowMap.type !== soft || r.shadowMap.enabled !== on;
     r.shadowMap.type = soft; r.shadowMap.enabled = on; s.castShadow = p.shadowMap > 0;
     const sc = s.shadow.camera; sc.left = sc.bottom = -p.shadowBox; sc.right = sc.top = p.shadowBox; sc.updateProjectionMatrix();
