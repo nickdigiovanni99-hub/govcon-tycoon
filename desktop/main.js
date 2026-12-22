@@ -15,7 +15,7 @@ app.whenReady().then(() => {
     if (!file.startsWith(ROOT)) return new Response('Not found', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });
-  const win = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 700, backgroundColor: '#101826', title: 'GovCon Tycoon', autoHideMenuBar: true });
+  const win = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 700, backgroundColor: '#101826', title: 'GovCon Tycoon', autoHideMenuBar: true, icon: path.join(ROOT, 'assets', 'icon-256.png') });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   win.loadURL('app://game/index.html');
 });
