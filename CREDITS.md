@@ -16,4 +16,5 @@
 - Music (src/ui/music.ts), engine, city and office ambience are synthesized live with the Web Audio API.
 
 ## Software
+- Fonts: Public Sans (USWDS) and Source Serif 4 (Adobe), SIL Open Font License 1.1, bundled in assets/fonts.
 - three.js (MIT), Electron (MIT), esbuild (MIT). Full licence texts are in LICENSES/ and in the in-game Credits screen.
