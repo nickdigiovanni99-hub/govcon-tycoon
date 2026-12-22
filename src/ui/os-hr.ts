@@ -15,13 +15,15 @@ const IC = {
   comp: 'M4 20V10m6 10V4m6 16v-7m4 7H2', flow: 'M4 6h10M4 12h16M4 18h7M17 4l3 2-3 2M14 16l3 2-3 2', ret: 'M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6zM9 12l2 2 4-4',
   ana: 'M3 3v18h18M7 15l4-4 3 3 5-6', pol: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z', check: 'M5 12.5l4.5 4.5L19 7.5', up: 'M12 19V5M6 11l6-6 6 6', people: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0',
 };
-const TABS = [['over', 'Overview', IC.over, 0], ['ben', 'Benefits', IC.ben, 0], ['perks', 'Perks and stipends', IC.perks, 0], ['comp', 'Compensation', IC.comp, 0], ['flow', 'Workflows', IC.flow, 0], ['ret', 'Retention', IC.ret, 2], ['ana', 'Analytics', IC.ana, 2], ['pol', 'Policies', IC.pol, 3]];
+const TABS = [['over', 'Overview', IC.over, 0], ['desk', 'People desk', IC.flow, 0], ['ben', 'Benefits', IC.ben, 0], ['perks', 'Perks and stipends', IC.perks, 0], ['comp', 'Compensation', IC.comp, 0], ['flow', 'Workflows', IC.flow, 0], ['ret', 'Retention', IC.ret, 2], ['ana', 'Analytics', IC.ana, 2], ['pol', 'Policies', IC.pol, 3]];
 const pct1 = v => `${(v * 100).toFixed(1)}%`;
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v * 10) / 10);
 const cls = v => v >= 75 ? 'good' : v >= 62 ? 'ok' : v >= 50 ? 'mid' : 'bad';
 const first = n => String(n).split(' ')[0];
 
-const CSS = `
+const CSS = `.hr-pdl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hr-pdl label{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--os-bd);border-radius:10px;cursor:pointer}.hr-pdl label.on{border-color:var(--os-acc);background:color-mix(in srgb,var(--os-acc) 10%,transparent)}.hr-pdl input{position:absolute;opacity:0;pointer-events:none}.hr-pdl small,.hr-pdi small{color:var(--os-mut);font-size:12px;display:block}
+.hr-pdq{display:flex;flex-direction:column;gap:6px}.hr-pdi{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--os-bd);border-radius:9px}.hr-pdk{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--os-bd);white-space:nowrap}.hr-pdk.k-promo{background:#2f6b4a;color:#fff}.hr-pdk.k-req{background:#355a8a;color:#fff}.hr-pdk.k-offer{background:#8a5a1e;color:#fff}
+
 .hrx{max-width:1180px;margin:0 auto;--hv-pos:light-dark(#257de0,#338ced);--hv-neg:light-dark(#ec4647,#eb6263);--hv-mid:light-dark(#efefef,#383838)}
 .hrx .ohero{margin-bottom:12px}
 .hrx h2{font:700 16px var(--serif);margin:0 0 10px}
@@ -118,6 +120,18 @@ function overView(w) {
   h += `<div class="ocols2"><section class="ocard"><div class="hr-score">${ring(E.score)}<div><h2>${esc(E.label)}</h2><p>Average morale across ${E.n} ${E.n === 1 ? 'person' : 'people'}${E.n < S.employees.length ? ' (a sample)' : ''}. Output rises and falls with morale, and below about 55 people start looking elsewhere: the lower it goes, the more of them leave.</p></div></div>
     <h2 style="margin-top:16px">What drives it</h2>${divBars(E.drivers.map(d => ({ l: d.d, v: d.v })))}</section>
     <section class="ocard"><h2>Biggest lines in the morale target</h2><p class="sub">Average across everyone. Hover the People app's morale numbers for one person's full list.</p><div class="hr-parts">${E.top.slice(0, 10).map(x => `<div><span>${esc(x.l)}${x.share < 0.95 ? ` <small style="color:var(--os-mut)">(${Math.round(x.share * 100)}% of staff)</small>` : ''}</span><b class="${x.v < 0 ? 'neg' : 'pos'}">${sgn(x.v)}</b></div>`).join('') || '<div><span>Nothing yet</span><b>0</b></div>'}</div></section></div>`;
+  return h;
+}
+
+// ---------- people desk: staffing moves waiting for a yes or no ----------
+const PD_KIND = { promo: 'Promotion', req: 'Requisition', move: 'Bench move', offer: 'Offer' };
+function deskView(w) {
+  const P = A.pd(), q = P.q.slice().sort((a, b) => a.d - b.d);
+  let h = `<div class="ohero"><div><h1>People desk</h1><p>Moves your HR and recruiting people want to make. Each one waits here until you approve it or turn it down.</p></div></div>`;
+  h += `<section class="ocard"><h2>What waits for you</h2><div class="hr-pdl">${A.PD_LEVELS.map(l => `<label class="${P.lvl === l.id ? 'on' : ''}" data-os="hrpdl" data-v="${l.id}"><input type="radio" name="pdl" ${P.lvl === l.id ? 'checked' : ''}><b>${esc(l.name)}</b><small>${esc(l.what)}</small></label>`).join('')}</div></section>`;
+  if (!q.length) { h += `<section class="ocard"><p class="sub" style="margin:0">Nothing is waiting. ${P.lvl === 'team' ? 'Your team is deciding on its own.' : 'New proposals show up here, usually on Mondays and at the start of the month.'}${P.done ? ` You have approved ${P.done} so far.` : ''}</p></section>`; return h; }
+  h += `<section class="ocard"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="margin:0;flex:1">${q.length} waiting</h2><button class="obtn pri" data-os="hrpdall">Approve all ${q.length}</button></div>
+    <div class="hr-pdq">${q.map(i => `<div class="hr-pdi"><span class="hr-pdk k-${i.k}">${PD_KIND[i.k]}</span><div style="flex:1;min-width:0"><b>${esc(i.text)}</b><small>${esc(i.why)} Proposed by ${esc(i.by)}, ${day(i.d)}.</small></div><button class="obtn pri" data-os="hrpdok" data-v="${i.id}">Approve</button><button class="obtn" data-os="hrpdno" data-v="${i.id}">Turn down</button></div>`).join('')}</div></section>`;
   return h;
 }
 
@@ -302,10 +316,10 @@ function hrParts(w) {
   injectCss('os-hr-css', CSS);
   const S = G.S; if (!S) return { main: '' };
   const tab = w.sub.tab || 'over', tier = A.hrTier(), E = A.engagement(), todo = A.lifeWork().length + A.life().dec.length;
-  const rvo = A.review(), cnt = { flow: todo, comp: rvo && !rvo.done ? 1 : 0 };
+  const rvo = A.review(), cnt = { desk: A.pd().q.length, flow: todo, comp: rvo && !rvo.done ? 1 : 0 };
   const side = `<p class="oside-h">HR</p>${TABS.map(([k, l, g, need]) => `<button class="oside-i ${tab === k ? 'on' : ''}" data-os="hrtab" data-v="${k}" aria-current="${tab === k}">${ic(g)}<span>${l}</span>${tier < need ? `<span class="hr-lk">${ic(IC.lock)}</span>` : cnt[k] ? `<b class="ocnt" style="background:var(--os-acc);color:#fff">${cnt[k]}</b>` : ''}</button>`).join('')}
     <div class="oside-meter"><small>Engagement</small><div style="display:flex;align-items:center;gap:8px"><b style="font:700 20px var(--serif)">${E.score}</b><small>${esc(E.label)}</small></div><span class="obar ${E.score < 50 ? 'bad' : ''}"><i style="width:${E.score}%"></i></span><small>Fringe <b style="color:var(--ink)">${pct1(A.fringeRate())}</b></small></div>`;
-  const V = { over: overView, ben: benView, perks: perksView, comp: compView, flow: flowView, ret: retView, ana: anaView, pol: polView }[tab] || overView;
+  const V = { over: overView, desk: deskView, ben: benView, perks: perksView, comp: compView, flow: flowView, ret: retView, ana: anaView, pol: polView }[tab] || overView;
   const main = `<div class="hrx">${V(w)}</div>`;
   const tool = `<span style="font-size:12.5px;color:var(--os-mut);white-space:nowrap">${esc(A.TIER_NAME[tier])}${todo ? ` · <b style="color:var(--amber)">${todo} waiting on you</b>` : ''}</span><span class="osp"></span>${A.lifeWork().length ? `<button class="obtn pri" data-os="hrchore">Do the paperwork</button>` : ''}`;
   return { side, tool, main, sub: todo ? `${todo} waiting` : '' };
@@ -313,6 +327,10 @@ function hrParts(w) {
 function hrCmd(w, c, v, el) {
   switch (c) {
     case 'hrtab': w.sub.tab = v; w.scrollTop = true; return true;
+    case 'hrpdl': return run(A.setPdLevel(v));
+    case 'hrpdok': return run(A.pdApprove(+v));
+    case 'hrpdno': return run(A.pdReject(+v));
+    case 'hrpdall': return run(A.pdApproveAll());
     case 'hrmerit': return run(A.setMeritBudget(+v));
     case 'hrrate': return run(A.setRating(el.dataset.k, +v));
     case 'hrrevok': return run(A.adminTask('Approving annual reviews', 10, 1) || A.approveReviews());

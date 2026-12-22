@@ -32,7 +32,7 @@ export function newGame(bgId: string, player: { name: string; company: string; l
     stats: { bids: 0, wins: 0, losses: 0, workouts: 0, exceptional: 0, acquisitions: 0, terminations: 0, hires: 0, quits: 0 },
     scene: 'apartment', px: 5.5, py: 5.5, gameOver: false,
   };
-  setState(S); (S as any).home = { id: 'studio', own: false, since: 1 };
+  setState(S); (S as any).home = { id: 'studio', own: false, since: 1 }; (S as any).pd = { lvl: 'big', q: [], n: 0, no: {}, done: 0 };
   applyStart(S, opts || {}); // home city, co-founders, sandbox, starting contacts (sim/setup.ts)
   if (opts?.rating) Object.assign((S as any).founding, { rating: opts.rating, label: opts.label });
   for (let i = 0; i < 4; i++) S.opps.push(genOpp({ tier: i < 2 ? 'micro' : undefined }));

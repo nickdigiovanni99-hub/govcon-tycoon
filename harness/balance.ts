@@ -249,7 +249,7 @@ for (const st of STRATS) {
   const YR: Record<number, { rev: number[]; heads: number[]; margin: number[]; dead: number; n: number; bids: number[] }> = {};
   const rows: Record<string, number[]> = { y1: [], y3: [], y5: [], y10: [], heads: [], term: [], died: [], firstWin: [], margin: [], cashMin: [] };
   for (const bg of BGS) for (let s = +(process.env.SEEDOFF || 0); s < seeds + +(process.env.SEEDOFF || 0); s++) {
-    A.newGame(bg, { name: 'Bot', company: 'Bot Co', look: {} as any, certs: s % 2 ? ['8(a)'] : ['WOSB'] }, 1000 + s * 7919 + bg.length, process.env.COF ? { cofs: A.genCofCands(1000 + s, +process.env.COF) } : undefined); G.instant = true;
+    A.newGame(bg, { name: 'Bot', company: 'Bot Co', look: {} as any, certs: s % 2 ? ['8(a)'] : ['WOSB'] }, 1000 + s * 7919 + bg.length, process.env.COF ? { cofs: A.genCofCands(1000 + s, +process.env.COF) } : undefined); G.instant = true; (G.S as any).pd.lvl = (process.env.PD as any) || 'team';
     let firstWin = 0, cashMin = Infinity, lastBids = 0;
     const snap: Record<number, number> = {};
     for (let d = 0; d < years * 360 && !G.S.gameOver; d++) {

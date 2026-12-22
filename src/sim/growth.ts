@@ -11,6 +11,8 @@ import type { Person } from '../core/state';
 import { LEVELS } from '../config/balance';
 import { org, sendMail } from './reports';
 import { traitOf } from './politics';
+import { pdNeeds, pdAdd, pdRunner } from './peopledesk';
+pdRunner('promo', d => promote(d.eid));
 import { ASPIRATIONS, aspirationOf } from './bio';
 
 const RANK: Record<string, number> = { intern: 0, junior: 1, mid: 2, senior: 3, manager: 4, director: 5, vp: 6, svp: 7, c: 8 };
@@ -105,8 +107,14 @@ export function monthlyGrowth() {
   // an HR team runs a monthly promotion cycle, so a big company does not depend on you remembering
   if (hrTier() >= 2) {
     const due = S.employees.filter(e => (e as any).ready != null && S.day - (e as any).ready >= 60).sort((a, b) => (a as any).ready - (b as any).ready).slice(0, Math.max(2, Math.ceil(S.employees.length / 25)));
+    if (pdNeeds('promo')) {
+      const hr = hrOrg().lead, by = hr ? hr.name : 'HR';
+      let q = 0; for (const e of due) if (pdAdd('promo', 'promo:' + e.id, by, `Promote ${e.name}`, `Ready for ${Math.floor((S.day - (e as any).ready) / 30)} months: skill ${e.skill}, past the top of their level.`, { eid: e.id })) q++;
+      if (q) log(`HR's promotion cycle: ${q} promotion${q > 1 ? 's' : ''} wait for your sign-off on the People desk.`, 'good');
+    } else {
     const done = due.filter(e => !promote(e.id, true)).map(e => e.name);
     if (done.length) log(`HR's promotion cycle: ${done.slice(0, 4).join(', ')}${done.length > 4 ? ` and ${done.length - 4} more` : ''} moved up.`, 'good');
+    }
   }
   if (ready.length) log(`Ready for promotion: ${ready.slice(0, 4).join(', ')}${ready.length > 4 ? ` and ${ready.length - 4} more` : ''}. They have outgrown their level: promote them in HR before they feel passed over.`, 'good');
   updateSpans();
