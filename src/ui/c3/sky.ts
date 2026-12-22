@@ -13,7 +13,9 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { N8AOPass } from 'n8ao';
+import { SURF } from './weathering';
+import { LEAF_NIGHT } from './trees3d';
 import { postOn, gfxLevel } from './gfx';
 import { SEASON, seasonAt, holidayLights } from './seasons';
 
@@ -243,7 +245,7 @@ export class Sky {
     // light pools: white under avenue/freeway lamps (the bigger pools), sodium elsewhere
     const pm = roads.poolMat;
     { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d')!;
-      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (let k = 0; k <= 16; k++) { const u = k / 16; gr.addColorStop(u, `rgba(255,255,255,${(0.8 * Math.exp(-u * u * 4.5) * (1 - u ** 4)).toFixed(3)})`); } // bell-shaped: no visible rim
       g.fillStyle = gr; g.fillRect(0, 0, 128, 128); if (pm.map) pm.map.dispose(); pm.map = new THREE.CanvasTexture(cv); pm.map.colorSpace = THREE.SRGBColorSpace; pm.needsUpdate = true; }
     roads.group.traverse((o: any) => {
       if (!o.isInstancedMesh || o.material !== pm) return;
@@ -318,7 +320,7 @@ export class Sky {
     const me = this.sunAt(((h - age * 24.84) % 24 + 24) % 24, k, this.moonDir);
     const w = this.wx, cloud = Math.max(w.cloud, 0), dark = Math.min(1, cloud * 0.75 + w.rain * 0.35 + w.snow * 0.2);
     // phases of the day
-    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e); (this as any).warmth = warmth * sunUp; const twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp); { const cm = (globalThis as any).__crownMat; if (cm) cm.emissiveIntensity = Math.max(night, 1 - sunUp) * 0.55; } { const dd = this.dbg.month != null ? this.dbg.month * 30.4 + 15 : (() => { try { const d = gameDate(G.S.day); return (d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5; } catch { return 170; } })(); const ss = seasonAt(dd); SEASON.uFall.value = ss.fall; SEASON.uBare.value = ss.bare; let hl = 0; try { const gd = gameDate(G.S.day); hl = this.dbg.month != null ? holidayLights(this.dbg.month, 10) : holidayLights(gd.getMonth(), gd.getDate()); } catch { /* no game */ } SEASON.uLights.value = hl * Math.max(night, 1 - sunUp); SEASON.uTime.value = performance.now() / 1000; }
+    const sunUp = sm(-3, 6, e), warmth = 1 - sm(4, 24, e); (this as any).warmth = warmth * sunUp; const twi = sm(-12, -1, e) * (1 - sm(-1, 7, e)), night = 1 - sm(-11, -2, e); (this.c3 as any).nightK = Math.max(night, 1 - sunUp); LEAF_NIGHT.value = Math.max(night, 1 - sunUp); { const dd = this.dbg.month != null ? this.dbg.month * 30.4 + 15 : (() => { try { const d = gameDate(G.S.day); return (d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5; } catch { return 170; } })(); const ss = seasonAt(dd); SEASON.uFall.value = ss.fall; SEASON.uBare.value = ss.bare; let hl = 0; try { const gd = gameDate(G.S.day); hl = this.dbg.month != null ? holidayLights(this.dbg.month, 10) : holidayLights(gd.getMonth(), gd.getDate()); } catch { /* no game */ } SEASON.uLights.value = hl * Math.max(night, 1 - sunUp); SEASON.uTime.value = performance.now() / 1000; }
     const lights = this.lightsOn = Math.max(1 - sm(-3, 5, e), Math.min(0.8, dark) * (1 - sm(12, 30, e)));
     // season grade: warm summer, cool winter
     const grade = new THREE.Color().copy(k > 0 ? P.warm : P.cool).lerp(new THREE.Color(1, 1, 1), 1 - Math.abs(k) * 0.9);
@@ -348,6 +350,7 @@ export class Sky {
     lerpC(hor, P.horDay, P.horGold, warmth * sunUp); hor.lerp(P.horTwi, twi * 0.8); hor.lerp(P.horNight, night);
     const grey = new THREE.Color().copy(P.grey).lerp(P.greyNight, sm(2, -8, e));
     zen.lerp(grey, dark * 0.85); hor.lerp(grey, dark * 0.8); zen.multiply(grade); hor.multiply(grade);
+    SURF.uSky.value.copy(hor).lerp(zen, 0.45); // what puddles and wet asphalt mirror
     (U.uSunCol.value as THREE.Color).copy(sc).multiplyScalar(useMoon ? 0 : 1);
     (U.uGlow.value as THREE.Color).copy(P.glowNight).multiplyScalar(night * (0.6 + dark * 0.8));
     U.uCloud.value = cloud; U.uTime.value = this.t; U.uMoonPhase.value = age; U.uMoonVis.value = sm(-2, 4, me) * (1 - cloud * 0.9) * (0.35 + 0.65 * night);
@@ -387,23 +390,29 @@ export class Sky {
     if ((this.scanT -= dt) <= 0) { this.scanT = 2.5; patchScene(c3.scene); }
   }
   /**
-   * Post effects (Medium and High by default, menu toggle): MSAA scene target, ambient occlusion on High,
+   * Post effects (Medium and High by default, menu toggle): MSAA scene target, contact shading,
    * half-resolution bloom on lamps, neon and headlights, then a colour grade and vignette.
    * Returns false when the caller should render normally (post off, or the adaptive quality stepped down twice).
    */
   render() {
     const c3 = this.c3;
-    this.bloomOn = postOn() && c3.q.level <= 1;
+    this.bloomOn = postOn() && c3.q.level <= 3;
     if (!this.bloomOn) return false;
     const r = c3.renderer, cv = r.domElement, w = cv.width, h = cv.height;
-    const ao = gfxLevel() === 'high' && c3.q.level === 0, key = (ao ? 'ao' : 'no');
+    const ao = c3.q.level <= 1, key = ao ? gfxLevel() : 'no';
     if (!this.composer || this.postKey !== key) {
       try {
         if (this.composer) { try { this.composer.cp.dispose(); } catch { /* old three */ } }
         const rt = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, samples: 4 });
-        const cp = new EffectComposer(r, rt); cp.addPass(new RenderPass(c3.scene, c3.cam));
-        let gt: any = null;
-        if (ao) { try { gt = new GTAOPass(c3.scene, c3.cam, w, h); gt.blendIntensity = 0.85; try { gt.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1, scale: 1 }); } catch { /* defaults */ } cp.addPass(gt); } catch (e) { console.warn('AO unavailable', e); gt = null; } }
+        const cp = new EffectComposer(r, rt); let gt: any = null;
+        if (ao) {
+          try { // contact shading from the depth buffer alone: half resolution on Medium, full on High
+            gt = new N8AOPass(c3.scene, c3.cam, w, h); gt.beautyRenderTarget.samples = 4;
+            Object.assign(gt.configuration, { gammaCorrection: false, aoRadius: 1.6, distanceFalloff: 0.6, intensity: 2.6, halfRes: gfxLevel() !== 'high' });
+            gt.setQualityMode(gfxLevel() === 'high' ? 'Medium' : 'Low'); cp.addPass(gt);
+          } catch (e) { console.warn('AO unavailable', e); gt = null; }
+        }
+        if (!gt) cp.addPass(new RenderPass(c3.scene, c3.cam));
         const b = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.3, 0.45, 1.0); cp.addPass(b); cp.addPass(new OutputPass());
         const g = new ShaderPass(GradeShader); cp.addPass(g);
         this.composer = { cp, b, g, gt, w: 0, h: 0 }; this.postKey = key;

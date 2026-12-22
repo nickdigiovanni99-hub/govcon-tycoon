@@ -1,6 +1,7 @@
 // @ts-nocheck
 // GovCon Tycoon: the drivable D.C. map. The ground (roads, water, parks) is painted on the canvas
 // in cached chunks; buildings, landmarks, trees and cars are Blender sprites from assets/city.
+import { benchRunning } from './c3/bench';
 import * as A from '../api';
 import { sfx, audioTick, footstep } from './audio';
 import { currentWeather } from './weather';
@@ -438,6 +439,7 @@ function sync3dIn() {
   const key = C.car.model + C.car.color; if (c3.ready && c3.carKey !== key) { c3.carKey = key; c3.setPlayerCar(C.car.model, C.car.color); }
 }
 function update3d(dt, keys) {
+  if (benchRunning()) return true; // the speed test holds the city still and draws it itself
   const c3 = get3d(); if (!c3) return false;
   const m = CAR_MODELS[C.car.model] || CAR_MODELS.sedan, s = c3.st, x0 = s.x, z0 = s.z;
   if (c3.ready) { c3.drive(dt, keys, m.top, m.accel); c3.stepAI(dt); } c3.stepPeds(dt);
@@ -447,6 +449,7 @@ function update3d(dt, keys) {
   return true;
 }
 function draw3d(ctx, cw, ch, dpr) {
+  if (benchRunning()) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); return true; }
   const c3 = get3d(); if (!c3) return false;
   document.getElementById('world3d').style.display = 'block';
   c3.camDist = 7 + (1.1 - C.zoom) * 9;

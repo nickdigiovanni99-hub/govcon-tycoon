@@ -60,6 +60,8 @@ function deinter(a: any) {
 }
 
 // ---------- the module ----------
+/** Adaptive quality steps on top of the preset: pixel ratio cap and shadow map cap. sky.ts drops contact shading at step 2, all post effects at step 4. */
+const STEPS = [{ ratio: 9, shadow: 8192 }, { ratio: 1, shadow: 8192 }, { ratio: 0.85, shadow: 2048 }, { ratio: 0.75, shadow: 1024 }, { ratio: 0.65, shadow: 1024 }];
 export class City3D {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera;
   sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight;
@@ -164,7 +166,7 @@ export class City3D {
     try { this.util = new Utilities(this); this.clutter = new Clutter(this); this.fauna = new Fauna(this, this.util, this.clutter); } catch (e) { console.warn('street life failed', e); }
     // place markers
     for (const p of M.places) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 40), new THREE.MeshBasicMaterial({ color: '#c9a23a', transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.12, 48), new THREE.MeshBasicMaterial({ color: '#e8c56a', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.25, p.y); add(ring); this.places.push({ id: p.id, name: p.name, x: p.x, z: p.y, ring });
     }
   }
@@ -397,22 +399,23 @@ export class City3D {
     if (!this.target) { this.target = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#f0c85a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); this.scene.add(this.target); }
     this.target.visible = true; this.target.position.set(x, 60, z);
   }
-  // adaptive quality: weak GPUs step down resolution, then shadows, to stay smooth
+  // adaptive quality: weak GPUs step down through STEPS to stay smooth, and back up when there is room
   q = { n: 0, sum: 0, level: 0, last: 0 };
   adapt() {
     // frames from a hidden or unfocused window (long gaps) say nothing about the GPU: skip them
     const now = performance.now(), q = this.q, gap = (now - q.last) / 1000; q.last = now;
     if (document.hidden || gap > 0.1 || gap <= 0) return; q.sum += gap; q.n++;
     if (q.n < 45) return; const avg = q.sum / q.n; q.n = 0; q.sum = 0;
-    // and climb back up when there is headroom again
-    if (avg < 1 / 55 && q.level > 0) { q.level--; if (q.level === 2) this.renderer.setPixelRatio(1); if (q.level === 1) { this.renderer.shadowMap.enabled = gfx().shadowMap > 0; this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); }); } if (q.level === 0) this.renderer.setPixelRatio(Math.min(gfx().pixelRatio, window.devicePixelRatio || 1)); this.renderer.domElement.width = 0; return; }
-    if (avg > 1 / 32 && q.level < 3) {
-      q.level++;
-      if (q.level === 1) this.renderer.setPixelRatio(1);
-      if (q.level === 2) { this.renderer.shadowMap.enabled = false; this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); }); }
-      if (q.level === 3) this.renderer.setPixelRatio(0.75);
-      this.renderer.domElement.width = 0; // force a resize on the next frame
-    }
+    // climb back up when there is headroom again
+    const to = avg < 1 / 55 ? q.level - 1 : avg > 1 / 32 ? q.level + 1 : q.level;
+    if (to !== q.level && to >= 0 && to < STEPS.length) { q.level = to; this.applyStep(); }
+  }
+  /** One step of adaptive quality: resolution goes first, then contact shading, then shadow detail. Shadows never switch off. */
+  applyStep() {
+    const p = gfx(), st = STEPS[this.q.level], s = this.sun, size = p.shadowMap ? Math.min(p.shadowMap, st.shadow) : 0;
+    this.renderer.setPixelRatio(Math.min(p.pixelRatio, window.devicePixelRatio || 1, st.ratio));
+    if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); (s.shadow as any).map = null; } }
+    this.renderer.domElement.width = 0; // force a resize on the next frame
   }
   render(dt: number, hour: number) {
     const cv = this.renderer.domElement, w = cv.clientWidth, hh = cv.clientHeight;
@@ -426,7 +429,7 @@ export class City3D {
     if (this.beam) { const n = this.night(), o = n < 0.35 ? 0 : Math.min(1, (n - 0.35) / 0.5) * 0.5; const m = this.beam.material as THREE.MeshBasicMaterial; m.opacity = o; this.beam.visible = o > 0.01; }
     if (this.foot) this.foot.frame(dt);   // [onfoot] walking camera replaces the chase camera; the driver sits in the car
     this.placeSun(); updateInstances(this.scene, this.cam, this.focus()); // [perf] tight shadow box, props and LODs near the player
-    const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 3); }
+    const t = performance.now() / 1000; for (const p of this.places) { (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.42 + 0.18 * Math.sin(t * 2); }
     if (this.surf) this.surf.update(dt, hour); // [surfaces]
     this.util?.update(dt); this.clutter?.update(dt); this.fauna?.update(dt); // [streetlife]
     if (!this.air) { try { const net = (this as any).net; this.air = new Air(this.scene, () => { const m = (this.sky as any).dbg?.month; if (m != null) return m * 30.4 + 15; try { const d = gameDate(G.S.day); return (d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5; } catch { return 170; } }, (x, z) => { const r = net?.walkableAt?.(x, z, 0.2); return r ? r.y : 0.2; }); } catch (e) { console.warn('air failed', e); this.air = false as any; } }
@@ -456,14 +459,12 @@ export class City3D {
   setQuality(level: GfxLevel) { setGfx(level); }
   quality(): GfxLevel { return gfx().level; }
   applyGfx(p: GfxPreset) {
-    const r = this.renderer, s = this.sun, soft = p.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap, on = p.shadowMap > 0 && this.q.level < 2;
-    if (this.q.level === 0) r.setPixelRatio(Math.min(p.pixelRatio, window.devicePixelRatio || 1));
+    const r = this.renderer, s = this.sun, soft = p.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap, on = p.shadowMap > 0;
     const recompile = r.shadowMap.type !== soft || r.shadowMap.enabled !== on;
     r.shadowMap.type = soft; r.shadowMap.enabled = on; s.castShadow = p.shadowMap > 0;
-    if (p.shadowMap && s.shadow.mapSize.x !== p.shadowMap) { s.shadow.mapSize.set(p.shadowMap, p.shadowMap); if (s.shadow.map) { s.shadow.map.dispose(); (s.shadow as any).map = null; } }
     const sc = s.shadow.camera; sc.left = sc.bottom = -p.shadowBox; sc.right = sc.top = p.shadowBox; sc.updateProjectionMatrix();
     if (recompile) this.scene.traverse((o: any) => { if (o.material) [].concat(o.material).forEach((m: any) => (m.needsUpdate = true)); });
-    r.domElement.width = 0; // resize on the next frame
+    this.applyStep();
   }
   /** The sun's shadow box sits a little ahead of the camera around the player, snapped to whole shadow texels so it does not shimmer. */
   placeSun() {

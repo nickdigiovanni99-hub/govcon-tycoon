@@ -226,6 +226,7 @@ export class Batcher {
 }
 interface Chunk { key: string; A0: THREE.Mesh | null; N0: THREE.Mesh | null; A1: THREE.Mesh | null; N1: THREE.Mesh | null; F: THREE.Mesh | null; Xa: THREE.Mesh | null; Xn: THREE.Mesh | null; box: THREE.Box3; lod: number; atlasOnly: boolean; dist: number }
 export interface Fac { bay: number; floor: number; yBase: number; uOff: number; vOff: number; s0: number; tile?: number }
+let shopAt = 0;
 const FAC0: Fac = { bay: 3, floor: 3.8, yBase: 0, uOff: 0, vOff: 0, s0: 0 };
 function grid(mat: string): [number, number, boolean] {
   if (!mat.startsWith('f:')) return [1, 1, true];
@@ -377,8 +378,9 @@ export class Buildings {
       let s = 0;
       for (const [m, sl] of segs) {
         if (sl < 0.5) continue;
+        shopAt = (shopAt + 3) % 8; // the next run of shops starts somewhere else in the row
         const x = px + rx * s, z = pz + rz * s, bay = m.includes('store') ? 6.5 : 4.5;
-        b.wall(m, x, z, rx, rz, sl, 0, gh, { ...FAC0, bay, floor: m.includes('limestone') ? gh / 2 : gh, yBase: 0, uOff: Math.floor(r() * 4) / 4 + Math.floor(r() * 9), vOff: Math.floor(r() * 7) }, m.includes('limestone') ? col : WHITE);
+        b.wall(m, x, z, rx, rz, sl, 0, gh, { ...FAC0, bay, floor: m.includes('limestone') ? gh / 2 : gh, yBase: 0, uOff: (r(), shopAt) / 8 + Math.floor(r() * 9), vOff: Math.floor(r() * 7) }, m.includes('limestone') ? col : WHITE);
         const nx = -rz, nz = rx;
         if (m.includes('store')) {
           // awnings over some shops, a sign band ledge over all
