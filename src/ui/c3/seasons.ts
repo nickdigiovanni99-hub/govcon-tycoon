@@ -5,8 +5,8 @@ import * as THREE from 'three';
 
 export const SEASON = { uFall: { value: 0 }, uBare: { value: 0 }, uLights: { value: 0 }, uTime: { value: 0 } };
 
-/** Add the seasonal recolour to a crown material (once; keeps any shader hook it already has). */
-export function seasonalFoliage(m: THREE.Material) {
+/** Add the seasonal recolour to a crown material (once; keeps any shader hook it already has). `branches`: the tree has real limbs, so nearly every leaf drops up close. */
+export function seasonalFoliage(m: THREE.Material, branches = false) {
   const sm = m as THREE.MeshStandardMaterial;
   if (!sm || sm.userData.season) return; sm.userData.season = 1;
   const prev = sm.onBeforeCompile, k0 = sm.customProgramCacheKey();
@@ -27,7 +27,7 @@ export function seasonalFoliage(m: THREE.Material) {
         vec3 fall = mix(mix(vec3(0.95, 0.55, 0.12), vec3(0.85, 0.22, 0.08), h), vec3(0.75, 0.62, 0.18), step(0.7, tree)) * (0.55 + l * 1.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, fall, uSnFall * (0.75 + 0.25 * tree));
         if (uSnBare > 0.0) {
-          if (snHash(floor(vSnP * 11.0)) < uSnBare * 0.86) discard;
+          if (snHash(floor(vSnP * 11.0)) < uSnBare * ${branches ? 'mix(0.985, 0.86, smoothstep(35.0, 90.0, length(vViewPosition)))' : '0.86'}) discard;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.25, 0.20) * (0.7 + l), uSnBare);
         }
       }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

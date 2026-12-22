@@ -1,7 +1,7 @@
 // [surfaces] Weathering, wet roads, decals and steam for the 3D city (city detail bible, sections 3 and 5).
 // One material patch (onBeforeCompile, chained after any patch a material already has) adds world-space
 // variation to walls, trim, asphalt, sidewalks, kerbs, lane paint and decals:
-//   walls/trim: per-building tint jitter (hash of the lot under the face: +-6% hue, +-10% value), large-scale
+//   walls/trim: per-building tint jitter (hash of the lot under the face: +-2.5% hue, +-10% value), large-scale
 //     variation masks, rain streaks (and under the sills of facade windows), grime at the base, soot under
 //     ledges and cornices, sun fade on the sunny side up high
 //   asphalt: three ages per road segment (fresh, mid, old with patches, cracks and potholes), polished wheel paths
@@ -13,12 +13,22 @@ import * as THREE from 'three';
 import { Decals } from './decals';
 import { Wet } from './wet';
 import { cityEnv } from './facade';
+import { pbrTexture } from './pbr';
 
 /** ground materials that get the city sky as their environment (set by Surfaces) */
 const GROUND: THREE.MeshStandardMaterial[] = [];
 
 export type SurfKind = 'wall' | 'trim' | 'asphalt' | 'walk' | 'kerb' | 'paint' | 'decal';
 export const MAX_LAMPS = 12;
+
+const flat = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t as THREE.Texture; };
+/** Scanned brick, laid on brick walls in world space (1.5 m tile): grey relief that multiplies the wall's own colour. */
+const BRICK = { uBrickC: { value: flat(128, 128, 128) }, uBrickN: { value: flat(128, 128, 255) } };
+let brickAsked = false;
+function loadBrick() {
+  if (brickAsked) return; brickAsked = true;
+  Promise.all([pbrTexture('brick_c'), pbrTexture('brick_n')]).then(([c, n]) => { BRICK.uBrickC.value = c; BRICK.uBrickN.value = n; }, e => console.warn('brick scan missing', e));
+}
 
 /** Shared uniforms for every patched material. */
 export const SURF = {
@@ -32,7 +42,7 @@ export const SURF = {
   uPitch: { value: 90 }, uRoad: { value: 18 },
   uLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector3(0, -999, 0)) },
   uLampN: { value: 0 },
-  uSky: { value: new THREE.Color('#bcd3ea') },   // linear sky colour, for puddle reflections
+  uSky: { value: new THREE.Color('#bcd3ea') },   // linear sky colour for puddle reflections (sky.ts sets it every frame)
 };
 
 // ---------- GLSL ----------
@@ -88,6 +98,7 @@ function colorGLSL(kind: SurfKind) {
   vec3 wp = vSurfW, nW = normalize(vSurfN); float vert = 1.0 - abs(nW.y);
   float big = sfbm(wp.xz * 0.045 + wp.y * 0.03);`;
   if (kind === 'wall' || kind === 'trim') return head + /* glsl */`
+  float brickK = 0.0; vec2 brickUv = vec2(0.0);
   { // the lot under this face: one tint per building
     vec2 q = wp.xz - nW.xz * 0.8 - uRoad, bi = floor(q / uPitch), lot = bi * 3.0 + floor((q - bi * uPitch) / (uPitch * 0.4));
     float h1 = sh21(lot + 0.37), h2 = sh21(lot * 1.71 + 9.2);
@@ -95,8 +106,13 @@ function colorGLSL(kind: SurfKind) {
   #if defined(SURF_FACADE) && defined(USE_EMISSIVEMAP)
     glassK = smoothstep(0.3, 0.7, texture2D(emissiveMap, vEmissiveMapUv).r);
   #endif
+  #ifdef SURF_BRICK
+    brickK = smoothstep(0.9, 0.955, texture2D(roughnessMap, vRoughnessMapUv).g) * vert;
+    brickUv = vec2(dot(wp.xz, vec2(-nW.z, nW.x)), wp.y) / 1.5;
+    diffuseColor.rgb *= mix(vec3(1.0), pow(texture2D(uBrickC, brickUv).rgb * 2.0, vec3(1.25)), brickK); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.22 * brickK);
+  #endif
     vec3 c = diffuseColor.rgb;
-    vec3 tinted = hueShift(c, (h1 - 0.5) * 0.75) * (0.9 + 0.2 * h2);   // +-6% hue (0.377 rad), +-10% value
+    vec3 tinted = hueShift(c, (h1 - 0.5) * 0.3) * (0.9 + 0.2 * h2);   // a little hue (+-0.15 rad), +-10% value
     c = mix(tinted, c, glassK * 0.8);
     // large-scale variation: blotchy weathering and cleaner patches
     c *= 0.9 + 0.2 * big;
@@ -164,7 +180,7 @@ function colorGLSL(kind: SurfKind) {
   // wetness and puddles: in low spots, gutters, ruts and potholes
   float gutter = smoothstep(6.6, 8.4, abs(lat)) * (abs(lat) < 9.2 ? 1.0 : 0.0);
   float pm = sfbm(wp.xz * 0.11 + 13.0) + 0.16 * gutter + 0.07 * wheel + 0.08 * age + 0.6 * hole;
-  float surfPud = smoothstep(0.0, 0.07, pm - (0.97 - 0.3 * sqrt(uPuddle))) * step(0.02, uPuddle);
+  float surfPud = smoothstep(0.0, 0.16, pm + 0.04 * (fine - 0.5) - (0.97 - 0.3 * sqrt(uPuddle))) * step(0.02, uPuddle);
   float surfWetK = uWet;
   c *= 1.0 - 0.35 * max(uWet, surfPud) - 0.15 * surfPud;
   diffuseColor.rgb = c;`;
@@ -191,7 +207,7 @@ function colorGLSL(kind: SurfKind) {
   c *= 1.0 - 0.12 * smoothstep(0.55, 0.8, sfbm(wp.xz * 0.6 + 4.0));
   ${kind === 'kerb' ? 'c *= 1.0 - 0.25 * vert * (1.0 - smoothstep(0.0, 0.2, wp.y));' : ''}
   float pm = sfbm(wp.xz * 0.16 + 3.0);
-  float surfPud = smoothstep(0.0, 0.04, pm - (1.08 - 0.3 * uPuddle)) * step(0.02, uPuddle) * step(0.5, nW.y);
+  float surfPud = smoothstep(0.0, 0.12, pm - (1.08 - 0.3 * uPuddle)) * step(0.02, uPuddle) * step(0.5, nW.y);
   float surfWetK = uWet * (0.75 + 0.25 * step(0.5, nW.y));
   c *= 1.0 - 0.28 * surfWetK - 0.12 * surfPud;
   diffuseColor.rgb = c;`;
@@ -207,17 +223,22 @@ function roughGLSL(kind: SurfKind) {
  * Patch a material with the weathering for `kind`. Safe to call more than once; chains any existing
  * onBeforeCompile (the facade's lit windows) and keeps program sharing via the cache key.
  */
-export function weather<T extends THREE.Material>(m: T, kind: SurfKind, opts: { facade?: boolean } = {}): T {
+export function weather<T extends THREE.Material>(m: T, kind: SurfKind, opts: { facade?: boolean; brick?: boolean } = {}): T {
   const ud = m.userData as any; if (ud.surf) return m; ud.surf = kind;
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   const ground = kind === 'asphalt' || kind === 'walk' || kind === 'kerb' || kind === 'paint' || kind === 'decal';
+  if (opts.brick) loadBrick();
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, SURF);
     if (opts.facade) sh.defines = { ...(sh.defines || {}), SURF_FACADE: '' };
     sh.vertexShader = 'varying vec3 vSurfW; varying vec3 vSurfN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT);
+    if (opts.brick) { Object.assign(sh.uniforms, BRICK); sh.defines = { ...(sh.defines || {}), SURF_BRICK: '' }; }
     let fs = sh.fragmentShader;
-    fs = PARS + fs;
+    fs = (opts.brick ? 'uniform sampler2D uBrickC, uBrickN;\n' : '') + PARS + fs;
+    if (opts.brick) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 bn = texture2D(uBrickN, brickUv).xyz * 2.0 - 1.0; // relief: raised brick faces, sunk mortar
+        normal = normalize(normal + mat3(viewMatrix) * (vec3(-nW.z, 0.0, nW.x) * bn.x + vec3(0.0, 1.0, 0.0) * bn.y) * brickK * 0.9); }`);
     fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + colorGLSL(kind));
     fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + roughGLSL(kind));
     if (ground) {
@@ -238,7 +259,7 @@ export function weather<T extends THREE.Material>(m: T, kind: SurfKind, opts: { 
     }
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => prevKey.call(m) + '|surf:' + kind + (opts.facade ? 'F' : '');
+  m.customProgramCacheKey = () => prevKey.call(m) + '|surf:' + kind + (opts.facade ? 'F' : '') + (opts.brick ? 'B' : '');
   if (ground && (m as any).isMeshStandardMaterial) GROUND.push(m as any);
   m.needsUpdate = true;
   return m;
@@ -269,7 +290,6 @@ export class Surfaces {
     SURF.uSurfTime.value += dt; SURF.uHour.value = hour;
     const n = SURF.uNight.value = this.host.night();
     for (const m of GROUND) m.envMapIntensity = 1 - 0.85 * n;
-    const bg = this.host.scene.background; if (bg && (bg as any).isColor) SURF.uSky.value.copy(bg as THREE.Color);
     this.wet.update(dt, this.wetOverride, this.steamOverride);
   }
 }

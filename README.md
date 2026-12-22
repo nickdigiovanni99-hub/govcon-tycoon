@@ -13,6 +13,7 @@ hiring and delegation, partners at the big primes, and a drivable isometric D.C.
 | `src/ui` | Desk apps, interior scenes, city driving, minigames, sprite compositing |
 | `assets/` | Rendered art: `people/` (character sheets), `city/` (buildings, cars), `scenes/` (interiors) |
 | `art/` | Blender pipeline that renders `assets/` (needs a Python with the `bpy` wheel) |
+| `assets/pbr/` | Surface scans, leaf cards and street trees for the 3D city (`python3 art/pbr.py`, `node art/trees.mjs`, `python3 art/leaves.py`) |
 | `harness/` | Headless balance runs |
 | `desktop/` | Electron shell that packages the game as a Windows or Mac app |
 | `v0.1/` | The original single-file prototype |

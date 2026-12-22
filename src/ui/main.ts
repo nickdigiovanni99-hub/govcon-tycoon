@@ -25,6 +25,7 @@ import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, us
 import { initHudTips } from './hudtips';
 import { osKey } from './os';
 import { gfxLevel, setGfx, postOn, setPost } from './c3/gfx';
+import { VIEWS, holdView, runBench, benchText } from './c3/bench';
 import { showReveal } from './reveal';
 import { xpFly, levelBurst } from './juice';
 import { initStory, storyIntro, storyRefresh } from './story';
@@ -391,6 +392,19 @@ $('#mSound').onclick = () => { setSound(!soundOn()); soundLabel(); };
 const c3Label = () => { $('#m3d').textContent = use3d() ? '3D graphics: on' : '3D graphics: off (classic 2D)'; };
 $('#m3d').onclick = () => { set3d(!use3d()); c3Label(); if (G.S?.scene === 'city') enterScene('city'); }; c3Label();
 // graphics preset for the 3D city (Low / Medium / High), saved in localStorage 'govcon-gfx'; the city applies it live
+// speed test: fixed views of the 3D city at the current preset, with a result the player can copy
+$('#mBench').onclick = async () => {
+  $('#menu').hidden = true; const c3 = (window as any).__c3;
+  if (G.S?.scene !== 'city' || !c3 || !c3.ready || !use3d()) { toast('Go outside into the 3D city first, then run the speed test', 'bad'); return; }
+  const box = $('#bench'), body = $('#bnBody'), copy = $('#bnCopy'), close = $('#bnClose'); box.hidden = false; box.classList.add('run'); copy.hidden = close.hidden = true;
+  close.onclick = () => { box.hidden = true; };
+  try {
+    const res = await runBench(c3, (label, k, n) => { body.textContent = `View ${k + 1} of ${n}: ${label}. Leave this window in front, it takes about half a minute.`; });
+    const text = benchText(res); console.log(text); body.textContent = ''; const pre = document.createElement('pre'); pre.textContent = text; body.append(pre);
+    copy.hidden = false; copy.textContent = 'Copy results'; copy.onclick = async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { getSelection()?.selectAllChildren(pre); copy.textContent = 'Selected: press Ctrl+C'; } };
+  } catch (e) { console.warn('speed test failed', e); body.textContent = 'The speed test could not finish. Close this and try again from the street.'; }
+  box.classList.remove('run'); close.hidden = false; close.focus();
+}; (window as any).__bench = { VIEWS, holdView, runBench };
 $('#mGfx').value = gfxLevel(); $('#mGfx').onchange = (e) => { setGfx(e.target.value); postLabel(); };
 // mixer sliders in the menu (Master, Effects, Ambience, Music), saved in localStorage 'govcon-vol'
 for (const el of document.querySelectorAll('#menu input[data-vol]')) { const ch = el.dataset.vol; el.value = String(Math.round(getVol(ch) * 100)); el.oninput = () => setVol(ch, +el.value / 100); }

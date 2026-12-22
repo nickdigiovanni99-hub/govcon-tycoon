@@ -9,6 +9,7 @@
 //   opts.maxDist        draw only instances within this many metres of the player (default 300). It is scaled by
 //                       the graphics preset (gfx().propScale). Infinity = always draw everything.
 //   opts.lod            { geometry, dist }: a cheaper geometry drawn for instances beyond `dist` m (also scaled)
+//   opts.lod2           a third, cheapest geometry beyond its own dist (needs lod)
 //   opts.castShadow     default false. Small props should not cast; trees and big things may.
 //   opts.shadowDist     casters only within this many metres (default 60, or a function read at each re-pack)
 //   opts.shadowGeometry a low-poly stand-in drawn in the shadow pass instead of `geometry`
@@ -26,7 +27,7 @@ import * as THREE from 'three';
 import { gfx } from './gfx';
 
 export interface InstOpts {
-  colors?: THREE.Color[] | Float32Array; maxDist?: number; lod?: { geometry: THREE.BufferGeometry; dist: number };
+  colors?: THREE.Color[] | Float32Array; maxDist?: number; lod?: { geometry: THREE.BufferGeometry; dist: number }; lod2?: { geometry: THREE.BufferGeometry; dist: number };
   castShadow?: boolean; shadowDist?: number | (() => number); shadowGeometry?: THREE.BufferGeometry; receiveShadow?: boolean;
   name?: string; renderOrder?: number; parent?: THREE.Object3D;
 }
@@ -43,8 +44,10 @@ const ck = (ix: number, iz: number) => (ix + 4096) * 8192 + (iz + 4096);
 
 export class InstanceSet {
   n: number; mat: Float32Array; col: Float32Array | null; x: Float32Array; z: Float32Array;
-  near: THREE.InstancedMesh; far: THREE.InstancedMesh | null = null;
+  near: THREE.InstancedMesh; far: THREE.InstancedMesh | null = null; far2: THREE.InstancedMesh | null = null;
   cells = new Map<number, number[]>();
+  /** stand-in casters, drawn only in the shadow pass (when opts.shadowGeometry is set) */
+  cast: THREE.InstancedMesh | null = null;
   nShadow = 0; lx = 1e9; lz = 1e9; dirty = true; scale = 1;
   constructor(public scene: THREE.Object3D, public geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], matrices: THREE.Matrix4[] | Float32Array, public opts: InstOpts) {
     const n = this.n = matrices instanceof Float32Array ? matrices.length / 16 : matrices.length;
@@ -61,8 +64,10 @@ export class InstanceSet {
       m.receiveShadow = opts.receiveShadow ?? true; m.castShadow = false; if (opts.renderOrder) m.renderOrder = opts.renderOrder;
       m.name = opts.name || 'inst'; m.matrixAutoUpdate = false; (opts.parent || scene).add(m); return m;
     };
-    this.near = mk(geometry); this.near.castShadow = !!opts.castShadow;
+    this.near = mk(geometry); this.near.castShadow = !!opts.castShadow && !opts.shadowGeometry;
+    if (opts.castShadow && opts.shadowGeometry) { this.cast = mk(opts.shadowGeometry); this.cast.castShadow = true; this.cast.visible = false; }
     if (opts.lod) this.far = mk(opts.lod.geometry);
+    if (opts.lod && opts.lod2) this.far2 = mk(opts.lod2.geometry);
   }
   index() {
     this.cells.clear();
@@ -73,13 +78,14 @@ export class InstanceSet {
   /** re-pack the instances near (px, pz) into the meshes */
   pack(px: number, pz: number, scale: number) {
     const o = this.opts, R = (o.maxDist ?? 300) * scale, L = o.lod ? o.lod.dist * scale : Infinity, sd = this.shadowDist(), S = o.castShadow && sd > 0 ? Math.min(sd, R) : -1;
-    const R2 = R * R, L2 = L * L, S2 = S * S, near0: number[] = [], near1: number[] = [], far: number[] = [];
-    if (!isFinite(R)) { for (let k = 0; k < this.n; k++) { const dx = this.x[k] - px, dz = this.z[k] - pz, d2 = dx * dx + dz * dz; (d2 < S2 ? near0 : d2 < L2 ? near1 : far).push(k); } }
+    const R2 = R * R, L2 = L * L, S2 = S * S, near0: number[] = [], near1: number[] = [], far: number[] = [], cast: number[] = [];
+    const put = this.cast ? (k: number, d2: number) => { if (d2 < S2 && S > 0) cast.push(k); (d2 < L2 ? near1 : far).push(k); } : (k: number, d2: number) => { (d2 < S2 && S > 0 ? near0 : d2 < L2 ? near1 : far).push(k); };
+    if (!isFinite(R)) { for (let k = 0; k < this.n; k++) { const dx = this.x[k] - px, dz = this.z[k] - pz, d2 = dx * dx + dz * dz; put(k, d2); } }
     else {
       const c0x = Math.floor((px - R) / CELL), c1x = Math.floor((px + R) / CELL), c0z = Math.floor((pz - R) / CELL), c1z = Math.floor((pz + R) / CELL);
       for (let ix = c0x; ix <= c1x; ix++) for (let iz = c0z; iz <= c1z; iz++) {
         const a = this.cells.get(ck(ix, iz)); if (!a) continue;
-        for (const k of a) { const dx = this.x[k] - px, dz = this.z[k] - pz, d2 = dx * dx + dz * dz; if (d2 > R2) continue; (d2 < S2 ? near0 : d2 < L2 ? near1 : far).push(k); }
+        for (const k of a) { const dx = this.x[k] - px, dz = this.z[k] - pz, d2 = dx * dx + dz * dz; if (d2 > R2) continue; put(k, d2); }
       }
     }
     if (!this.far) { near1.push(...far); far.length = 0; }
@@ -91,7 +97,12 @@ export class InstanceSet {
       m.visible = j > 0;
     };
     write(this.near, [near0, near1]); this.nShadow = near0.length;
-    if (this.far) write(this.far, [far]);
+    if (this.cast) { write(this.cast, [cast]); this.nShadow = cast.length; this.cast.visible = false; }
+    if (this.far && this.far2) {
+      const M = o.lod2!.dist * scale, M2 = M * M, mid: number[] = [], last: number[] = [];
+      for (const k of far) ((this.x[k] - px) ** 2 + (this.z[k] - pz) ** 2 < M2 ? mid : last).push(k);
+      write(this.far, [mid]); write(this.far2, [last]);
+    } else if (this.far) write(this.far, [far]);
     this.lx = px; this.lz = pz; this.dirty = false; this.scale = scale;
   }
   shadowDist() { const d = this.opts.shadowDist; return typeof d === 'function' ? d() : d ?? 60; }
@@ -100,19 +111,18 @@ export class InstanceSet {
     if (this.dirty || scale !== this.scale || Math.abs(px - this.lx) > step || Math.abs(pz - this.lz) > step) this.pack(px, pz, scale);
   }
   shadowBefore() {
-    if (this.far) this.far.visible = false;
+    if (this.far) this.far.visible = false; if (this.far2) this.far2.visible = false;
+    if (this.cast) { this.cast.visible = this.nShadow > 0; return; }
     if (!this.opts.castShadow) return;
     this.near.userData.cnt = this.near.count; this.near.count = this.nShadow;
-    if (this.opts.shadowGeometry) { this.near.userData.geo = this.near.geometry; this.near.geometry = this.opts.shadowGeometry; }
   }
   shadowAfter() {
-    if (this.far) this.far.visible = this.far.count > 0;
-    if (!this.opts.castShadow) return;
-    this.near.count = this.near.userData.cnt;
-    if (this.opts.shadowGeometry) this.near.geometry = this.near.userData.geo;
+    if (this.far) this.far.visible = this.far.count > 0; if (this.far2) this.far2.visible = this.far2.count > 0;
+    if (this.cast) { this.cast.visible = false; return; }
+    if (this.opts.castShadow) this.near.count = this.near.userData.cnt;
   }
   dispose() {
-    for (const m of [this.near, this.far]) if (m) { m.removeFromParent(); m.dispose(); }
+    for (const m of [this.near, this.far, this.far2, this.cast]) if (m) { m.removeFromParent(); m.dispose(); }
     const s = state(this.scene), i = s.sets.indexOf(this); if (i >= 0) s.sets.splice(i, 1);
   }
 }

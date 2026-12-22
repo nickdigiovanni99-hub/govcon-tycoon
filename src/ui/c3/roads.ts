@@ -1,5 +1,5 @@
-import { registerTrees } from './treehide';
-import { seasonalFoliage } from './seasons';
+import { streetTrees } from './trees3d';
+import { applyScan } from './pbr';
 // Road geometry for the 3D city: asphalt, paint, kerbs and sidewalks, the freeway viaduct and its ramps, the
 // Mall tunnel, river bridges and banks, the roundabout, the Mall's walks and lawns, and street furniture
 // (lamps, signals, signs, hydrants, benches, bins, shelters, news boxes, bollards, street trees), all from the RoadNet.
@@ -269,27 +269,11 @@ function shapes() {
     const bs = new GB(); bs.color('#9b9fa3'); bs.box(0, 1.4, 0, 0.06, 2.8, 0.06); S.busPost = bs.build();
     S.busFace = new THREE.PlaneGeometry(0.5, 0.65).rotateY(Math.PI / 2).translate(0.04, 2.55, 0);
   }
-  { // tree pit grate and street tree
+  { // tree pit grate (the trees themselves: trees3d.ts)
     const g = new GB(); g.color('#4a3826'); g.box(0, 0.002, 0, 1.3, 0.02, 1.3); // mulch
     g.color('#5d5b55'); for (const [x, z, w, d] of [[0, -0.62, 1.3, 0.06], [0, 0.62, 1.3, 0.06], [-0.62, 0, 0.06, 1.3], [0.62, 0, 0.06, 1.3]]) g.box(x, 0.02, z, w, 0.03, d); // cast-iron frame
     g.color('#55524c'); for (let k = -2; k <= 2; k++) { if (k === 0) continue; g.box(k * 0.2, 0.018, 0, 0.035, 0.025, 1.2); } g.box(0, 0.018, -0.4, 1.2, 0.025, 0.035); g.box(0, 0.018, 0.4, 1.2, 0.025, 0.035); // grate bars
     g.color('#3a3630'); g.box(0, 0.012, 0, 0.5, 0.03, 0.5); S.pit = g.build();
-    const t = new GB(); t.color('#4d3b2e'); t.geo(cyl(0.2, 0.13, 3.2, 7), M4(0, 1.6, 0)); t.geo(cyl(0.09, 0.05, 1.4, 5), M4(0.35, 3.3, 0, 0, 1, 1, 1, 0, -0.5)); t.geo(cyl(0.09, 0.05, 1.4, 5), M4(-0.3, 3.3, 0.2, 0, 1, 1, 1, 0.3, 0.5));
-    S.trunk = t.build();
-    // [perf] the same five-lobe crown at three densities: full near, lighter far, and a coarse shadow caster
-    const crown = (detail: number) => {
-      const c = new GB(); seed = 4242;
-      for (const [x, y, z, r] of [[0, 4.7, 0, 1.95], [1.1, 4.2, 0.45, 1.45], [-1.05, 4.3, -0.5, 1.5], [0.1, 4.1, -1.15, 1.4], [-0.3, 4.0, 1.15, 1.35]]) {
-        const s = mergeVertices(new THREE.IcosahedronGeometry(r, detail).deleteAttribute('uv').deleteAttribute('normal')), P = s.attributes.position;
-        for (let k = 0; k < P.count; k++) { const px = P.getX(k), py = P.getY(k), pz = P.getZ(k), f = 0.86 + 0.14 * Math.sin(px * 3.1 + pz * 2.3) * Math.cos(py * 2.7 + px) + rnd() * 0.1; P.setXYZ(k, px * f, py * f * 0.88, pz * f); }
-        s.computeVertexNormals(); s.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.count * 2), 2));
-        const v = 0.85 + rnd() * 0.3, base = c.p.length / 3; c.col = [0.16 * v, 0.29 * v, 0.1 * v]; c.geo(s, M4(x, y, z));
-        // darker underneath, lighter on top: cheap ambient occlusion
-        for (let k = base; k < c.p.length / 3; k++) { const t = Math.max(0, Math.min(1, (c.p[k * 3 + 1] - 2.8) / 4)); const f = 0.55 + 0.6 * t; c.c[k * 3] *= f; c.c[k * 3 + 1] *= f; c.c[k * 3 + 2] *= f; }
-      }
-      return c.build();
-    };
-    S.crown = crown(2); S.crownLo = crown(0); S.crownShadow = S.crownLo;
   }
   { // freeway light: double-arm on the median barrier (arms both ways)
     const g = new GB(); g.color('#8c9196'); g.geo(cyl(0.18, 0.11, 11, 10), M4(0, 5.5, 0));
@@ -349,6 +333,9 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   const lampMat = new THREE.MeshStandardMaterial({ color: '#f3efe4', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.25 });
   const mRailing = new THREE.MeshStandardMaterial({ color: '#2b302e', roughness: 0.5, metalness: 0.6 });
   // [surfaces] weathering, asphalt ages, worn paint and wet-weather patch (src/ui/c3/weathering.ts)
+  // scanned surfaces replace the drawn ones as they load (src/ui/c3/pbr.ts)
+  mAsphalt.color.setRGB(1, 0.965, 0.92); // the scan is a little blue under this sky
+  applyScan(mAsphalt, 'asphalt', 4, 0.9); applyScan(mWalk, 'walk', 3, 0.8); applyScan(mBrick, 'paver', 2, 1);
   weather(mAsphalt, 'asphalt'); weather(mPaint, 'paint'); weather(mWalk, 'walk'); weather(mBrick, 'walk'); weather(mKerb, 'kerb');
 
   // ---------- asphalt, kerbed sidewalks, paint ----------
@@ -803,18 +790,15 @@ export function buildRoads(scene: THREE.Scene, net: RoadNet, opts: { skipMallBlo
   mesh(struct, mStruct, true); mesh(stone, mStone, true); mesh(timber, mTimber); mesh(gravel, mGravel); mesh(lawn, mLawn); mesh(tile, mTile); mesh(railing, mRailing, true);
 
   // furniture instances
-  // [perf] small props never cast shadows; street trees cast as coarse proxies near the player (gfx().treeShadow)
-  const treeSh = (): InstOpts => ({ castShadow: true, shadowDist: () => gfx().treeShadow });
+  // [perf] small props never cast shadows; street trees cast from their light crowns near the player (gfx().treeShadow)
   instanced(root, S.acorn, mVC, it.acorn, false, 280); instanced(root, S.globe, lampMat, it.acorn, false, 320);
   instanced(root, S.cobra, mVC, it.cobra, false, 520); instanced(root, S.cobraLens, lampMat, it.cobra, false, 520);
   instanced(root, S.fwLight, mVC, it.fwLight, false, 600); instanced(root, S.fwLens, lampMat, it.fwLight, false, 600);
   instanced(root, S.signalPole, mVC, it.signalPole, false, 380); instanced(root, S.mast, mVC, it.mast, false, 380);
   instanced(root, S.hydrant, mVC, it.hydrant, false, 200); instanced(root, S.bench, mVCmatte, it.bench, false, 220); instanced(root, S.bin, mVCmatte, it.bin, false, 200); instanced(root, S.newsbox, mVC, it.newsbox, false, 180);
   instanced(root, S.bollard, mVC, it.bollard, false, 200); instanced(root, S.shelter, mVC, it.shelter, false, 350); instanced(root, S.glass, mGlass, it.shelter, false, 350);
-  instanced(root, S.pit, mVCmatte, it.pit, false, 220); const trunks = instanced(root, S.trunk, mVCmatte, it.tree.map(t => ({ ...t, c: undefined })), treeSh(), 300);
-  const crownMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: new THREE.Color('#1f3a22'), emissiveIntensity: 0 }); (globalThis as any).__crownMat = crownMat; seasonalFoliage(crownMat); // sky.ts lifts it after dark, as if lit by the street lamps
-  const crowns = instanced(root, S.crown, crownMat, it.tree, { ...treeSh(), shadowGeometry: S.crownShadow, lod: { geometry: S.crownLo, dist: 100 } }, 450);
-  registerTrees([(trunks as any)?.__set, (crowns as any)?.__set]);
+  instanced(root, S.pit, mVCmatte, it.pit, false, 220);
+  streetTrees(root, it.tree).catch(e => console.warn('street trees failed', e));
   const stopTex = signTex(g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256); g.save(); g.translate(128, 128); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(Math.cos(a) * 124, Math.sin(a) * 124); } g.closePath(); g.fillStyle = '#b71c1c'; g.fill(); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(Math.cos(a) * 112, Math.sin(a) * 112); } g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 0, 4); g.restore(); });
   const sf = S.stopFace.clone(); { const pos = sf.attributes.position, uv = sf.attributes.uv; for (let k = 0; k < pos.count; k++) uv.setXY(k, 0.5 - pos.getZ(k) / 0.78, (pos.getY(k) - 2.2) / 0.78 + 0.5); }
   instanced(root, sf, new THREE.MeshStandardMaterial({ map: stopTex, roughness: 0.5 }), it.stopFace); instanced(root, S.stopPost, mVC, it.stopPost);

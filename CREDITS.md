@@ -18,3 +18,6 @@
 ## Software
 - Fonts: Public Sans (USWDS) and Source Serif 4 (Adobe), SIL Open Font License 1.1, bundled in assets/fonts.
 - three.js (MIT), Electron (MIT), esbuild (MIT). Full licence texts are in LICENSES/ and in the in-game Credits screen.
+- Surface scans (CC0) from Poly Haven, https://polyhaven.com, downloaded 2026-12-22 by art/pbr.py: asphalt_04, concrete_pavement, herringbone_pavement, factory_brick, bark_brown_02. Packed into assets/pbr.
+- Street trees: grown with ez-tree by Daniel Greenheck (MIT License, LICENSES/ez-tree-MIT.txt), https://github.com/dgreenheck/ez-tree, including its oak and ash leaf images. Baked by art/trees.mjs and art/leaves.py.
+- Contact shading: N8AO by N8python (CC0), https://github.com/N8python/n8ao. It imports a base class from postprocessing by Raoul van Rueschen (Zlib License).

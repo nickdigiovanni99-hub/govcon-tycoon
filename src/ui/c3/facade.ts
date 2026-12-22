@@ -5,6 +5,7 @@
 // always land whole on a face. Materials made here share one shader patch (lit windows that vary per window).
 import * as THREE from 'three';
 import { weather } from './weathering';
+import { SHOPS, CARD_COLS, CARD_ROWS, LOBBY_CARD, drawShop, shopAtlas } from './shops';
 
 export interface Facade { map: THREE.Texture; data: THREE.Texture; cols: number; rows: number }
 type Ctx = CanvasRenderingContext2D;
@@ -26,11 +27,17 @@ function streaks(g: Ctx, w: number, h: number, a = 0.05) {
   // rain streaks and soot: darker vertical stains under sills and at the top
   for (let k = 0; k < w / 6; k++) { const x = rnd() * w, y = rnd() * h, l = rr(10, h * 0.3); const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, `rgba(30,25,20,${a * rr(0.5, 1.5)})`); gr.addColorStop(1, 'rgba(30,25,20,0)'); g.fillStyle = gr; g.fillRect(x, y, rr(1, 4), l); }
 }
-function bricks(g: Ctx, w: number, h: number, base: string, mortar: string, ch: number, cw: number, vary = 0.12) {
-  g.fillStyle = mortar; g.fillRect(0, 0, w, h);
-  for (let y = 0, row = 0; y < h; y += ch, row++) for (let x = (row % 2) * -cw / 2; x < w; x += cw) {
-    g.fillStyle = hex(base, 1 + rr(-vary, vary), rnd() < 0.06 ? -0.04 : 0); g.fillRect(x + 0.6, y + 0.6, cw - 1.2, ch - 1.2);
+/**
+ * Mark the wall of a brick style for the shader: pixels that still have the wall's own hue get roughness 0.97 in the
+ * data map (nothing else is that rough), so frames, lintels, doors and sills stay smooth.
+ */
+function brickMask(g: Ctx, d: Ctx, w: number, h: number, wall: string) {
+  const a = g.getImageData(0, 0, w, h).data, o = d.getImageData(0, 0, w, h), b = o.data, n = parseInt(wall.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], s = c[0] + c[1] + c[2];
+  for (let k = 0; k < a.length; k += 4) {
+    const q = a[k] + a[k + 1] + a[k + 2]; if (b[k] > 8 || q < s * 0.6 || q > s * 1.03) continue;
+    if (Math.abs(a[k] / q - c[0] / s) + Math.abs(a[k + 1] / q - c[1] / s) + Math.abs(a[k + 2] / q - c[2] / s) < 0.02) b[k + 1] = 247;
   }
+  d.putImageData(o, 0, 0);
 }
 function stone(g: Ctx, w: number, h: number, base: string, course: number, blockW: number, joint = 'rgba(0,0,0,0.12)') {
   noise(g, w, h, base, 0.035, w * h / 40);
@@ -115,7 +122,7 @@ export const STYLES: Record<string, Style> = {
   row_paint: { kind: 'row', wall: '#f1ede4', glass: '#262c33', frame: '#fbfaf6', trim: '#ffffff', mat: 'brick', cols: 3, rows: 3 },
   row_brown: { kind: 'row', wall: '#6a4636', glass: '#262c33', frame: '#e8e0cc', trim: '#d7c9a8', mat: 'stone', cols: 3, rows: 3 },
   // ground floors
-  store: { kind: 'store', wall: '#3a3a3a', glass: '#3a4a56', frame: '#2a2c2e', cols: 4, rows: 1, px: 1024 },
+  store: { kind: 'store', wall: '#3a3a3a', glass: '#3a4a56', frame: '#2a2c2e', cols: 8, rows: 1, px: 4096 },
   lobby: { kind: 'lobby', wall: '#c9c1b0', glass: '#34495c', frame: '#2c2f33', cols: 4, rows: 1, px: 1024 },
   lobby_dark: { kind: 'lobby', wall: '#3c434b', glass: '#34495c', frame: '#1c2024', cols: 4, rows: 1, px: 1024 },
   // landmarks
@@ -141,14 +148,14 @@ const cache = new Map<string, Facade>();
 export function facade(name: string): Facade {
   let f = cache.get(name); if (f) return f;
   const st = STYLES[name] || STYLES.limestone;
-  const cols = st.cols ?? 4, rows = st.rows ?? 4, W = st.px ?? (st.kind === 'plain' ? 256 : 512), H = st.kind === 'store' || st.kind === 'lobby' ? W / 4 : W;
+  const cols = st.cols ?? 4, rows = st.rows ?? 4, W = st.px ?? (st.kind === 'plain' ? 256 : 512), H = st.kind === 'store' || st.kind === 'lobby' ? W / cols : W;
   const c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = e.width = W; c.height = e.height = H;
   const g = c.getContext('2d')!, d = e.getContext('2d')!;
   seed = 1 + [...name].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 100000;
   const cw = W / cols, ch = H / rows;
   // wall material
   const wallBase = () => {
-    if (st.mat === 'brick') bricks(g, W, H, st.wall, hex(st.wall, 0.6, 0.22), Math.max(3, ch / 18), Math.max(8, cw / 5));
+    if (st.mat === 'brick') { g.fillStyle = st.wall; g.fillRect(0, 0, W, H); } // the courses are a scan laid on in the shader (brickMask)
     else if (st.mat === 'stone') stone(g, W, H, st.wall, ch / 6, cw / 1.5);
     else if (st.mat === 'concrete') { noise(g, W, H, st.wall, 0.05, W * H / 25); g.fillStyle = 'rgba(0,0,0,0.08)'; for (let x = 0; x < W; x += cw) g.fillRect(x, 0, 1, H); }
     else if (st.mat === 'panel') { noise(g, W, H, st.wall, 0.03, W * H / 50); g.fillStyle = 'rgba(0,0,0,0.12)'; for (let x = 0; x < W; x += cw / 2) g.fillRect(x, 0, 1, H); for (let y = 0; y < H; y += ch / 2) g.fillRect(0, y, W, 1); }
@@ -303,30 +310,26 @@ export function facade(name: string): Facade {
       d.fillStyle = dc(0, 0.8, 0); d.fillRect(x0 - pw / 2, 0, pw, H);
     }
   } else if (st.kind === 'store') {
-    // shop fronts: sign band, glass with mullions, a door, interiors that glow at night
-    const signs = ['#1c3d5a', '#7a1f1f', '#1f4a36', '#2b2b2b', '#5a3a1a', '#3a2a5a', '#0f4f4f', '#6a5a2a'];
+    // shop fronts: a named sign band, the shop's interior behind glass, a door (up close the shader opens the room)
     for (let k = 0; k < cols; k++) {
-      const x0 = k * cw, pier = cw * 0.05;
-      noise(g, 0, 0, '#000', 0); // keeps rng in step
+      const x0 = k * cw, pier = cw * 0.05, shop = SHOPS[k % SHOPS.length];
       g.fillStyle = hex(['#3b3d40', '#5a4a3c', '#2a2c30', '#7a6a58'][k % 4], rr(0.9, 1.1)); g.fillRect(x0, 0, cw, H);
-      const sb = H * 0.2, sc = signs[Math.floor(rnd() * signs.length)];
-      g.fillStyle = sc; g.fillRect(x0 + pier, H * 0.04, cw - pier * 2, sb);
+      const sb = H * 0.17, sy = H * 0.04, sw = cw - pier * 2;
+      g.fillStyle = shop.band; g.fillRect(x0 + pier, sy, sw, sb); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x0 + pier, sy, sw, 2); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x0 + pier, sy + sb - 3, sw, 3);
       // sign letters (glow at night)
-      const lc = rnd() < 0.5 ? '#f4ead2' : '#f6d58a', n = 4 + Math.floor(rnd() * 6), lw = (cw * 0.6) / n;
-      for (let t = 0; t < n; t++) { const lx = x0 + cw * 0.2 + t * lw, lh = sb * rr(0.35, 0.5); g.fillStyle = lc; g.fillRect(lx, H * 0.04 + (sb - lh) / 2, lw * 0.7, lh); d.fillStyle = dc(1, 0.4, 0); d.fillRect(lx, H * 0.04 + (sb - lh) / 2, lw * 0.7, lh); }
-      const gy = H * 0.04 + sb + 4, gh = H - gy - H * 0.06;
-      // interior: shelves and warm light, then glass over it
-      g.fillStyle = '#3d3a36'; g.fillRect(x0 + pier, gy, cw - pier * 2, gh);
-      for (let s = 0; s < 3; s++) { g.fillStyle = `rgba(${rr(120, 220) | 0},${rr(100, 200) | 0},${rr(80, 170) | 0},0.5)`; g.fillRect(x0 + pier + rr(4, 20), gy + gh * (0.3 + s * 0.22), cw * rr(0.3, 0.6), gh * 0.08); }
-      const gr = g.createLinearGradient(0, gy, 0, gy + gh); gr.addColorStop(0, 'rgba(180,205,225,0.55)'); gr.addColorStop(0.5, 'rgba(90,110,130,0.35)'); gr.addColorStop(1, 'rgba(40,50,60,0.5)'); g.fillStyle = gr; g.fillRect(x0 + pier, gy, cw - pier * 2, gh);
-      d.fillStyle = dc(0.55, 0.05, 0.1); d.fillRect(x0 + pier, gy, cw - pier * 2, gh);
-      // door
-      const dx = x0 + cw * (rnd() < 0.5 ? 0.12 : 0.68), dw = cw * 0.2; g.fillStyle = 'rgba(20,22,26,0.55)'; g.fillRect(dx, gy + gh * 0.12, dw, gh * 0.88);
-      g.fillStyle = '#8a8c8e'; g.fillRect(dx + dw * 0.8, gy + gh * 0.5, 2, gh * 0.18);
-      bars(g, d, x0 + pier, gy, cw - pier * 2, gh, '#222426', 3, 1, 3);
-      frame(g, d, dx, gy + gh * 0.12, dw, gh * 0.88, '#1e2022', 3, 0.5);
-      // bulkhead and pier
-      g.fillStyle = '#2a2a2a'; g.fillRect(x0, H - H * 0.06, cw, H * 0.06); d.fillStyle = dc(0, 0.7, 0); d.fillRect(x0, H - H * 0.06, cw, H * 0.06);
+      let px = sb * 0.62; const set = () => { const v = shop.font.replace('{s}', String(Math.round(px))); g.font = v; d.font = v; };
+      set(); const tw = g.measureText(shop.name).width; if (tw > sw * 0.86) { px *= sw * 0.86 / tw; set(); }
+      for (const [q, col] of [[g, shop.ink], [d, dc(1, 0.4, 0)]] as [Ctx, string][]) { q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = col; q.fillText(shop.name, x0 + cw / 2, sy + sb * 0.53); }
+      const gy = sy + sb + H * 0.02, gh = H * 0.92 - gy, gx = x0 + pier;
+      drawShop(g, k % SHOPS.length, gx, gy, sw, gh); g.fillStyle = 'rgba(24,32,40,0.45)'; g.fillRect(gx, gy, sw, gh);
+      d.fillStyle = dc(0.55, 0.05, 0.1); d.fillRect(gx, gy, sw, gh);
+      // mullions, a transom and the door frame
+      bars(g, d, gx, gy, sw, gh, '#1d1f21', 4, 1, cw * 0.012); g.fillStyle = '#1d1f21'; d.fillStyle = dc(0, 0.45, 0.3); for (const q of [g, d]) q.fillRect(gx, gy + gh * 0.17, sw, cw * 0.01);
+      const dx = gx + sw * (k % 2 ? 0.25 : 0.5), dw = sw * 0.25, dy = gy + gh * 0.17;
+      frame(g, d, dx + dw * 0.08, dy + 4, dw * 0.84, gh * 0.83 - 4, '#17181a', cw * 0.014, 0.4);
+      g.fillStyle = '#b9bcbe'; d.fillStyle = dc(0, 0.3, 0.8); for (const q of [g, d]) q.fillRect(dx + dw * 0.8, dy + gh * 0.32, cw * 0.008, gh * 0.2);
+      // bulkhead below the glass and stone piers
+      d.fillStyle = dc(0, 0.7, 0); g.fillStyle = hex(shop.band, 0.8); g.fillRect(x0, H * 0.92, cw, H * 0.08); g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x0, H * 0.92, cw, 2); d.fillRect(x0, H * 0.92, cw, H * 0.08);
       g.fillStyle = hex('#8a8178', rr(0.9, 1.1)); g.fillRect(x0, 0, pier, H); g.fillRect(x0 + cw - pier, 0, pier, H); d.fillRect(x0, 0, pier, H); d.fillRect(x0 + cw - pier, 0, pier, H);
     }
   } else if (st.kind === 'lobby') {
@@ -335,9 +338,7 @@ export function facade(name: string): Facade {
       const x0 = k * cw, pier = cw * 0.06;
       g.fillStyle = hex(st.wall, rr(0.95, 1.05)); g.fillRect(x0, 0, cw, H);
       const gy = H * 0.08, gh = H * 0.86;
-      g.fillStyle = '#4a4640'; g.fillRect(x0 + pier, gy, cw - pier * 2, gh);
-      g.fillStyle = '#e8dcc0'; for (let t = 0; t < 4; t++) g.fillRect(x0 + pier + (cw - 2 * pier) * (t + 0.3) / 4, gy + 6, 14, 3); // ceiling lights
-      g.fillStyle = '#7a6a58'; g.fillRect(x0 + pier, gy + gh * 0.75, cw - pier * 2, gh * 0.25);
+      drawShop(g, LOBBY_CARD + k % 2, x0 + pier, gy, cw - pier * 2, gh);
       const gr = g.createLinearGradient(0, gy, 0, gy + gh); gr.addColorStop(0, 'rgba(170,200,225,0.6)'); gr.addColorStop(1, 'rgba(50,62,75,0.45)'); g.fillStyle = gr; g.fillRect(x0 + pier, gy, cw - pier * 2, gh);
       d.fillStyle = dc(0.55, 0.05, 0.2); d.fillRect(x0 + pier, gy, cw - pier * 2, gh);
       bars(g, d, x0 + pier, gy, cw - pier * 2, gh, F, 4, 2, 3);
@@ -370,6 +371,7 @@ export function facade(name: string): Facade {
     }
     streaks(g, W, H, 0.06);
   }
+  if (st.mat === 'brick') brickMask(g, d, W, H, st.wall);
   const map = new THREE.CanvasTexture(c), data = new THREE.CanvasTexture(e);
   map.colorSpace = THREE.SRGBColorSpace; data.colorSpace = THREE.NoColorSpace;
   for (const t of [map, data]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
@@ -445,9 +447,10 @@ export function interiorAtlas(): THREE.CanvasTexture {
   const t = interiorTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
   return t;
 }
-/** 0 = shops, lobbies, garages (glow as drawn); 1 = offices; 2 = homes and hotels */
+/** 0 = garages (glow as drawn); 1 = offices; 2 = homes and hotels; 3 = shops; 4 = lobbies */
 function windowMode(name: string) {
-  const st = STYLES[name]; if (!st || st.kind === 'store' || st.kind === 'lobby' || st.kind === 'garage') return 0;
+  const st = STYLES[name]; if (!st || st.kind === 'garage') return 0;
+  if (st.kind === 'store') return 3; if (st.kind === 'lobby') return 4;
   return /^(apt_|row_|hotel|stucco)/.test(name) ? 2 : 1;
 }
 const INTERIOR_GLSL = /* glsl */`
@@ -461,14 +464,34 @@ const INTERIOR_GLSL = /* glsl */`
     if (uMode > 0.5 && uMode < 1.5) { // offices: busy by day, dim after 7 PM but for a few late workers
       share = hr >= 7.0 && hr < 18.0 ? 0.55 : hr >= 18.0 && hr < 19.0 ? mix(0.55, 0.3, hr - 18.0) : hr >= 19.0 && hr < 21.0 ? mix(0.3, 0.05, (hr - 19.0) / 2.0) : (hr >= 21.0 || hr < 6.0) ? 0.05 : mix(0.05, 0.55, hr - 6.0);
       share *= uLit / 0.42;
-    } else if (uMode > 1.5) { // homes: 30-60% lit by hour
+    } else if (uMode > 1.5 && uMode < 2.5) { // homes: 30-60% lit by hour
       share = hr >= 17.0 && hr < 23.0 ? 0.6 : hr >= 23.0 ? mix(0.6, 0.45, hr - 23.0) : hr < 1.0 ? 0.45 : hr < 5.0 ? mix(0.45, 0.3, (hr - 1.0) / 4.0) : hr < 7.0 ? mix(0.3, 0.45, (hr - 5.0) / 2.0) : 0.35;
       share *= uLit / 0.42;
     }
     float lit = step(h, share);
     vec3 wc = h2 < 0.55 ? vec3(1.0, 0.72, 0.42) : (h2 < 0.85 ? vec3(0.95, 0.9, 0.78) : vec3(0.72, 0.84, 1.0));
     vec3 col = wc * (0.16 + 0.4 * fract(h * 37.1));
-    if (uMode > 0.5) {
+    if (uMode > 2.5) { // shops and lobbies: a deep room behind the glass, seen by day too
+      bool shop = uMode < 3.5; float sign = smoothstep(0.7, 0.92, msk), pane = smoothstep(0.25, 0.5, msk) * (1.0 - sign);
+      vec3 V = normalize(vSurfW - cameraPosition), T = vec3(nW.z, 0.0, -nW.x);
+      vec3 size = shop ? vec3(6.5, 4.4, 6.0) : vec3(4.5, 4.8, 7.0);
+      vec3 d = vec3(dot(V, T), V.y, max(1e-3, -dot(V, nW))) / size;
+      vec2 lo = shop ? vec2(0.0, 0.05) : vec2(0.0, 0.03), hi = shop ? vec2(1.0, 0.82) : vec2(1.0, 0.95);
+      vec3 p0 = vec3(f, 0.0);
+      vec3 tt = vec3(((d.x > 0.0 ? hi.x : lo.x) - p0.x) / (abs(d.x) < 1e-4 ? (d.x > 0.0 ? 1e-4 : -1e-4) : d.x), ((d.y > 0.0 ? hi.y : lo.y) - p0.y) / (abs(d.y) < 1e-4 ? (d.y > 0.0 ? 1e-4 : -1e-4) : d.y), 1.0 / d.z);
+      float t = min(tt.x, min(tt.y, tt.z)); vec3 hit = p0 + d * t; vec2 q = clamp((hit.xy - lo) / (hi - lo), 0.004, 0.996);
+      float id = shop ? mod(cell.x, 8.0) : ${LOBBY_CARD}.0 + mod(cell.x, 2.0); vec2 at = vec2(mod(id, ${CARD_COLS}.0), ${CARD_ROWS - 1}.0 - floor(id / ${CARD_COLS}.0));
+      vec2 gx = dFdx(f) / vec2(${CARD_COLS}.0, ${CARD_ROWS}.0), gy = dFdy(f) / vec2(${CARD_COLS}.0, ${CARD_ROWS}.0); if (max(length(gx), length(gy)) > 0.02) { gx = vec2(0.002); gy = vec2(0.002); }
+      #define SHOPTEX(u) textureGrad(uInterior, (at + (u)) / vec2(${CARD_COLS}.0, ${CARD_ROWS}.0), gx, gy).rgb
+      vec3 room;
+      if (t == tt.z) room = SHOPTEX(q);
+      else if (t == tt.y) room = d.y < 0.0 ? SHOPTEX(vec2(q.x, 0.05)) * (0.7 + 0.3 * hit.z) : mix(SHOPTEX(vec2(0.5, 0.97)), vec3(0.8), 0.3 + 0.6 * step(0.35, fract(hit.z * 3.0)) * step(0.6, fract(hit.x * 3.0)));
+      else room = SHOPTEX(vec2(0.04 + 0.5 * hit.z, q.y)) * 0.75;
+      // open late, some closed at night; by day the glass shows the room under the reflected sky
+      float open = hr >= 7.0 && hr < 21.5 ? 1.0 : (shop ? step(h, 0.3) : 0.8), glassy = 1.0 - 0.75 * pow(1.0 - max(0.0, -dot(V, nW)), 3.0), dayK = 1.0 - clamp(emissive.r, 0.0, 1.0);
+      totalEmissiveRadiance = room * pane * glassy * mix(0.1, mix(0.85, 0.42, dayK), open) + diffuseColor.rgb * sign * emissive.r * (0.5 + 0.7 * open);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.008, 0.01), pane);
+    } else if (uMode > 0.5) {
       bool office = uMode < 1.5;
       if (office) wc = h2 < 0.7 ? vec3(0.86, 0.93, 1.0) : vec3(1.0, 0.9, 0.74);
       // interior mapping: cast the view ray into a room box behind the window (one cell wide, ~1 bay deep)
@@ -489,7 +512,7 @@ const INTERIOR_GLSL = /* glsl */`
       if (h3 > 0.74) { float bl = mix(0.9, 0.5, fract(h3 * 7.3)); if (f.y > bl) room = vec3(0.72, 0.66, 0.55) * (0.7 + 0.3 * step(0.4, fract(f.y * 40.0))); }
       col = room * wc * (0.85 + 0.5 * fract(h * 37.1));
     }
-    totalEmissiveRadiance *= msk * lit * col; }
+    if (uMode < 2.5) totalEmissiveRadiance *= msk * lit * col; }
 #endif
 `;
 
@@ -509,14 +532,14 @@ export function facadeMaterial(name: string, env: THREE.Texture | null, litShare
     emissive: st.kind === 'plain' ? '#000000' : '#ffffff', emissiveMap: st.kind === 'plain' ? null : f.data, emissiveIntensity: 0, envMap: env, envMapIntensity: 1 });
   const grid = new THREE.Vector2(f.cols, f.rows);
   if (st.kind !== 'plain') {
-    const share = { value: litShare }, mode = { value: windowMode(name) }, interior = { value: interiorAtlas() };
+    const share = { value: litShare }, mode = { value: windowMode(name) }, interior = { value: mode.value > 2.5 ? shopAtlas() : interiorAtlas() };
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uGrid = { value: grid }; sh.uniforms.uLit = share; sh.uniforms.uMode = mode; sh.uniforms.uInterior = interior;
       sh.fragmentShader = 'uniform vec2 uGrid; uniform float uLit; uniform float uMode; uniform sampler2D uInterior;\n' + hashGLSL + sh.fragmentShader.replace('#include <emissivemap_fragment>', INTERIOR_GLSL);
     };
     m.customProgramCacheKey = () => 'facade';
-    weather(m, 'wall', { facade: true });
-  } else weather(m, name === 'roof' || name === 'roof_tile' || name === 'slate' || name === 'copper' ? 'trim' : 'wall');
+    weather(m, 'wall', { facade: true, brick: st.mat === 'brick' });
+  } else weather(m, name === 'roof' || name === 'roof_tile' || name === 'slate' || name === 'copper' ? 'trim' : 'wall', { brick: st.mat === 'brick' });
   matCache.set(key, m); return m;
 }
 const plainCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -633,7 +656,8 @@ export function buildAtlas(keys: string[], mat: (key: string) => THREE.Material,
             vec2 cell = floor(vMapUv * vAtl.zw);
             float h = bh21(cell), h2 = bh21(cell + 17.3), lit = step(h, vLitA);
             vec3 wc = h2 < 0.55 ? vec3(1.0, 0.72, 0.42) : (h2 < 0.85 ? vec3(0.95, 0.9, 0.78) : vec3(0.72, 0.84, 1.0));
-            totalEmissiveRadiance *= msk * lit * wc * (0.16 + 0.4 * fract(h * 37.1));
+            if (vAtl.w < 1.5) totalEmissiveRadiance *= msk * diffuseColor.rgb * 1.6; // ground floors show the shop, not a blank panel
+            else totalEmissiveRadiance *= msk * lit * wc * (0.16 + 0.4 * fract(h * 37.1));
           } else totalEmissiveRadiance *= msk * vLitA * vColor.rgb * 0.7; }`);
   };
   material.customProgramCacheKey = () => 'facade-atlas';
