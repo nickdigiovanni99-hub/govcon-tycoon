@@ -5,7 +5,7 @@
 // test can see it.
 import { G, log, toast, money, gameDate } from './ctx';
 import { BALANCE as B } from '../config/balance';
-import { post, cents, pnl, monthIndex, type MonthSummary } from '../core/ledger';
+import { post, cents, pnl, monthIndex, ppeNet, type MonthSummary } from '../core/ledger';
 import type { Contract } from '../core/state';
 import { fin, actual, actualBurden, setProvisional, poolsOf, labOf, type Lab } from './rates';
 import { terms, trueUps, hr, ctypeOf, type CType } from './contracttypes';
@@ -52,7 +52,7 @@ export function invoiceRun(day: number) {
 export const locRate = () => B.finance.creditInterestMonthly * (finTeam().cfo.length ? 0.8 : 1) * (fin().locDisc ? 0.9 : 1);
 
 // ---------- balance sheet ----------
-export interface BS { cash: number; ar: number; unb: number; pre: number; gw: number; ap: number; accr: number; loc: number; loans: number; eq: number; open: number; contrib: number; dist: number; re: number; diff: number }
+export interface BS { cash: number; ar: number; unb: number; pre: number; gw: number; ap: number; accr: number; loc: number; loans: number; ppe?: number; eq: number; open: number; contrib: number; dist: number; re: number; diff: number }
 export interface Book { m: number; lab: Lab; bs: BS; ni: number; own: number; inv: number; acq: number; cf: Record<string, number> }
 const hist = (): Book[] => fin().hist;
 export const books = () => hist();
@@ -60,7 +60,7 @@ function sides() {
   const S = G.S, f = fin();
   let ar = 0, unb = 0; for (const x of (S.arq || []) as any[]) { if (x.u) unb += x.amt; else ar += x.amt; }
   const accr = Object.values(f.accr as Record<string, number>).reduce((a, v) => a + v, 0);
-  return { cash: Math.max(0, S.cash), loc: Math.max(0, -S.cash), ar: cents(ar), unb: cents(unb), ap: cents(f.ap || 0), accr: cents(accr), loans: cents(loanBalance()) };
+  return { cash: Math.max(0, S.cash), loc: Math.max(0, -S.cash), ar: cents(ar), unb: cents(unb), ap: cents(f.ap || 0), accr: cents(accr), loans: cents(loanBalance()), ppe: ppeNet(S) };
 }
 /** Month close: fiscal year-end true-ups and new provisional rates, the balance sheet snapshot, the plan and audits. */
 export function bookClose(month: number, sum: MonthSummary, invoice: (c: Contract, amt: number, m: string) => void) {
@@ -81,13 +81,13 @@ export function bookClose(month: number, sum: MonthSummary, invoice: (c: Contrac
   let bs: BS, own = 0, inv = 0, acq = 0;
   if (!prev || prev.m !== month - 1 || !(prev as any).fl) {
     let post = 0; for (const t of S.ledger) if (t.d > day) post += t.pl;
-    const pre = cents(-post), assets = s.cash + s.ar + s.unb + pre;
+    const pre = cents(-post), assets = s.cash + s.ar + s.unb + pre + s.ppe;
     bs = { ...s, pre, gw: 0, eq: cents(assets - liab), open: cents(assets - liab), contrib: 0, dist: 0, re: 0, diff: 0 };
   } else {
     const pf = (prev as any).fl, d = (k: string) => (fl as any)[k] - pf[k];
     own = d('own'); inv = d('inv'); acq = d('acq');
     const gw = cents(prev.bs.gw + acq), pre = cents(prev.bs.pre + ni - d('pl')), eq = cents(prev.bs.eq + ni + inv + own);
-    const assets = s.cash + s.ar + s.unb + pre + gw;
+    const assets = s.cash + s.ar + s.unb + pre + gw + s.ppe;
     bs = { ...s, pre, gw, eq, open: prev.bs.open, contrib: cents(prev.bs.contrib + inv), dist: cents(prev.bs.dist - own), re: cents(prev.bs.re + ni), diff: cents(assets - liab - eq) };
   }
   hist().push({ m: month, lab: { ...f.lab }, bs, ni: cents(ni), own, inv, acq, cf: { ...sum.cash } as any, fl } as any);
@@ -122,31 +122,31 @@ const bookOf = (m: number) => hist().find(b => b.m === m);
 /** Income statement for a period, government-contractor style: fringe split across the labor it rides on,
  * overhead and G&A as pools. Lines add up to net income exactly. */
 export function incomeStatement(p: Period | { months: MonthSummary[] }) {
-  const r = { revenue: 0, direct: 0, fDL: 0, overhead: 0, ga: 0, other: 0, interest: 0, gross: 0, operating: 0, net: 0, fringe: 0, unallow: 0 };
+  const r = { dep: 0, ebitda: 0, revenue: 0, direct: 0, fDL: 0, overhead: 0, ga: 0, other: 0, interest: 0, gross: 0, operating: 0, net: 0, fringe: 0, unallow: 0 };
   for (const m of p.months) {
     const g = (a: string) => -((m.pl as any)[a] || 0), L = labOf(m), sal = L.dl + L.ovh + L.ga + L.bp + L.bd + L.bench, fr = g('fringe');
     const sD = sal ? L.dl / sal : 0, sO = sal ? (L.ovh + L.bench) / sal : 0, sG = sal ? 1 - sD - sO : 1;
     r.revenue += m.pl.revenue || 0; r.direct += g('directLabor') + g('subs'); r.fDL += fr * sD; r.fringe += fr;
-    r.overhead += g('overhead') + g('facilities') + g('software') + g('bench') + fr * sO;
+    r.overhead += g('overhead') + g('facilities') + g('software') + g('bench') + g('depreciation') + fr * sO; r.dep += g('depreciation');
     r.ga += g('ga') + g('bp') + g('bd') + g('recruiting') + g('training') + g('severance') + g('bonus') + g('personal') + fr * sG;
     r.other += (m.pl.fees || 0) + ((m.pl as any).acquisition || 0); r.interest += g('interest'); r.unallow += g('interest') + g('personal');
   }
-  r.gross = r.revenue - r.direct - r.fDL; r.operating = r.gross - r.overhead - r.ga + r.other; r.net = r.operating - r.interest;
+  r.gross = r.revenue - r.direct - r.fDL; r.operating = r.gross - r.overhead - r.ga + r.other; r.net = r.operating - r.interest; r.ebitda = r.operating + r.dep;
   return r;
 }
 export function balanceSheet(p: Period) { return bookOf(p.last)?.bs || null; }
 /** Cash flow, indirect method, from the snapshots on either side of the period. Null without both snapshots. */
 export function cashFlow(p: Period) {
   const end = bookOf(p.last), beg = bookOf(p.first - 1); if (!end || !beg) return null;
-  const is = incomeStatement(p), b0 = beg.bs, b1 = end.bs; void is;
+  const is = incomeStatement(p), b0 = beg.bs, b1 = end.bs;
   const books = hist().filter(b => b.m >= p.first && b.m <= p.last);
   const ni = books.reduce((a, b) => a + b.ni, 0);
-  const op = { ni, ar: -(b1.ar - b0.ar), unb: -(b1.unb - b0.unb), pre: -(b1.pre - b0.pre), ap: b1.ap - b0.ap, accr: b1.accr - b0.accr };
-  const cfo = op.ni + op.ar + op.unb + op.pre + op.ap + op.accr;
-  const acq = -books.reduce((a, b) => a + b.acq, 0);
+  const op = { ni, dep: is.dep, ar: -(b1.ar - b0.ar), unb: -(b1.unb - b0.unb), pre: -(b1.pre - b0.pre), ap: b1.ap - b0.ap, accr: b1.accr - b0.accr };
+  const cfo = op.ni + op.dep + op.ar + op.unb + op.pre + op.ap + op.accr;
+  const acq = -books.reduce((a, b) => a + b.acq, 0), cap = -(((b1 as any).ppe || 0) - ((b0 as any).ppe || 0) + is.dep);
   const loans = b1.loans - b0.loans, owner = books.reduce((a, b) => a + b.own, 0), inv = books.reduce((a, b) => a + b.inv, 0), loc = b1.loc - b0.loc;
   const cff = loans + owner + inv + loc;
-  return { op, cfo, acq, cfi: acq, loans, owner, inv, loc, cff, net: cfo + acq + cff, beg: b0.cash, end: b1.cash, gap: cents(b0.cash + cfo + acq + cff - b1.cash) };
+  return { op, cfo, acq, cap, cfi: acq + cap, loans, owner, inv, loc, cff, net: cfo + acq + cap + cff, beg: b0.cash, end: b1.cash, gap: cents(b0.cash + cfo + acq + cap + cff - b1.cash) };
 }
 /** Live balance sheet as of today (open month rolled onto the last snapshot). */
 export function bsToday(): BS | null {
@@ -155,7 +155,7 @@ export function bsToday(): BS | null {
   let ni = 0; for (const t of S.ledger) if (t.d > from) ni += t.pl;
   const own = (f.fo || 0) - last.fl.own, inv = (f.fe || 0) - last.fl.inv, acq = (f.fa || 0) - last.fl.acq, flow = (f.fl || 0) - last.fl.pl;
   const gw = cents(last.bs.gw + acq), pre = cents(last.bs.pre + ni - flow), eq = cents(last.bs.eq + ni + inv + own);
-  const assets = s.cash + s.ar + s.unb + pre + gw, liab = s.loc + s.ap + s.accr + s.loans;
+  const assets = s.cash + s.ar + s.unb + pre + gw + s.ppe, liab = s.loc + s.ap + s.accr + s.loans;
   return { ...s, pre, gw, eq, open: last.bs.open, contrib: cents(last.bs.contrib + inv), dist: cents(last.bs.dist - own), re: cents(last.bs.re + ni), diff: cents(assets - liab - eq) };
 }
 
