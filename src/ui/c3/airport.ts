@@ -111,6 +111,8 @@ function flat(x0: number, z0: number, x1: number, z1: number, y: number, tu = 1,
   return g;
 }
 
+/** The airport's name from the city plan (Reagan National in D.C.). */
+const apName = (c3: any) => (c3 && c3.net && c3.net.plan && c3.net.plan.airport && c3.net.plan.airport.name) || 'Reagan National Airport';
 export class Airport {
   c3: City3D; root = new THREE.Group(); planes!: THREE.InstancedMesh; glassDay!: THREE.MeshStandardMaterial; lights: THREE.Material[] = []; t = 0;
   lay: NonNullable<City3D['net']['airport']>; strobe!: THREE.InstancedMesh;
@@ -170,7 +172,7 @@ export class Airport {
       const strips: THREE.BufferGeometry[] = []; for (let z = cz1 + 1.5; z < cz0 - 0.5; z += 2.6) strips.push(new THREE.BoxGeometry(T[2] - T[0], 0.05, 0.25).translate((T[0] + T[2]) / 2, 6.53, z));
       this.add(mergeGeometries(strips)!, glow, false, false);
       // signs: the name on the fascia, hanging DEPARTURES boards under the canopy
-      const nameT = signTex([{ t: 'REAGAN NATIONAL AIRPORT', font: '700 74px "Public Sans", Arial, sans-serif', col: '#1c2b44', y: 64 }], 2048, 128, '#eceae4');
+      const nameT = signTex([{ t: apName(this.c3).toUpperCase(), font: '700 74px "Public Sans", Arial, sans-serif', col: '#1c2b44', y: 64 }], 2048, 128, '#eceae4');
       this.add(new THREE.PlaneGeometry(90, 5.6).translate((T[0] + T[2]) / 2, H + 0.6, T[3] + 1.55 + 0.02), new THREE.MeshStandardMaterial({ map: nameT, roughness: 0.6 }), false);
       const depT = signTex([{ t: 'DEPARTURES', font: '800 54px Arial, sans-serif', col: '#ffffff', y: 40 }, { t: 'Ticketing · Check-in · Gates 1-4', font: '600 28px Arial, sans-serif', col: '#c7d3e6', y: 92 }], 512, 128, '#1d3a66');
       const depM = new THREE.MeshStandardMaterial({ map: depT, roughness: 0.5, emissive: '#ffffff', emissiveMap: depT, emissiveIntensity: 0.15 }); this.lights.push(depM);
@@ -216,7 +218,7 @@ export class Airport {
     // ---------- guide sign over the access road ----------
     { const x = A.accessX, z = -12;
       metal.box(x - 10.5, 3.4, z, 0.4, 6.8, 0.4, '#8f979f'); metal.box(x + 10.5, 3.4, z, 0.4, 6.8, 0.4, '#8f979f'); metal.box(x, 6.6, z, 21.4, 0.4, 0.5, '#8f979f');
-      const t = signTex([{ t: 'Reagan National Airport', font: '700 64px "Public Sans", Arial, sans-serif', col: '#fff', y: 70 }, { t: '✈  Terminal  ·  Parking  ·  Rental Car Return', font: '600 40px Arial, sans-serif', col: '#fff', y: 160 }], 1024, 232, '#0f6a3a', '#ffffff');
+      const t = signTex([{ t: apName(this.c3), font: '700 64px "Public Sans", Arial, sans-serif', col: '#fff', y: 70 }, { t: '✈  Terminal  ·  Parking  ·  Rental Car Return', font: '600 40px Arial, sans-serif', col: '#fff', y: 160 }], 1024, 232, '#0f6a3a', '#ffffff');
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.08 }); this.lights.push(m);
       this.add(new THREE.PlaneGeometry(14, 3.2).translate(x, 6.6, z + 0.3), m, false);
     }

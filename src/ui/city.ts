@@ -7,7 +7,7 @@ import { currentWeather } from './weather';
 import { UI } from './hooks';
 import { drawChar, preload, walkFrame, rbOf } from './sprites';
 import { City3D } from './city3d';
-import { airportLayout, DC_PLAN } from '../config/cityplan';
+import { airportLayout, DC_PLAN, planFor } from '../config/cityplan';
 import { openDealer } from './dealer';
 import { carPlace } from './c3/carshop';
 import { OnFoot } from './c3/onfoot';
@@ -146,6 +146,11 @@ function placeOf(p) {
   {
     let r, side = 'S';
     // [cars] the 3D airport sits beyond the map edge, at the terminal curb (src/config/cityplan.ts airportLayout); the 2D map keeps the old terminal lot
+    // other cities: their 3D airport sits north of the map like D.C.'s
+    if (p.kind === 'airport' && p.at !== 'airport' && CUR && CUR.id !== 'dc' && use3d() && !C.no3d) {
+      const pl = planFor({ id: CUR.id, grid: GRID, river: RIVER, megas: MEGAS || [] } as any), ap = pl.airport ? airportLayout(pl.airport) : null;
+      if (ap) return { ...p, ex: ap.curb[0], ey: ap.curb[1], cx: ap.curb[0], cy: ap.curb[1] - 30, side: 'S' };
+    }
     if (p.at === 'airport') { const ap = (CUR?.id === 'dc' || !CUR) && use3d() && !C.no3d ? airportLayout(DC_PLAN.airport) : null; if (ap) return { ...p, ex: ap.curb[0], ey: ap.curb[1], cx: ap.curb[0], cy: ap.curb[1] - 30, side: 'S' }; r = lotRect(blockAt(0, 1), 1); }
     else if (typeof p.at === 'string') { const m = MEGAS.find(q => q.id === p.at); r = megaRect(m); }
     else { const [i, j, k] = p.at, b = blockAt(i, j); r = lotRect(b, k); if (k >= 0) side = b.wide ? (k === 0 ? 'S' : 'E') : (k < 2 ? 'S' : k === 3 ? 'E' : 'W'); }

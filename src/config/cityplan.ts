@@ -88,6 +88,8 @@ const CITY_FREEWAYS: Record<string, { row: number; name: string; bridge: string;
   sea: { row: 1, name: 'I-5', bridge: 'Ship Canal Bridge', ramps: [3, 6] },
   mia: { row: 1, name: 'I-95', bridge: 'MacArthur Causeway', ramps: [3, 6] },
 };
+/** Airports north of the map edge, reached up road column 3 (same layout as D.C.'s). Richmond's river is in the way. */
+const CITY_AIRPORTS: Record<string, string> = { nyc: 'LaGuardia Airport', la: 'LAX', sd: 'San Diego International', mia: 'Miami International', hsv: 'Huntsville International', las: 'Harry Reid International', sea: 'Sea-Tac Airport', cle: 'Cleveland Hopkins' };
 const CITY_STREETS: Record<string, { rows: string[]; cols: string[] }> = {
   nyc: { rows: ['Houston St', 'Bleecker St', 'Canal St', 'Grand St', 'Chambers St', 'Worth St', 'Duane St', 'Fulton St', 'Wall St', 'Water St'], cols: ['West St', 'Greenwich St', 'Hudson St', 'Church St', 'Broadway', 'Lafayette St', 'Centre St', 'Bowery', 'Allen St', 'Essex St'] },
   la: { rows: ['Imperial Hwy', 'El Segundo Blvd', 'Mariposa Ave', 'Grand Ave', 'Rosecrans Ave', 'Marine Ave', 'Manhattan Beach Blvd', 'Artesia Blvd'], cols: ['The Strand', 'Highland Ave', 'Sepulveda Blvd', 'Nash St', 'Douglas St', 'Aviation Blvd', 'Inglewood Ave', 'Hawthorne Blvd', 'Prairie Ave', 'Crenshaw Blvd'] },
@@ -111,6 +113,7 @@ function genericPlan(map: MapLike): CityPlan {
     freeway: fwy && rows >= 5 ? { row: fwy.row, y: 8, width: 26, name: fwy.name, bridgeName: fwy.bridge } : null,
     ramps: fwy && rows >= 5 ? fwy.ramps.filter(c => c > 0 && c < cols).map(col => ({ col, toRow: fwy.row + 2, overRow: fwy.row + 1, name: fwy.name + ' ramps' })) : [],
     mall: null, tunnel: null, circles: [],
+    airport: CITY_AIRPORTS[map.id || ''] && cols >= 6 ? { col: 3, name: CITY_AIRPORTS[map.id || ''], road: 'Airport Rd', drive: 'Terminal Dr' } : null,
     bridges: (map.river?.bridges || []).map(row => ({ row, name: rowN[row % rowN.length] + ' Bridge' })),
     riverwalk: null, removed: [],
     colName: i => (names && names.cols[i]) || ord(i + 1) + ' St', rowName: j => rowN[j % rowN.length],
