@@ -103,13 +103,28 @@ export function hire(cid: string, mode: Person['mode']) {
 export function joinHooks(c: Person) { bringContacts(c); itJoin(c); lifeJoin(c); }
 /** Off-boarding for anyone who leaves outside fire()/quits: IT access revoked, exit case opened (report bug 6). */
 export function offboard(e: Person, why = '') { itLeave(e); lifeLeave(e, 'resign', why); }
-export function fire(eid: string) {
-  const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return;
+/** How you handle letting someone go. Kind is the default; generous costs more and stings less; cold is cheap and stings more. */
+export const FIRE_STYLES = {
+  kind: { label: 'Tell them straight, with respect', weeks: 0, hit: 3 },
+  generous: { label: 'Be generous: four extra weeks and a reference', weeks: 4, hit: 1 },
+  cold: { label: 'Keep it short: badge, laptop, door', weeks: -1, hit: 6 },
+} as const;
+export function fireOutcome(eid: string, style: keyof typeof FIRE_STYLES = 'kind') {
+  const e = G.S.employees.find(x => x.id === eid); if (!e) return null;
+  const st = FIRE_STYLES[style] || FIRE_STYLES.kind, weeks = Math.max(1, B.people.severanceWeeks + st.weeks);
+  return { weeks, sev: Math.round(e.salary / 52 * weeks), hit: st.hit };
+}
+export function fire(eid: string, style: keyof typeof FIRE_STYLES = 'kind') {
+  const S = G.S, e = S.employees.find(x => x.id === eid); if (!e) return '';
+  const o = fireOutcome(eid, style)!;
   S.employees = S.employees.filter(x => x.id !== eid); itLeave(e); lifeLeave(e, 'fire');
-  const sev = Math.round(e.salary / 52 * B.people.severanceWeeks);
-  post(S, { d: S.day, a: 'severance', pl: -sev, cash: -sev, m: 'Severance: ' + e.name });
-  S.employees.forEach(o => o.morale = clamp(o.morale - 3, 0, 100));
-  log(`You let ${e.name} go with ${B.people.severanceWeeks} weeks severance.`, 'bad');
+  post(S, { d: S.day, a: 'severance', pl: -o.sev, cash: -o.sev, m: 'Severance: ' + e.name });
+  S.employees.forEach(x => x.morale = clamp(x.morale - o.hit, 0, 100));
+  let tail = '';
+  if (style === 'generous') { S.contacts += 1; tail = ` ${e.name.split(' ')[0]} thanked you and promised to send people your way.`; }
+  if (style === 'cold' && G.rng.next() < 0.25) { S.rep = Math.max(0, S.rep - 1); tail = ` ${e.name.split(' ')[0]} posted about it online. Reputation -1.`; }
+  const msg = `You let ${e.name} go with ${o.weeks} weeks severance (${money(o.sev)}).${style === 'cold' ? ' The office went quiet for the rest of the day.' : ''}${tail}`;
+  log(msg, 'bad'); return msg;
 }
 export function setAssign(eid: string, a: string) { staffChanged(); const e = G.S.employees.find(x => x.id === eid); if (e) { e.assign = a; if ((e as any).split === a.slice(2) || !a.startsWith('c:')) delete (e as any).split; } }
 /** Put someone half-time on a second contract (or '' to undo). Only for people already on a contract. */

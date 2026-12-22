@@ -354,6 +354,26 @@ function showDialog (d) {
   box.hidden = false; setTimeout(() => $('#dlgChoices button').focus(), 0);
 };
 // a funny office moment waiting for your call: shown when nothing else is on screen
+/** Letting someone go is a short conversation with three ways to handle it (uses the office-moment modal). */
+function showFire(eid) {
+  const e = G.S.employees.find(x => x.id === eid); if (!e) return;
+  const box = $('#quirk'), kick = box.querySelector('.qkkicker'), k0 = kick.textContent;
+  kick.textContent = 'A hard conversation'; $('#qkTitle').textContent = `Letting ${e.name} go`; $('#qkRole').textContent = A.titleOf(e);
+  $('#qkText').textContent = `${e.name.split(' ')[0]} sits down across from you. ${e.morale < 45 ? 'They look like they saw this coming.' : 'They have no idea what this is about.'} How do you handle it?`;
+  const cv = $('#qkFace'); cv.hidden = !e.look; if (e.look) spritePortrait(cv, e.look, { bg: '#dfe6ee' });
+  const notes = { kind: 'Everyone else takes a small morale hit (-3).', generous: 'Costs more. The team barely flinches (-1), and they will send people your way.', cold: 'Cheapest. The office notices (-6), and they may vent online.' };
+  $('#qkChoices').innerHTML = Object.entries(A.FIRE_STYLES).map(([k, v]) => { const o = A.fireOutcome(eid, k); return `<button data-i="${k}"><b>${esc(v.label)}</b><small>${o.weeks} weeks severance, ${A.money(o.sev)}. ${notes[k]}</small></button>`; }).join('') + '<button class="later" data-i="x">Not yet</button>';
+  const close = () => { box.hidden = true; kick.textContent = k0; afterAction(); };
+  $('#qkChoices').onclick = ev => {
+    const b = ev.target.closest('[data-i]'); if (!b) return;
+    if (b.dataset.i === 'x' || b.dataset.i === 'ok') { close(); return; }
+    const err = A.adminTask('Letting someone go', 8, 1); if (err) { A.toast(err, 'bad'); close(); return; }
+    const r = A.fire(eid, b.dataset.i); sfx('bad');
+    $('#qkText').textContent = r; $('#qkChoices').innerHTML = '<button data-i="ok"><b>Back to work</b></button>'; $('#qkChoices button').focus();
+  };
+  box.hidden = false; setTimeout(() => $('#qkChoices button').focus(), 0);
+}
+(globalThis as any).__showFire = showFire;
 function showQuirk() {
   const v = A.quirkView(); if (!v) return;
   if (W.dialogOpen || MG.open || !$('#event').hidden) { setTimeout(showQuirk, 1500); return; }
