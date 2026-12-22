@@ -4,6 +4,9 @@
 // A texture covers `cols` bays x `rows` floors; buildings map one bay / one floor to one cell, so windows
 // always land whole on a face. Materials made here share one shader patch (lit windows that vary per window).
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { facadeStage, atlasStage, envSkyMaterial } from '../gpu/windows';
+import { pmremFor } from '../gpu/renderer';
 import { weather } from './weathering';
 import { SHOPS, CARD_COLS, CARD_ROWS, LOBBY_CARD, drawShop, shopAtlas } from './shops';
 
@@ -533,13 +536,14 @@ export function facadeMaterial(name: string, env: THREE.Texture | null, litShare
   const grid = new THREE.Vector2(f.cols, f.rows);
   if (st.kind !== 'plain') {
     const share = { value: litShare }, mode = { value: windowMode(name) }, interior = { value: mode.value > 2.5 ? shopAtlas() : interiorAtlas() };
-    m.onBeforeCompile = (sh) => {
+    if (GPU.on) facadeStage(m, { grid, lit: litShare, mode: mode.value, interior: interior.value, cols: CARD_COLS, rows: CARD_ROWS, lobby: LOBBY_CARD });
+    else m.onBeforeCompile = (sh) => {
       sh.uniforms.uGrid = { value: grid }; sh.uniforms.uLit = share; sh.uniforms.uMode = mode; sh.uniforms.uInterior = interior;
       sh.fragmentShader = 'uniform vec2 uGrid; uniform float uLit; uniform float uMode; uniform sampler2D uInterior;\n' + hashGLSL + sh.fragmentShader.replace('#include <emissivemap_fragment>', INTERIOR_GLSL);
     };
-    m.customProgramCacheKey = () => 'facade';
-    weather(m, 'wall', { facade: true, brick: st.mat === 'brick' });
-  } else weather(m, name === 'roof' || name === 'roof_tile' || name === 'slate' || name === 'copper' ? 'trim' : 'wall', { brick: st.mat === 'brick' });
+    if (!GPU.on) m.customProgramCacheKey = () => 'facade';
+    weather(m, 'wall', { facade: true, brick: st.mat === 'brick' }, ':' + name + litShare);
+  } else weather(m, name === 'roof' || name === 'roof_tile' || name === 'slate' || name === 'copper' ? 'trim' : 'wall', { brick: st.mat === 'brick' }, st.mat === 'brick' ? ':' + name : '');
   matCache.set(key, m); return m;
 }
 const plainCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -566,7 +570,7 @@ export function cityEnv(renderer: THREE.WebGLRenderer): THREE.Texture | null {
   let envTex: THREE.Texture | null = null;
   try {
     const sc = new THREE.Scene();
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), GPU.on ? envSkyMaterial() : new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec3 vP; void main(){ float y = vP.y;
         vec3 top = vec3(0.32, 0.5, 0.78), hor = vec3(0.86, 0.9, 0.94), gnd = vec3(0.24, 0.24, 0.23);
@@ -580,7 +584,7 @@ export function cityEnv(renderer: THREE.WebGLRenderer): THREE.Texture | null {
       const a = r() * Math.PI * 2, d = 40 + r() * 30, h = 4 + r() * r() * 30, w = 4 + r() * 10;
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), k % 3 ? bm : bm2); b.position.set(Math.cos(a) * d, h / 2 - 3, Math.sin(a) * d); b.lookAt(0, h / 2 - 3, 0); sc.add(b);
     }
-    const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(sc, 0.02).texture; pm.dispose();
+    const pm = pmremFor(renderer); envTex = pm.fromScene(sc, 0.02).texture; pm.dispose();
   } catch { envTex = null; }
   envs.set(renderer, envTex); return envTex;
 }
@@ -638,6 +642,7 @@ export function buildAtlas(keys: string[], mat: (key: string) => THREE.Material,
   const material = new THREE.MeshStandardMaterial({ map, roughnessMap: data, metalnessMap: data, emissiveMap: data, roughness: 1, metalness: 1, vertexColors: true,
     emissive: '#ffffff', emissiveIntensity: 0, envMap: env, envMapIntensity: 1 });
   const uIn = { value: (CELL - PAD * 2) / S }, uPad = { value: PAD / S }, uMax = { value: 12 / S };
+  if (GPU.on) { atlasStage(material, uIn.value, uPad.value, uMax.value); return { map, data, cell, material }; }
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uIn, uPad, uMax });
     sh.vertexShader = 'attribute vec4 aAtl; attribute float aLit; varying vec4 vAtl; varying float vLitA;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vAtl = aAtl; vLitA = aLit;');

@@ -6,6 +6,10 @@
 // monuments. It also patches every standard material once with three cheap terms the weather module drives:
 // snow on up-facing surfaces, wet ground, and the monument floodlights.
 import * as THREE from 'three';
+import { atmosphereStage, SUN } from '../gpu/stages';
+import { skyMaterial, haloMaterial } from '../gpu/effects';
+import { pmremFor, nextFrame, Post } from '../gpu/renderer';
+import { GPU } from '../gpu/core';
 import { G, gameDate } from '../../api';
 import type { City3D } from '../city3d';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -93,6 +97,7 @@ export function patchMaterial(m: THREE.Material) {
   const sm = m as THREE.MeshStandardMaterial;
   if (!sm.isMeshStandardMaterial || sm.userData.atm) return;
   sm.userData.atm = 1;
+  if (GPU.on) { atmosphereStage(sm); return; }
   const prev = sm.onBeforeCompile, k0 = sm.customProgramCacheKey();
   sm.onBeforeCompile = function (this: any, sh: any, r: any) {
     prev.call(this, sh, r);
@@ -208,6 +213,7 @@ export class Sky {
       uStars: { value: 0 }, uSunVis: { value: 1 },
     };
     this.mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false });
+    if (GPU.on) this.mat = skyMaterial(this.mat);
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), this.mat);
     this.dome.frustumCulled = false; this.dome.renderOrder = -1000; this.dome.userData.noAtm = true; this.dome.name = 'sky';
     scene.add(this.dome);
@@ -216,7 +222,7 @@ export class Sky {
     const envDome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), this.mat); this.envScene.add(envDome);
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(390, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3e3d3a' })); gnd.position.y = -2; this.envScene.add(gnd);
     this.envGround = gnd.material as THREE.MeshBasicMaterial;
-    try { this.pmrem = new THREE.PMREMGenerator(r); } catch { this.pmrem = null; }
+    try { this.pmrem = pmremFor(r); } catch { this.pmrem = null; }
     this.lamps(); this.floods();
     patchScene(scene);
     // patch what other modules add later (cars, people) before its first compile; a slow rescan catches the rest
@@ -275,6 +281,7 @@ export class Sky {
           #include <colorspace_fragment>
         }`,
     });
+    if (GPU.on) this.haloMat = haloMaterial(this.haloMat);
     this.halo = new THREE.Mesh(geo, this.haloMat); this.halo.frustumCulled = false; this.halo.renderOrder = 3; this.halo.userData.noAtm = true; this.halo.name = 'lamp-halos';
     c3.scene.add(this.halo);
   }
@@ -338,6 +345,7 @@ export class Sky {
     const L = useMoon ? this.moonDir : this.sunDir, ld = new THREE.Vector3().copy(L); if (ld.y < 0.1) { ld.y = 0.1; ld.normalize(); }
     const f = c3.focus(), fy = c3.carY || 0;
     sun.position.set(f.x + ld.x * 250, fy + ld.y * 250, f.z + ld.z * 250); sun.target.position.set(f.x, fy, f.z); sun.target.updateMatrixWorld();
+    SUN.dir.value.copy(ld); SUN.col.value.copy(sun.color).multiplyScalar(sun.intensity);
     (c3 as any).sunAz = Math.atan2(L.z, L.x);
     // ambient: sky above, ground below
     const hemi = c3.hemi;
@@ -375,8 +383,8 @@ export class Sky {
     // street lighting
     const lm = c3.lampMat; if (lm) lm.emissiveIntensity = lights * 3.2;
     if (this.ledMat) this.ledMat.emissiveIntensity = lights * 3.6;
-    if (c3.poolMat) c3.poolMat.opacity = lights * (0.7 + 0.35 * w.rain) * (this.composer && this.bloomOn ? 0.5 : 1);
-    if (this.composer && this.bloomOn && c3.beam) (c3.beam.material as THREE.MeshBasicMaterial).opacity *= 0.4; // linear blending in the bloom path is stronger
+    if (c3.poolMat) c3.poolMat.opacity = lights * (0.7 + 0.35 * w.rain) * (GPU.on || (this.composer && this.bloomOn) ? 0.5 : 1); // the new renderer always blends in linear light
+    if ((GPU.on || (this.composer && this.bloomOn)) && c3.beam) (c3.beam.material as THREE.MeshBasicMaterial).opacity *= 0.4; // linear blending in the bloom path is stronger
     if (this.haloMat) { this.haloMat.uniforms.uI.value = lights * (0.55 + dark * 0.25); this.haloMat.uniforms.uWet.value = w.rain; }
     // lit windows at night; plain facades (roofs, storefront render) carry a white emissive with no window mask: keep them dark
     for (const m of c3.winMats) m.emissiveIntensity = m.emissiveMap || !m.map ? Math.max(lights, night) * 1.4 : 0;
@@ -397,8 +405,10 @@ export class Sky {
   render() {
     const c3 = this.c3;
     this.bloomOn = postOn() && c3.q.level <= 3;
+    if (GPU.on) nextFrame(c3.renderer);
     if (!this.bloomOn) return false;
     const r = c3.renderer, cv = r.domElement, w = cv.width, h = cv.height;
+    if (GPU.on) return this.renderGPU();
     const ao = c3.q.level <= 1, key = ao ? gfxLevel() : 'no';
     if (!this.composer || this.postKey !== key) {
       try {
@@ -426,6 +436,19 @@ export class Sky {
     u.uTint.value.setRGB(1 + 0.05 * warm - 0.03 * n, 1 + 0.01 * warm - 0.01 * n, 1 - 0.05 * warm + 0.05 * n);
     u.uSat.value = 1.07 - 0.1 * n; u.uVig.value = 0.22 + 0.12 * n;
     C.cp.render(); return true;
+  }
+  /** The same post chain on the new renderer, with temporal edge smoothing in place of MSAA. */
+  renderGPU() {
+    const c3 = this.c3, hi = gfxLevel() === 'high', ao = c3.q.level <= 1 ? (hi ? 'full' : 'half') : null, key = 'gpu' + ao;
+    if (!this.composer || this.postKey !== key) {
+      this.composer?.dispose();
+      try { this.composer = new Post(c3.renderer, c3.scene, c3.cam, { ao, taa: true }); this.postKey = key; }
+      catch (e) { console.warn('post effects unavailable', e); this.composer = null; return false; }
+    }
+    const P = this.composer as Post, n = this.lightsOn, warm = (this as any).warmth ?? 0;
+    P.bloom.strength.value = 0.12 + 0.32 * n;
+    P.tint.value.setRGB(1 + 0.05 * warm - 0.03 * n, 1 + 0.01 * warm - 0.01 * n, 1 - 0.05 * warm + 0.05 * n); P.sat.value = 1.07 - 0.1 * n; P.vig.value = 0.22 + 0.12 * n;
+    P.render(); return true;
   }
   riverNear(x: number) { const r = this.c3.net && this.c3.net.riverX; if (!r) return 0; const d = x < r[0] ? r[0] - x : x > r[1] ? x - r[1] : 0; return 1 - sm(40, 220, d); }
   /** Re-render the image-based light from the sky when the hour or weather moved enough (a few ms). */

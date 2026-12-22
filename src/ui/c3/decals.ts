@@ -4,6 +4,8 @@
 // calls for the whole city). Density follows district wealth: poor blocks get more grime and tags, rich blocks
 // stay clean. Decals take the wet-weather patch from weathering.ts and fade out with distance.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { decalStage } from '../gpu/stages';
 import { weather, type SurfHost } from './weathering';
 
 const N = 8, CELL = 128, PAD = 5;   // 8 x 8 cells of 128 px
@@ -233,12 +235,13 @@ export class Decals {
     const cell = new Float32Array(list.length * 2);
     const mat = new THREE.MeshStandardMaterial({ map: decalAtlas(), transparent: true, depthWrite: false, roughness: 0.85, metalness: 0,
       polygonOffset: true, polygonOffsetFactor: wall ? -2 : -3, polygonOffsetUnits: wall ? -2 : -3 });
-    mat.onBeforeCompile = (sh) => {
+    if (GPU.on) decalStage(mat, N);
+    else mat.onBeforeCompile = (sh) => {
       sh.vertexShader = 'attribute vec2 aCell;\nvarying float vDecalA;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
         vMapUv = (uv + vec2(mod(aCell.x, ${N}.0), ${N - 1}.0 - floor(aCell.x / ${N}.0))) / ${N}.0; vDecalA = aCell.y;`);
       sh.fragmentShader = 'varying float vDecalA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vDecalA;');
     };
-    mat.customProgramCacheKey = () => 'decal';
+    if (!GPU.on) mat.customProgramCacheKey = () => 'decal';
     weather(mat, 'decal');
     const m = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     list.forEach((it, k) => {

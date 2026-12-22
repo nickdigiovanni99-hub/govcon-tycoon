@@ -2,6 +2,8 @@
 // (art/trees.mjs, with ez-tree) and stored in assets/pbr/trees.json; oaks and ashes, two shapes each. Near trees
 // draw in full, far ones and shadows use a light crown. Seasons (seasons.ts) recolour and thin the leaves.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { leafStage } from '../gpu/stages';
 import { addInstances, type InstanceSet, type InstOpts } from './instancer';
 import { registerTrees } from './treehide';
 import { seasonalFoliage } from './seasons';
@@ -38,6 +40,7 @@ export const LEAF_NIGHT = { value: 0 };
 const wind = { value: 0 };
 /** Leaves and thin limbs sway a little; leaves also let some light through from behind. */
 function foliage(m: THREE.MeshStandardMaterial) {
+  if (GPU.on) { leafStage(m, wind, LEAF_NIGHT); return; }
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = wind; sh.uniforms.uLeafNight = LEAF_NIGHT;
     sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -72,7 +75,7 @@ export async function streetTrees(root: THREE.Object3D, spots: TreeSpot[]): Prom
   const leaves = {} as Record<Variant['leaf'], THREE.MeshStandardMaterial>;
   await Promise.all((['oak', 'ash'] as const).map(async name => {
     const map = await pbrTexture('leaf_' + name, true);
-    const m = leaves[name] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.62, alphaTest: 0.42, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+    const m = leaves[name] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.95, alphaTest: 0.42, side: THREE.DoubleSide, envMapIntensity: 0.5 });
     foliage(m); seasonalFoliage(m, true);
   }));
   const shade: InstOpts = { castShadow: true, shadowDist: () => gfx().treeShadow, parent: root };

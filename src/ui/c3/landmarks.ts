@@ -4,6 +4,8 @@
 // station, a gothic cathedral. Everything is merged through the Buildings batcher; trees are instanced
 // per species with a little wind sway in the vertex shader.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { windStage } from '../gpu/stages';
 import { Buildings, rng, onFrame, type Box, type V3 } from './buildings';
 import { STYLES } from './facade';
 import { addInstances } from './instancer';
@@ -144,6 +146,7 @@ export class Trees {
   build(scene: THREE.Scene, colliders: Box[]) {
     const T = groundTex(), uTime = { value: 0 }, r = rng(4321);
     const wind = (m: THREE.Material, amt: number) => {
+      if (GPU.on) { windStage(m, uTime, amt); return; }
       m.onBeforeCompile = sh => {
         sh.uniforms.uTime = uTime;
         sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

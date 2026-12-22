@@ -14,6 +14,8 @@ import { Decals } from './decals';
 import { Wet } from './wet';
 import { cityEnv } from './facade';
 import { pbrTexture } from './pbr';
+import { GPU } from '../gpu/core';
+import { weatherStage } from '../gpu/surface';
 
 /** ground materials that get the city sky as their environment (set by Surfaces) */
 const GROUND: THREE.MeshStandardMaterial[] = [];
@@ -23,7 +25,7 @@ export const MAX_LAMPS = 12;
 
 const flat = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t as THREE.Texture; };
 /** Scanned brick, laid on brick walls in world space (1.5 m tile): grey relief that multiplies the wall's own colour. */
-const BRICK = { uBrickC: { value: flat(128, 128, 128) }, uBrickN: { value: flat(128, 128, 255) } };
+export const BRICK = { uBrickC: { value: flat(128, 128, 128) }, uBrickN: { value: flat(128, 128, 255) } };
 let brickAsked = false;
 function loadBrick() {
   if (brickAsked) return; brickAsked = true;
@@ -223,11 +225,12 @@ function roughGLSL(kind: SurfKind) {
  * Patch a material with the weathering for `kind`. Safe to call more than once; chains any existing
  * onBeforeCompile (the facade's lit windows) and keeps program sharing via the cache key.
  */
-export function weather<T extends THREE.Material>(m: T, kind: SurfKind, opts: { facade?: boolean; brick?: boolean } = {}): T {
+export function weather<T extends THREE.Material>(m: T, kind: SurfKind, opts: { facade?: boolean; brick?: boolean } = {}, id = ''): T {
   const ud = m.userData as any; if (ud.surf) return m; ud.surf = kind;
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   const ground = kind === 'asphalt' || kind === 'walk' || kind === 'kerb' || kind === 'paint' || kind === 'decal';
   if (opts.brick) loadBrick();
+  if (GPU.on) { weatherStage(m, kind, opts, id); if (ground && (m as any).isMeshStandardMaterial) GROUND.push(m as any); return m; }
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, SURF);

@@ -1,6 +1,7 @@
 // @ts-nocheck
 // GovCon Tycoon: the drivable D.C. map. The ground (roads, water, parks) is painted on the canvas
 // in cached chunks; buildings, landmarks, trees and cars are Blender sprites from assets/city.
+import { startGPU } from './gpu/renderer';
 import { benchRunning } from './c3/bench';
 import * as A from '../api';
 import { sfx, audioTick, footstep } from './audio';
@@ -410,6 +411,7 @@ let C3 = null, C3city = null;
 export function use3d() { if (C.no3d) return false; try { return localStorage.getItem('govcon-3d') !== '0'; } catch { return true; } }
 export function set3d(on) { try { localStorage.setItem('govcon-3d', on ? '1' : '0'); } catch {} C.no3d = false; if (!on) hide3d(); }
 export function hide3d() { const cv = document.getElementById('world3d'); if (cv) cv.style.display = 'none'; }
+{ const w = document.getElementById('world'); if (w) startGPU(w); } // [gpu] the new renderer starts asynchronously, long before anyone reaches the city
 function get3d() {
   const id = G.S.city || 'dc';
   if (C3 && C3city === id) return C3;

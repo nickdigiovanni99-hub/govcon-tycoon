@@ -25,6 +25,7 @@ import { CITY, cityTarget, cityZoom, unreachablePlaces, useCity, cityLoading, us
 import { initHudTips } from './hudtips';
 import { osKey } from './os';
 import { gfxLevel, setGfx, postOn, setPost } from './c3/gfx';
+import { gpuChosen, chooseGPU } from './gpu/core';
 import { VIEWS, holdView, runBench, benchText } from './c3/bench';
 import { showReveal } from './reveal';
 import { xpFly, levelBurst } from './juice';
@@ -411,6 +412,9 @@ soundLabel();
 $('#mSound').onclick = () => { setSound(!soundOn()); soundLabel(); };
 const c3Label = () => { $('#m3d').textContent = use3d() ? '3D graphics: on' : '3D graphics: off (classic 2D)'; };
 $('#m3d').onclick = () => { set3d(!use3d()); c3Label(); if (G.S?.scene === 'city') enterScene('city'); }; c3Label();
+// [gpu] the new renderer is chosen when the page loads, so switching saves and reloads
+$('#mGpu').textContent = `New renderer (preview): ${gpuChosen() ? 'on' : 'off'}`;
+$('#mGpu').onclick = () => { if (gameOn && !A.save()) { toast('Could not save, so the renderer was not changed', 'bad'); return; } chooseGPU(!gpuChosen()); location.reload(); };
 // graphics preset for the 3D city (Low / Medium / High), saved in localStorage 'govcon-gfx'; the city applies it live
 // speed test: fixed views of the 3D city at the current preset, with a result the player can copy
 $('#mBench').onclick = async () => {

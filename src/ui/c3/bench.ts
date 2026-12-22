@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { City3D } from '../city3d';
 import { gfxLevel, postOn } from './gfx';
+import { backendName } from '../gpu/renderer';
 
 export interface View { id: string; label: string; hour: number; pos: [number, number, number]; look: [number, number, number]; rain?: number }
 /** Metres in the D.C. map; hour is game time. */
@@ -25,9 +26,11 @@ export function holdView(c3: City3D, v: View): () => void {
 }
 
 export interface ViewResult { id: string; label: string; fps: number; low: number; calls: number; tris: number }
-export interface BenchResult { gpu: string; level: string; post: boolean; width: number; height: number; views: ViewResult[]; date: string }
+export interface BenchResult { gpu: string; api: string; level: string; post: boolean; width: number; height: number; views: ViewResult[]; date: string }
 export function gpuName(r: THREE.WebGLRenderer): string {
-  const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  const b = (r as any).backend, info = b?.device?.adapterInfo;
+  if (b?.isWebGPUBackend) return [info?.vendor, info?.architecture, info?.description].filter(Boolean).join(' ') || 'WebGPU device';
+  const gl = r.getContext() as WebGL2RenderingContext, x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 }
 
 let running = false;
@@ -53,10 +56,10 @@ export async function runBench(c3: City3D, onStep: (label: string, k: number, n:
         out.push({ id: v.id, label: v.label, fps: t.length ? 1000 / mean : 0, low: t.length ? 1000 / slow : 0, calls: info.render.calls, tris: info.render.triangles });
       } finally { back(); }
     }
-    return { gpu: gpuName(r), level: gfxLevel(), post: postOn(), width: r.domElement.width, height: r.domElement.height, views: out, date: new Date().toISOString().slice(0, 10) };
+    return { gpu: gpuName(r), api: backendName(r), level: gfxLevel(), post: postOn(), width: r.domElement.width, height: r.domElement.height, views: out, date: new Date().toISOString().slice(0, 10) };
   } finally { c.adapt = adapt; c.q.level = level; c.q.n = c.q.sum = 0; c.applyStep(); info.autoReset = auto; running = false; }
 }
 export function benchText(b: BenchResult): string {
-  return [`Graphics: ${b.level}, post effects ${b.post ? 'on' : 'off'}, ${b.width} x ${b.height}`, `GPU: ${b.gpu}`,
+  return [`Graphics: ${b.level}, post effects ${b.post ? 'on' : 'off'}, ${b.width} x ${b.height}`, `Renderer: ${b.api}`, `GPU: ${b.gpu}`,
     ...b.views.map(v => `${v.label}: ${v.fps.toFixed(0)} fps, slowest ${v.low.toFixed(0)} (${v.calls} draws, ${(v.tris / 1e6).toFixed(1)}M triangles)`)].join('\n');
 }

@@ -15,9 +15,11 @@
 Known leftovers: a faint dotted seam about 1.9 m up some ground-floor walls (it was there before; probably a T-junction in the wall mesh), handled in Phase 4. Lit offices and homes keep their old interior cards until Phase 4.
 
 ## Phase 1: renderer
-- [ ] three r170 to r188; shader patches (`weathering`, `facade`, `seasons`, `sky` atmosphere, `trees3d`) rewritten in TSL
-- [ ] WebGPURenderer with WebGL 2 fallback, compared against the fixed views
-- [ ] Cascaded shadows, physically based sky light, temporal anti-aliasing
+- [x] three r170 to r188; shader patches (`weathering`, `facade`, `seasons`, `sky` atmosphere, `trees3d`) rewritten in TSL
+- [x] WebGPURenderer with WebGL 2 fallback, compared against the fixed views
+- [x] Cascaded shadows, contact shading, bloom, temporal anti-aliasing
+- [ ] Physically based sky light (moved to the proof scene, where the look is set)
+- [ ] Interiors on the new renderer (they still draw with WebGLRenderer; done with the proof office)
 
 ## Phase 2: proof scene, then stop for approval
 - [ ] One downtown block and one office at final quality. Nothing rolls out before the owner approves the look.

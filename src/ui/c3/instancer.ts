@@ -24,6 +24,8 @@
 //                                               hide things that should not cast, then restore in `after`
 // Host side: updateInstances(scene, cam, focus) once per frame, and installShadowHooks(renderer, scene) once.
 import * as THREE from 'three';
+import { GPU } from '../gpu/core';
+import { hookShadowPass } from '../gpu/renderer';
 import { gfx } from './gfx';
 
 export interface InstOpts {
@@ -144,7 +146,14 @@ export function updateInstances(scene: THREE.Object3D, cam: THREE.Camera, focus:
 /** Host: wrap the renderer's shadow pass so registered hooks can swap casters in and out. */
 export function installShadowHooks(renderer: THREE.WebGLRenderer, scene: THREE.Object3D) {
   const sm = renderer.shadowMap as any; if (sm.__hooked) { sm.__scene = scene; return; }
-  const orig = sm.render.bind(sm); sm.__hooked = true; sm.__scene = scene;
+  sm.__hooked = true; sm.__scene = scene;
+  if (GPU.on) {
+    hookShadowPass(renderer, () => sm.__scene,
+      () => { const s = state(sm.__scene); for (const set of s.sets) set.shadowBefore(); for (const h of s.shadow) h.before(); },
+      () => { const s = state(sm.__scene); for (const h of s.shadow) h.after(); for (const set of s.sets) set.shadowAfter(); });
+    return;
+  }
+  const orig = sm.render.bind(sm);
   sm.render = (lights: any, sc: any, cam: any) => {
     const s = states.get(sm.__scene); if (!s || sc !== sm.__scene || !sm.enabled) return orig(lights, sc, cam);
     for (const set of s.sets) set.shadowBefore();
