@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { atmosphereStage, SUN } from '../gpu/stages';
 import { skyMaterial, haloMaterial } from '../gpu/effects';
-import { pmremFor, Post } from '../gpu/renderer';
+import { pmremFor, nextFrame, Post } from '../gpu/renderer';
 import { GPU } from '../gpu/core';
 import { G, gameDate } from '../../api';
 import type { City3D } from '../city3d';
@@ -383,8 +383,8 @@ export class Sky {
     // street lighting
     const lm = c3.lampMat; if (lm) lm.emissiveIntensity = lights * 3.2;
     if (this.ledMat) this.ledMat.emissiveIntensity = lights * 3.6;
-    if (c3.poolMat) c3.poolMat.opacity = lights * (0.7 + 0.35 * w.rain) * (this.composer && this.bloomOn ? 0.5 : 1);
-    if (this.composer && this.bloomOn && c3.beam) (c3.beam.material as THREE.MeshBasicMaterial).opacity *= 0.4; // linear blending in the bloom path is stronger
+    if (c3.poolMat) c3.poolMat.opacity = lights * (0.7 + 0.35 * w.rain) * (GPU.on || (this.composer && this.bloomOn) ? 0.5 : 1); // the new renderer always blends in linear light
+    if ((GPU.on || (this.composer && this.bloomOn)) && c3.beam) (c3.beam.material as THREE.MeshBasicMaterial).opacity *= 0.4; // linear blending in the bloom path is stronger
     if (this.haloMat) { this.haloMat.uniforms.uI.value = lights * (0.55 + dark * 0.25); this.haloMat.uniforms.uWet.value = w.rain; }
     // lit windows at night; plain facades (roofs, storefront render) carry a white emissive with no window mask: keep them dark
     for (const m of c3.winMats) m.emissiveIntensity = m.emissiveMap || !m.map ? Math.max(lights, night) * 1.4 : 0;
@@ -405,6 +405,7 @@ export class Sky {
   render() {
     const c3 = this.c3;
     this.bloomOn = postOn() && c3.q.level <= 3;
+    if (GPU.on) nextFrame(c3.renderer);
     if (!this.bloomOn) return false;
     const r = c3.renderer, cv = r.domElement, w = cv.width, h = cv.height;
     if (GPU.on) return this.renderGPU();

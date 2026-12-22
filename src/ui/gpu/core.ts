@@ -109,6 +109,7 @@ export function shaderNode(sm: THREE.ShaderMaterial, build: (U: Record<string, a
   for (const k in sm.uniforms) { const v = sm.uniforms[k].value; if (v && v.isTexture) U[k] = v; else U[k] = u(sm.uniforms[k]); }
   for (const k of ['side', 'transparent', 'depthWrite', 'depthTest', 'blending', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits'] as const) m[k] = sm[k];
   const r = build(U); if (r.vertex) m.vertexNode = r.vertex; if (r.position) m.positionNode = r.position;
-  m.fragmentNode = r.color; m.fog = false; m.lights = false; m.uniforms = sm.uniforms; m.name = sm.name; sm.dispose();
+  m.colorNode = r.color; if (sm.transparent) m.mrtNode = T.mrt({ velocity: T.vec4(0), normal: T.vec4(0) }); // see-through effects leave the motion and shape of what is behind them
+  m.fog = false; m.lights = false; m.uniforms = sm.uniforms; m.name = sm.name; sm.dispose();
   return m;
 }

@@ -5,6 +5,7 @@ import { WebGPURenderer, PMREMGenerator, RenderPipeline } from 'three/webgpu';
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
+import { CSMShadowNode } from 'three/examples/jsm/csm/CSMShadowNode.js';
 import { T, u, GPU, CityMaterial } from './core';
 
 let city: any = null;
@@ -26,6 +27,8 @@ export function cityRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
 }
 export const releaseRenderer = (r: THREE.WebGLRenderer) => { if ((r as any) !== city) r.dispose(); };
 export const pmremFor = (r: THREE.WebGLRenderer): THREE.PMREMGenerator => (r as any).isWebGPURenderer ? new PMREMGenerator(r as any) as any : new THREE.PMREMGenerator(r);
+/** Start a new frame: shadow maps and post passes run once per frame, and the city may draw outside the browser's animation loop (the speed test does). */
+export const nextFrame = (r: any) => { r._nodes?.nodeFrame?.update(); };
 /** Which API is really in use, for the speed test. */
 export function backendName(r: THREE.WebGLRenderer): string { const b = (r as any).backend; return !b ? 'WebGL (old renderer)' : b.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
 
@@ -35,6 +38,29 @@ export function hookShadowPass(r: any, scene: () => THREE.Object3D, before: () =
   r.render = (sc: any, cam: any) => { if (sc !== scene() || !cam.isOrthographicCamera) return orig(sc, cam); before(); try { return orig(sc, cam); } finally { after(); } };
 }
 
+/**
+ * The sun's shadow in slices that grow with distance: about a centimetre per texel around the player, coarser far down
+ * the street, so near shadows are crisp and far ones still exist. The slice count is fixed per page load; `tune`
+ * applies a preset's map size and reach.
+ */
+export class SunCascades extends (CSMShadowNode as any as new (l: THREE.Light, o: any) => any) {
+  key = '';
+  constructor(light: THREE.DirectionalLight, cascades: number) {
+    super(light, { cascades, maxFar: 200, mode: 'custom', lightMargin: 220, customSplitsCallback: (n: number, _near: number, _far: number, out: number[]) => { out.push(...(n === 3 ? [0.075, 0.28, 1] : n === 2 ? [0.2, 1] : [1])); } });
+    this.fade = n1(cascades); (light.shadow as any).shadowNode = this;
+  }
+  /** Offsets in proportion to each slice's texel, or near shadows would come away from the things that cast them. */
+  _updateShadowBounds() {
+    super._updateShadowBounds();
+    for (const l of this.lights) { const s = l.shadow, tx = (s.camera.right - s.camera.left) / s.mapSize.x; s.normalBias = Math.min(0.5, tx * 1.6); s.bias = -0.00015; }
+  }
+  tune(size: number, far: number, cam: THREE.PerspectiveCamera) {
+    const key = [size, far, cam.fov.toFixed(1), cam.aspect.toFixed(3)].join(); if (key === this.key || !this.mainFrustum) return; this.key = key;
+    this.maxFar = far; for (const l of this.lights) l.shadow.mapSize.set(size, size); this.updateFrustums();
+  }
+}
+const n1 = (n: number) => n > 1;
+
 export interface PostOpts { ao: 'full' | 'half' | null; taa: boolean }
 /** Scene, contact shading, bloom, tone mapping, then the colour grade in display space. */
 export class Post {
@@ -42,10 +68,10 @@ export class Post {
   constructor(r: any, scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: PostOpts) {
     const { pass, mrt, output, velocity, vec3, vec4, mix, dot, smoothstep, screenUV, renderOutput, clamp } = T;
     const sp = pass(scene, cam, { samples: o.taa ? 0 : 4 });
-    if (o.taa) sp.setMRT(mrt({ output, velocity }));
+    if (o.taa) sp.setMRT(mrt({ output, velocity, normal: T.packNormalToRGB(T.normalView) }));
     let c = sp.getTextureNode('output'); const depth = sp.getTextureNode('depth');
     if (o.ao && o.taa) {
-      const a = ao(depth, null as any, cam) as any; a.resolutionScale = o.ao === 'half' ? 0.5 : 1;
+      const nt = sp.getTextureNode('normal'), a = ao(depth, T.sample((p: any) => T.unpackRGBToNormal(nt.sample(p))), cam) as any; a.resolutionScale = o.ao === 'half' ? 0.5 : 1;
       a.radius.value = 1.2; a.distanceExponent.value = 1.4; a.thickness.value = 1; a.scale.value = 1.15; a.samples.value = o.ao === 'half' ? 8 : 16; a.useTemporalFiltering = true;
       c = vec4(c.rgb.mul(a.getTextureNode().r), c.a);
     }

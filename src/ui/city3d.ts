@@ -2,7 +2,8 @@
 // bridges, parks, street lights, a drivable car with a simple tire model, AI traffic and a chase camera.
 // The sim and desk know nothing about this module; it reads the same map data the 2D city used.
 import * as THREE from 'three';
-import { cityRenderer, releaseRenderer, pmremFor } from './gpu/renderer';
+import { GPU } from './gpu/core';
+import { cityRenderer, releaseRenderer, pmremFor, SunCascades } from './gpu/renderer';
 import { sfx } from './audio';
 import { G, gameDate, speedTicket } from '../api';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -96,6 +97,7 @@ export class City3D {
     const s = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     const sc = s.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.6;
     this.scene.add(s, s.target);
+    if (GPU.on) this.cascades = new SunCascades(s, gfxLevel() === 'low' ? 1 : 3);
     this.build();
     this.initPerf(); // [perf] presets, shadow pass hooks
     try { this.surf = new Surfaces(this); } catch (e) { console.warn('surfaces failed', e); } // [surfaces] weathering, decals, wet roads, steam
@@ -103,6 +105,7 @@ export class City3D {
     this.carSys = new CarSys(this); // [cars]
     this.base = opts.base || ''; this.loadCars(opts.car || 'sedan', opts.color || null, opts.traffic ?? 46).then(() => this.loadPeople(['rb_Business_Female_02', 'rb_Business_Female_03', 'rb_Business_Male_01', 'rb_Business_Male_02', 'rb_Business_Male_04', 'rb_Female_Adult_02', 'rb_Female_Adult_05', 'rb_Female_Adult_09', 'rb_Male_Adult_03', 'rb_Male_Adult_08', 'rb_Male_Adult_12'], opts.peds ?? (gfxLevel() === 'low' ? 80 : gfxLevel() === 'high' ? 140 : 110))).catch(e => console.warn('3D extras failed', e));
   }
+  cascades: SunCascades | null = null; // [gpu]
   surf: Surfaces | null = null; // [surfaces]
   carSys!: CarSys; sites: Sites | null = null; // [cars]
   // ---------- static city ----------
@@ -415,7 +418,7 @@ export class City3D {
   applyStep() {
     const p = gfx(), st = STEPS[this.q.level], s = this.sun, size = p.shadowMap ? Math.min(p.shadowMap, st.shadow) : 0;
     this.renderer.setPixelRatio(Math.min(p.pixelRatio, window.devicePixelRatio || 1, st.ratio));
-    if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); (s.shadow as any).map = null; } }
+    if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map && !GPU.on) { s.shadow.map.dispose(); (s.shadow as any).map = null; } }
     this.renderer.domElement.width = 0; // force a resize on the next frame
   }
   render(dt: number, hour: number) {
@@ -469,6 +472,7 @@ export class City3D {
   }
   /** The sun's shadow box sits a little ahead of the camera around the player, snapped to whole shadow texels so it does not shimmer. */
   placeSun() {
+    if (this.cascades) this.cascades.tune(Math.min(2048, gfx().shadowMap || 1024, STEPS[this.q.level].shadow), gfx().shadowBox * 3, this.cam); // [gpu]
     const p = gfx(), f = this.focus(), az = (this as any).sunAz || 0, off = new THREE.Vector3(Math.cos(az) * 120, 160, 90 + Math.sin(az) * 60);
     const fw = new THREE.Vector3(); this.cam.getWorldDirection(fw); fw.y = 0; if (fw.lengthSq() > 1e-6) fw.normalize();
     const c = new THREE.Vector3(f.x + fw.x * p.shadowBox * 0.4, this.st.y, f.z + fw.z * p.shadowBox * 0.4);
