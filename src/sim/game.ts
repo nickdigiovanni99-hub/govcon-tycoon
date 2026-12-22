@@ -1,3 +1,4 @@
+import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { renamePrimes } from '../config/content';
 import { LADDERS, fitLevel, titlesFor } from '../config/positions';
 import type { FnId } from '../config/content';
@@ -105,16 +106,20 @@ export function migrate(raw: any): GameState {
 }
 let saveWarned = 0;
 export function save() {
-  try { syncSeed(); localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); return true; }
+  try { syncSeed(); localStorage.setItem(SAVE_KEY, pack(JSON.stringify(G.S))); return true; }
   catch {
     if (G.S && G.S.day - saveWarned > 30) { saveWarned = G.S.day; toast('Autosave failed: browser storage is full. Clear an old save slot from the menu.', 'bad'); }
     return false;
   }
 }
+/** Saves are stored LZ-compressed (prefix 'lz:'); plain JSON from older saves still loads. */
+const LZP = 'lz:';
+function pack(json: string) { try { return LZP + compressToUTF16(json); } catch { return json; } }
+function unpack(t: string | null): string | null { if (!t) return t; if (t.startsWith(LZP)) { const d = decompressFromUTF16(t.slice(LZP.length)); return d == null ? null : d; } return t; }
 export function hasSave() { try { return !!(localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY)); } catch { return false; } }
 export function load() {
   try {
-    const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY); if (!t) return false;
+    const t = unpack(localStorage.getItem(SAVE_KEY)) || localStorage.getItem(OLD_KEY); if (!t) return false;
     setState(migrate(JSON.parse(renamePrimes(t)))); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); return true;
   } catch { return false; }
 }
@@ -126,7 +131,7 @@ const slotKey = (n: number) => `govcon-tycoon-slot-${n}`;
 export function slotInfo(n: number): { company: string; day: number; cash: number; at: number } | null {
   try {
     const m = localStorage.getItem(slotKey(n) + '-meta'); if (m) return JSON.parse(m);
-    const t = localStorage.getItem(slotKey(n)); if (!t) return null; const d = JSON.parse(t);
+    const t = unpack(localStorage.getItem(slotKey(n))); if (!t) return null; const d = JSON.parse(t);
     if (d.meta) localStorage.setItem(slotKey(n) + '-meta', JSON.stringify(d.meta));
     return d.meta || null;
   } catch { return null; }
@@ -135,16 +140,16 @@ export function saveSlot(n: number) {
   try {
     syncSeed(); const S = G.S, meta = { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() };
     localStorage.removeItem(slotKey(n) + '-meta');
-    localStorage.setItem(slotKey(n), JSON.stringify({ meta, state: S })); localStorage.setItem(slotKey(n) + '-meta', JSON.stringify(meta)); return true;
+    localStorage.setItem(slotKey(n), pack(JSON.stringify({ meta, state: S }))); localStorage.setItem(slotKey(n) + '-meta', JSON.stringify(meta)); return true;
   } catch { return false; }
 }
 /** A save as a file: the same JSON a slot holds, so it can be moved between browsers and the desktop app. */
 export function exportSave() { syncSeed(); const S = G.S; return JSON.stringify({ meta: { company: S.player.company, day: S.day, cash: S.cash, at: Date.now() }, state: S }); }
 export function importSave(text: string) {
-  try { const d = JSON.parse(renamePrimes(text)); const st = d && d.state ? d.state : d; if (!st || typeof st.day !== 'number' || !st.player) return false;
+  try { const d = JSON.parse(renamePrimes(unpack(text.trim()) || '')); const st = d && d.state ? d.state : d; if (!st || typeof st.day !== 'number' || !st.player) return false;
     setState(migrate(st)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); save(); return true;
   } catch { return false; }
 }
 export function loadSlot(n: number) {
-  try { const t = localStorage.getItem(slotKey(n)); if (!t) return false; setState(migrate(JSON.parse(renamePrimes(t)).state)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); save(); return true; } catch { return false; }
+  try { const t = unpack(localStorage.getItem(slotKey(n))); if (!t) return false; setState(migrate(JSON.parse(renamePrimes(t)).state)); scheduleOnramps(); G.S.busy = undefined; applyFounding(); if (!challenges().length) weeklyChallenges(); save(); return true; } catch { return false; }
 }
